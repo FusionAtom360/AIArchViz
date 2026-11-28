@@ -5,7 +5,9 @@
 //! (T-202b, draw.rs), and in dimension mode picks references for a
 //! dimension (T-203, dimension.rs). Every Distance constraint is drawn as a
 //! dimension where dimension_layout.rs places it; a click selects one and
-//! Delete proposes its removal (T-204d). Underlay images are drawn under
+//! Delete proposes its removal (T-204d); Delete on a selected wall,
+//! opening, occurrence or slab proposes deleting it (T-209b). Underlay
+//! images are drawn under
 //! the plan, and while one is calibrated clicks go to the calibration
 //! (T-205, underlay.rs). Floats appear only between the viewport and the
 //! painter; every value that leaves this widget as a command argument is
@@ -59,6 +61,9 @@ pub enum Event {
     /// Delete was pressed with this dimension selected; the app proposes
     /// RemoveConstraint (T-204d).
     Remove(Uuid),
+    /// Delete was pressed with this entity selected; the app proposes
+    /// DeleteEntity (T-209b).
+    Delete(Entity),
     /// A click while an underlay is calibrated: where, and that point
     /// snapped as a plan point (T-205).
     Calibrate {
@@ -311,6 +316,10 @@ impl PlanView {
         {
             self.selected_dimension = None;
         }
+        // Nor is an entity that is gone (deleted, or undone).
+        if self.selected.is_some_and(|e| !scene.contains(e)) {
+            self.selected = None;
+        }
         let mut event = Event::None;
         let at = response
             .interact_pointer_pos()
@@ -422,11 +431,12 @@ impl PlanView {
                 None => at.and_then(|w| scene.pick(w, viewport.nm(PICK_PX))),
             };
         }
-        if let Some(id) = self.selected_dimension
-            && !ui.ctx().egui_wants_keyboard_input()
-            && ui.input(|i| i.key_pressed(egui::Key::Delete))
-        {
-            event = Event::Remove(id);
+        if !ui.ctx().egui_wants_keyboard_input() && ui.input(|i| i.key_pressed(egui::Key::Delete)) {
+            if let Some(id) = self.selected_dimension {
+                event = Event::Remove(id);
+            } else if let Some(entity) = self.selected {
+                event = Event::Delete(entity);
+            }
         }
         if response.drag_started_by(PointerButton::Primary) {
             // The press position, not where the drag threshold was crossed.

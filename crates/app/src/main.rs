@@ -51,6 +51,12 @@
 //! measurement in feet-inches between exact vertices. It provides the view
 //! context (9.1): camera pose, heading, selection and hovered entity, shown
 //! in the info panel as get_view_context will return it.
+//!
+//! T-209b (Q-85 (8)): Delete on a selected wall, opening, occurrence or
+//! slab proposes DeleteEntity, and the review panel lists every entity
+//! that goes with it. The status line names what Delete will remove,
+//! from the echo of that proposal made locally (nothing is sent or
+//! stored until Delete is pressed).
 
 mod camera;
 mod dimension;
@@ -75,8 +81,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use archviz_core::{
-    Action, Axis, Function, Length, ProjectUnit, RemoveConstraint, SetWallFunction, Source, Uuid,
-    format_length,
+    Action, Axis, DeleteEntity, EntitySet, Function, Length, ProjectUnit, RemoveConstraint,
+    SetWallFunction, Source, Uuid, format_length,
 };
 
 use eframe::egui;
@@ -181,6 +187,9 @@ struct App {
     render: Option<eframe::egui_wgpu::RenderState>,
     /// The wall tool draws existing walls, not new ones (6.7).
     draw_existing: bool,
+    /// What Delete would remove for the selection, and the version and
+    /// selection that was worked out for (T-209b).
+    delete_preview: Option<(u64, Entity, String)>,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -261,6 +270,7 @@ impl App {
             viewer: viewer::Viewer::new(),
             render: None,
             draw_existing: false,
+            delete_preview: None,
         }
     }
 
@@ -277,6 +287,7 @@ impl App {
         self.calibration = None;
         self.textures.clear();
         self.transcribed = false;
+        self.delete_preview = None;
     }
 
     /// Puts `pending` in the review panel and highlights its conflicts. With
@@ -1190,6 +1201,11 @@ impl App {
                     Err(e) => self.message = format!("Remove dimension: {e}"),
                 }
             }
+            Event::Delete(entity) => match delete_action(entity).map(|a| session.propose(a)) {
+                Some(Ok(pending)) => self.hold("Delete", pending),
+                Some(Err(e)) => self.message = format!("Delete: {e}"),
+                None => {}
+            },
             Event::Refused(why) => self.message = format!("Point not placed: {why}."),
             Event::Picked(dimension::Pick::First) => {}
             Event::Picked(dimension::Pick::Ready(pair)) => {
@@ -1207,7 +1223,74 @@ impl App {
                 }
             }
         }
+        self.preview_delete();
     }
+
+    /// Works out what Delete would remove for the selected entity, once
+    /// per version and selection, by proposing DeleteEntity against a copy
+    /// of the document (core's propose stores nothing, and this uses no
+    /// ids of the session's).
+    fn preview_delete(&mut self) {
+        let (Some(session), Some(entity)) = (&self.session, self.plan.selected) else {
+            self.delete_preview = None;
+            return;
+        };
+        let version = session.version();
+        if self
+            .delete_preview
+            .as_ref()
+            .is_some_and(|(v, e, _)| *v == version && *e == entity)
+        {
+            return;
+        }
+        let Some(action) = delete_action(entity) else {
+            return;
+        };
+        let id = entity_id(entity);
+        let command = archviz_core::Command {
+            id: Uuid::derive(id, "app", "delete-preview"),
+            idempotency_key: Uuid::derive(id, "app", "delete-preview-key"),
+            action,
+        };
+        let history = archviz_core::History::new(session.document());
+        let proposed = archviz_core::propose(
+            &history,
+            &archviz_core::ProposedAction::Commands {
+                commands: vec![command],
+            },
+        );
+        let text = match proposed {
+            Ok(p) => p.echo.first().map_or_else(
+                || "Delete removes the selection".to_string(),
+                |echo| {
+                    format!(
+                        "Delete removes {}",
+                        echo.trim_start_matches("Delete ")
+                            .replacen(": also removes ", " and ", 1)
+                    )
+                },
+            ),
+            Err(e) => format!(
+                "Delete cannot remove {}: {e}",
+                describe(&self.scene, Some(entity))
+            ),
+        };
+        self.delete_preview = Some((version, entity, text));
+    }
+}
+
+/// The id of a selectable entity.
+fn entity_id(entity: Entity) -> Uuid {
+    match entity {
+        Entity::Wall(id) | Entity::Opening(id) | Entity::Occurrence(id) | Entity::Slab(id) => id,
+    }
+}
+
+/// DeleteEntity for one selected entity (T-209b). A one-id set is never
+/// empty, so this is always Some.
+fn delete_action(entity: Entity) -> Option<Action> {
+    EntitySet::new([entity_id(entity)])
+        .map(|entities| Action::DeleteEntity(DeleteEntity { entities }))
 }
 
 fn function_name(f: Function) -> &'static str {
@@ -1280,7 +1363,17 @@ impl App {
         if self.view3d {
             return self.viewer.instruction();
         }
-        self.plan.instruction()
+        let mut s = self.plan.instruction();
+        let select = self.plan.walls.is_none() && self.plan.dimensions.is_none();
+        if let (true, Some((version, entity, text)), Some(session)) =
+            (select, &self.delete_preview, &self.session)
+            && *version == session.version()
+            && Some(*entity) == self.plan.selected
+        {
+            s.push_str("; ");
+            s.push_str(text);
+        }
+        s
     }
 
     /// The last message, and why the plan cannot be drawn if it cannot.
@@ -2563,6 +2656,240 @@ mod tests {
             "Baseline position (dashed)",
         ] {
             assert!(drawn.iter().any(|(d, _)| d == t), "{t} not drawn");
+        }
+    }
+
+    /// Where `wall` is drawn: the middle of its centerline, on screen.
+    fn wall_middle(app: &App, wall: &crate::scene::WallShape) -> Pos2 {
+        let along = crate::scene::along(wall.direction);
+        let on_along = |p: &(i64, i64)| if along == Axis::X { p.0 } else { p.1 };
+        let min = wall.footprint.iter().map(on_along).min().unwrap_or(0);
+        let max = wall.footprint.iter().map(on_along).max().unwrap_or(0);
+        let mid_along = min + (max - min) / 2;
+        let mid_across = wall.left + (wall.right - wall.left) / 2;
+        let world = if along == Axis::X {
+            (mid_along, mid_across)
+        } else {
+            (mid_across, mid_along)
+        };
+        app.plan
+            .screen_of(world)
+            .unwrap_or_else(|| panic!("no view"))
+    }
+
+    fn canonical(app: &App) -> String {
+        app.session
+            .as_ref()
+            .map(|s| archviz_core::to_canonical_json(&s.document()))
+            .unwrap_or_else(|| panic!("open"))
+            .unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// The CLI's own host is never used once it attaches.
+    struct Unused;
+
+    impl archviz_cli::Host for Unused {
+        fn now_ms(&mut self) -> i64 {
+            0
+        }
+        fn new_uuid(&mut self) -> Uuid {
+            Uuid::from_bytes([0; 16])
+        }
+    }
+
+    /// T-209b Done when: on the T-203 room, selecting a wall and pressing
+    /// Delete opens a review listing the wall and its dimensions. Discard
+    /// changes nothing; Confirm removes them, and the adjoining walls show
+    /// as underconstrained (orange). Undo (sent to the open project from
+    /// the command line, the app's only undo until T-212) brings the wall
+    /// back exactly. The status line names what Delete will remove, and
+    /// Delete in a text box does nothing.
+    #[test]
+    fn deleting_a_wall_of_the_t203_room_is_reviewed_and_undone_exactly() {
+        let ctx = context();
+        let mut app = App::new();
+        let (dir, doc) = crate::session::dimension_tests::t203_room("delete-in-app");
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        assert!(app.session.is_some(), "{}", app.message);
+        texts(&ctx, &mut app);
+        let before = canonical(&app);
+        let version = app.session.as_ref().map(Session::version);
+        let scene = Scene::build(&doc).unwrap_or_else(|e| panic!("{e}"));
+        let east = scene
+            .walls
+            .iter()
+            .find(|w| w.label == "W-002")
+            .cloned()
+            .unwrap_or_else(|| panic!("W-002"));
+        let (dimension, named) = doc
+            .constraints
+            .iter()
+            .find(|(_, c)| {
+                matches!(c.kind, archviz_core::ConstraintKind::Distance { value, .. }
+                    if value.nanometers() == (14 * 12 + 6) * 25_400_000 + 12_700_000)
+            })
+            .map(|(id, c)| (*id, archviz_core::describe_constraint(&doc, &c.kind)))
+            .unwrap_or_else(|| panic!("the 14'-6 1/2\" constraint"));
+        // The walls that share a node with W-002.
+        let ends = doc
+            .walls
+            .get(&east.id)
+            .map(|w| [w.node_a, w.node_b])
+            .unwrap_or_else(|| panic!("W-002"));
+        let adjoining: BTreeSet<Uuid> = doc
+            .walls
+            .iter()
+            .filter(|(id, w)| {
+                **id != east.id && (ends.contains(&w.node_a) || ends.contains(&w.node_b))
+            })
+            .map(|(id, _)| *id)
+            .collect();
+        assert_eq!(adjoining.len(), 2);
+
+        // Select W-002: the status line names what Delete removes.
+        let at = wall_middle(&app, &east);
+        click_at(&ctx, &mut app, at);
+        assert_eq!(app.plan.selected, Some(Entity::Wall(east.id)));
+        let status = app.status();
+        let names = format!("Delete removes W-002 and {named} (14'-6 1/2\")");
+        assert!(status.contains(&names), "{status}");
+
+        // Delete in a text box proposes nothing.
+        ctx.memory_mut(|m| m.request_focus(egui::Id::unique(TOP_TEXT_BOXES[0])));
+        shapes_after(&ctx, &mut app, at, vec![key(egui::Key::Delete)]);
+        assert!(app.pending.is_none(), "Delete in a text box does nothing");
+        ctx.memory_mut(|m| m.surrender_focus(egui::Id::unique(TOP_TEXT_BOXES[0])));
+
+        // Delete opens a review listing the wall and its dimension.
+        shapes_after(&ctx, &mut app, at, vec![key(egui::Key::Delete)]);
+        let (what, review) = app
+            .pending
+            .as_ref()
+            .unwrap_or_else(|| panic!("{}", app.status()));
+        assert_eq!(what, "Delete");
+        let echo = format!("Delete W-002: also removes {named} (14'-6 1/2\")");
+        assert_eq!(review.echo, std::slice::from_ref(&echo));
+        assert_eq!(review.consequences, std::slice::from_ref(&named));
+        let removed_wall = "Removed wall W-002".to_string();
+        let removed_dimension = format!("Removed {named}");
+        assert!(review.diff.contains(&removed_wall), "{:?}", review.diff);
+        assert!(
+            review.diff.contains(&removed_dimension),
+            "{:?}",
+            review.diff
+        );
+        assert!(review.blocked.is_empty(), "{:?}", review.blocked);
+        let drawn = texts(&ctx, &mut app);
+        for line in [&echo, &named, &removed_wall, &removed_dimension] {
+            assert!(drawn.iter().any(|(t, _)| t == line), "{line} not drawn");
+        }
+
+        // Discard changes nothing.
+        click_on(&ctx, &mut app, "Discard");
+        assert!(app.pending.is_none());
+        assert_eq!(canonical(&app), before);
+        assert_eq!(app.session.as_ref().map(Session::version), version);
+
+        // Confirm removes them; the adjoining walls are underconstrained
+        // and drawn orange.
+        shapes_after(&ctx, &mut app, at, vec![key(egui::Key::Delete)]);
+        assert!(app.pending.is_some(), "{}", app.status());
+        click_on(&ctx, &mut app, "Confirm");
+        assert!(app.pending.is_none(), "{}", app.status());
+        let after = app
+            .session
+            .as_ref()
+            .map(Session::document)
+            .unwrap_or_else(|| panic!("open"));
+        assert!(!after.walls.contains_key(&east.id));
+        assert!(!after.constraints.contains_key(&dimension));
+        assert_eq!(after.walls.len(), doc.walls.len() - 1);
+        assert_eq!(after.constraints.len(), doc.constraints.len() - 1);
+        let drawn = plan_texts(&ctx, &mut app);
+        assert_eq!(app.plan.selected, None, "the deleted wall is not selected");
+        assert_eq!(values(&drawn), ["0'-0\"", "0'-0\"", "11'-3\""], "{drawn:?}");
+        assert!(
+            adjoining.is_subset(&app.plan.free),
+            "{adjoining:?} not in {:?}",
+            app.plan.free
+        );
+        let orange = shapes_after(&ctx, &mut app, Pos2::new(1200.0, 600.0), Vec::new())
+            .iter()
+            .any(|c| match &c.shape {
+                Shape::Path(p) => {
+                    p.stroke.color
+                        == egui::epaint::ColorMode::Solid(egui::Color32::from_rgb(240, 150, 0))
+                }
+                _ => false,
+            });
+        assert!(orange, "the adjoining walls are drawn orange");
+
+        // Undo brings the wall back exactly.
+        let args = ["undo".to_string(), dir.display().to_string()];
+        let (out, code) = archviz_cli::host::run_client(&args, "", &mut Unused);
+        assert_eq!(code, 0, "{out}");
+        assert_eq!(canonical(&app), before, "undo restores it byte for byte");
+        let drawn = plan_texts(&ctx, &mut app);
+        assert!(app.plan.free.is_empty(), "{:?}", app.plan.free);
+        assert_eq!(
+            values(&drawn),
+            ["0'-0\"", "0'-0\"", "11'-3\"", "14'-6 1/2\""],
+            "{drawn:?}"
+        );
+    }
+
+    /// Delete on a selected opening, occurrence or slab proposes
+    /// DeleteEntity for exactly it, and the status line names it first;
+    /// with nothing selected Delete does nothing.
+    #[test]
+    fn delete_proposes_delete_entity_for_each_selectable_kind() {
+        let ctx = context();
+        let mut app = App::new();
+        let (dir, doc) = shop("delete-kinds");
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        texts(&ctx, &mut app);
+        let pointer = Pos2::new(1200.0, 600.0);
+        shapes_after(&ctx, &mut app, pointer, vec![key(egui::Key::Delete)]);
+        assert!(app.pending.is_none(), "nothing selected, nothing proposed");
+        let first = |ids: Vec<&Uuid>| ids.first().map_or_else(|| panic!("one"), |id| **id);
+        for entity in [
+            Entity::Opening(first(doc.openings.keys().collect())),
+            Entity::Occurrence(first(doc.occurrences.keys().collect())),
+            Entity::Slab(first(doc.slabs.keys().collect())),
+        ] {
+            app.plan.selected = Some(entity);
+            shapes_after(&ctx, &mut app, pointer, Vec::new());
+            let status = app.status();
+            assert!(status.contains("; Delete removes "), "{entity:?}: {status}");
+            shapes_after(&ctx, &mut app, pointer, vec![key(egui::Key::Delete)]);
+            let (Entity::Wall(id)
+            | Entity::Opening(id)
+            | Entity::Occurrence(id)
+            | Entity::Slab(id)) = entity;
+            let (what, review) = app
+                .pending
+                .as_ref()
+                .unwrap_or_else(|| panic!("{entity:?}: {}", app.status()));
+            assert_eq!(what, "Delete");
+            let first_echo = review.echo.first().cloned().unwrap_or_default();
+            let named =
+                first_echo
+                    .trim_start_matches("Delete ")
+                    .replacen(": also removes ", " and ", 1);
+            assert!(
+                status.contains(&format!("; Delete removes {named}")),
+                "the status line names what the review lists: {status} / {first_echo}"
+            );
+            let confirmed = review.clone().confirm();
+            let command = &confirmed.pending().action["commands"][0];
+            assert_eq!(command["kind"], "delete_entity", "{command}");
+            assert_eq!(
+                command["args"]["entities"],
+                serde_json::json!([id.to_string()]),
+                "{command}"
+            );
+            click_on(&ctx, &mut app, "Discard");
+            assert!(app.pending.is_none());
         }
     }
 }

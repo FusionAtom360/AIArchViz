@@ -259,6 +259,16 @@ impl Scene {
         })
     }
 
+    /// Whether `entity` is in the scene.
+    pub fn contains(&self, entity: Entity) -> bool {
+        match entity {
+            Entity::Wall(id) => self.walls.iter().any(|w| w.id == id),
+            Entity::Opening(id) => self.openings.iter().any(|o| o.id == id),
+            Entity::Occurrence(id) => self.occurrences.iter().any(|o| o.id == id),
+            Entity::Slab(id) => self.slabs.iter().any(|s| s.id == id),
+        }
+    }
+
     /// The entity under `p`, within `tolerance` nanometers: occurrences
     /// first, then openings, walls and slabs, as they are drawn top down.
     pub fn pick(&self, p: World, tolerance: i64) -> Option<Entity> {
