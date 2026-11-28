@@ -353,6 +353,21 @@ pub fn propose(history: &History, action: &ProposedAction) -> Result<Proposal, P
                 // generate below is not user-stated (5.3, T-190).
                 check_user_grid(&c.action)
                     .map_err(|error| ProposeError::Command { index, error })?;
+                // A Fixed occurrence never moves: rotating it is a Conflict
+                // naming it, and nothing is applied (6.3, Q-85 (6)(a)).
+                if let Action::RotateOccurrence(args) = &c.action
+                    && next.occurrences.get(&args.occurrence).is_some_and(|o| {
+                        o.fixed && matches!(o.placement, crate::document::Placement::Floor { .. })
+                    })
+                {
+                    obstructions.push(Conflict {
+                        constraint: args.occurrence,
+                        with: vec![args.occurrence],
+                        residual: None,
+                    });
+                    echo.push(crate::echo::render(&next, &next, c));
+                    continue;
+                }
                 let Some(request) = request_for(&next, &c.action) else {
                     let r = resolve(&next, c);
                     let applied =

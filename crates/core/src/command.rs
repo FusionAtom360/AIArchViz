@@ -10,7 +10,8 @@
 //! PlaceOccurrence and the creation commands of DEC-3 (module `create`);
 //! T-204d adds RemoveConstraint (Q-82); T-207 adds SetWallFunction (DEC-15);
 //! T-209 adds DeleteEntity (Q-85, module `delete`); T-210 adds SplitWall
-//! and MergeWalls (Q-85, module `split`).
+//! and MergeWalls (Q-85, module `split`); T-211 adds RotateOccurrence
+//! (Q-85, module `rotate`).
 //! Every other v1 command parses with empty `args` and returns
 //! [`CommandError::NotYetImplemented`]; its arguments are defined by the task
 //! that implements it.
@@ -31,6 +32,7 @@ use crate::document::{
 };
 use crate::identity::Uuid;
 use crate::length::Length;
+use crate::rotate::{RotateOccurrence, RotateRefusal};
 use crate::solver::{LayerA, SolveError, Solver};
 use crate::split::{MergeRefusal, MergeWalls, SplitRefusal, SplitWall};
 use crate::underlay::{self, CreateUnderlay, SetUnderlayCalibration};
@@ -229,7 +231,7 @@ pub enum Action {
     MoveOpening(MoveOpening),
     PlaceOccurrence(PlaceOccurrence),
     MoveOccurrence(MoveOccurrence),
-    RotateOccurrence(NoArgs),
+    RotateOccurrence(RotateOccurrence),
     DeleteEntity(DeleteEntity),
     AddConstraint(AddConstraint),
     RemoveConstraint(RemoveConstraint),
@@ -406,6 +408,11 @@ pub enum CommandError {
         walls: [Uuid; 2],
         reason: MergeRefusal,
     },
+    /// The occurrence cannot be rotated (Q-85 (6)(a)).
+    CannotRotate {
+        occurrence: Uuid,
+        reason: RotateRefusal,
+    },
 }
 
 impl fmt::Display for CommandError {
@@ -462,6 +469,9 @@ impl fmt::Display for CommandError {
                 reason,
             } => {
                 write!(f, "walls {a} and {b} cannot be merged: {reason}")
+            }
+            CommandError::CannotRotate { occurrence, reason } => {
+                write!(f, "occurrence {occurrence} cannot be rotated: {reason}")
             }
         }
     }
@@ -708,6 +718,7 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
         Action::DeleteEntity(args) => doc = crate::delete::delete(&doc, args)?.document,
         Action::SplitWall(args) => doc = crate::split::split(&doc, args, new_id)?.document,
         Action::MergeWalls(args) => doc = crate::split::merge(&doc, args)?.document,
+        Action::RotateOccurrence(args) => doc = crate::rotate::rotate(&doc, args)?,
         Action::SetWallFunction(args) => {
             doc.walls
                 .get_mut(&args.wall)
@@ -1028,17 +1039,13 @@ pub(crate) mod tests {
 
     fn unimplemented_actions() -> Vec<Action> {
         let n = || NoArgs {};
-        vec![
-            Action::RotateOccurrence(n()),
-            Action::ApplyOperator(n()),
-            Action::RemoveOperator(n()),
-        ]
+        vec![Action::ApplyOperator(n()), Action::RemoveOperator(n())]
     }
 
     #[test]
     fn the_rest_of_the_v1_set_is_not_yet_implemented() {
         let actions = unimplemented_actions();
-        assert_eq!(actions.len() + 17, 20, "8.2 lists 20 commands");
+        assert_eq!(actions.len() + 18, 20, "8.2 lists 20 commands");
         for action in actions {
             let kind = action.kind();
             assert_eq!(
@@ -1145,7 +1152,7 @@ pub(crate) mod tests {
         );
         let back: Command = serde_json::from_str(&text).map_err(|e| e.to_string())?;
         assert_eq!(back, c);
-        let empty = cmd(2, Action::RotateOccurrence(NoArgs {}));
+        let empty = cmd(2, Action::ApplyOperator(NoArgs {}));
         let text = to_canonical_json(&empty).map_err(|e| e.to_string())?;
         assert!(text.contains(r#""args":{},"#), "{text}");
         let back: Command = serde_json::from_str(&text).map_err(|e| e.to_string())?;

@@ -31,6 +31,7 @@ mod log;
 mod params;
 mod proposal;
 mod roof;
+mod rotate;
 mod solver;
 mod space;
 mod split;
@@ -79,6 +80,7 @@ pub use proposal::{
     Flag, Proposal, ProposeError, ProposedAction, commit, derive, propose,
 };
 pub use roof::{RoofGeometry, RoofProblem, derive_roofs, roof_geometry, roof_outline};
+pub use rotate::{RotateOccurrence, RotateRefusal, Turns};
 pub use solver::{
     Conflict, ConstraintReport, FreeClass, LayerA, Member, Outcome, Solution, SolveError, Solver,
     reference_coordinate,

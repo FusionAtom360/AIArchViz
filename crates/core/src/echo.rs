@@ -25,6 +25,7 @@ use crate::document::{
 use crate::edit::{MoveOutcome, displacement, request_for};
 use crate::identity::Uuid;
 use crate::length::Length;
+use crate::rotate::RotateOccurrence;
 use crate::split::{MergeWalls, SplitWall, WallEnd};
 use crate::units::{ProjectUnit, format_length};
 
@@ -708,7 +709,7 @@ impl<'a> Names<'a> {
                 m.edit,
                 &m.absorb,
             ),
-            Action::RotateOccurrence(_) => "Rotate an occurrence".into(),
+            Action::RotateOccurrence(a) => self.rotate(a),
             Action::DeleteEntity(a) => self.delete(a),
             Action::AddConstraint(a) => self.add_constraint(a),
             Action::RemoveConstraint(r) => self.remove_constraint(r.constraint),
@@ -951,6 +952,59 @@ impl<'a> Names<'a> {
         }
         names.sort();
         names
+    }
+
+    /// `Rotate EQ-001 180° about its center at (8'-0", 4'-0"); set the
+    /// distance ... from 2'-0" to 4'-0"`, or `...: blocked by Fixed EQ-001`
+    /// (Q-85 (6)(a)).
+    fn rotate(&self, a: &RotateOccurrence) -> String {
+        let name = self.entity(a.occurrence, 0);
+        let how = match a.turns.turns() {
+            1 => "90° counterclockwise",
+            2 => "180°",
+            _ => "90° clockwise",
+        };
+        let mut text = format!("Rotate {name} {how}");
+        let Some(o) = self.get(|x| &x.occurrences, a.occurrence) else {
+            return text;
+        };
+        text.push_str(&format!(
+            " about its center at ({}, {})",
+            len(o.center.x),
+            len(o.center.y)
+        ));
+        if o.fixed {
+            text.push_str(&format!(": blocked by Fixed {name}"));
+            return text;
+        }
+        let value = |k: &ConstraintKind| match k {
+            ConstraintKind::Distance { value, .. } | ConstraintKind::Fixed { value, .. } => {
+                Some(*value)
+            }
+            _ => None,
+        };
+        let mut sets: Vec<String> = self
+            .before
+            .constraints
+            .iter()
+            .filter_map(|(id, c)| {
+                let old = value(&c.kind)?;
+                let new = value(&self.after.constraints.get(id)?.kind)?;
+                (new != old).then(|| {
+                    format!(
+                        "set {} from {} to {}",
+                        self.constraint(&c.kind, 0),
+                        len(old),
+                        len(new)
+                    )
+                })
+            })
+            .collect();
+        sets.sort();
+        for set in sets {
+            text.push_str(&format!("; {set}"));
+        }
+        text
     }
 
     /// `Split W-003 at 6'-0" from node at (...); new wall W-004 from node
@@ -1606,8 +1660,11 @@ pub(crate) mod tests {
                 r#"Move EQ-001 center 0'-6" toward +Y"#,
             ),
             (
-                Action::RotateOccurrence(none.clone()),
-                "Rotate an occurrence",
+                Action::RotateOccurrence(RotateOccurrence {
+                    occurrence: SAW,
+                    turns: crate::rotate::Turns::new(2).unwrap_or_else(|| unreachable!()),
+                }),
+                r#"Rotate EQ-001 180° about its center at (5'-0", 3'-0")"#,
             ),
             (
                 Action::DeleteEntity(DeleteEntity {

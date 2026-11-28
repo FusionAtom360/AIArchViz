@@ -519,7 +519,7 @@
           "additionalProperties": false,
           "properties": {
             "args": {
-              "$ref": "#/$defs/NoArgs"
+              "$ref": "#/$defs/RotateOccurrence"
             },
             "id": {
               "$ref": "#/$defs/Uuid"
@@ -3576,6 +3576,23 @@
         }
       ]
     },
+    "RotateOccurrence": {
+      "additionalProperties": false,
+      "description": "Turns a Floor occurrence about its footprint center (Q-85 (6)(a)).",
+      "properties": {
+        "occurrence": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "turns": {
+          "$ref": "#/$defs/Turns"
+        }
+      },
+      "required": [
+        "occurrence",
+        "turns"
+      ],
+      "type": "object"
+    },
     "SetConstraintValue": {
       "additionalProperties": false,
       "description": "Sets one dimension (8.2). Moves resolve to these.",
@@ -4084,6 +4101,11 @@
         "offset"
       ],
       "type": "object"
+    },
+    "Turns": {
+      "maximum": 3,
+      "minimum": 1,
+      "type": "integer"
     },
     "Uuid": {
       "description": "An entity identifier. Serialized as a lowercase hyphenated string.",

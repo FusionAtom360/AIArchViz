@@ -65,6 +65,10 @@
 //! nothing proposed. The wall also gets "Merge with W-xxx" for each wall
 //! core would merge it with, found by proposing MergeWalls locally against
 //! each wall that shares a node with it. Both go through the review panel.
+//!
+//! T-211 (Q-85 (6)(a), (8)(a)): a selected Floor occurrence gets "Rotate 90°
+//! left", "Rotate 90° right" and "Rotate 180°", proposing RotateOccurrence
+//! with 1, 3 and 2 counterclockwise quarter turns through the review panel.
 
 mod camera;
 mod dimension;
@@ -91,7 +95,8 @@ use std::sync::Arc;
 
 use archviz_core::{
     Action, Axis, DeleteEntity, EntitySet, Function, Length, MergeWalls, ProjectUnit,
-    RemoveConstraint, SetWallFunction, Source, SplitWall, Uuid, format_length,
+    RemoveConstraint, RotateOccurrence, SetWallFunction, Source, SplitWall, Turns, Uuid,
+    format_length,
 };
 
 use eframe::egui;
@@ -482,6 +487,42 @@ impl App {
                 vec![Action::MergeWalls(MergeWalls { walls: [id, other] })],
             );
         }
+    }
+
+    /// For a selected Floor occurrence: rotate 90° left, 90° right or 180°
+    /// about its center, each through the review panel (T-211).
+    fn rotate_buttons(&mut self, ui: &mut egui::Ui) {
+        let Some(Entity::Occurrence(id)) = self.plan.selected else {
+            return;
+        };
+        let Some((_, Ok(scene))) = &self.scene else {
+            return;
+        };
+        let Some(item) = scene.occurrences.iter().find(|o| o.id == id && o.floor) else {
+            return;
+        };
+        let label = item.label.clone();
+        let mut chosen = None;
+        ui.horizontal_wrapped(|ui| {
+            for (text, turns) in ROTATIONS {
+                if ui.button(text).clicked() {
+                    chosen = Some((text, turns));
+                }
+            }
+        });
+        let Some((text, turns)) = chosen else {
+            return;
+        };
+        let Some(turns) = Turns::new(turns) else {
+            return;
+        };
+        self.propose_actions(
+            &format!("{text} {label}"),
+            vec![Action::RotateOccurrence(RotateOccurrence {
+                occurrence: id,
+                turns,
+            })],
+        );
     }
 
     /// The walls `wall` can be merged with, sorted by label: each wall that
@@ -1194,6 +1235,7 @@ impl App {
         ui.label(format!("Selection: {selection}"));
         self.wall_function(ui);
         self.split_and_merge(ui);
+        self.rotate_buttons(ui);
         if self.view3d {
             self.view_context(ui);
         }
@@ -1461,6 +1503,13 @@ fn mergeable(doc: &archviz_core::Document, wall: Uuid) -> Vec<(Uuid, String)> {
     found.sort_by(|a, b| a.1.cmp(&b.1));
     found
 }
+
+/// The rotate buttons and their counterclockwise quarter turns (T-211).
+const ROTATIONS: [(&str, u8); 3] = [
+    ("Rotate 90° left", 1),
+    ("Rotate 90° right", 3),
+    ("Rotate 180°", 2),
+];
 
 /// The label of a wall in the scene, or its id.
 fn wall_label(scene: &Built, id: Uuid) -> String {
@@ -3416,5 +3465,79 @@ mod tests {
         assert_eq!(merged.nodes, doc.nodes);
         assert_eq!(merged.constraints, doc.constraints);
         assert_eq!(merged.openings, doc.openings);
+    }
+
+    /// The quarter turns stored for occurrence `id`.
+    fn floor_rotation(doc: &archviz_core::Document, id: Uuid) -> Option<u8> {
+        match doc.occurrences.get(&id)?.placement {
+            archviz_core::Placement::Floor { rotation, .. } => Some(rotation.turns()),
+            _ => None,
+        }
+    }
+
+    /// T-211 Done when: the app's buttons propose the matching command. A
+    /// selected Floor occurrence of the shop shows the three buttons; each
+    /// proposes RotateOccurrence for exactly it with 1 (left), 3 (right) or
+    /// 2 (180°) counterclockwise quarter turns through the review panel,
+    /// and nothing commits until Confirm. A selected wall shows none.
+    #[test]
+    fn rotate_buttons_propose_the_matching_command() {
+        let ctx = context();
+        let mut app = App::new();
+        let (dir, doc) = shop("rotate-in-app");
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        texts(&ctx, &mut app);
+        let before = canonical(&app);
+        let rotate_texts = |ctx: &Context, app: &mut App| -> Vec<String> {
+            texts(ctx, app)
+                .into_iter()
+                .map(|(t, _)| t)
+                .filter(|t| t.starts_with("Rotate "))
+                .collect()
+        };
+        let wall = wall_shape(&app, "W-008");
+        app.plan.selected = Some(Entity::Wall(wall.id));
+        assert!(rotate_texts(&ctx, &mut app).is_empty());
+
+        let (id, item) = doc
+            .occurrences
+            .iter()
+            .find(|(_, o)| matches!(o.placement, archviz_core::Placement::Floor { .. }))
+            .unwrap_or_else(|| panic!("the shop has floor items"));
+        let label = item.label.to_string();
+        let start = floor_rotation(&doc, *id).unwrap_or_default();
+        app.plan.selected = Some(Entity::Occurrence(*id));
+        assert_eq!(
+            rotate_texts(&ctx, &mut app),
+            ["Rotate 90° left", "Rotate 90° right", "Rotate 180°"]
+        );
+        for (text, turns) in [
+            ("Rotate 90° left", 1),
+            ("Rotate 90° right", 3),
+            ("Rotate 180°", 2),
+        ] {
+            app.pending = None;
+            assert!(!click_on(&ctx, &mut app, text));
+            let (what, review) = app
+                .pending
+                .as_ref()
+                .unwrap_or_else(|| panic!("{text}: {}", app.status()));
+            assert_eq!(what, &format!("{text} {label}"));
+            let confirmed = review.clone().confirm();
+            let command = &confirmed.pending().action["commands"][0];
+            assert_eq!(command["kind"], "rotate_occurrence", "{command}");
+            assert_eq!(command["args"]["occurrence"], id.to_string(), "{command}");
+            assert_eq!(command["args"]["turns"], turns, "{command}");
+            assert_eq!(canonical(&app), before, "nothing commits until Confirm");
+        }
+        // Confirm the last (180°): the item turns, its center stays.
+        confirm_offscreen(&mut app);
+        assert!(app.pending.is_none(), "{}", app.status());
+        let after = document(&app);
+        assert_eq!(floor_rotation(&after, *id), Some((start + 2) % 4));
+        assert_eq!(
+            after.occurrences.get(id).map(|o| o.center),
+            Some(item.center)
+        );
     }
 }

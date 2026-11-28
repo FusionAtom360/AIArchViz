@@ -55,6 +55,8 @@ pub struct OccurrenceShape {
     pub center: World,
     /// For a wall-mounted item, the host's along axis, the only one it moves on.
     pub along: Option<Axis>,
+    /// Placed on the floor, so it can be rotated (T-211).
+    pub floor: bool,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -229,6 +231,7 @@ impl Scene {
                 rect: (xy(&r.min), xy(&r.max)),
                 center: xy(&o.center),
                 along,
+                floor: matches!(o.placement, Placement::Floor { .. }),
             });
         }
         scene.datums = doc
