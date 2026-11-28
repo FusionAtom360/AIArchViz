@@ -196,7 +196,8 @@ pub struct Proposal {
     /// submitted command; a move reads as the move, the dimensions it sets
     /// and what moves with it (9.4, Q-76). The user confirms this text.
     pub echo: Vec<String>,
-    /// Entities that move as a consequence of a move command (8.7).
+    /// Entities that move as a consequence of a move command (8.7), and
+    /// those a deletion removes or changes beyond its set (Q-85 (2)(a)).
     pub consequences: Vec<Uuid>,
     /// The resulting model rests on Proposed values (7.4, Q-41).
     pub provisional: bool,
@@ -356,6 +357,12 @@ pub fn propose(history: &History, action: &ProposedAction) -> Result<Proposal, P
                     let r = resolve(&next, c);
                     let applied =
                         apply(&next, &r).map_err(|error| ProposeError::Command { index, error })?;
+                    // A deletion lists what it removes beyond its set (Q-85 (2)(a)).
+                    if let Action::DeleteEntity(args) = &r.action
+                        && let Ok(d) = crate::delete::delete(&next, args)
+                    {
+                        consequences.extend(d.consequences(&args.entities));
+                    }
                     echo.push(crate::echo::render(&next, &applied, &r));
                     next = applied;
                     resolved.push(r);

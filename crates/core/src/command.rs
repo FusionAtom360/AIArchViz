@@ -8,7 +8,8 @@
 //! SetStorey, SetVariantSelection and SetProjectUnits; T-108 adds
 //! CreateOpening (Q-23); T-120b adds CreateWall, AddConstraint,
 //! PlaceOccurrence and the creation commands of DEC-3 (module `create`);
-//! T-204d adds RemoveConstraint (Q-82); T-207 adds SetWallFunction (DEC-15).
+//! T-204d adds RemoveConstraint (Q-82); T-207 adds SetWallFunction (DEC-15);
+//! T-209 adds DeleteEntity (Q-85, module `delete`).
 //! Every other v1 command parses with empty `args` and returns
 //! [`CommandError::NotYetImplemented`]; its arguments are defined by the task
 //! that implements it.
@@ -22,6 +23,7 @@ use crate::create::{
     self, AddConstraint, CreateCeiling, CreateDatum, CreateElementType, CreateMaterial, CreateRoof,
     CreateSlab, CreateSpace, CreateWall, PlaceOccurrence,
 };
+use crate::delete::{DeleteEntity, Undeletable};
 use crate::document::{
     Axis, ConstraintKind, Document, Function, JoinType, Layer, LayerSet, Node, Opening,
     OpeningEdge, OpeningKind, Placement, Reference, Source, Sourced, Storey,
@@ -226,7 +228,7 @@ pub enum Action {
     PlaceOccurrence(PlaceOccurrence),
     MoveOccurrence(MoveOccurrence),
     RotateOccurrence(NoArgs),
-    DeleteEntity(NoArgs),
+    DeleteEntity(DeleteEntity),
     AddConstraint(AddConstraint),
     RemoveConstraint(RemoveConstraint),
     SetConstraintValue(SetConstraintValue),
@@ -387,6 +389,14 @@ pub enum CommandError {
     },
     /// The constraint cannot be removed while the Equal `by` names it (Q-82).
     ConstraintInUse { constraint: Uuid, by: Uuid },
+    /// DeleteEntity does not take this entity; `reason` names what to use
+    /// instead (Q-85 (1)(a)).
+    NotDeletable { entity: Uuid, reason: Undeletable },
+    /// The entity cannot be deleted while these remaining entities use it
+    /// (Q-85 (2)(a)). Sorted.
+    InUse { entity: Uuid, by: Vec<Uuid> },
+    /// The datum is the last one anchoring `axis`; 6 requires one per axis.
+    LastDatum { datum: Uuid, axis: Axis },
 }
 
 impl fmt::Display for CommandError {
@@ -418,6 +428,23 @@ impl fmt::Display for CommandError {
                 f,
                 "constraint {constraint} is named by the Equal {by}; remove that first"
             ),
+            CommandError::NotDeletable { entity, reason } => {
+                write!(f, "{entity} cannot be deleted: {reason}")
+            }
+            CommandError::InUse { entity, by } => {
+                let users: Vec<String> = by.iter().map(Uuid::to_string).collect();
+                write!(f, "{entity} is still used by {}", users.join(", "))
+            }
+            CommandError::LastDatum { datum, axis } => {
+                let axis = match axis {
+                    Axis::X => "X",
+                    Axis::Y => "Y",
+                };
+                write!(
+                    f,
+                    "datum {datum} is the last datum on the {axis} axis; one is required per axis"
+                )
+            }
         }
     }
 }
@@ -660,6 +687,7 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
             underlay::create_underlay(&mut doc, args, new_id(0), new_id(1))?;
         }
         Action::SetUnderlayCalibration(args) => underlay::set_underlay_calibration(&mut doc, args)?,
+        Action::DeleteEntity(args) => doc = crate::delete::delete(&doc, args)?.document,
         Action::SetWallFunction(args) => {
             doc.walls
                 .get_mut(&args.wall)
@@ -984,7 +1012,6 @@ pub(crate) mod tests {
             Action::SplitWall(n()),
             Action::MergeWalls(n()),
             Action::RotateOccurrence(n()),
-            Action::DeleteEntity(n()),
             Action::ApplyOperator(n()),
             Action::RemoveOperator(n()),
         ]
@@ -993,7 +1020,7 @@ pub(crate) mod tests {
     #[test]
     fn the_rest_of_the_v1_set_is_not_yet_implemented() {
         let actions = unimplemented_actions();
-        assert_eq!(actions.len() + 14, 20, "8.2 lists 20 commands");
+        assert_eq!(actions.len() + 15, 20, "8.2 lists 20 commands");
         for action in actions {
             let kind = action.kind();
             assert_eq!(
@@ -1100,7 +1127,7 @@ pub(crate) mod tests {
         );
         let back: Command = serde_json::from_str(&text).map_err(|e| e.to_string())?;
         assert_eq!(back, c);
-        let empty = cmd(2, Action::DeleteEntity(NoArgs {}));
+        let empty = cmd(2, Action::SplitWall(NoArgs {}));
         let text = to_canonical_json(&empty).map_err(|e| e.to_string())?;
         assert!(text.contains(r#""args":{},"#), "{text}");
         let back: Command = serde_json::from_str(&text).map_err(|e| e.to_string())?;

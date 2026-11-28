@@ -16,6 +16,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use crate::command::{Action, Command, DimensionTarget, Motion, SetConstraintValue};
 use crate::create::{AddConstraint, CreateRoof, CreateWall, PlaceOccurrence};
+use crate::delete::DeleteEntity;
 use crate::document::{
     Axis, Boundary, ConstraintKind, ConstraintStatus, DatumGeometry, Direction, Document, Function,
     ItemSide, KnownDistance, Layer, LightKind, OpeningEdge, OpeningKind, Placement, Point,
@@ -707,7 +708,7 @@ impl<'a> Names<'a> {
                 &m.absorb,
             ),
             Action::RotateOccurrence(_) => "Rotate an occurrence".into(),
-            Action::DeleteEntity(_) => "Delete an entity".into(),
+            Action::DeleteEntity(a) => self.delete(a),
             Action::AddConstraint(a) => self.add_constraint(a),
             Action::RemoveConstraint(r) => self.remove_constraint(r.constraint),
             Action::SetConstraintValue(e) => format!("Set {}", self.dimension_change(e)),
@@ -899,6 +900,14 @@ impl<'a> Names<'a> {
     /// as it was before, with its value (Q-82).
     fn remove_constraint(&self, id: Uuid) -> String {
         match self.get(|x| &x.constraints, id) {
+            Some(_) => format!("Remove {}", self.removed(id)),
+            None => "Remove an unknown constraint".into(),
+        }
+    }
+
+    /// An entity as a removal names it: a constraint with its value.
+    fn removed(&self, id: Uuid) -> String {
+        match self.get(|x| &x.constraints, id) {
             Some(c) => {
                 let value = match c.kind {
                     ConstraintKind::Distance { value, .. }
@@ -906,9 +915,56 @@ impl<'a> Names<'a> {
                     | ConstraintKind::MinClearance { value, .. } => format!(" ({})", len(value)),
                     _ => String::new(),
                 };
-                format!("Remove {}{value}", self.constraint(&c.kind, 0))
+                format!("{}{value}", self.constraint(&c.kind, 0))
             }
-            None => "Remove an unknown constraint".into(),
+            None => self.entity(id, 0),
+        }
+    }
+
+    /// `Delete W-003: also removes ...`: the requested entities, an existing
+    /// wall with the Demolish hint, then every cascaded entity (Q-85 (2)(a),
+    /// (3)(a)). Each list is sorted by its text.
+    fn delete(&self, a: &DeleteEntity) -> String {
+        let mut names: Vec<String> = a
+            .entities
+            .ids()
+            .iter()
+            .map(|id| {
+                let name = self.removed(*id);
+                let existing = self
+                    .get(|x| &x.walls, *id)
+                    .is_some_and(|w| w.function == Function::Existing);
+                if existing {
+                    format!("{name} (existing; Demolish keeps it on the plan as removed work)")
+                } else {
+                    name
+                }
+            })
+            .collect();
+        names.sort();
+        let head = format!("Delete {}", names.join(", "));
+        let Ok(d) = crate::delete::delete(self.before, a) else {
+            return head;
+        };
+        let mut also: Vec<String> = d
+            .removed
+            .difference(a.entities.ids())
+            .map(|id| self.removed(*id))
+            .collect();
+        also.sort();
+        let mut parts = Vec::new();
+        if !also.is_empty() {
+            parts.push(format!("also removes {}", also.join(", ")));
+        }
+        let mut changed: Vec<String> = d.retargeted.iter().map(|id| self.entity(*id, 0)).collect();
+        changed.sort();
+        if !changed.is_empty() {
+            parts.push(format!("{} loses targets", changed.join(", ")));
+        }
+        if parts.is_empty() {
+            head
+        } else {
+            format!("{head}: {}", parts.join("; "))
         }
     }
 
@@ -1433,7 +1489,13 @@ pub(crate) mod tests {
                 Action::RotateOccurrence(none.clone()),
                 "Rotate an occurrence",
             ),
-            (Action::DeleteEntity(none.clone()), "Delete an entity"),
+            (
+                Action::DeleteEntity(DeleteEntity {
+                    entities: crate::delete::EntitySet::new([window])
+                        .unwrap_or_else(|| unreachable!()),
+                }),
+                r#"Delete the window in W-003 at 2'-0" from node at (24'-0", 0'-0")"#,
+            ),
             (
                 Action::AddConstraint(AddConstraint {
                     kind: ConstraintKind::Distance {

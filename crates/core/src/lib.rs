@@ -17,6 +17,7 @@ mod clearance;
 mod command;
 mod create;
 mod defaults;
+mod delete;
 mod document;
 mod echo;
 mod edit;
@@ -55,6 +56,7 @@ pub use defaults::{
     FASCIA_DEPTH, FLOOR_TO_FLOOR, MEASURED_TOLERANCE, MIN_JAMB_DISTANCE, OpeningSize,
     ROOF_THICKNESS, SLAB_THICKNESS, WALL_BASE_OFFSET, interior_wall, opening_size, proposed,
 };
+pub use delete::{DeleteEntity, EntitySet, Undeletable};
 pub use document::*;
 pub use echo::describe_constraint;
 pub use edit::{Candidate, Case, MoveError, MoveOutcome};

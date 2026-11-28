@@ -544,7 +544,7 @@
           "additionalProperties": false,
           "properties": {
             "args": {
-              "$ref": "#/$defs/NoArgs"
+              "$ref": "#/$defs/DeleteEntity"
             },
             "id": {
               "$ref": "#/$defs/Uuid"
@@ -1899,6 +1899,19 @@
       ],
       "type": "object"
     },
+    "DeleteEntity": {
+      "additionalProperties": false,
+      "description": "Deletes entities and what they own (Q-85 (1)(a), (2)(a)).",
+      "properties": {
+        "entities": {
+          "$ref": "#/$defs/EntitySet"
+        }
+      },
+      "required": [
+        "entities"
+      ],
+      "type": "object"
+    },
     "Detail": {
       "description": "What exactly is wrong.",
       "oneOf": [
@@ -2193,6 +2206,14 @@
         "neg_y"
       ],
       "type": "string"
+    },
+    "EntitySet": {
+      "description": "A non-empty set of entity ids; duplicates are dropped and order does not matter.",
+      "items": {
+        "$ref": "#/$defs/Uuid"
+      },
+      "minItems": 1,
+      "type": "array"
     },
     "ErrorCode": {
       "description": "Stable error codes (Q-50). Never change a code's meaning once released.",
@@ -3271,7 +3292,7 @@
           "type": "array"
         },
         "consequences": {
-          "description": "Entities that move as a consequence of a move command (8.7).",
+          "description": "Entities that move as a consequence of a move command (8.7), and\nthose a deletion removes or changes beyond its set (Q-85 (2)(a)).",
           "items": {
             "$ref": "#/$defs/Uuid"
           },
