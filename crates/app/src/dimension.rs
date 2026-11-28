@@ -315,6 +315,18 @@ pub struct ConflictReport {
     /// Every constraint named, the proposed ones included; the plan draws
     /// those the document holds in red (T-204d).
     pub constraints: BTreeSet<Uuid>,
+    /// The named constraints that have a value (Distance and Fixed), in the
+    /// order the lines name them, each with its value before the proposal:
+    /// what "Make reference" can set to Reference (7.5).
+    pub settle: Vec<Settle>,
+}
+
+/// A conflicting constraint that can be made a reference.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Settle {
+    pub constraint: Uuid,
+    pub name: String,
+    pub value: Length,
 }
 
 /// Names every constraint in `pending`'s conflicts (7.5): those already in
@@ -336,6 +348,7 @@ pub fn conflicts(doc: &Document, pending: &Pending) -> ConflictReport {
         }
     }
     let mut report = ConflictReport::default();
+    let mut settle: Vec<Settle> = Vec::new();
     let mut name = |id: Uuid| match kinds.get(&id) {
         Some(kind) => {
             let refs = match kind {
@@ -352,6 +365,16 @@ pub fn conflicts(doc: &Document, pending: &Pending) -> ConflictReport {
                 }
                 _ => String::new(),
             };
+            if let ConstraintKind::Distance { value, .. } | ConstraintKind::Fixed { value, .. } =
+                kind
+                && !settle.iter().any(|s| s.constraint == id)
+            {
+                settle.push(Settle {
+                    constraint: id,
+                    name: describe_constraint(doc, kind),
+                    value: *value,
+                });
+            }
             format!("{}{value}", describe_constraint(doc, kind))
         }
         None => "a constraint".to_string(),
@@ -375,6 +398,7 @@ pub fn conflicts(doc: &Document, pending: &Pending) -> ConflictReport {
     }
     report.lines = lines;
     report.constraints = named;
+    report.settle = settle;
     report
 }
 
