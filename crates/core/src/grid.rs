@@ -121,7 +121,6 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
         // Node positions are provisional until solved; datums, spaces and
         // the rest carry no length with a source.
         Action::CreateNode(_)
-        | Action::SplitWall(_)
         | Action::MergeWalls(_)
         | Action::RotateOccurrence(_)
         | Action::DeleteEntity(_)
@@ -138,6 +137,7 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
             s.layers("/args/layers", &w.layers);
             s.sourced("/args/left_extent", &w.left_extent);
         }
+        Action::SplitWall(w) => s.always("/args/offset", w.offset),
         Action::MoveWall(m) => s.motion(&m.motion),
         Action::MoveOpening(m) => s.motion(&m.motion),
         Action::MoveOccurrence(m) => s.motion(&m.motion),

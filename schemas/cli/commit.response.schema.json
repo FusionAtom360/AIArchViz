@@ -319,7 +319,7 @@
           "additionalProperties": false,
           "properties": {
             "args": {
-              "$ref": "#/$defs/NoArgs"
+              "$ref": "#/$defs/SplitWall"
             },
             "id": {
               "$ref": "#/$defs/Uuid"
@@ -344,7 +344,7 @@
           "additionalProperties": false,
           "properties": {
             "args": {
-              "$ref": "#/$defs/NoArgs"
+              "$ref": "#/$defs/MergeWalls"
             },
             "id": {
               "$ref": "#/$defs/Uuid"
@@ -2615,6 +2615,24 @@
       ],
       "type": "object"
     },
+    "MergeWalls": {
+      "additionalProperties": false,
+      "description": "Merges two walls that meet end to end (Q-85 (5)(a)).",
+      "properties": {
+        "walls": {
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "walls"
+      ],
+      "type": "object"
+    },
     "Motion": {
       "description": "How far a move goes: a signed delta along the axis, or the target\ncoordinate of the moved reference (Q-39).",
       "oneOf": [
@@ -4149,6 +4167,28 @@
         }
       ]
     },
+    "SplitWall": {
+      "additionalProperties": false,
+      "description": "Splits a wall `offset` along it from the `from` end (Q-85 (4)(a)).",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/WallEnd"
+        },
+        "offset": {
+          "$ref": "#/$defs/Length",
+          "description": "User-stated, on the 1/16 in grid, strictly between the ends."
+        },
+        "wall": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "wall",
+        "from",
+        "offset"
+      ],
+      "type": "object"
+    },
     "Uuid": {
       "description": "An entity identifier. Serialized as a lowercase hyphenated string.",
       "format": "uuid",
@@ -4249,6 +4289,14 @@
           "type": "string"
         }
       ]
+    },
+    "WallEnd": {
+      "description": "The end of a wall a split is measured from.",
+      "enum": [
+        "node_a",
+        "node_b"
+      ],
+      "type": "string"
     },
     "WallSide": {
       "description": "A side of a wall, looking from node_a to node_b (6.1).",

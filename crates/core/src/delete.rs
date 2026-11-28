@@ -157,7 +157,7 @@ fn owner(r: &Reference) -> Uuid {
 }
 
 /// The entities a constraint names.
-fn named(kind: &ConstraintKind) -> Vec<Uuid> {
+pub(crate) fn named(kind: &ConstraintKind) -> Vec<Uuid> {
     match kind {
         ConstraintKind::Distance { a, b, .. } | ConstraintKind::Align { a, b, .. } => {
             vec![owner(a), owner(b)]
@@ -178,7 +178,7 @@ fn boundary_spaces(b: &Boundary) -> Vec<Uuid> {
 
 /// Every (user, used) pair of ids in `doc`: each entity and the entities
 /// its fields name.
-fn uses(doc: &Document) -> Vec<(Uuid, Uuid)> {
+pub(crate) fn uses(doc: &Document) -> Vec<(Uuid, Uuid)> {
     let mut out = Vec::new();
     let mut add = |user: Uuid, used: &[Uuid]| out.extend(used.iter().map(|u| (user, *u)));
     for (id, w) in &doc.walls {

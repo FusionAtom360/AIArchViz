@@ -9,7 +9,8 @@
 //! CreateOpening (Q-23); T-120b adds CreateWall, AddConstraint,
 //! PlaceOccurrence and the creation commands of DEC-3 (module `create`);
 //! T-204d adds RemoveConstraint (Q-82); T-207 adds SetWallFunction (DEC-15);
-//! T-209 adds DeleteEntity (Q-85, module `delete`).
+//! T-209 adds DeleteEntity (Q-85, module `delete`); T-210 adds SplitWall
+//! and MergeWalls (Q-85, module `split`).
 //! Every other v1 command parses with empty `args` and returns
 //! [`CommandError::NotYetImplemented`]; its arguments are defined by the task
 //! that implements it.
@@ -31,6 +32,7 @@ use crate::document::{
 use crate::identity::Uuid;
 use crate::length::Length;
 use crate::solver::{LayerA, SolveError, Solver};
+use crate::split::{MergeRefusal, MergeWalls, SplitRefusal, SplitWall};
 use crate::underlay::{self, CreateUnderlay, SetUnderlayCalibration};
 use crate::units::ProjectUnit;
 
@@ -219,8 +221,8 @@ pub struct SetProjectUnits {
 pub enum Action {
     CreateNode(CreateNode),
     CreateWall(CreateWall),
-    SplitWall(NoArgs),
-    MergeWalls(NoArgs),
+    SplitWall(SplitWall),
+    MergeWalls(MergeWalls),
     SetWallLayers(SetWallLayers),
     MoveWall(MoveWall),
     CreateOpening(CreateOpening),
@@ -397,6 +399,13 @@ pub enum CommandError {
     InUse { entity: Uuid, by: Vec<Uuid> },
     /// The datum is the last one anchoring `axis`; 6 requires one per axis.
     LastDatum { datum: Uuid, axis: Axis },
+    /// The wall cannot be split there (Q-85 (4)(a)).
+    CannotSplit { wall: Uuid, reason: SplitRefusal },
+    /// The walls cannot be merged (Q-85 (5)(a)).
+    CannotMerge {
+        walls: [Uuid; 2],
+        reason: MergeRefusal,
+    },
 }
 
 impl fmt::Display for CommandError {
@@ -444,6 +453,15 @@ impl fmt::Display for CommandError {
                     f,
                     "datum {datum} is the last datum on the {axis} axis; one is required per axis"
                 )
+            }
+            CommandError::CannotSplit { wall, reason } => {
+                write!(f, "wall {wall} cannot be split there: {reason}")
+            }
+            CommandError::CannotMerge {
+                walls: [a, b],
+                reason,
+            } => {
+                write!(f, "walls {a} and {b} cannot be merged: {reason}")
             }
         }
     }
@@ -688,6 +706,8 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
         }
         Action::SetUnderlayCalibration(args) => underlay::set_underlay_calibration(&mut doc, args)?,
         Action::DeleteEntity(args) => doc = crate::delete::delete(&doc, args)?.document,
+        Action::SplitWall(args) => doc = crate::split::split(&doc, args, new_id)?.document,
+        Action::MergeWalls(args) => doc = crate::split::merge(&doc, args)?.document,
         Action::SetWallFunction(args) => {
             doc.walls
                 .get_mut(&args.wall)
@@ -1009,8 +1029,6 @@ pub(crate) mod tests {
     fn unimplemented_actions() -> Vec<Action> {
         let n = || NoArgs {};
         vec![
-            Action::SplitWall(n()),
-            Action::MergeWalls(n()),
             Action::RotateOccurrence(n()),
             Action::ApplyOperator(n()),
             Action::RemoveOperator(n()),
@@ -1020,7 +1038,7 @@ pub(crate) mod tests {
     #[test]
     fn the_rest_of_the_v1_set_is_not_yet_implemented() {
         let actions = unimplemented_actions();
-        assert_eq!(actions.len() + 15, 20, "8.2 lists 20 commands");
+        assert_eq!(actions.len() + 17, 20, "8.2 lists 20 commands");
         for action in actions {
             let kind = action.kind();
             assert_eq!(
@@ -1127,7 +1145,7 @@ pub(crate) mod tests {
         );
         let back: Command = serde_json::from_str(&text).map_err(|e| e.to_string())?;
         assert_eq!(back, c);
-        let empty = cmd(2, Action::SplitWall(NoArgs {}));
+        let empty = cmd(2, Action::RotateOccurrence(NoArgs {}));
         let text = to_canonical_json(&empty).map_err(|e| e.to_string())?;
         assert!(text.contains(r#""args":{},"#), "{text}");
         let back: Command = serde_json::from_str(&text).map_err(|e| e.to_string())?;

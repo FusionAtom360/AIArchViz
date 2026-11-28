@@ -25,6 +25,7 @@ use crate::document::{
 use crate::edit::{MoveOutcome, displacement, request_for};
 use crate::identity::Uuid;
 use crate::length::Length;
+use crate::split::{MergeWalls, SplitWall, WallEnd};
 use crate::units::{ProjectUnit, format_length};
 
 /// Beyond this nesting a referenced entity is named only by its kind, so a
@@ -642,8 +643,8 @@ impl<'a> Names<'a> {
         match &command.action {
             Action::CreateNode(a) => format!("Create a node at ({}, {})", len(a.x), len(a.y)),
             Action::CreateWall(a) => self.create_wall(a),
-            Action::SplitWall(_) => "Split a wall".into(),
-            Action::MergeWalls(_) => "Merge walls".into(),
+            Action::SplitWall(a) => self.split(a),
+            Action::MergeWalls(a) => self.merge(a),
             Action::SetWallLayers(a) => format!(
                 "Set the layers of {} to {}; left extent {}",
                 self.entity(a.wall, 0),
@@ -919,6 +920,114 @@ impl<'a> Names<'a> {
             }
             None => self.entity(id, 0),
         }
+    }
+
+    /// Openings and wall-mounted occurrences whose wall changed, by name.
+    fn rehosted(&self) -> Vec<String> {
+        let mut names: Vec<String> = Vec::new();
+        for (id, o) in &self.before.openings {
+            if self
+                .after
+                .openings
+                .get(id)
+                .is_some_and(|x| x.host != o.host)
+            {
+                names.push(self.entity(*id, 0));
+            }
+        }
+        let wall = |p: &Placement| match p {
+            Placement::WallMounted { wall, .. } => Some(*wall),
+            _ => None,
+        };
+        for (id, o) in &self.before.occurrences {
+            let moved = self
+                .after
+                .occurrences
+                .get(id)
+                .is_some_and(|x| wall(&x.placement) != wall(&o.placement));
+            if moved {
+                names.push(self.entity(*id, 0));
+            }
+        }
+        names.sort();
+        names
+    }
+
+    /// `Split W-003 at 6'-0" from node at (...); new wall W-004 from node
+    /// at (...) to node at (...); moves EQ-001 to W-004` (Q-85 (4)(a)).
+    fn split(&self, a: &SplitWall) -> String {
+        let Some(w) = self.get(|x| &x.walls, a.wall) else {
+            return "Split an unknown wall".into();
+        };
+        let end = match a.from {
+            WallEnd::NodeA => w.node_a,
+            WallEnd::NodeB => w.node_b,
+        };
+        let mut text = format!(
+            "Split {} at {} from {}",
+            w.label,
+            len(a.offset),
+            self.node(end)
+        );
+        let Some(new) = self.created(|x| &x.walls) else {
+            return text;
+        };
+        text.push_str(&format!(
+            "; new wall {} from {} to {}",
+            new.label,
+            self.node(new.node_a),
+            self.node(new.node_b)
+        ));
+        let moved = self.rehosted();
+        if !moved.is_empty() {
+            text.push_str(&format!("; moves {} to {}", join(moved), new.label));
+        }
+        text
+    }
+
+    /// `Merge W-003 and W-004 into W-003: also removes node at (...), the
+    /// distance ... (6'-0"); moves ... to W-003` (Q-85 (5)(a)).
+    fn merge(&self, a: &MergeWalls) -> String {
+        let mut walls: Vec<_> = a
+            .walls
+            .iter()
+            .filter_map(|id| self.get(|x| &x.walls, *id).map(|w| (w.label.clone(), *id)))
+            .collect();
+        walls.sort();
+        let [(first, _), (second, gone)] = &walls[..] else {
+            return "Merge walls".into();
+        };
+        let mut text = format!("Merge {first} and {second}");
+        if self.after.walls.contains_key(gone) {
+            return text;
+        }
+        text.push_str(&format!(" into {first}"));
+        let mut removed: Vec<String> = self
+            .before
+            .nodes
+            .keys()
+            .filter(|id| !self.after.nodes.contains_key(*id))
+            .chain(
+                self.before
+                    .constraints
+                    .keys()
+                    .filter(|id| !self.after.constraints.contains_key(*id)),
+            )
+            .map(|id| self.removed(*id))
+            .collect();
+        removed.sort();
+        let mut parts = Vec::new();
+        if !removed.is_empty() {
+            parts.push(format!("also removes {}", join(removed)));
+        }
+        let moved = self.rehosted();
+        if !moved.is_empty() {
+            parts.push(format!("moves {} to {first}", join(moved)));
+        }
+        if !parts.is_empty() {
+            text.push_str(&format!(": {}", parts.join("; ")));
+        }
+        text
     }
 
     /// `Delete W-003: also removes ...`: the requested entities, an existing
@@ -1393,8 +1502,19 @@ pub(crate) mod tests {
                 }),
                 r#"Create wall W-004 on storey "Ground" from node at (10'-0", 0'-0") to node at (18'-0", 0'-0"), toward +X, new; layers 0'-4" material "Stud" (core); left extent 0'-2"; top at the storey height"#,
             ),
-            (Action::SplitWall(none.clone()), "Split a wall"),
-            (Action::MergeWalls(none.clone()), "Merge walls"),
+            (
+                Action::SplitWall(SplitWall {
+                    wall: c,
+                    from: WallEnd::NodeA,
+                    offset: l(12 * IN),
+                }),
+                r#"Split W-003 at 1'-0" from node at (24'-0", 0'-0"); new wall W-004 from node at (24'-0", 1'-0") to node at (24'-0", 8'-0"); moves the window in W-003 at 2'-0" from node at (24'-0", 0'-0") to W-004"#,
+            ),
+            // Parallel walls: refused, so only the request is named.
+            (
+                Action::MergeWalls(MergeWalls { walls: [b, a] }),
+                "Merge W-001 and W-002",
+            ),
             (
                 Action::SetWallLayers(SetWallLayers {
                     wall: b,

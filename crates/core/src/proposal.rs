@@ -363,6 +363,19 @@ pub fn propose(history: &History, action: &ProposedAction) -> Result<Proposal, P
                     {
                         consequences.extend(d.consequences(&args.entities));
                     }
+                    // A split or merge lists what it re-hosts or removes (Q-85 (5)(a)).
+                    let change = match &r.action {
+                        Action::SplitWall(args) => {
+                            let new_id =
+                                |o: u32| Uuid::derive(r.idempotency_key, "command", &o.to_string());
+                            crate::split::split(&next, args, new_id).ok()
+                        }
+                        Action::MergeWalls(args) => crate::split::merge(&next, args).ok(),
+                        _ => None,
+                    };
+                    if let Some(change) = change {
+                        consequences.extend(change.consequences());
+                    }
                     echo.push(crate::echo::render(&next, &applied, &r));
                     next = applied;
                     resolved.push(r);
