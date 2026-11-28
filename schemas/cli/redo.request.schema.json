@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`redo`: commits a Redo, reapplying the commit the last undo reverted.",
+  "properties": {
+    "actor": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "timestamp_ms": {
+      "default": null,
+      "format": "int64",
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  },
+  "title": "RedoRequest",
+  "type": "object"
+}

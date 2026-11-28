@@ -157,3 +157,47 @@ fn a_second_process_receives_the_lock_error() {
     assert_eq!(status, 0, "{out}");
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// T-212: `redo` beside `undo` reapplies what undo reverted, byte for byte,
+/// records a Redo event, and with nothing to redo changes nothing and says
+/// why.
+#[test]
+fn redo_reapplies_what_undo_reverted() {
+    let dir = fresh_dir("redo");
+    let new = format!(
+        r#"{{"name":"Shop","building":"Main","project_id":"{PROJECT}","building_id":"{BUILDING}"}}"#
+    );
+    assert_eq!(archviz("new", &dir, &new).1, 0);
+    let (genesis, _) = archviz("query", &dir, "");
+    let (out, status) = archviz("redo", &dir, "");
+    assert_eq!(status, 11, "{out}");
+    assert_eq!(json(&out)["error"]["message"], "nothing to redo");
+    let node = command(1, "create_node", r#"{"x":0,"y":0}"#);
+    let apply = format!(
+        r#"{{"action":{{"kind":"commands","commands":[{node}]}},"timestamp_ms":1000,"actor":"user"}}"#
+    );
+    assert_eq!(archviz("apply", &dir, &apply).1, 0);
+    let (committed, _) = archviz("query", &dir, "");
+    assert_ne!(committed, genesis);
+    let (out, status) = archviz("undo", &dir, r#"{"timestamp_ms":2000,"actor":"user"}"#);
+    assert_eq!(status, 0, "{out}");
+    assert_eq!(archviz("query", &dir, "").0, genesis);
+    let (out, status) = archviz("redo", &dir, r#"{"timestamp_ms":3000,"actor":"user"}"#);
+    assert_eq!(status, 0, "{out}");
+    assert_eq!(json(&out)["result"]["version"], 3);
+    assert_eq!(json(&out)["result"]["entry"]["event"]["kind"], "redo");
+    assert_eq!(json(&out)["result"]["entry"]["timestamp_ms"], 3000);
+    assert_eq!(json(&out)["result"]["proposal"]["echo"][0], "Redo commit 1");
+    assert_eq!(archviz("query", &dir, "").0, committed, "byte for byte");
+    let log = std::fs::read_to_string(dir.join("log.jsonl")).unwrap_or_default();
+    let (out, status) = archviz("redo", &dir, "");
+    assert_eq!(status, 11, "{out}");
+    assert_eq!(json(&out)["error"]["code"], "NOTHING_TO_UNDO");
+    assert_eq!(
+        std::fs::read_to_string(dir.join("log.jsonl")).unwrap_or_default(),
+        log,
+        "a refused redo writes nothing"
+    );
+    assert_eq!(archviz("query", &dir, "").0, committed);
+    let _ = std::fs::remove_dir_all(&dir);
+}

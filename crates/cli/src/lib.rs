@@ -156,6 +156,16 @@ pub struct UndoRequest {
     pub actor: Option<String>,
 }
 
+/// `redo`: commits a Redo, reapplying the commit the last undo reverted.
+#[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct RedoRequest {
+    #[serde(default)]
+    pub timestamp_ms: Option<i64>,
+    #[serde(default)]
+    pub actor: Option<String>,
+}
+
 /// `query`: the document, one collection, or one entity.
 #[derive(Debug, Clone, Default, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -258,7 +268,7 @@ fn fallback_response(message: &str) -> String {
     })
 }
 
-const USAGE: &str = "usage: archviz <new|apply|propose|commit|undo|query|solve|validate|required-parameters> <project-folder>";
+const USAGE: &str = "usage: archviz <new|apply|propose|commit|undo|redo|query|solve|validate|required-parameters> <project-folder>";
 
 fn bad(message: String) -> CliError {
     CliError::new(ErrorCode::BadRequest, message)
@@ -353,6 +363,7 @@ enum Request {
     Propose(ProposeRequest),
     Commit(CommitRequest),
     Undo(UndoRequest),
+    Redo(RedoRequest),
     Query(QueryRequest),
     Solve,
     Validate,
@@ -367,6 +378,7 @@ fn parse_request(sub: &str, stdin: &str) -> Result<Request, CliError> {
         "propose" => Request::Propose(parse(stdin)?),
         "commit" => Request::Commit(parse(stdin)?),
         "undo" => Request::Undo(parse(stdin)?),
+        "redo" => Request::Redo(parse(stdin)?),
         "query" => Request::Query(parse(stdin)?),
         "solve" => {
             let _: EmptyRequest = parse(stdin)?;
@@ -432,6 +444,11 @@ fn execute(
         Request::Undo(req) => {
             let proposal =
                 propose(&project.history, &ProposedAction::Undo).map_err(propose_error)?;
+            commit_to(project, proposal, req.timestamp_ms, req.actor, host)
+        }
+        Request::Redo(req) => {
+            let proposal =
+                propose(&project.history, &ProposedAction::Redo).map_err(propose_error)?;
             commit_to(project, proposal, req.timestamp_ms, req.actor, host)
         }
         Request::Query(req) => {
@@ -521,6 +538,11 @@ pub fn schemas() -> Result<Vec<(String, String)>, String> {
         schema_text::<Response<CommitResult>>()?,
     ));
     out.extend(pair(
+        "redo",
+        schema_text::<RedoRequest>()?,
+        schema_text::<Response<CommitResult>>()?,
+    ));
+    out.extend(pair(
         "query",
         schema_text::<QueryRequest>()?,
         schema_text::<Response<Value>>()?,
@@ -553,7 +575,7 @@ mod tests {
     fn schema_files_are_current() -> Result<(), String> {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas/cli");
         let generated = schemas()?;
-        assert_eq!(generated.len(), 18, "9 subcommands x request and response");
+        assert_eq!(generated.len(), 20, "10 subcommands x request and response");
         for (name, text) in generated {
             let on_disk =
                 std::fs::read_to_string(dir.join(&name)).map_err(|e| format!("{name}: {e}"))?;

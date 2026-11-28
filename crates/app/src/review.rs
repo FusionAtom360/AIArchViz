@@ -618,7 +618,9 @@ mod tests {
     }
 
     /// Done when: no commit path bypasses this panel except the explicit
-    /// auto_commit_unambiguous setting, off by default. `Session::commit`
+    /// auto_commit_unambiguous setting, off by default, and Undo and Redo,
+    /// which restore an exact earlier state without review (T-212, Q-86
+    /// (3)(a)) and are requested in `Session::step` only. `Session::commit`
     /// takes a `Confirmed`, whose field is private to this module, so the
     /// compiler rejects any other path; this test checks the app's sources
     /// keep it that way.
@@ -653,9 +655,11 @@ mod tests {
                     && !code.contains("auto_commit_unambiguous = true"),
                 "{name} turns auto-commit on"
             );
-            // No other command API route that commits.
-            for sub in ["\"apply\"", "\"undo\"", "\"redo\""] {
-                assert!(!code.contains(sub), "{name} sends {sub}");
+            // No other command API route that commits; undo and redo
+            // only from `Session::step`.
+            assert!(!code.contains("\"apply\""), "{name} sends apply");
+            for sub in ["\"undo\"", "\"redo\""] {
+                assert_eq!(code.matches(sub).count(), expected, "{name} names {sub}");
             }
         }
         let session = &sources
