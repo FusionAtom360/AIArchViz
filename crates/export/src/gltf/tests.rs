@@ -709,3 +709,46 @@ fn solids_are_the_glb_elements_with_exact_triangles_covering_each_face() {
         }
     }
 }
+
+/// DEC-16: a demolished wall and the openings in it are left out of the
+/// GLB; every other element is unchanged.
+#[test]
+fn a_demolished_wall_and_its_openings_are_left_out() -> Result<(), GltfError> {
+    let doc = l_room(true);
+    let host = doc
+        .openings
+        .values()
+        .map(|o| o.host)
+        .next()
+        .ok_or(GltfError::Triangulation(uid(0, 0)))?;
+    let hosted: Vec<Uuid> = doc
+        .openings
+        .iter()
+        .filter(|(_, o)| o.host == host)
+        .map(|(id, _)| *id)
+        .collect();
+    assert!(!hosted.is_empty());
+    let mut demolished = doc.clone();
+    if let Some(w) = demolished.walls.get_mut(&host) {
+        w.function = Function::Demolished;
+    }
+    let ids = |d: &Document| -> Result<Vec<Uuid>, GltfError> {
+        Ok(solids(d)?.into_iter().map(|s| s.id).collect())
+    };
+    let before = ids(&doc)?;
+    let after = ids(&demolished)?;
+    let expected: Vec<Uuid> = before
+        .iter()
+        .copied()
+        .filter(|id| *id != host && !hosted.contains(id))
+        .collect();
+    assert_eq!(after, expected);
+    assert!(before.contains(&host));
+    // Existing walls stay.
+    let mut existing = doc.clone();
+    if let Some(w) = existing.walls.get_mut(&host) {
+        w.function = Function::Existing;
+    }
+    assert_eq!(ids(&existing)?, before);
+    Ok(())
+}

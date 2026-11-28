@@ -8,7 +8,7 @@
 //! SetStorey, SetVariantSelection and SetProjectUnits; T-108 adds
 //! CreateOpening (Q-23); T-120b adds CreateWall, AddConstraint,
 //! PlaceOccurrence and the creation commands of DEC-3 (module `create`);
-//! T-204d adds RemoveConstraint (Q-82).
+//! T-204d adds RemoveConstraint (Q-82); T-207 adds SetWallFunction (DEC-15).
 //! Every other v1 command parses with empty `args` and returns
 //! [`CommandError::NotYetImplemented`]; its arguments are defined by the task
 //! that implements it.
@@ -23,8 +23,8 @@ use crate::create::{
     CreateSlab, CreateSpace, CreateWall, PlaceOccurrence,
 };
 use crate::document::{
-    Axis, ConstraintKind, Document, JoinType, Layer, LayerSet, Node, Opening, OpeningEdge,
-    OpeningKind, Placement, Reference, Source, Sourced, Storey,
+    Axis, ConstraintKind, Document, Function, JoinType, Layer, LayerSet, Node, Opening,
+    OpeningEdge, OpeningKind, Placement, Reference, Source, Sourced, Storey,
 };
 use crate::identity::Uuid;
 use crate::length::Length;
@@ -191,6 +191,14 @@ pub struct RemoveConstraint {
     pub constraint: Uuid,
 }
 
+/// Sets a wall's function: existing, new or demolished (6.7, DEC-15).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetWallFunction {
+    pub wall: Uuid,
+    pub function: Function,
+}
+
 /// Sets the unit of bare numbers.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -236,6 +244,7 @@ pub enum Action {
     CreateElementType(CreateElementType),
     CreateUnderlay(CreateUnderlay),
     SetUnderlayCalibration(SetUnderlayCalibration),
+    SetWallFunction(SetWallFunction),
 }
 
 impl Action {
@@ -271,6 +280,7 @@ impl Action {
             Action::CreateElementType(_) => "create_element_type",
             Action::CreateUnderlay(_) => "create_underlay",
             Action::SetUnderlayCalibration(_) => "set_underlay_calibration",
+            Action::SetWallFunction(_) => "set_wall_function",
         }
     }
 }
@@ -650,6 +660,12 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
             underlay::create_underlay(&mut doc, args, new_id(0), new_id(1))?;
         }
         Action::SetUnderlayCalibration(args) => underlay::set_underlay_calibration(&mut doc, args)?,
+        Action::SetWallFunction(args) => {
+            doc.walls
+                .get_mut(&args.wall)
+                .ok_or(CommandError::UnknownEntity(args.wall))?
+                .function = args.function;
+        }
         other => return Err(CommandError::NotYetImplemented(other.kind())),
     }
     Ok(doc)

@@ -149,3 +149,19 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Decision: add CreateUnderlay and SetUnderlayCalibration to the v1 command set. CreateUnderlay {name, storey, image (content hash), calibration, origin, heading, check} creates two entities: an Asset for the image (license "client-provided", fidelity Proxy, no source URL, no converter log) and the Underlay naming it; SetUnderlayCalibration {underlay, calibration, origin, heading, check} replaces an underlay's placement. `heading` in the arguments is one of the four axis directions, stored as 0, 90,000, 180,000 or 270,000 millidegrees. Core derives and stores the check residual: check distance minus the calibration distance scaled by the ratio of the two pixel lengths, rounded half to even to the nanometer with exact integer arithmetic (256-bit intermediates); pixel coordinates lie in 0..=65,535. Neither command touches any collection but assets and underlays. The image file is copied by the app into the project folder as `assets/<64 hex digits>.png` or `.jpg`, and "save a copy" copies that folder. An underlay image is a third use of Asset beside the model and texture set kinds of section 10.
 - Rationale: 8.2 has no command that puts an underlay in the document, so neither the app nor the agent could create one through the command API (P2). Creating the Asset inside CreateUnderlay avoids a general CreateAsset command, which section 10's pipeline will define. Quarter-turn headings keep placement exact and predictable.
 - Status: approved (owner, Q-83, 2026-11-27)
+
+## DEC-15: SetWallFunction
+- Date: 2026-11-28
+- Task or spike: T-207 (Q-84)
+- Spec section: 6.7, 8.2
+- Decision: add SetWallFunction {wall, function} to the v1 command set. It sets a wall's function to existing, new or demolished from any other; it changes nothing else. On an existing wall it is an ExistingConditionEdit whose baseline shows the earlier function. Its echo reads `Mark W-003 demolished (was existing)`. The user-created baseline snapshot of 6.7 is not built in T-207; the baseline stays each entity's first committed state.
+- Rationale: 8.2 has no command that changes a wall's function after creation, so a user could not mark an existing wall for demolition, or correct a wrongly tagged wall, through the command API (P2).
+- Status: approved (owner, Q-84, 2026-11-28)
+
+## DEC-16: Demolished walls are left out of overlap checks and the GLB
+- Date: 2026-11-28
+- Task or spike: T-207 (Q-84)
+- Spec section: 6.7, 7.7, 13
+- Decision: a demolished wall is still solved, still referencable by constraints and still written to the DXF on WALLS-DEMOLISHED, but 7.7's overlap check ignores it (it neither overlaps nor is overlapped) and the GLB export leaves it out.
+- Rationale: replacing a wall, the most common renovation edit, would otherwise raise an overlap violation between the new wall and the one it replaces, which is not a real clash, and the visualization would show a wall that will not exist.
+- Status: approved (owner, Q-84, 2026-11-28)

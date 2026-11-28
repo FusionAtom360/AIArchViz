@@ -44,7 +44,7 @@ pub use clearance::{ClearanceError, ClearanceRequest, clearance_resolve, wall_no
 pub use command::{
     Action, Command, CommandError, CreateNode, CreateOpening, DimensionTarget, Motion,
     MoveOccurrence, MoveOpening, MoveWall, NoArgs, RemoveConstraint, SetConstraintValue,
-    SetProjectUnits, SetStorey, SetVariantSelection, SetWallLayers, apply,
+    SetProjectUnits, SetStorey, SetVariantSelection, SetWallFunction, SetWallLayers, apply,
 };
 pub use create::{
     AddConstraint, CreateCeiling, CreateDatum, CreateElementType, CreateMaterial, CreateRoof,

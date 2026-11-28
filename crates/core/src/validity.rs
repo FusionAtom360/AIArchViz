@@ -7,7 +7,8 @@
 //!    below, with the openings it hosts, so it cannot hide other problems;
 //! 2. no two walls on one storey overlap unless they share a node (a
 //!    declared join); overlap means their exact footprints share area, so
-//!    touching is allowed;
+//!    touching is allowed; a demolished wall is left out of this check and
+//!    of the wall checks of 5 (DEC-16);
 //! 3. every opening lies inside its host's full-thickness stretch, the
 //!    minimum jamb distance from either end, and between base and top;
 //! 4. every Space and Slab outline is a simple rectilinear polygon; every
@@ -26,8 +27,8 @@
 use std::collections::BTreeSet;
 
 use crate::document::{
-    ConstraintKind, ConstraintStatus, Direction, Document, Placement, Point, ViolationKey,
-    ViolationKind, Wall, WallTop,
+    ConstraintKind, ConstraintStatus, Direction, Document, Function, Placement, Point,
+    ViolationKey, ViolationKind, Wall, WallTop,
 };
 use crate::geometry::{
     GeometryError, OpeningProblem, opening_violations, ring, wall_geometry, wall_profiles,
@@ -142,11 +143,13 @@ pub fn validate(document: &Document, min_jamb: Length) -> Result<Vec<Violation>,
         _ => true,
     });
 
-    // 2. Overlapping walls without a declared join.
+    // 2. Overlapping walls without a declared join. A demolished wall
+    // neither overlaps nor is overlapped (DEC-16).
     let geometry = wall_geometry(&sound)?;
     let walls: Vec<(&Uuid, &Wall, &Vec<Point>)> = sound
         .walls
         .iter()
+        .filter(|(_, w)| w.function != Function::Demolished)
         .filter_map(|(id, w)| geometry.get(id).map(|g| (id, w, &g.footprint)))
         .collect();
     for (i, (ia, wa, pa)) in walls.iter().enumerate() {
@@ -303,6 +306,7 @@ fn occurrence_checks(
     let walls: Vec<WallBox<'_>> = document
         .walls
         .iter()
+        .filter(|(_, w)| w.function != Function::Demolished)
         .filter_map(|(id, w)| {
             let g = geometry.get(id)?;
             let p = profiles.get(id)?;
@@ -780,6 +784,34 @@ mod tests {
         node(&mut doc, 4, 140, 3);
         wall(&mut doc, 1, 1, 2, Direction::PosX);
         wall(&mut doc, 2, 3, 4, Direction::PosX);
+        assert_eq!(
+            keys(&check(&doc)),
+            vec![(ViolationKind::WallOverlap, vec![wall_id(1), wall_id(2)])]
+        );
+    }
+
+    /// DEC-16: a demolished wall neither overlaps nor is overlapped, by a
+    /// wall or by an occurrence; a new wall can replace it.
+    #[test]
+    fn a_demolished_wall_is_left_out_of_overlap_checks() {
+        let mut doc = base();
+        node(&mut doc, 1, 0, 50);
+        node(&mut doc, 2, 100, 50);
+        node(&mut doc, 3, 50, 0);
+        node(&mut doc, 4, 50, 100);
+        wall(&mut doc, 1, 1, 2, Direction::PosX);
+        wall(&mut doc, 2, 3, 4, Direction::PosY);
+        for (id, function) in [(1, Function::Demolished), (2, Function::Demolished)] {
+            let mut d = doc.clone();
+            if let Some(w) = d.walls.get_mut(&wall_id(id)) {
+                w.function = function;
+            }
+            assert_eq!(keys(&check(&d)), vec![], "wall {id} demolished");
+        }
+        // Existing and new walls still overlap.
+        if let Some(w) = doc.walls.get_mut(&wall_id(1)) {
+            w.function = Function::Existing;
+        }
         assert_eq!(
             keys(&check(&doc)),
             vec![(ViolationKind::WallOverlap, vec![wall_id(1), wall_id(2)])]

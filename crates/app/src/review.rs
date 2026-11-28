@@ -57,7 +57,8 @@ pub struct Review {
     pub alternatives: Vec<String>,
     /// Values the proposal adds or changes with source Proposed.
     pub proposed: Vec<String>,
-    /// Existing elements the proposal changes (6.7).
+    /// Existing elements the proposal changes (6.7): one line per element,
+    /// then one per changed value, from its baseline value to the new one.
     pub existing: Vec<String>,
     /// Entities that move as a consequence (8.7).
     pub consequences: Vec<String>,
@@ -239,6 +240,41 @@ impl<'a> Names<'a> {
         }
     }
 
+    /// An ExistingConditionEdit flag in words: the element (a node by its
+    /// position and the existing walls it ends), then each changed value as
+    /// `<path>: <baseline> -> <after>` in display units (6.7).
+    fn existing(&self, flag: &Value, diff: &[Value]) -> Vec<String> {
+        let collection = flag["collection"].as_str().unwrap_or_default();
+        let id = uuid(&flag["id"]);
+        let mut name = self.entity(collection, id, None);
+        if collection == "nodes" {
+            let ends: Vec<String> = self
+                .doc
+                .walls
+                .iter()
+                .filter(|(_, w)| Some(w.node_a) == id || Some(w.node_b) == id)
+                .map(|(_, w)| w.label.to_string())
+                .collect();
+            if !ends.is_empty() {
+                name.push_str(&format!(", end of {}", ends.join(", ")));
+            }
+        }
+        let entry = diff
+            .iter()
+            .find(|d| d["collection"].as_str() == Some(collection) && uuid(&d["id"]) == id);
+        let mut lines = vec![name];
+        for b in array(&flag["baseline"]) {
+            let path = b["path"].as_str().unwrap_or_default();
+            let after = entry.and_then(|d| d["after_display"].pointer(path));
+            lines.push(format!(
+                "  {path}: {} -> {}",
+                text(b.get("display")),
+                text(after)
+            ));
+        }
+        lines
+    }
+
     /// The dimension a move edit changes (`DimensionTarget`).
     fn target(&self, target: &Value) -> String {
         let of = |field: &str| uuid(&target[field]).map(|id| self.id(id));
@@ -383,8 +419,7 @@ impl Review {
                 let name = names.entity(collection, uuid(&f["id"]), None);
                 proposed.push(format!("{name} {}", text(f.get("path"))));
             } else if let Some(f) = flag.get("existing_condition_edit") {
-                let collection = f["collection"].as_str().unwrap_or_default();
-                existing.push(names.entity(collection, uuid(&f["id"]), None));
+                existing.extend(names.existing(f, diff_json));
             }
         }
 
@@ -510,7 +545,8 @@ mod tests {
             ],
             "flags": [
                 {"proposed_value": {"collection": "walls", "id": a, "path": "/left_extent"}},
-                {"existing_condition_edit": {"collection": "walls", "id": a, "baseline": []}}
+                {"existing_condition_edit": {"collection": "walls", "id": a, "baseline": [
+                    {"path": "/left_extent/value", "value": 50_800_000, "display": "0'-2\""}]}}
             ],
             "consequences": [a],
             "conflicts": [],
@@ -535,7 +571,10 @@ mod tests {
         );
         assert_eq!(r.alternatives, ["wall W-001; moves wall W-001 (default)"]);
         assert_eq!(r.proposed, ["wall W-001 /left_extent"]);
-        assert_eq!(r.existing, ["wall W-001"]);
+        assert_eq!(
+            r.existing,
+            ["wall W-001", "  /left_extent/value: 0'-2\" -> 0'-4\""]
+        );
         assert_eq!(r.consequences, ["wall W-001"]);
         assert!(r.provisional);
         assert_eq!(

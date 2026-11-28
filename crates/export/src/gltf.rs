@@ -36,8 +36,8 @@
 use std::fmt;
 
 use archviz_core::{
-    Axis, CanonicalError, DatumGeometry, Direction, Document, GeometryError, Length, OpeningKind,
-    Point, RoofProblem, SpaceError, Uuid, boundary_outline, footprint, height_range,
+    Axis, CanonicalError, DatumGeometry, Direction, Document, Function, GeometryError, Length,
+    OpeningKind, Point, RoofProblem, SpaceError, Uuid, boundary_outline, footprint, height_range,
     proposed_items, roof_geometry, roof_outline, wall_geometry, wall_profiles,
 };
 use serde_json::{Map, Value, json};
@@ -508,6 +508,10 @@ fn walls_and_openings(doc: &Document) -> Result<(Vec<Element>, Vec<Element>), Gl
         let (Some(w), Some(p)) = (doc.walls.get(id), profiles.get(id)) else {
             continue;
         };
+        // A demolished wall, and every opening in it, is left out (DEC-16).
+        if w.function == Function::Demolished {
+            continue;
+        }
         let along_x = matches!(w.direction, Direction::PosX | Direction::NegX);
         let plan: Vec<P2> = g.footprint.iter().map(p2).collect();
         let across: Vec<i128> = plan

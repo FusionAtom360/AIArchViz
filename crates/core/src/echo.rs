@@ -793,6 +793,19 @@ impl<'a> Names<'a> {
                 self.entity(a.underlay, 0),
                 calibration(&a.calibration, &a.origin, a.heading, &a.check)
             ),
+            Action::SetWallFunction(a) => {
+                let was = self
+                    .before
+                    .walls
+                    .get(&a.wall)
+                    .map(|w| format!(" (was {})", function(w.function)))
+                    .unwrap_or_default();
+                format!(
+                    "Mark {} {}{was}",
+                    self.entity(a.wall, 0),
+                    function(a.function)
+                )
+            }
             Action::CreateElementType(a) => format!(
                 "Create type {:?}, {} wide, {} deep, {} high",
                 a.name,
@@ -1059,7 +1072,7 @@ pub(crate) mod tests {
     use crate::command::tests::cmd;
     use crate::command::{
         CreateNode, CreateOpening, MoveOccurrence, MoveOpening, MoveWall, NoArgs, RemoveConstraint,
-        SetProjectUnits, SetStorey, SetVariantSelection, SetWallLayers, apply,
+        SetProjectUnits, SetStorey, SetVariantSelection, SetWallFunction, SetWallLayers, apply,
     };
     use crate::create::{
         CreateCeiling, CreateDatum, CreateElementType, CreateMaterial, CreateSlab, CreateSpace,
@@ -1581,6 +1594,13 @@ pub(crate) mod tests {
                 }),
                 r#"Calibrate underlay "Paper plan": 10'-0" between pixels (0, 0) and (0, 300), toward -Y from (0'-0", 0'-0"); check 0'-3" between pixels (0, 0) and (7, 0), residual ~0'-0 3/16""#,
             ),
+            (
+                Action::SetWallFunction(SetWallFunction {
+                    wall: walls[2],
+                    function: Function::Demolished,
+                }),
+                "Mark W-003 demolished (was new)",
+            ),
         ]
     }
 
@@ -1592,7 +1612,7 @@ pub(crate) mod tests {
         let rows = table(walls, constraints, window);
         let covered: BTreeSet<String> = rows.iter().map(|(a, _)| a.kind().to_string()).collect();
         assert_eq!(covered, all_kinds());
-        assert_eq!(covered.len(), 29);
+        assert_eq!(covered.len(), 30);
         for (action, expected) in rows {
             let (text, c, after) = echo(&doc, action);
             assert_eq!(text, expected, "{}", c.action.kind());

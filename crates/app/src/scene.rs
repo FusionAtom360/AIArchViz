@@ -78,6 +78,9 @@ pub struct Scene {
     pub nodes: Vec<World>,
     /// Every Distance constraint, laid out for drawing (T-204d).
     pub dimensions: Vec<crate::dimension_layout::Placed>,
+    /// Existing walls whose footprint differs from the baseline's, with the
+    /// baseline footprint (6.7); set by [`Scene::with_baseline`].
+    pub ghosts: Vec<(Uuid, Vec<World>)>,
 }
 
 fn xy(p: &Point) -> World {
@@ -117,6 +120,30 @@ fn extent(points: &[World], axis: Axis) -> Option<(i64, i64)> {
 }
 
 impl Scene {
+    /// Adds the baseline footprint of every wall that is existing in the
+    /// baseline and is now elsewhere, shaped otherwise, or gone (6.7). A
+    /// baseline whose geometry cannot be computed gives no ghosts.
+    pub fn with_baseline(mut self, baseline: &Document) -> Scene {
+        let Ok(geometry) = wall_geometry(baseline) else {
+            return self;
+        };
+        self.ghosts = geometry
+            .iter()
+            .filter(|(id, _)| {
+                baseline
+                    .walls
+                    .get(id)
+                    .is_some_and(|w| w.function == Function::Existing)
+            })
+            .filter_map(|(id, g)| {
+                let then: Vec<World> = g.footprint.iter().map(xy).collect();
+                let now = self.walls.iter().find(|w| w.id == *id);
+                (now.map(|w| &w.footprint) != Some(&then)).then_some((*id, then))
+            })
+            .collect();
+        self
+    }
+
     /// Reads the document. Fails only where core's own geometry fails.
     pub fn build(doc: &Document) -> Result<Scene, String> {
         let mut scene = Scene::default();

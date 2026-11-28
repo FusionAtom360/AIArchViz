@@ -156,6 +156,11 @@ impl Session {
         self.lock().project.history.document().clone()
     }
 
+    /// The baseline of 6.7: each entity as it was first committed.
+    pub fn baseline(&self) -> Document {
+        self.lock().project.history.baseline().clone()
+    }
+
     /// A fresh (command id, idempotency key) pair.
     pub fn ids(&self) -> (Uuid, Uuid) {
         let mut shared = self.lock();
@@ -1089,7 +1094,27 @@ mod review_tests {
                 "Opening outside host: window in W-002 (opening too close to start clearance -0'-4\")"
             ]
         );
-        assert_eq!(review.existing, ["door in W-007"]);
+        // Every node that ends an existing wall, and the door in existing
+        // W-007, each with its baseline value (6.7, T-207).
+        assert_eq!(
+            review.existing,
+            [
+                "node at (17'-10\", 32'-10\"), end of W-015, W-005, W-006",
+                "  /x: 17'-10\" -> 18'-10\"",
+                "node at (17'-10\", 3'-2\"), end of W-013, W-003, W-004",
+                "  /x: 17'-10\" -> 18'-10\"",
+                "node at (17'-10\", 35'-10\"), end of W-007, W-006",
+                "  /x: 17'-10\" -> 18'-10\"",
+                "node at (17'-10\", 9'-10\"), end of W-011, W-004, W-005",
+                "  /x: 17'-10\" -> 18'-10\"",
+                "node at (5'-10\", 0'-2\"), end of W-002, W-001, W-012",
+                "  /x: 5'-10\" -> 6'-10\"",
+                "node at (17'-10\", 0'-2\"), end of W-003, W-002",
+                "  /x: 17'-10\" -> 18'-10\"",
+                "door in W-007",
+                "  /start: 15'-0\" -> 16'-0\"",
+            ]
+        );
         assert!(review.ambiguities.is_empty());
         assert_eq!(review.blocked, ["it leaves violations"]);
         assert!(review.auto(&ON).is_none());

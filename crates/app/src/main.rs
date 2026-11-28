@@ -75,7 +75,8 @@ use std::path::Path;
 use std::sync::Arc;
 
 use archviz_core::{
-    Action, Axis, Length, ProjectUnit, RemoveConstraint, Source, Uuid, format_length,
+    Action, Axis, Function, Length, ProjectUnit, RemoveConstraint, SetWallFunction, Source, Uuid,
+    format_length,
 };
 
 use eframe::egui;
@@ -177,6 +178,8 @@ struct App {
     viewer: viewer::Viewer,
     /// The window's wgpu renderer; None in tests.
     render: Option<eframe::egui_wgpu::RenderState>,
+    /// The wall tool draws existing walls, not new ones (6.7).
+    draw_existing: bool,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -256,6 +259,7 @@ impl App {
             view3d: false,
             viewer: viewer::Viewer::new(),
             render: None,
+            draw_existing: false,
         }
     }
 
@@ -511,7 +515,12 @@ impl App {
             self.message = "Confirm the storey and origin datum before drawing walls.".to_string();
             return;
         };
-        match draw::run_commands(run, storey, || session.ids()) {
+        let function = if self.draw_existing {
+            Function::Existing
+        } else {
+            Function::New
+        };
+        match draw::run_commands_as(run, storey, function, || session.ids()) {
             Some(commands) => self.propose("Walls", commands),
             None => self.message = "Walls must be horizontal or vertical.".to_string(),
         }
@@ -1032,6 +1041,7 @@ impl App {
             None => describe(&self.scene, self.plan.selected),
         };
         ui.label(format!("Selection: {selection}"));
+        self.wall_function(ui);
         if self.view3d {
             self.view_context(ui);
         }
@@ -1039,6 +1049,50 @@ impl App {
         self.review(ui);
         self.underlay_panel(ui);
         self.interview(ui);
+    }
+
+    /// For a selected wall: its function and buttons that propose changing
+    /// it (SetWallFunction, DEC-15), each through the review panel.
+    fn wall_function(&mut self, ui: &mut egui::Ui) {
+        let Some(Entity::Wall(id)) = self.plan.selected else {
+            return;
+        };
+        let Some((_, Ok(scene))) = &self.scene else {
+            return;
+        };
+        let Some(wall) = scene.walls.iter().find(|w| w.id == id) else {
+            return;
+        };
+        let (label, now) = (wall.label.clone(), wall.function);
+        ui.label(format!("Function: {}", function_name(now)));
+        let mut chosen = None;
+        ui.horizontal(|ui| {
+            for (function, text) in [
+                (Function::Existing, "Mark existing"),
+                (Function::New, "Mark new"),
+                (Function::Demolished, "Demolish"),
+            ] {
+                if ui
+                    .add_enabled(function != now, egui::Button::new(text))
+                    .clicked()
+                {
+                    chosen = Some(function);
+                }
+            }
+        });
+        if let Some(function) = chosen {
+            let what = match function {
+                Function::Demolished => format!("Demolish {label}"),
+                f => format!("Mark {label} {}", function_name(f)),
+            };
+            self.propose_actions(
+                &what,
+                vec![Action::SetWallFunction(SetWallFunction {
+                    wall: id,
+                    function,
+                })],
+            );
+        }
     }
 
     /// Swaps the plan and the 3D view; the plan's selection carries over.
@@ -1113,7 +1167,9 @@ impl App {
         };
         let version = session.version();
         if self.scene.as_ref().is_none_or(|(v, _)| *v != version) {
-            self.scene = Some((version, Scene::build(&session.document())));
+            let scene = Scene::build(&session.document())
+                .map(|scene| scene.with_baseline(&session.baseline()));
+            self.scene = Some((version, scene));
         }
         let scene = match &self.scene {
             Some((_, Ok(scene))) => scene,
@@ -1150,6 +1206,14 @@ impl App {
                 }
             }
         }
+    }
+}
+
+fn function_name(f: Function) -> &'static str {
+    match f {
+        Function::Existing => "existing",
+        Function::New => "new",
+        Function::Demolished => "demolished",
     }
 }
 
@@ -1279,6 +1343,22 @@ impl App {
                     .clicked()
                 {
                     self.toggle_dimensions();
+                }
+                if drawing {
+                    ui.checkbox(&mut self.draw_existing, "Existing")
+                        .on_hover_text("Draw existing walls instead of new ones (6.7).");
+                }
+                if ui
+                    .add_enabled(
+                        self.session.is_some(),
+                        egui::Button::selectable(self.plan.phases, "Phases"),
+                    )
+                    .on_hover_text(
+                        "Show existing, new and demolished walls together, with each                          changed existing wall's baseline position.",
+                    )
+                    .clicked()
+                {
+                    self.plan.phases = !self.plan.phases;
                 }
                 ui.label(self.status());
             });
@@ -2239,5 +2319,246 @@ mod tests {
         let json = archviz_core::to_canonical_json(&app.viewer.context())
             .unwrap_or_else(|e| panic!("{e:?}"));
         assert!(json.starts_with("{\"camera\":{\"heading\":"), "{json}");
+    }
+
+    /// Lines and closed outlines stroked in `color` in `shapes`.
+    fn stroked(shapes: &[egui::epaint::ClippedShape], color: egui::Color32) -> usize {
+        fn walk(shape: &Shape, color: egui::Color32) -> usize {
+            match shape {
+                Shape::LineSegment { stroke, .. } => usize::from(stroke.color == color),
+                Shape::Path(p) => usize::from(
+                    p.stroke.color == egui::epaint::ColorMode::Solid(color) && p.stroke.width > 0.0,
+                ),
+                Shape::Vec(v) => v.iter().map(|s| walk(s, color)).sum(),
+                _ => 0,
+            }
+        }
+        shapes.iter().map(|c| walk(&c.shape, color)).sum()
+    }
+
+    /// Drags wall `label` from its center across its length by `feet`
+    /// (positive: toward +X or +Y), as a user does on the plan.
+    fn drag_wall(ctx: &Context, app: &mut App, label: &str, feet: i64) {
+        // Draw first, so the scene is the head's.
+        let _ = texts(ctx, app);
+        let Some((_, Ok(scene))) = &app.scene else {
+            panic!("no scene");
+        };
+        let w = scene
+            .walls
+            .iter()
+            .find(|w| w.label == label)
+            .unwrap_or_else(|| panic!("{label}"));
+        let along = |p: &(i64, i64)| match w.across {
+            Axis::X => p.1,
+            Axis::Y => p.0,
+        };
+        let lo = w.footprint.iter().map(along).min().unwrap_or_default();
+        let hi = w.footprint.iter().map(along).max().unwrap_or_default();
+        // A point along the wall clear of its openings.
+        let clear = |p: i64| {
+            scene
+                .openings
+                .iter()
+                .filter(|o| o.host == w.id)
+                .all(|o| p < o.start.min(o.end) || p > o.start.max(o.end))
+        };
+        let mid = (1..8)
+            .map(|k| lo + (hi - lo) * k / 8)
+            .find(|p| clear(*p))
+            .unwrap_or_else(|| panic!("{label} has no clear point"));
+        let center = (w.left + w.right) / 2;
+        let at = |across: i64| match w.across {
+            Axis::X => (across, mid),
+            Axis::Y => (mid, across),
+        };
+        let screen = |p| app.plan.screen_of(p).unwrap_or_else(|| panic!("not drawn"));
+        let from = screen(at(center));
+        let to = screen(at(center + feet * 304_800_000));
+        let half = from + (to - from) / 2.0;
+        let press = |pos, pressed| egui::Event::PointerButton {
+            pos,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::default(),
+        };
+        shapes_after(ctx, app, from, vec![press(from, true)]);
+        shapes_after(ctx, app, half, Vec::new());
+        shapes_after(ctx, app, to, Vec::new());
+        shapes_after(ctx, app, to, vec![press(to, false)]);
+    }
+
+    /// Confirms the review under way as its Confirm button does, for a
+    /// review taller than the test window (its button is scrolled away).
+    fn confirm_offscreen(app: &mut App) {
+        let (what, review) = app.pending.take().unwrap_or_else(|| panic!("no review"));
+        assert!(review.blocked.is_empty(), "{what}: {:?}", review.blocked);
+        let session = app.session.as_ref().unwrap_or_else(|| panic!("no session"));
+        let version = session
+            .commit(&review.confirm())
+            .unwrap_or_else(|e| panic!("{what}: {e}"));
+        app.message = format!("{what}: committed as version {version}.");
+        app.release();
+    }
+
+    /// The review under way: its echo, existing-condition lines and diff.
+    fn under_review(app: &App) -> (Vec<String>, Vec<String>, Vec<String>) {
+        let (_, r) = app
+            .pending
+            .as_ref()
+            .unwrap_or_else(|| panic!("no review: {}", app.message));
+        (r.echo.clone(), r.existing.clone(), r.diff.clone())
+    }
+
+    /// Done when: editing an existing wall flags the proposal and shows the
+    /// original value (6.7, T-207). Shop fixture, in the whole window:
+    /// dragging existing W-007 lists the nodes that end it with their
+    /// baseline positions; a node an existing wall shares, moved twice,
+    /// shows the first committed value, not the intermediate one;
+    /// Demolish on existing W-003 shows `function: existing -> demolished`;
+    /// the Phases view draws existing, new and demolished walls together
+    /// with the moved walls' baseline footprints and a legend.
+    #[test]
+    fn editing_an_existing_wall_flags_the_proposal_and_shows_the_original_value() {
+        let ctx = context();
+        let mut app = App::new();
+        let (dir, doc) = shop("existing");
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        let start = app.session.as_ref().map(Session::version);
+        let _ = texts(&ctx, &mut app);
+        let function = |label: &str| {
+            doc.walls
+                .values()
+                .find(|w| w.label.to_string() == label)
+                .map(|w| w.function)
+        };
+        assert_eq!(function("W-007"), Some(Function::Existing));
+        assert_eq!(function("W-003"), Some(Function::Existing));
+        assert_eq!(function("W-013"), Some(Function::New));
+
+        // 1. Drag existing W-007 (north wall) 2 ft north.
+        drag_wall(&ctx, &mut app, "W-007", 2);
+        let (echo, existing, _) = under_review(&app);
+        assert!(echo[0].starts_with("Move W-007 "), "{echo:?}");
+        let at = existing
+            .iter()
+            .position(|l| l == "node at (0'-2\", 35'-10\"), end of W-008, W-007")
+            .unwrap_or_else(|| panic!("{existing:?}"));
+        let value = existing.get(at + 1).cloned().unwrap_or_default();
+        assert!(value.starts_with("  /y: 35'-10\" -> "), "{value}");
+        assert_ne!(value, "  /y: 35'-10\" -> 35'-10\"");
+        // This review is taller than the test window, so its Discard is
+        // scrolled out of view; drop it as Discard does.
+        app.release();
+
+        // 2. Move new W-013 north twice. The node it shares with existing
+        // W-003 and W-004 shows its baseline, 3'-2", both times.
+        drag_wall(&ctx, &mut app, "W-013", 1);
+        let (_, existing, _) = under_review(&app);
+        assert_eq!(
+            existing.first().map(String::as_str),
+            Some("node at (17'-10\", 3'-2\"), end of W-013, W-003, W-004"),
+            "{existing:?}"
+        );
+        let first = existing.get(1).cloned().unwrap_or_default();
+        let between = first
+            .strip_prefix("  /y: 3'-2\" -> ")
+            .unwrap_or_else(|| panic!("{first}"))
+            .to_string();
+        assert_ne!(between, "3'-2\"");
+        confirm_offscreen(&mut app);
+        assert!(app.message.contains("committed"), "{}", app.message);
+        drag_wall(&ctx, &mut app, "W-013", 1);
+        let (_, existing, diff) = under_review(&app);
+        assert_eq!(
+            existing.first(),
+            Some(&format!(
+                "node at (17'-10\", {between}), end of W-013, W-003, W-004"
+            )),
+            "{existing:?}"
+        );
+        let second = existing.get(1).cloned().unwrap_or_default();
+        let last = second
+            .strip_prefix("  /y: 3'-2\" -> ")
+            .unwrap_or_else(|| panic!("baseline lost: {second}"));
+        assert_ne!(last, between);
+        // The diff's before is the head, the intermediate value.
+        assert!(
+            diff.contains(&format!("  /y: {between} -> {last}")),
+            "{diff:?}"
+        );
+        confirm_offscreen(&mut app);
+        assert!(app.message.contains("committed"), "{}", app.message);
+
+        // 3. Demolish existing W-003 from the selection.
+        let w003 = doc
+            .walls
+            .iter()
+            .find(|(_, w)| w.label.to_string() == "W-003")
+            .map(|(id, _)| *id)
+            .unwrap_or_else(|| panic!("W-003"));
+        app.plan.selected = Some(Entity::Wall(w003));
+        assert!(
+            texts(&ctx, &mut app)
+                .iter()
+                .any(|(t, _)| t == "Function: existing")
+        );
+        click_on(&ctx, &mut app, "Demolish");
+        let (echo, existing, _) = under_review(&app);
+        assert_eq!(echo, ["Mark W-003 demolished (was existing)"]);
+        assert_eq!(
+            existing,
+            ["wall W-003", "  /function: existing -> demolished"]
+        );
+        // The panel draws the section and the original value.
+        let drawn = texts(&ctx, &mut app);
+        for t in [
+            "Existing elements changed (2)",
+            "  /function: existing -> demolished",
+        ] {
+            assert!(drawn.iter().any(|(d, _)| d.ends_with(t)), "{t} not drawn");
+        }
+        click_on(&ctx, &mut app, "Confirm");
+        assert!(app.message.contains("committed"), "{}", app.message);
+        assert_eq!(
+            app.session.as_ref().map(Session::version),
+            start.map(|v| v + 3)
+        );
+        app.plan.selected = None;
+
+        // 4. Phases: off, no baseline footprints or legend; on, all three
+        // states, the baselines of the walls the W-013 moves changed, and
+        // the legend.
+        let pointer = Pos2::new(1200.0, 600.0);
+        let plain = shapes_after(&ctx, &mut app, pointer, Vec::new());
+        assert_eq!(stroked(&plain, crate::plan_view::BASELINE), 0);
+        assert!(!texts(&ctx, &mut app).iter().any(|(t, _)| t == "Existing"));
+        click_on(&ctx, &mut app, "Phases");
+        assert!(app.plan.phases);
+        let Some((_, Ok(scene))) = &app.scene else {
+            panic!("no scene");
+        };
+        let label = |id: &Uuid| {
+            doc.walls
+                .get(id)
+                .map(|w| w.label.to_string())
+                .unwrap_or_default()
+        };
+        let ghosts: Vec<String> = scene.ghosts.iter().map(|(id, _)| label(id)).collect();
+        assert_eq!(ghosts.len(), 2, "{ghosts:?}");
+        assert!(ghosts.contains(&"W-003".to_string()) && ghosts.contains(&"W-004".to_string()));
+        let phases = shapes_after(&ctx, &mut app, pointer, Vec::new());
+        assert!(stroked(&phases, crate::plan_view::BASELINE) > 0);
+        assert!(stroked(&phases, crate::plan_view::DEMOLISHED) > 0);
+        assert!(stroked(&phases, crate::plan_view::EXISTING) > 0);
+        let drawn = texts(&ctx, &mut app);
+        for t in [
+            "Existing",
+            "New",
+            "Demolished (dashed)",
+            "Baseline position (dashed)",
+        ] {
+            assert!(drawn.iter().any(|(d, _)| d == t), "{t} not drawn");
+        }
     }
 }

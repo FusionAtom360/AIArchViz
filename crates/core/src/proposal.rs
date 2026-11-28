@@ -136,7 +136,8 @@ pub enum Flag {
         id: Option<Uuid>,
         path: String,
     },
-    /// An existing element, or one hosted on an existing wall, changes (6.7).
+    /// An existing element, one hosted on an existing wall, or a node that
+    /// ends an existing wall changes (6.7).
     ExistingConditionEdit {
         collection: String,
         id: Uuid,
@@ -636,6 +637,12 @@ fn flags(
         let Some(id) = d.id else { continue };
         let on_existing = match d.collection.as_str() {
             "walls" => existing(&id),
+            // A node that ends an existing wall is that wall's position.
+            "nodes" => [base, after].iter().any(|doc| {
+                doc.walls
+                    .values()
+                    .any(|w| (w.node_a == id || w.node_b == id) && w.function == Function::Existing)
+            }),
             "openings" => [base, after]
                 .iter()
                 .any(|doc| doc.openings.get(&id).is_some_and(|o| existing(&o.host))),
@@ -649,7 +656,8 @@ fn flags(
             }),
             _ => false,
         };
-        let is_wall_edit = d.collection != "walls" || d.change != Change::Added;
+        let is_wall_edit =
+            !matches!(d.collection.as_str(), "walls" | "nodes") || d.change != Change::Added;
         if on_existing && is_wall_edit {
             let mut values = Vec::new();
             if !d.changed_paths.is_empty() {
@@ -1281,6 +1289,94 @@ mod tests {
                 display: Some(Value::String("0'-2 1/4\"".into())),
             })
         );
+        Ok(())
+    }
+
+    /// 6.7: moving an existing wall changes the nodes that end it, so the
+    /// proposal flags each with its baseline position.
+    #[test]
+    fn moving_an_existing_wall_flags_its_nodes_with_baseline_positions() -> Result<(), String> {
+        let (mut doc, [a, _, c], [c1, _, _], _) = chain();
+        for w in doc.walls.values_mut() {
+            w.function = Function::New;
+        }
+        let ends = |doc: &Document, w: Uuid| {
+            doc.walls
+                .get(&w)
+                .map(|w| vec![w.node_a, w.node_b])
+                .unwrap_or_default()
+        };
+        let (a_ends, c_ends) = (ends(&doc, a), ends(&doc, c));
+        if let Some(w) = doc.walls.get_mut(&a) {
+            w.function = Function::Existing;
+        }
+        let history = History::new(doc);
+        let p = propose(&history, &move_b(Some(c1), vec![], a)).map_err(|e| e.to_string())?;
+        let flagged: Vec<(String, Uuid)> = p
+            .flags
+            .iter()
+            .filter_map(|f| match f {
+                Flag::ExistingConditionEdit { collection, id, .. } => {
+                    Some((collection.clone(), *id))
+                }
+                Flag::ProposedValue { .. } => None,
+            })
+            .collect();
+        let mut expected: Vec<(String, Uuid)> =
+            a_ends.iter().map(|n| ("nodes".to_string(), *n)).collect();
+        expected.sort();
+        assert_eq!(flagged, expected, "{:?}", p.diff);
+        // The new walls that move with it are not flagged.
+        assert!(c_ends.iter().all(|n| !flagged.iter().any(|f| f.1 == *n)));
+        let baseline = baseline_of(&p, "nodes", a_ends[0]).ok_or("no flag")?;
+        let x = baseline_at(&baseline, "/x").ok_or(format!("{baseline:?}"))?;
+        assert_eq!(x.value, Some(Value::from(120 * 25_400_000_i64)));
+        assert_eq!(x.display, Some(Value::from("10'-0\"")));
+        Ok(())
+    }
+
+    /// DEC-15: demolishing an existing wall is an ExistingConditionEdit that
+    /// shows the baseline function; nothing but the function changes.
+    #[test]
+    fn demolishing_an_existing_wall_flags_it_with_its_baseline_function() -> Result<(), String> {
+        let (mut doc, wall, _) = with_wall();
+        if let Some(w) = doc.walls.get_mut(&wall) {
+            w.function = Function::Existing;
+        }
+        let history = History::new(doc);
+        let demolish = cmd(
+            1,
+            Action::SetWallFunction(crate::command::SetWallFunction {
+                wall,
+                function: Function::Demolished,
+            }),
+        );
+        let p = propose(&history, &commands(vec![demolish])).map_err(|e| e.to_string())?;
+        let entry = p
+            .diff
+            .iter()
+            .find(|d| d.collection == "walls" && d.id == Some(wall))
+            .ok_or("the wall is not in the diff")?;
+        assert_eq!(entry.changed_paths, ["/function"]);
+        assert_eq!(p.diff.len(), 1, "{:?}", p.diff);
+        let baseline = baseline_of(&p, "walls", wall).ok_or(format!("no flag: {:?}", p.flags))?;
+        assert_eq!(
+            baseline,
+            [BaselineValue {
+                path: "/function".into(),
+                value: Some(Value::from("existing")),
+                display: Some(Value::from("existing")),
+            }]
+        );
+        // An unknown wall is refused.
+        let unknown = cmd(
+            2,
+            Action::SetWallFunction(crate::command::SetWallFunction {
+                wall: uid(99),
+                function: Function::New,
+            }),
+        );
+        assert!(propose(&history, &commands(vec![unknown])).is_err());
         Ok(())
     }
 

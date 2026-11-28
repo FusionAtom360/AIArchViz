@@ -117,7 +117,16 @@ pub struct PlanView {
     pub calibration_marks: Vec<World>,
     /// The world corners of the canvas last frame (min, max).
     pub visible: Option<(World, World)>,
+    /// Phases (6.7): existing, new and demolished walls drawn apart, with
+    /// a legend and each moved existing wall's baseline footprint.
+    pub phases: bool,
 }
+
+/// Phase colors (6.7). New walls use the plan's ink.
+pub const EXISTING: Color32 = Color32::from_rgb(120, 120, 120);
+pub const DEMOLISHED: Color32 = Color32::from_rgb(200, 80, 80);
+/// The baseline footprint of a changed existing wall.
+pub const BASELINE: Color32 = Color32::from_rgb(170, 170, 170);
 
 fn pos(s: Screen) -> Pos2 {
     Pos2::new(s.x as f32, s.y as f32)
@@ -156,6 +165,7 @@ impl PlanView {
             calibrating: false,
             calibration_marks: Vec::new(),
             visible: None,
+            phases: false,
         }
     }
 
@@ -549,21 +559,64 @@ impl PlanView {
                 None,
             );
         }
+        // Phases: the baseline footprint of each changed existing wall, under
+        // the walls as they are now (6.7).
+        let dashed = |points: &[World], stroke: Stroke| {
+            let s: Vec<Screen> = points.iter().map(|p| v.to_screen(*p)).collect();
+            let mut clipped: Vec<Pos2> = clip_polygon(&s, lo, hi).into_iter().map(pos).collect();
+            if let Some(first) = clipped.first().copied()
+                && clipped.len() >= 3
+            {
+                clipped.push(first);
+                painter.add(Shape::dashed_line(&clipped, stroke, 6.0, 4.0));
+            }
+        };
+        if self.phases {
+            for (_, ghost) in &scene.ghosts {
+                dashed(ghost, Stroke::new(1.0, BASELINE));
+            }
+        }
         for w in &scene.walls {
             let color = match w.function {
-                Function::Existing => Color32::from_rgb(120, 120, 120),
-                Function::Demolished => Color32::from_rgb(200, 80, 80),
-                _ => ink,
+                Function::Existing => EXISTING,
+                Function::Demolished => DEMOLISHED,
+                Function::New => ink,
             };
             // A conflict outranks underconstrained, which outranks selection.
+            let plain = !self.conflicting.contains(&w.id)
+                && !self.free.contains(&w.id)
+                && !selected(Entity::Wall(w.id));
             let s = if self.conflicting.contains(&w.id) {
                 Stroke::new(3.0, Color32::from_rgb(230, 40, 40))
             } else if self.free.contains(&w.id) {
                 Stroke::new(2.0, Color32::from_rgb(240, 150, 0))
+            } else if self.phases && plain && w.function == Function::New {
+                Stroke::new(2.0, ink)
             } else {
                 stroke(Entity::Wall(w.id), color)
             };
-            outline(&w.footprint, s, None);
+            if self.phases && plain && w.function == Function::Demolished {
+                dashed(&w.footprint, Stroke::new(1.5, DEMOLISHED));
+            } else {
+                outline(&w.footprint, s, None);
+            }
+        }
+        if self.phases {
+            let legend = [
+                ("Existing", EXISTING),
+                ("New", ink),
+                ("Demolished (dashed)", DEMOLISHED),
+                ("Baseline position (dashed)", BASELINE),
+            ];
+            for (i, (text, color)) in legend.into_iter().enumerate() {
+                painter.text(
+                    rect.left_top() + egui::vec2(8.0, 8.0 + 16.0 * i as f32),
+                    Align2::LEFT_TOP,
+                    text,
+                    font.clone(),
+                    color,
+                );
+            }
         }
         for o in &scene.openings {
             outline(

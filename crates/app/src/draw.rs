@@ -216,9 +216,21 @@ fn direction(a: World, b: World) -> Option<Direction> {
 /// next, and from the last to the first when closed. `ids` gives each
 /// command its (id, idempotency key); a node's id is derived from its key
 /// as core derives it. None if a segment is not axis-aligned.
+#[cfg(test)]
 pub fn run_commands(
     run: &Run,
     storey: Uuid,
+    ids: impl FnMut() -> (Uuid, Uuid),
+) -> Option<Vec<Command>> {
+    run_commands_as(run, storey, Function::New, ids)
+}
+
+/// As [`run_commands`], every wall with `function` (6.7): the wall tool
+/// draws existing walls when the user says so.
+pub fn run_commands_as(
+    run: &Run,
+    storey: Uuid,
+    function: Function,
     mut ids: impl FnMut() -> (Uuid, Uuid),
 ) -> Option<Vec<Command>> {
     let mut commands = Vec::new();
@@ -249,7 +261,7 @@ pub fn run_commands(
                 node_a: *nodes.get(i)?,
                 node_b: *nodes.get(j)?,
                 direction: direction(a, b)?,
-                function: Function::New,
+                function,
                 layers: None,
                 left_extent: None,
                 base_offset: None,
@@ -418,6 +430,38 @@ pub(crate) mod tests {
                 "create_wall"
             ]
         );
+    }
+
+    /// 6.7: with Existing ticked, every wall of the run is existing and
+    /// nothing else differs.
+    #[test]
+    fn the_tool_draws_existing_walls_when_asked() {
+        let run = Run {
+            points: vec![(0, 0), (10 * FT, 0), (10 * FT, 8 * FT)],
+            closed: false,
+        };
+        let storey = Uuid::from_bytes([9; 16]);
+        let new = run_commands(&run, storey, ids()).unwrap_or_else(|| panic!());
+        let existing =
+            run_commands_as(&run, storey, Function::Existing, ids()).unwrap_or_else(|| panic!());
+        assert_eq!(new.len(), existing.len());
+        let mut walls = 0;
+        for (n, e) in new.iter().zip(&existing) {
+            match (&n.action, &e.action) {
+                (Action::CreateWall(n), Action::CreateWall(e)) => {
+                    walls += 1;
+                    assert_eq!(
+                        (n.function, e.function),
+                        (Function::New, Function::Existing)
+                    );
+                    let mut e = e.clone();
+                    e.function = Function::New;
+                    assert_eq!(&e, n);
+                }
+                (n, e) => assert_eq!(n, e),
+            }
+        }
+        assert_eq!(walls, 2);
     }
 
     #[test]

@@ -989,6 +989,31 @@
             "idempotency_key"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetWallFunction"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_wall_function",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -2327,7 +2352,7 @@
         },
         {
           "additionalProperties": false,
-          "description": "An existing element, or one hosted on an existing wall, changes (6.7).",
+          "description": "An existing element, one hosted on an existing wall, or a node that\nends an existing wall changes (6.7).",
           "properties": {
             "existing_condition_edit": {
               "properties": {
@@ -3731,6 +3756,23 @@
       "required": [
         "slot",
         "selected"
+      ],
+      "type": "object"
+    },
+    "SetWallFunction": {
+      "additionalProperties": false,
+      "description": "Sets a wall's function: existing, new or demolished (6.7, DEC-15).",
+      "properties": {
+        "function": {
+          "$ref": "#/$defs/Function"
+        },
+        "wall": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "wall",
+        "function"
       ],
       "type": "object"
     },

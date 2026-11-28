@@ -126,6 +126,7 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
         | Action::RotateOccurrence(_)
         | Action::DeleteEntity(_)
         | Action::RemoveConstraint(_)
+        | Action::SetWallFunction(_)
         | Action::ApplyOperator(_)
         | Action::RemoveOperator(_)
         | Action::SetVariantSelection(_)
