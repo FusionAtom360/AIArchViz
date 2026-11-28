@@ -31,6 +31,8 @@ pub struct WallShape {
     /// Coordinates on `across` of the left and right finish faces (6.1).
     pub left: i64,
     pub right: i64,
+    /// Where node_a and node_b lie (T-210b).
+    pub ends: [World; 2],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -150,6 +152,13 @@ impl Scene {
         let geometry = wall_geometry(doc).map_err(|e| e.to_string())?;
         for (id, g) in &geometry {
             let Some(w) = doc.walls.get(id) else { continue };
+            let (Some(a), Some(b)) = (doc.nodes.get(&w.node_a), doc.nodes.get(&w.node_b)) else {
+                continue;
+            };
+            let ends = [
+                (a.x.nanometers(), a.y.nanometers()),
+                (b.x.nanometers(), b.y.nanometers()),
+            ];
             let footprint: Vec<World> = g.footprint.iter().map(xy).collect();
             let across = across(w.direction);
             let Some((lo, hi)) = extent(&footprint, across) else {
@@ -169,6 +178,7 @@ impl Scene {
                 across,
                 left,
                 right,
+                ends,
             });
         }
         let profiles = wall_profiles(doc).map_err(|e| e.to_string())?;

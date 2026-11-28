@@ -6,9 +6,10 @@
 //! dimension (T-203, dimension.rs). Every Distance constraint is drawn as a
 //! dimension where dimension_layout.rs places it; a click selects one and
 //! Delete proposes its removal (T-204d); Delete on a selected wall,
-//! opening, occurrence or slab proposes deleting it (T-209b). Underlay
-//! images are drawn under
-//! the plan, and while one is calibrated clicks go to the calibration
+//! opening, occurrence or slab proposes deleting it (T-209b). In split
+//! mode the pointer shows where a click would split the selected wall and
+//! how far that is from the nearer end, and a click reports it (T-210b,
+//! split.rs). Underlay images are drawn under the plan, and while one is calibrated clicks go to the calibration
 //! (T-205, underlay.rs). Floats appear only between the viewport and the
 //! painter; every value that leaves this widget as a command argument is
 //! snapped first.
@@ -28,6 +29,7 @@ use crate::drag::{Drag, Preview};
 use crate::draw::{Click, Run, WallTool};
 use crate::scene::{Entity, Scene};
 use crate::snap::{SnapKind, snap, to_grid, visible_step};
+use crate::split::{SplitPoint, split_point};
 use crate::viewport::{Screen, Viewport, World, clip_polygon, clip_segment};
 
 /// Pixels within which the pointer picks an entity or snaps to a reference.
@@ -64,6 +66,8 @@ pub enum Event {
     /// Delete was pressed with this entity selected; the app proposes
     /// DeleteEntity (T-209b).
     Delete(Entity),
+    /// A click in split mode: where the wall would be split (T-210b).
+    Split(SplitPoint),
     /// A click while an underlay is calibrated: where, and that point
     /// snapped as a plan point (T-205).
     Calibrate {
@@ -125,6 +129,10 @@ pub struct PlanView {
     /// Phases (6.7): existing, new and demolished walls drawn apart, with
     /// a legend and each moved existing wall's baseline footprint.
     pub phases: bool,
+    /// Split mode: the wall being split (T-210b). None otherwise.
+    pub split: Option<Uuid>,
+    /// Split mode: where a click at the pointer would split the wall.
+    pub split_hover: Option<SplitPoint>,
 }
 
 /// Phase colors (6.7). New walls use the plan's ink.
@@ -171,6 +179,8 @@ impl PlanView {
             calibration_marks: Vec::new(),
             visible: None,
             phases: false,
+            split: None,
+            split_hover: None,
         }
     }
 
@@ -244,6 +254,14 @@ impl PlanView {
                 length(p.delta),
                 length(p.snap.value)
             ));
+        }
+        if let Some(p) = &self.split_hover {
+            s = format!(
+                "split at {} from node at ({}, {})",
+                format_length(p.offset),
+                length(p.end.0),
+                length(p.end.1)
+            );
         }
         if let (Some(tool), Some(next)) = (&self.walls, self.next) {
             s = format!("next point x {}  y {}", length(next.0), length(next.1));
@@ -327,6 +345,14 @@ impl PlanView {
         if self.dimensions.is_none() {
             self.hover = None;
         }
+        // Split mode ends if its wall is gone.
+        let splitting = self
+            .split
+            .and_then(|id| scene.walls.iter().find(|w| w.id == id));
+        if splitting.is_none() {
+            self.split = None;
+        }
+        self.split_hover = None;
         if self.calibrating {
             // Calibrating an underlay: a click is an image point or, snapped
             // like a wall point, where the image's first point lies.
@@ -345,6 +371,19 @@ impl PlanView {
                     at,
                     snapped: (snapped(Axis::X, at.0), snapped(Axis::Y, at.1)),
                 };
+            }
+        } else if let Some(wall) = splitting {
+            // Split mode: the pointer shows the split point on the wall; a
+            // click reports it. Nothing is selected or dragged.
+            self.next = None;
+            self.drag = None;
+            self.preview = None;
+            let step = visible_step(viewport.scale());
+            self.split_hover = self.pointer.and_then(|p| split_point(wall, p, step));
+            if response.clicked_by(PointerButton::Primary)
+                && let Some(point) = at.and_then(|p| split_point(wall, p, step))
+            {
+                event = Event::Split(point);
             }
         } else if let Some(tool) = &mut self.walls {
             // Wall mode: clicks place points; nothing is selected or dragged.
@@ -761,6 +800,31 @@ impl PlanView {
                 if clip_segment(s, s, lo, hi).is_some() {
                     painter.circle_stroke(pos(s), 4.0, Stroke::new(1.5, accent));
                 }
+            }
+        }
+        // Split mode: the split point, a tick across the wall there, and its
+        // distance from the nearer end.
+        if let Some(p) = &self.split_hover {
+            let s = v.to_screen(p.at);
+            if clip_segment(s, s, lo, hi).is_some() {
+                let e = v.to_screen(p.end);
+                let (dx, dy) = (s.x - e.x, s.y - e.y);
+                let n = (dx * dx + dy * dy).sqrt().max(1.0);
+                let (nx, ny) = ((-dy / n * 10.0) as f32, (dx / n * 10.0) as f32);
+                let c = pos(s);
+                let stroke = Stroke::new(2.0, accent);
+                painter.line_segment(
+                    [Pos2::new(c.x - nx, c.y - ny), Pos2::new(c.x + nx, c.y + ny)],
+                    stroke,
+                );
+                painter.circle_stroke(c, 4.0, stroke);
+                painter.text(
+                    Pos2::new(c.x + 8.0, c.y - 8.0),
+                    Align2::LEFT_BOTTOM,
+                    format_length(p.offset),
+                    font.clone(),
+                    accent,
+                );
             }
         }
         // Calibration: the known distance's ends, then the check's, each

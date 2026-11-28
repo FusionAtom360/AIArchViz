@@ -406,6 +406,7 @@ mod tests {
                     across: Axis::Y,
                     left: h,
                     right: -h,
+                    ends: [(0, 0), (10 * ft, 0)],
                 },
                 WallShape {
                     id: uid(2),
@@ -421,6 +422,7 @@ mod tests {
                     across: Axis::X,
                     left: 20 * ft - h,
                     right: 20 * ft + h,
+                    ends: [(20 * ft, 0), (20 * ft, ft)],
                 },
             ],
             datums: vec![
