@@ -448,6 +448,14 @@ pub fn propose(history: &History, action: &ProposedAction) -> Result<Proposal, P
                 }
             }
             let d = derive(next).map_err(ProposeError::Derive)?;
+            // A mark covers only a violation present once every command
+            // has run (DEC-17).
+            for (index, c) in commands.iter().enumerate() {
+                if let Action::AcknowledgeViolations(args) = &c.action {
+                    crate::acknowledge::check_present(args, &d.violations)
+                        .map_err(|error| ProposeError::Command { index, error })?;
+                }
+            }
             (
                 ProposedAction::Commands { commands: resolved },
                 d.document,
@@ -1016,7 +1024,7 @@ mod tests {
         assert_eq!(commands.len(), 1);
         assert!(matches!(
             commands[0].action,
-            Action::SetConstraintValue(SetConstraintValue { target: DimensionTarget::Constraint { constraint }, value })
+            Action::SetConstraintValue(SetConstraintValue { target: DimensionTarget::Constraint { constraint }, value, .. })
                 if constraint == c2 && value == Length::from_nanometers(108 * 25_400_000)
         ));
         let mut replayed = History::new(doc);

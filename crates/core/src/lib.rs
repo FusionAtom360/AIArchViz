@@ -12,6 +12,7 @@
     )
 )]
 
+mod acknowledge;
 mod canonical;
 mod clearance;
 mod command;
@@ -40,6 +41,7 @@ mod units;
 mod validity;
 mod view;
 
+pub use acknowledge::AcknowledgeViolations;
 pub use canonical::{
     CanonicalError, document_schema_json, from_canonical_json, to_canonical_json, to_pretty_json,
 };

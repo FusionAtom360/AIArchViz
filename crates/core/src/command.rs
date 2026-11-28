@@ -11,7 +11,8 @@
 //! T-204d adds RemoveConstraint (Q-82); T-207 adds SetWallFunction (DEC-15);
 //! T-209 adds DeleteEntity (Q-85, module `delete`); T-210 adds SplitWall
 //! and MergeWalls (Q-85, module `split`); T-211 adds RotateOccurrence
-//! (Q-85, module `rotate`).
+//! (Q-85, module `rotate`); T-213 adds AcknowledgeViolations and the
+//! optional `status` of SetConstraintValue (DEC-17, module `acknowledge`).
 //! Every other v1 command parses with empty `args` and returns
 //! [`CommandError::NotYetImplemented`]; its arguments are defined by the task
 //! that implements it.
@@ -21,14 +22,15 @@ use std::fmt;
 use serde::{Deserialize, Deserializer, Serialize, Serializer};
 use serde_json::Value;
 
+use crate::acknowledge::AcknowledgeViolations;
 use crate::create::{
     self, AddConstraint, CreateCeiling, CreateDatum, CreateElementType, CreateMaterial, CreateRoof,
     CreateSlab, CreateSpace, CreateWall, PlaceOccurrence,
 };
 use crate::delete::{DeleteEntity, Undeletable};
 use crate::document::{
-    Axis, ConstraintKind, Document, Function, JoinType, Layer, LayerSet, Node, Opening,
-    OpeningEdge, OpeningKind, Placement, Reference, Source, Sourced, Storey,
+    Axis, ConstraintKind, ConstraintStatus, Document, Function, JoinType, Layer, LayerSet, Node,
+    Opening, OpeningEdge, OpeningKind, Placement, Reference, Source, Sourced, Storey, ViolationKey,
 };
 use crate::identity::Uuid;
 use crate::length::Length;
@@ -178,6 +180,10 @@ impl DimensionTarget {
 pub struct SetConstraintValue {
     pub target: DimensionTarget,
     pub value: Length,
+    /// Also sets the constraint's status, Driving or Reference (7.2,
+    /// DEC-17). Only a constraint target takes it; absent leaves it as is.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub status: Option<ConstraintStatus>,
 }
 
 /// Gives a wall exactly these layers and left extent (Q-43). A layer set
@@ -251,6 +257,7 @@ pub enum Action {
     CreateUnderlay(CreateUnderlay),
     SetUnderlayCalibration(SetUnderlayCalibration),
     SetWallFunction(SetWallFunction),
+    AcknowledgeViolations(AcknowledgeViolations),
 }
 
 impl Action {
@@ -287,6 +294,7 @@ impl Action {
             Action::CreateUnderlay(_) => "create_underlay",
             Action::SetUnderlayCalibration(_) => "set_underlay_calibration",
             Action::SetWallFunction(_) => "set_wall_function",
+            Action::AcknowledgeViolations(_) => "acknowledge_violations",
         }
     }
 }
@@ -413,6 +421,9 @@ pub enum CommandError {
         occurrence: Uuid,
         reason: RotateRefusal,
     },
+    /// The key names no violation present after every command of the
+    /// proposal (DEC-17).
+    NoSuchViolation(ViolationKey),
 }
 
 impl fmt::Display for CommandError {
@@ -473,6 +484,16 @@ impl fmt::Display for CommandError {
             CommandError::CannotRotate { occurrence, reason } => {
                 write!(f, "occurrence {occurrence} cannot be rotated: {reason}")
             }
+            CommandError::NoSuchViolation(key) => {
+                let kind = serde_json::to_value(key.kind).unwrap_or(Value::Null);
+                let ids: Vec<String> = key.entities.iter().map(ToString::to_string).collect();
+                write!(
+                    f,
+                    "no {} violation of {} is present after this proposal's commands",
+                    kind.as_str().unwrap_or("such"),
+                    ids.join(", ")
+                )
+            }
         }
     }
 }
@@ -514,6 +535,15 @@ fn set_dimension(doc: &mut Document, args: &SetConstraintValue) -> Result<(), Co
                 | ConstraintKind::Fixed { value: v, .. } => *v = value,
                 _ => return Err(CommandError::NotADimension(constraint)),
             }
+            if let Some(status) = args.status {
+                c.status = status;
+            }
+            return Ok(());
+        }
+        _ if args.status.is_some() => {
+            return Err(CommandError::InvalidArguments(
+                "status applies only to a constraint".into(),
+            ));
         }
         DimensionTarget::OpeningOffset { opening } => {
             let o = doc
@@ -725,6 +755,7 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
                 .ok_or(CommandError::UnknownEntity(args.wall))?
                 .function = args.function;
         }
+        Action::AcknowledgeViolations(args) => crate::acknowledge::acknowledge(&mut doc, args)?,
         other => return Err(CommandError::NotYetImplemented(other.kind())),
     }
     Ok(doc)

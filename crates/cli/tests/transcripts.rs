@@ -201,3 +201,36 @@ fn redo_reapplies_what_undo_reverted() {
     assert_eq!(archviz("query", &dir, "").0, committed);
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// DEC-17: AcknowledgeViolations goes through propose like any command, and
+/// a key naming no violation present after the proposal is refused.
+#[test]
+fn acknowledging_a_violation_that_is_not_there_is_refused() {
+    let dir = fresh_dir("acknowledge");
+    let new = format!(
+        r#"{{"name":"Shop","building":"Main","project_id":"{PROJECT}","building_id":"{BUILDING}"}}"#
+    );
+    assert_eq!(archviz("new", &dir, &new).1, 0);
+    let wall = "33333333-3333-4333-8333-333333333333";
+    let ack = command(
+        1,
+        "acknowledge_violations",
+        &format!(
+            r#"{{"keys":[{{"kind":"wall_length","entities":["{wall}"]}}],"acknowledged":true}}"#
+        ),
+    );
+    let (out, status) = archviz(
+        "propose",
+        &dir,
+        &format!(r#"{{"action":{{"kind":"commands","commands":[{ack}]}}}}"#),
+    );
+    assert_eq!(status, 7, "{out}");
+    assert_eq!(json(&out)["error"]["code"], "COMMAND_FAILED");
+    assert_eq!(
+        json(&out)["error"]["message"],
+        format!(
+            "command 0: no wall_length violation of {wall} is present after this proposal's commands"
+        )
+    );
+    let _ = std::fs::remove_dir_all(&dir);
+}

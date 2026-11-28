@@ -4,7 +4,8 @@
 //! same move (same entity, reference, axis, `edit` and `absorb`) by minus
 //! the displacement it made, measured in the document before the commit; a
 //! target becomes the delta that reached it. The inverse of a
-//! SetConstraintValue sets the value its target held before. A commit of
+//! SetConstraintValue sets the value its target held before, and the status
+//! too when it set one (DEC-17). A commit of
 //! several commands is inverted command by command, each against the state
 //! the commit had reached when it ran, and the inverses are returned in
 //! reverse order.
@@ -133,9 +134,17 @@ pub fn inverse(before: &Document, commands: &[Command]) -> Result<Vec<Command>, 
         let (action, edits) = match &c.action {
             Action::SetConstraintValue(args) => {
                 let value = prior_value(&state, args.target).map_err(command_error)?;
+                // A status change comes back too (DEC-17).
+                let status = match (args.status, args.target) {
+                    (Some(_), DimensionTarget::Constraint { constraint }) => {
+                        state.constraints.get(&constraint).map(|c| c.status)
+                    }
+                    _ => None,
+                };
                 let undo = Action::SetConstraintValue(SetConstraintValue {
                     target: args.target,
                     value,
+                    status,
                 });
                 (undo, vec![*args])
             }
@@ -316,6 +325,7 @@ mod tests {
             Action::SetConstraintValue(SetConstraintValue {
                 target,
                 value: len(100 * IN),
+                status: None,
             }),
         );
         commit_all(&mut h, vec![forward.clone()])?;
@@ -324,7 +334,8 @@ mod tests {
             actions(&undo),
             vec![Action::SetConstraintValue(SetConstraintValue {
                 target,
-                value: len(96 * IN)
+                value: len(96 * IN),
+                status: None,
             })]
         );
         commit_all(&mut h, undo)?;
@@ -793,6 +804,7 @@ mod tests {
         Action::SetConstraintValue(SetConstraintValue {
             target,
             value: sixteenths(s),
+            status: None,
         })
     }
 

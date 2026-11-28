@@ -14,13 +14,15 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
+use crate::acknowledge::AcknowledgeViolations;
 use crate::command::{Action, Command, DimensionTarget, Motion, SetConstraintValue};
 use crate::create::{AddConstraint, CreateRoof, CreateWall, PlaceOccurrence};
 use crate::delete::DeleteEntity;
 use crate::document::{
     Axis, Boundary, ConstraintKind, ConstraintStatus, DatumGeometry, Direction, Document, Function,
     ItemSide, KnownDistance, Layer, LightKind, OpeningEdge, OpeningKind, Placement, Point,
-    Provenance, Reference, Source, Sourced, VariantKind, WallSide, WallTop,
+    Provenance, Reference, Source, Sourced, VariantKind, ViolationKey, ViolationKind, WallSide,
+    WallTop,
 };
 use crate::edit::{MoveOutcome, displacement, request_for};
 use crate::identity::Uuid;
@@ -713,7 +715,15 @@ impl<'a> Names<'a> {
             Action::DeleteEntity(a) => self.delete(a),
             Action::AddConstraint(a) => self.add_constraint(a),
             Action::RemoveConstraint(r) => self.remove_constraint(r.constraint),
-            Action::SetConstraintValue(e) => format!("Set {}", self.dimension_change(e)),
+            Action::SetConstraintValue(e) => {
+                let status = match e.status {
+                    Some(ConstraintStatus::Driving) => ", as driving",
+                    Some(ConstraintStatus::Reference) => ", as reference",
+                    None => "",
+                };
+                format!("Set {}{status}", self.dimension_change(e))
+            }
+            Action::AcknowledgeViolations(a) => self.acknowledge(a),
             Action::SetStorey(a) => {
                 let values = format!(
                     "elevation {}, floor to floor {}, ceiling height {}",
@@ -900,6 +910,43 @@ impl<'a> Names<'a> {
 
     /// `Remove the distance from ... along X (14'-6 1/2")`: the constraint
     /// as it was before, with its value (Q-82).
+    /// `Accept overlap of EQ-004 and W-002` (Q-86 (1)(a)); a withdrawal
+    /// reads `Withdraw acceptance of ...`. Several keys are joined by `; `.
+    fn acknowledge(&self, a: &AcknowledgeViolations) -> String {
+        let keys: Vec<String> = a.keys.iter().map(|k| self.violation(k)).collect();
+        let verb = if a.acknowledged {
+            "Accept"
+        } else {
+            "Withdraw acceptance of"
+        };
+        format!("{verb} {}", keys.join("; "))
+    }
+
+    /// A violation in words: its kind and the entities it names, sorted by name.
+    fn violation(&self, key: &ViolationKey) -> String {
+        let mut names: Vec<String> = key.entities.iter().map(|id| self.entity(*id, 0)).collect();
+        names.sort();
+        let names = match names.split_last() {
+            Some((last, [])) => last.clone(),
+            Some((last, rest)) => format!("{} and {last}", rest.join(", ")),
+            None => "nothing".into(),
+        };
+        match key.kind {
+            ViolationKind::WallLength => format!("the non-positive length of {names}"),
+            ViolationKind::WallOverlap | ViolationKind::OccurrenceOverlap => {
+                format!("overlap of {names}")
+            }
+            ViolationKind::OpeningOutsideHost => format!("{names} not fully inside its host"),
+            ViolationKind::SpaceOutline | ViolationKind::SlabOutline => {
+                format!("the outline of {names}")
+            }
+            ViolationKind::RoofDefinition => format!("the definition of {names}"),
+            ViolationKind::ClearanceZone => format!("blocked clearance of {names}"),
+            ViolationKind::MinClearance => format!("unmet {names}"),
+            ViolationKind::WallTop => format!("the top of {names}"),
+        }
+    }
+
     fn remove_constraint(&self, id: Uuid) -> String {
         match self.get(|x| &x.constraints, id) {
             Some(_) => format!("Remove {}", self.removed(id)),
@@ -1696,8 +1743,17 @@ pub(crate) mod tests {
                 Action::SetConstraintValue(SetConstraintValue {
                     target: DimensionTarget::Constraint { constraint: c2 },
                     value: l(108 * IN),
+                    status: None,
                 }),
                 r#"Set the distance from W-001 center to W-002 center along X from 8'-0" to 9'-0""#,
+            ),
+            (
+                Action::SetConstraintValue(SetConstraintValue {
+                    target: DimensionTarget::Constraint { constraint: c2 },
+                    value: l(96 * IN),
+                    status: Some(ConstraintStatus::Reference),
+                }),
+                r#"Set the distance from W-001 center to W-002 center along X from 8'-0" to 8'-0", as reference"#,
             ),
             (
                 Action::SetStorey(SetStorey {
@@ -1840,6 +1896,32 @@ pub(crate) mod tests {
                 }),
                 "Mark W-003 demolished (was new)",
             ),
+            (
+                Action::AcknowledgeViolations(AcknowledgeViolations {
+                    keys: vec![
+                        ViolationKey {
+                            kind: ViolationKind::WallOverlap,
+                            entities: vec![walls[1], walls[0]],
+                        },
+                        ViolationKey {
+                            kind: ViolationKind::WallTop,
+                            entities: vec![walls[2]],
+                        },
+                    ],
+                    acknowledged: true,
+                }),
+                "Accept overlap of W-001 and W-002; the top of W-003",
+            ),
+            (
+                Action::AcknowledgeViolations(AcknowledgeViolations {
+                    keys: vec![ViolationKey {
+                        kind: ViolationKind::WallLength,
+                        entities: vec![walls[0]],
+                    }],
+                    acknowledged: false,
+                }),
+                "Withdraw acceptance of the non-positive length of W-001",
+            ),
         ]
     }
 
@@ -1851,7 +1933,7 @@ pub(crate) mod tests {
         let rows = table(walls, constraints, window);
         let covered: BTreeSet<String> = rows.iter().map(|(a, _)| a.kind().to_string()).collect();
         assert_eq!(covered, all_kinds());
-        assert_eq!(covered.len(), 30);
+        assert_eq!(covered.len(), 31);
         for (action, expected) in rows {
             let (text, c, after) = echo(&doc, action);
             assert_eq!(text, expected, "{}", c.action.kind());
@@ -1929,6 +2011,7 @@ pub(crate) mod tests {
             Action::SetConstraintValue(SetConstraintValue {
                 target: DimensionTarget::Constraint { constraint: c2 },
                 value: l(108 * IN + 1),
+                status: None,
             }),
         );
         assert_eq!(

@@ -165,3 +165,11 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Decision: a demolished wall is still solved, still referencable by constraints and still written to the DXF on WALLS-DEMOLISHED, but 7.7's overlap check ignores it (it neither overlaps nor is overlapped) and the GLB export leaves it out.
 - Rationale: replacing a wall, the most common renovation edit, would otherwise raise an overlap violation between the new wall and the one it replaces, which is not a real clash, and the visualization would show a wall that will not exist.
 - Status: approved (owner, Q-84, 2026-11-28)
+
+## DEC-17: AcknowledgeViolations, and a status on SetConstraintValue
+- Date: 2026-11-28
+- Task or spike: T-213 (Q-86 (1)(a), (4)(a))
+- Spec section: 7.2, 7.5, 7.7, 8.2
+- Decision: add AcknowledgeViolations {keys, acknowledged} to the v1 command set. `keys` is a non-empty list of ViolationKey {kind, entities} (Q-28); true adds them to `Document.acknowledged`, false removes them. Every key must name a violation present once all commands of the same proposal have run, wherever the command stands among them; otherwise propose refuses it naming the key. Pruning is unchanged: `derive` drops a mark whose violation is gone, so it never covers a later violation. Its echo reads `Accept overlap of EQ-004 and W-002` or `Withdraw acceptance of ...`, entity names sorted, several keys joined by `; `. SetConstraintValue gains an optional `status` (driving or reference), taken only by a constraint target and omitted from the JSON when absent, so earlier logs and proposals are byte-identical; its echo then ends `, as reference` or `, as driving`, and its inverse restores the earlier status too.
+- Rationale: 7.7 lets the user acknowledge a violation, but no command could record the mark, so an accepted violation blocked commit everywhere; recording it through a command keeps the document changing only through the log (P2, 8.1). 7.5 has the user decide which of two conflicting constraints is driving, and no command could change a constraint's status.
+- Status: approved (owner, Q-86, 2026-11-28)

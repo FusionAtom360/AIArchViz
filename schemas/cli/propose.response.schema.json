@@ -1,5 +1,27 @@
 {
   "$defs": {
+    "AcknowledgeViolations": {
+      "additionalProperties": false,
+      "description": "Marks violations Acknowledged, or withdraws the marks (Q-86 (1)(a)).",
+      "properties": {
+        "acknowledged": {
+          "description": "True adds the marks; false removes them.",
+          "type": "boolean"
+        },
+        "keys": {
+          "description": "The violations, each by kind and sorted entity ids (Q-28). Not empty.",
+          "items": {
+            "$ref": "#/$defs/ViolationKey"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "keys",
+        "acknowledged"
+      ],
+      "type": "object"
+    },
     "AddConstraint": {
       "additionalProperties": false,
       "description": "Adds a constraint (7.1, Q-66).",
@@ -1004,6 +1026,31 @@
             },
             "kind": {
               "const": "set_wall_function",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/AcknowledgeViolations"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "acknowledge_violations",
               "type": "string"
             }
           },
@@ -3597,6 +3644,17 @@
       "additionalProperties": false,
       "description": "Sets one dimension (8.2). Moves resolve to these.",
       "properties": {
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConstraintStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Also sets the constraint's status, Driving or Reference (7.2,\nDEC-17). Only a constraint target takes it; absent leaves it as is."
+        },
         "target": {
           "$ref": "#/$defs/DimensionTarget"
         },

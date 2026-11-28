@@ -537,6 +537,7 @@ mod tests {
                 Action::SetConstraintValue(SetConstraintValue {
                     target: DimensionTarget::OccurrenceCoordinate { occurrence, axis },
                     value,
+                    ..
                 }) => Some((occurrence, axis, value.nanometers())),
                 _ => None,
             })

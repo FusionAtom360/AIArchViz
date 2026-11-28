@@ -411,6 +411,7 @@ fn edits_for(
         out.push(SetConstraintValue {
             target,
             value: Length::from_nanometers(new),
+            status: None,
         });
     }
     out.sort();
@@ -555,6 +556,7 @@ pub(crate) fn resolve_move(doc: &Document, req: &MoveRequest) -> Result<MoveOutc
             edits.push(SetConstraintValue {
                 target,
                 value: Length::from_nanometers(value),
+                status: None,
             });
         }
         edits.sort();
@@ -879,6 +881,7 @@ pub(crate) mod tests {
         SetConstraintValue {
             target,
             value: len(inches * IN),
+            status: None,
         }
     }
 

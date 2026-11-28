@@ -1,5 +1,27 @@
 {
   "$defs": {
+    "AcknowledgeViolations": {
+      "additionalProperties": false,
+      "description": "Marks violations Acknowledged, or withdraws the marks (Q-86 (1)(a)).",
+      "properties": {
+        "acknowledged": {
+          "description": "True adds the marks; false removes them.",
+          "type": "boolean"
+        },
+        "keys": {
+          "description": "The violations, each by kind and sorted entity ids (Q-28). Not empty.",
+          "items": {
+            "$ref": "#/$defs/ViolationKey"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "keys",
+        "acknowledged"
+      ],
+      "type": "object"
+    },
     "AddConstraint": {
       "additionalProperties": false,
       "description": "Adds a constraint (7.1, Q-66).",
@@ -891,6 +913,31 @@
             },
             "kind": {
               "const": "set_wall_function",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/AcknowledgeViolations"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "acknowledge_violations",
               "type": "string"
             }
           },
@@ -2684,6 +2731,17 @@
       "additionalProperties": false,
       "description": "Sets one dimension (8.2). Moves resolve to these.",
       "properties": {
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConstraintStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Also sets the constraint's status, Driving or Reference (7.2,\nDEC-17). Only a constraint target takes it; absent leaves it as is."
+        },
         "target": {
           "$ref": "#/$defs/DimensionTarget"
         },
@@ -2934,6 +2992,81 @@
       "description": "An entity identifier. Serialized as a lowercase hyphenated string.",
       "format": "uuid",
       "type": "string"
+    },
+    "ViolationKey": {
+      "additionalProperties": false,
+      "description": "Identifies a violation across solves: its kind and the sorted ids of the\nentities involved (Q-28).",
+      "properties": {
+        "entities": {
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/ViolationKind"
+        }
+      },
+      "required": [
+        "kind",
+        "entities"
+      ],
+      "type": "object"
+    },
+    "ViolationKind": {
+      "description": "What a validity violation is about (7.7).",
+      "oneOf": [
+        {
+          "const": "wall_length",
+          "description": "A wall without positive length along its direction.",
+          "type": "string"
+        },
+        {
+          "const": "wall_overlap",
+          "description": "Two walls overlap without a declared join.",
+          "type": "string"
+        },
+        {
+          "const": "opening_outside_host",
+          "description": "An opening is not fully inside its host.",
+          "type": "string"
+        },
+        {
+          "const": "space_outline",
+          "description": "A Space boundary is not a simple rectilinear polygon.",
+          "type": "string"
+        },
+        {
+          "const": "slab_outline",
+          "description": "A Slab boundary is not a simple rectilinear polygon.",
+          "type": "string"
+        },
+        {
+          "const": "roof_definition",
+          "description": "A roof's ledger, footprint, run or heights do not define a roof (Q-44, Q-45).",
+          "type": "string"
+        },
+        {
+          "const": "clearance_zone",
+          "description": "A clearance zone is blocked by a wall or another occurrence (Q-32).",
+          "type": "string"
+        },
+        {
+          "const": "min_clearance",
+          "description": "A MinClearance constraint is not met after solving (7.1, Q-32).",
+          "type": "string"
+        },
+        {
+          "const": "occurrence_overlap",
+          "description": "An occurrence overlaps a wall or another occurrence (Q-27, Q-32).",
+          "type": "string"
+        },
+        {
+          "const": "wall_top",
+          "description": "A wall that follows a roof names no roof, or lies outside the roof's\nfootprint plus overhangs (DEC-6).",
+          "type": "string"
+        }
+      ]
     },
     "WallEnd": {
       "description": "The end of a wall a split is measured from.",
