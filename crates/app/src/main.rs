@@ -28,7 +28,7 @@
 //! default) and the proposal is unambiguous (9.4).
 //!
 //! T-204b (Q-81 (a)): the top bar holds only the project controls, with
-//! text boxes four times egui's default width; every message goes to the
+//! text boxes 380 px wide (owner, 2026-11-28); every message goes to the
 //! one status line in the bottom bar, after the mode's instruction and
 //! before the pointer coordinates (status.rs).
 //!
@@ -110,9 +110,10 @@ fn system_fonts() -> Option<egui::FontDefinitions> {
     Some(fonts)
 }
 
-/// The width of each text box in the top bar: four times egui's default
-/// `text_edit_width` (280 px), the width T-204 used (Q-81 (a)).
-const TOP_TEXT_WIDTH: f32 = 4.0 * 280.0;
+/// The width of each text box in the top bar. Q-81 (a) asked for four times
+/// egui's default (1,120 px); at that width they were too wide, and the
+/// owner asked for about a third of it (2026-11-28).
+const TOP_TEXT_WIDTH: f32 = 380.0;
 
 /// The ids of the top bar's text boxes, in the order shown.
 const TOP_TEXT_BOXES: [&str; 4] = [
@@ -2124,7 +2125,7 @@ mod tests {
     }
 
     #[test]
-    fn no_text_box_in_the_top_bar_is_narrower_than_four_times_its_t204_width() {
+    fn every_text_box_in_the_top_bar_is_a_usable_width() {
         // T-204 put each box in the project grid with `text_edit_singleline`
         // (egui's default width, 280 px); measure that layout as drawn.
         let ctx = context();
@@ -2143,10 +2144,11 @@ mod tests {
             });
             o.textures_delta.clear();
         }
-        // The grid gave it only its 40 px minimum cell width; hold the new
-        // boxes to four times the larger of that and the 280 px asked for.
+        // The grid gave it only its 40 px minimum cell width. The new boxes
+        // are drawn at TOP_TEXT_WIDTH, wider than egui's 280 px default and
+        // about a third of the 1,120 px first built for T-204b.
         assert_eq!(t204, 40.0, "T-204 layout as drawn");
-        let t204 = t204.max(egui::Style::default().spacing.text_edit_width);
+        let default = egui::Style::default().spacing.text_edit_width;
         let mut app = App::new();
         texts(&ctx, &mut app);
         for id in TOP_TEXT_BOXES {
@@ -2154,7 +2156,9 @@ mod tests {
                 .read_response(egui::Id::unique(id))
                 .unwrap_or_else(|| panic!("{id} not drawn"));
             let width = response.rect.width();
-            assert!(width >= 4.0 * t204, "{id}: {width} px < 4 x {t204} px");
+            assert_eq!(width, TOP_TEXT_WIDTH, "{id}");
+            assert!(width > default && width > t204, "{id}: {width} px");
+            assert!(width < 1_120.0 / 2.0, "{id}: {width} px");
             assert!(response.rect.max.y < 200.0, "{id} not in the top bar");
         }
         // Every text box in the top bar is one of those four.

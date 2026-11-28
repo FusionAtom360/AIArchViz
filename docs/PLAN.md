@@ -402,7 +402,7 @@ Phase 2 puts the command API behind an egui app so a non-expert can enter measur
 **T-204b Readable status and inputs.** Spec 5.3; Q-81 (a). Depends on T-204.
 
 - Build: the project folder, project name, building name and save-copy text boxes four times their current width. One status line, in the bottom bar: the current mode's instruction first (for example "pick the first reference"), then the last message (a commit, a discard, a refusal or an error), then the pointer coordinates; the top bar keeps only the project controls and shows no messages.
-- Done when: every message the app shows appears in the bottom bar and nowhere else, after the mode's instruction and before the coordinates (tested on the status text for each mode), and no text box in the top bar is narrower than four times its T-204 width.
+- Done when: every message the app shows appears in the bottom bar and nowhere else, after the mode's instruction and before the coordinates (tested on the status text for each mode), and no text box in the top bar is narrower than four times its T-204 width. Amended by the owner on 2026-11-28: four times proved too wide; the boxes are 380 px, about a third of that.
 
 **T-204c Pick highlighting.** Spec 6.2; Q-81. Depends on T-204b.
 
