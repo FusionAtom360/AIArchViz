@@ -131,7 +131,7 @@ Fourteen points need something only you can do: a licensed program, hardware, a 
 | G-2 | Before T-121 | Provide the shop's dimensions from the paper plan: exterior outline, interior walls, openings, equipment list with footprints, the two new walls and the extension (roof high edge, slope, pitch or low-edge height). | A list or file, with every measurement you are unsure of marked and a tolerance estimate |
 | G-3 | After T-118 | Open the exported DXF in AutoCAD 2018. | Checklist: opens without repair prompt; units read inches; a known wall dimension reads exactly; layers present; overlays on your own drawing with correct registration (S-7) |
 | G-4 | After T-122 | Import the GLB into a UE 5.8 editor project by hand and walk the scene. | Fiducials correct (S-3); a known dimension measured in UE; screenshots |
-| G-5 | After T-207 | Have a non-expert model a small plan in the app without your help. | Time taken and every point of confusion |
+| G-5 | After T-211 | Have a non-expert model a small plan in the app without your help. | Time taken and every point of confusion |
 | G-6 | After T-305 | Review the evaluation cases. | Approved or corrected set |
 | G-7 | Before T-306 | Store an OpenAI API key in Windows Credential Manager through the app and set a spending limit. | Confirmation only. Never paste the key into chat, files or commits. |
 | G-8 | During T-402 | Run the ingest spike on the client-class machine (16 to 32 GB RAM, NVIDIA mid-range GPU). | Load times, frame rate, crashes |
@@ -362,7 +362,7 @@ Phase 1 builds the exact core and ends with a vertical slice of the client's sho
 
 ## 7. Phase 2: App
 
-Phase 2 puts the command API behind an egui app so a non-expert can enter measurements, review proposals and verify dimensions without the command line. Exit: T-201 to T-208 done and gate G-5 passed.
+Phase 2 puts the command API behind an egui app so a non-expert can enter measurements, review proposals and verify dimensions without the command line. Exit: T-201 to T-211 done and gate G-5 passed. T-209 to T-211 run before T-208 (Q-85 (9)).
 
 **T-201 App shell and host process.** Spec 3.1, D-14. Depends on T-117.
 
@@ -427,9 +427,34 @@ Phase 2 puts the command API behind an egui app so a non-expert can enter measur
 **T-207 Existing, new, demolished.** Spec 6.7. Depends on T-204.
 
 - Build: a baseline snapshot; function tags; the ExistingConditionEdit flag on proposals; a diff view showing all three states.
-- Done when: editing an existing wall flags the proposal and shows the original value. Then gate G-5.
+- Done when: editing an existing wall flags the proposal and shows the original value.
 
-**T-208 Usability pass.** Depends on T-202b, T-203 to T-207, T-204b to T-204d and gate G-5.
+**T-209 DeleteEntity.** Spec 6, 6.1, 6.7, 7.7, 8.2 to 8.4; Q-85 (1) to (3). Depends on T-207. Added by Q-85.
+
+- Build: the arguments, apply, echo, CLI schemas and tests for DeleteEntity, as Q-85 settles them. The recommended form is `{entities: [uuid, ...]}`, a set. Owned dependents cascade: nodes no other wall uses, hosted openings, mounted occurrences, constraints naming a removed entity or its references, Equal constraints naming a removed constraint, and feature targets. Every cascaded entity is listed in the proposal as a consequence. Shared definitions that are still in use, the last datum on an axis, constraints, features and feature children are refused with an error naming the reason or the command to use instead. Deleting an existing wall is flagged ExistingConditionEdit, and its echo names Demolish as the alternative.
+- Done when: deleting a dimensioned wall of the T-203 room removes exactly the wall, its unshared nodes and the constraints that name it, and lists them all in the proposal. Undo restores the document byte for byte. The label of a deleted wall is never reissued. Each refusal has a test. The same set of entities in any order gives the same proposal (proptest).
+
+**T-209b Delete in the app.** Spec 3.1, 8.3, 9.4; Q-85 (8). Depends on T-209.
+
+- Build: Delete on a selected wall, opening, occurrence or slab in the plan view proposes DeleteEntity through the review panel (T-204), which lists every cascaded entity before Confirm. Delete on a selected dimension still proposes RemoveConstraint (T-204d), and Delete in a text box still does nothing. The status line names what Delete will remove for the current selection.
+- Done when: on the T-203 room, selecting a wall and pressing Delete opens a review listing the wall and its dimensions. Discard changes nothing; Confirm removes them, and the adjoining walls show as underconstrained (orange). Undo brings the wall back exactly (tested through the app).
+
+**T-210 SplitWall and MergeWalls.** Spec 6.1, 6.2, 7.3, 7.7, 8.2; Q-85 (4), (5). Depends on T-209.
+
+- Build: the arguments, apply, echo, CLI schemas and tests for SplitWall and MergeWalls, as Q-85 settles them. The recommended forms are SplitWall `{wall, from: node_a | node_b, offset}` and MergeWalls `{walls: [a, b]}`. Split adds a UserStated Distance driving the new node, and the new wall copies every wall field except its id, label and nodes. Openings and wall-mounted occurrences re-host to the half that holds them, keeping their world position, and an opening that would straddle the split is refused. Merge requires a shared node no other wall uses, collinear walls and identical wall fields (otherwise it refuses, naming the field). It keeps the wall with the earlier label, re-points constraints and hosted elements to it, and removes the shared node's constraints, listing them as consequences.
+- Done when: splitting a wall of the shop fixture and merging the halves again gives a document equal to the original, apart from the retired label and the removed split dimension (tested). Every hosted opening and occurrence keeps its exact world position through both (proptest over offsets on the 1/16 in grid). Each refusal has a test.
+
+**T-210b Split and merge in the app.** Spec 3.1, 5.3, 8.3; Q-85 (8). Depends on T-210, T-209b.
+
+- Build: a selected wall gets "Split", a mode in which the pointer shows a snapped point on the wall and its distance from the nearer end, in feet-inches. A click fills an offset box (parser echo, as in T-203) that the user can accept or retype before Propose. The wall also gets one "Merge with W-xxx" button for each wall it can merge with. Both go through the review panel.
+- Done when: a user splits a wall at a typed offset and the committed node lies exactly at that offset (tested from fractional pointer positions). The Merge buttons appear exactly for the walls core would accept (tested on the shop fixture). Esc leaves Split mode with nothing proposed.
+
+**T-211 RotateOccurrence.** Spec 6.3, 7.7, 8.2, 8.7; Q-85 (6), (8). Depends on T-209b.
+
+- Build: the arguments, apply, echo, CLI schemas and tests for RotateOccurrence, as Q-85 settles them. The recommended form is `{occurrence, turns: 1 | 2 | 3}`, about the footprint center, for Floor placement only. A half turn updates the values of constraints on item edges; a quarter turn that would change an edge constraint's axis is refused, naming the constraints. A Fixed occurrence is a Conflict. In the app, a selected Floor occurrence gets "Rotate 90° left", "Rotate 90° right" and "Rotate 180°", each through the review panel.
+- Done when: four quarter turns give back the original document (tested). The footprint center never moves (proptest over declared dimensions). Each refusal has a test. The app's buttons propose the matching command. Then gate G-5.
+
+**T-208 Usability pass.** Depends on T-202b, T-203 to T-207, T-204b to T-204d, T-209 to T-211 (with T-209b and T-210b) and gate G-5. Runs after T-211, not in ID order (Q-85 (9)).
 
 - Build: fix the top issues found at G-5 and add a first-run walkthrough.
 - Done when: a non-expert completes the shop slice without help, confirmed by you.
@@ -451,7 +476,7 @@ Phase 3 builds the tool surface first, proves it through an existing harness ove
 **T-303 Edit tools and echo.** Spec 8.3, 9.4. Depends on T-112, T-302.
 
 - Build: propose\_edit, discard\_proposal, commit\_proposal (returns pending\_confirmation until the user confirms in the app), undo, redo and apply\_operator, plus the canonical echo-text renderer.
-- Done when: echo text for every v1 command matches golden strings, and commit without confirmation is impossible under default settings.
+- Done when: echo text for every v1 command matches golden strings, and commit without confirmation is impossible under default settings. ApplyOperator and RemoveOperator get their arguments in T-506, which adds their goldens; until then apply\_operator covers clearance\_resolve only (Q-85 (7)).
 
 **T-304 MCP server.** Spec 9.5, 9.6, C3. Depends on T-301, T-303.
 
@@ -535,7 +560,7 @@ Phase 5 adds real equipment models and materials, finishing operators and IFC ex
 | Acquisition tools | T-504 | T-514 |
 | Generator adapter | T-505 (gate G-10, S-6) | T-515 (gate G-14, S-8) |
 
-T-501 runs first. After it, the model tasks, the material tasks (in the order of the table, each after its model counterpart where it says so), T-506 and T-507 can run in any order. T-508 runs last. Exit: T-501 to T-515 done and gates G-9, G-10, G-12, G-13 and G-14 passed.
+T-501 runs first. After it, the model tasks, the material tasks (in the order of the table, each after its model counterpart where it says so), T-506 (then T-506b) and T-507 can run in any order. T-508 runs last. Exit: T-501 to T-515 and T-506b done and gates G-9, G-10, G-12, G-13 and G-14 passed.
 
 **T-501 Asset model and normalization.** Spec 10.1, 10.2, 10.4. Depends on T-111.
 
@@ -564,8 +589,13 @@ T-501 runs first. After it, the model tasks, the material tasks (in the order of
 
 **T-506 Feature operators.** Spec 8.5. Depends on T-112.
 
-- Build: the Feature framework with regeneration and UUIDv5 child ids; the operators baseboard, ceiling\_light\_grid, wall\_finish and floor\_finish.
-- Done when: moving a wall regenerates its baseboard with stable ids, and regenerating twice gives identical bytes.
+- Build: the Feature framework with regeneration and UUIDv5 child ids; the operators baseboard, ceiling\_light\_grid, wall\_finish and floor\_finish. The arguments, apply, echo (with goldens), CLI schemas and tests for ApplyOperator `{operator, version, parameters, targets}` and RemoveOperator `{feature}`, as Q-85 (7) settles them. Parameters are checked against the operator's schema, and RemoveOperator removes the feature, its children and the constraints that name them, listed as consequences.
+- Done when: moving a wall regenerates its baseboard with stable ids, and regenerating twice gives identical bytes. Applying and then removing an operator gives back the original document (tested). No 8.2 command still returns NotYetImplemented.
+
+**T-506b Operators in the app.** Spec 8.5, 8.3; Q-85 (7), (8). Depends on T-506, T-209b.
+
+- Build: a selected wall, slab or space lists the operators whose targets fit it. Choosing one opens its parameters with units and Proposed defaults (parser echo for lengths) and proposes ApplyOperator through the review panel. A selected feature child selects its feature, which offers Edit parameters and Remove (RemoveOperator).
+- Done when: a user adds a baseboard to a wall, sees it in the plan and 3D views, and removes it again, each through the review panel (tested through the app).
 
 **T-507 IFC export.** Spec 4.1, 11.2. Depends on T-117.
 

@@ -677,3 +677,81 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
   - (4)(i) No change in T-207: demolished walls stay in the solve, 7.7 and export; a user who builds in their footprint gets the overlap violation and must acknowledge it. (4)(ii) Demolished walls are left out of 7.7 overlap checks and of the GLB export (still solved, still in the DXF on WALLS-DEMOLISHED, still referencable by constraints), recorded as DEC-16. Recommendation: (ii); otherwise the most common renovation edit, replacing a wall, is blocked by a violation that is not real.
 - Recommendation: (1)(a), (2)(i), (3)(a), (4)(ii), inside T-207. Done-when test as planned: on the shop, an existing wall is moved through the app; the proposal carries ExistingConditionEdit and the review panel shows its original position from the baseline; plus SetWallFunction on an existing wall shows `function: existing -> demolished`, and the Phases view draws the three states. If you prefer the contract change reviewed apart from the app, split (1)(a) and (4)(ii) into T-207a (core) before T-207.
 - Answer: (1)(a), (2)(i), (3)(a), (4)(ii), as recommended, inside T-207 (owner, 2026-11-28).
+
+## Q-85: The six 8.2 commands no task implements, and how the app offers them (plan change, status: answered)
+- Context: T-105 left SplitWall, MergeWalls, RotateOccurrence, DeleteEntity, ApplyOperator and RemoveOperator as `NoArgs` variants that return NotYetImplemented "until its task" (Q-9), but no task in docs/PLAN.md implements them. This is the same gap Q-60 closed for CreateWall, AddConstraint and PlaceOccurrence. The app cannot delete a wall, opening or occurrence today; the only removals are RemoveConstraint (T-204d) and Demolish (T-207). T-303's Done when ("echo text for every v1 command matches golden strings") cannot be met while these commands have no arguments. 8.2 names the commands but gives none of them arguments, and the spec does not say what each does to what depends on its target. On 2026-11-28 the owner asked for the plan to gain tasks for them, with app support where it fits. The new tasks are in docs/PLAN.md (T-209 to T-211, T-506b) and wait on this answer.
+- Shared by every option: each command goes through propose and the review panel (T-204); undo restores the exact prior state (8.4); a change to an existing element is flagged ExistingConditionEdit (6.7); labels of removed entities are never reissued (T-103); new ids are UUIDv5 of the idempotency key and ordinal (8.1); and the CLI schemas that carry the Action gain the arguments (reviewed by hand).
+- Items and options:
+  1. DeleteEntity: arguments and which kinds.
+     - (a) `{entities: [uuid, ...]}`: a non-empty set, deduplicated and sorted on parse so order never matters. A multi-entity delete is then one command whose cascades are computed once. Allowed kinds: wall, node, opening, occurrence, slab, ceiling, space, roof, datum, underlay, storey, layer set, material, element type, variant slot, camera bookmark. Refused with a new error naming the command to use instead: a constraint (RemoveConstraint), a feature (RemoveOperator), a feature's derived child (its feature regenerates it; remove the feature), the project and the building.
+     - (b) `{entity: uuid}`, one per command; the app sends one command per selected entity in one proposal.
+     - Recommendation: (a). One set gives one diff and one echo. It also avoids a second command failing with UnknownEntity because the first one's cascade already removed its target.
+  2. DeleteEntity: what happens to dependents.
+     - (a) Owned dependents cascade; shared definitions refuse.
+       - Deleting a wall also removes: its nodes that no other wall uses; the openings it hosts; the occurrences mounted on it; constraints that name the wall, its faces or center, its removed nodes, or its removed openings and occurrences; Equal constraints that name a removed constraint; and feature targets that name it. A feature left with no target is removed with its children.
+       - The same rule applies to an opening or occurrence (its constraints go), a datum (its constraints go), a space (its finishes go with it; slabs and ceilings whose boundary is that space are removed) and a storey (everything on it).
+       - Every cascaded entity is listed by label in the proposal as a consequence, before Confirm.
+       - A layer set, material, element type or asset still used by anything that remains is refused with InUse, naming the users.
+       - Deleting the last datum on an axis is refused (6 requires one per axis).
+       - Nodes shared with walls that stay are kept, and their joins re-derive (6.1).
+     - (b) Refuse whenever anything depends on the target (as RemoveConstraint does in Q-82), naming every dependent; the user removes them first.
+     - (c) Cascade everything, including shared definitions.
+     - Recommendation: (a). Under (b), deleting one dimensioned wall would take a dozen manual steps. (a) is still predictable because nothing is removed until the user has seen the full list and confirmed.
+  3. DeleteEntity on an existing wall, given Demolish.
+     - (a) Allowed, flagged ExistingConditionEdit as 6.7 requires, and the echo adds a hint: `Delete W-003 (existing; Demolish keeps it on the plan as removed work)`.
+     - (b) Refused for existing walls; only Demolish is allowed.
+     - (c) Allowed, with no hint.
+     - Recommendation: (a). A wrongly traced survey wall should be deletable. The easy mistake is deleting real removed work instead of demolishing it, so the echo names the alternative.
+  4. SplitWall.
+     - (a) `{wall, from: node_a | node_b, offset}`: split at `offset` along the wall from that end. The offset is a user-stated length on the 1/16 in grid (5.3, T-190), strictly between the ends.
+       - The original wall keeps its id and label and runs from the chosen end to a new node. A new wall, with a new label, runs from the new node to the far end, with the same layer set, extents, base offset, top, join priority, storey and function.
+       - A Distance constraint from the chosen end node to the new node along the wall axis is added, with value `offset` and source UserStated. The new node is then driven by a dimension, not a placeholder.
+       - Constraints naming the wall's faces or center (across the axis) stay on the original wall; both halves are coplanar, so they stay true. Constraints naming the far node are unchanged.
+       - Openings and wall-mounted occurrences re-host to the half that contains them, keeping their world position. Their along-wall reference is re-pointed to a node of the new host, and the offset changes by the exact distance. An opening that would straddle the new node is refused with a violation naming it.
+       - The new node is a straight (collinear) join of two walls. 6.1 defines only L joins (two walls) and T joins (three or more), so a straight join is drawn with square ends that meet flush.
+     - (b) `{wall, at: Reference}`: split where a reference (a datum or another wall's face) crosses the wall.
+     - Recommendation: (a). It keeps the split point a typed dimension, as P2 requires. (b) can be added later as an app convenience that computes the offset from the picked reference.
+  5. MergeWalls.
+     - (a) `{walls: [a, b]}`.
+       - The two walls must share a node that no other wall uses, be collinear, and have the same layer set, extents, base offset, top, join priority, storey and function. Anything else is refused with a reason naming the field that differs.
+       - The wall with the earlier label keeps its id and label and takes the other wall's far node. The other wall and the shared node are removed.
+       - Constraints that named the removed wall's faces or center are re-pointed to the kept wall (coplanar, so values are unchanged). Constraints that named the shared node are removed and listed as consequences.
+       - Openings and wall-mounted occurrences on the removed wall re-host to the kept wall, keeping their world position, as in (4)(a). Feature targets are re-pointed the same way.
+     - (b) Same as (a), but refuse if any constraint names the shared node.
+     - Recommendation: (a). Merging undoes a split. Under (b), the split's own dimension would block the merge, so undoing (4)(a) would need a manual RemoveConstraint first.
+  6. RotateOccurrence.
+     - (a) `{occurrence, turns: 1 | 2 | 3}`: counterclockwise quarter turns about the footprint center (QuarterTurns, Q-8), for Floor placement only.
+       - WallMounted and CeilingMounted occurrences are refused: a wall-mounted item faces away from its wall, and a ceiling-mounted one has no rotation.
+       - The center stays fixed, so x and y change by the exact difference between half the width and half the depth. The result is on the 1/16 in grid when both declared dimensions are on the 1/8 in grid; otherwise it is off-grid and shown with ~ (5.3).
+       - Constraints that name the item's edges or center:
+         - A constraint on the center is unchanged.
+         - A constraint on an edge whose normal stays on the same axis (a half turn) has its value changed by the edge's exact displacement.
+         - A constraint on an edge whose normal changes axis (one or three turns) makes the command refuse, naming each such constraint, so the user removes or replaces those dimensions first.
+       - A Fixed occurrence is a Conflict (6.3). Clearance zones turn with the item, and 7.7 runs as usual.
+     - (b) As (a), but quarter-turn edge constraints are re-pointed to the edge that now faces the old direction, with their values adjusted.
+     - (c) Rotate about the placement point instead of the center.
+     - Recommendation: (a). It never silently changes what a dimension measures. (b) can follow if refusals prove frequent.
+  7. ApplyOperator and RemoveOperator. These belong with T-506, which builds the Feature framework and the four v1 operators but does not mention the commands. clearance_resolve (T-116, Q-46) produces MoveOccurrence commands and is not a stored Feature, so it does not need ApplyOperator.
+     - (a) T-506 also implements both commands:
+       - `ApplyOperator {operator, version, parameters, targets}` creates a Feature. Its children are derived and regenerated as 8.5 says, and its parameters are checked against the operator's schema, with units and Proposed defaults.
+       - `RemoveOperator {feature}` removes the Feature and all its children. Constraints that name a child are removed and listed.
+       - A new task, T-506b, adds the app UI.
+       - T-303's Done when covers every command implemented by then, and T-506 adds the echo goldens for these two.
+     - (b) Move T-506 into Phase 3, before T-303, so T-303's Done when holds as written.
+     - Recommendation: (a). The operators need the Phase 5 material pipeline to be useful, and T-303's goldens for the other 18 commands are not affected.
+  8. App UI. Selection today is one entity in the plan view (wall, opening, occurrence or slab), and Delete removes a selected dimension (T-204d).
+     - (a) Single selection, one action per entity kind:
+       - Delete on a selected wall, opening, occurrence or slab proposes DeleteEntity, and the review panel lists every cascaded entity. Dimension selection keeps working as T-204d built it.
+       - A selected wall gets "Split". This is a mode: the pointer shows a snapped point on the wall and its distance from the nearer end; the user clicks, then types or accepts the offset with parser echo, as in T-203.
+       - A selected wall also gets "Merge with W-xxx" for each wall it can merge with under (5).
+       - A selected Floor occurrence gets "Rotate 90° left", "Rotate 90° right" and "Rotate 180°".
+       - A selected wall, slab or space gets the operators whose targets fit it (T-506b).
+       - No multi-selection in Phase 2; the set form of (1)(a) is used by the agent and the CLI.
+     - (b) Also add shift-click multi-selection, so several entities can be deleted at once.
+     - Recommendation: (a). Multi-selection is a usability-pass item for T-208 if G-5 shows a need.
+  9. Order.
+     - (a) T-209 to T-211 run after T-207 and before gate G-5, so the non-expert test includes deleting and splitting. G-5 moves to after T-211, and T-208 depends on them.
+     - (b) Run them after T-208.
+     - Recommendation: (a). A G-5 tester with no way to delete a mis-drawn wall will report that first.
+- Recommendation: (1)(a), (2)(a), (3)(a), (4)(a), (5)(a), (6)(a), (7)(a), (8)(a), (9)(a). Each core command gets its own task, with its app work in a "b" task (as T-120b did for the creation commands), so every contract change is reviewed apart from its UI. RotateOccurrence is small enough to do core and app in one task.
+- Answer: (1)(a), (2)(a), (3)(a), (4)(a), (5)(a), (6)(a), (7)(a), (8)(a), (9)(a), as recommended (owner, 2026-11-28).
