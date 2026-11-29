@@ -190,6 +190,11 @@ struct App {
     settings: review::Settings,
     /// Two picked references and the value being typed for them.
     dimension: Option<(dimension::Pair, String)>,
+    /// A Fixed dimension's reference and the value being typed for it, from
+    /// the origin datum (T-214).
+    fixed: Option<(dimension::Picked, String)>,
+    /// A dimension being retyped, and the text typed (T-214).
+    editing: Option<(Uuid, String)>,
     /// Required parameters and underconstrained walls, and the version they
     /// were read at.
     checked: Option<(u64, serde_json::Value, BTreeSet<Uuid>)>,
@@ -233,10 +238,22 @@ fn length_input(
     unit: ProjectUnit,
     button: &str,
 ) -> Option<Length> {
+    length_input_with(ui, text, unit, button, dimension::parse_value)
+}
+
+/// `length_input` with the parser to use: a coordinate from the origin may
+/// be negative (`dimension::parse_signed`).
+fn length_input_with(
+    ui: &mut egui::Ui,
+    text: &mut String,
+    unit: ProjectUnit,
+    button: &str,
+    parse: fn(&str, ProjectUnit) -> Result<Length, String>,
+) -> Option<Length> {
     let mut out = None;
     ui.horizontal(|ui| {
         ui.add(egui::TextEdit::singleline(text).desired_width(90.0));
-        let parsed = dimension::parse_value(text, unit);
+        let parsed = parse(text, unit);
         if !text.trim().is_empty() {
             match &parsed {
                 Ok(v) => ui.label(format!("reads as {}", format_length(*v))),
@@ -290,6 +307,8 @@ impl App {
             pending: None,
             settings: review::Settings::default(),
             dimension: None,
+            fixed: None,
+            editing: None,
             checked: None,
             typed: BTreeMap::new(),
             underlay_path: String::new(),
@@ -315,6 +334,8 @@ impl App {
         self.viewer = viewer::Viewer::new();
         self.pending = None;
         self.dimension = None;
+        self.fixed = None;
+        self.editing = None;
         self.checked = None;
         self.typed.clear();
         self.calibration = None;
@@ -712,6 +733,199 @@ impl App {
             }
             Some((_, Err(e))) => self.message = format!("Dimension: {e}"),
             None => {}
+        }
+    }
+
+    /// What a pick in dimension mode did (T-214): the first of a pair is
+    /// held by the tool; a pair is typed for; Align and Equal propose at once,
+    /// as they have no value; Fixed asks for its value.
+    fn picked(&mut self, pick: dimension::Pick) {
+        match pick {
+            dimension::Pick::First => {}
+            dimension::Pick::Ready(pair) => self.dimension = Some((pair, String::new())),
+            dimension::Pick::Align(pair) => {
+                let what = format!("Align {} with {}", pair.a.name, pair.b.name);
+                self.propose_actions(&what, vec![dimension::align_action(&pair)]);
+            }
+            dimension::Pick::Equal([first, second]) => {
+                self.propose_actions(
+                    "Equal dimensions",
+                    vec![dimension::equal_action(first, second)],
+                );
+            }
+            dimension::Pick::Fixed(picked) => self.fixed = Some((picked, String::new())),
+            dimension::Pick::Refused(why) => self.message = format!("Not picked: {why}."),
+        }
+    }
+
+    /// Opens the value of the dimension `id` for retyping, as the plan shows
+    /// it (a double-click, T-214).
+    fn edit_dimension(&mut self, id: Uuid) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        match dimension::shown_value(&session.document(), id) {
+            Some(value) => {
+                self.editing = Some((id, format_length(value)));
+                self.fixed = None;
+                self.dimension = None;
+            }
+            None => {
+                self.message = "Retype: only a distance or fixed dimension has a value".to_string();
+            }
+        }
+    }
+
+    /// In dimension mode, the kind of dimension to make (T-214).
+    fn dimension_kinds(&mut self, ui: &mut egui::Ui) {
+        let Some(tool) = &mut self.plan.dimensions else {
+            self.fixed = None;
+            return;
+        };
+        let mut chosen = None;
+        ui.separator();
+        ui.horizontal_wrapped(|ui| {
+            ui.label("Dimension kind:");
+            for kind in dimension::Kind::ALL {
+                let on = tool.kind() == kind;
+                if ui
+                    .add(egui::Button::selectable(on, kind.name()))
+                    .on_hover_text(match kind {
+                        dimension::Kind::Distance => "Two references and a typed value",
+                        dimension::Kind::Align => "Two references held to one coordinate",
+                        dimension::Kind::Equal => {
+                            "Pick two distance dimensions: the second \
+                                                   takes the first's value"
+                        }
+                        dimension::Kind::Fixed => {
+                            "One reference and a typed value from the origin datum"
+                        }
+                    })
+                    .clicked()
+                {
+                    chosen = Some(kind);
+                }
+            }
+        });
+        if let Some(kind) = chosen {
+            tool.set_kind(kind);
+            self.dimension = None;
+            self.fixed = None;
+        }
+    }
+
+    /// The Fixed box: the reference, its value from the origin datum with
+    /// the parser echo (5.2), and Propose once it parses (T-214).
+    fn fixed_box(&mut self, ui: &mut egui::Ui) {
+        let (Some(session), Some((picked, text))) = (&self.session, &mut self.fixed) else {
+            return;
+        };
+        ui.separator();
+        ui.strong(format!(
+            "Fix {} at a value from the origin datum",
+            picked.name
+        ));
+        let doc = session.document();
+        let value = length_input_with(
+            ui,
+            text,
+            doc.project.default_unit,
+            "Propose",
+            dimension::parse_signed,
+        );
+        let cancel = ui.button("Cancel").clicked();
+        let action = value.map(|v| (v, dimension::fixed_action(&doc, picked, v)));
+        let name = picked.name.clone();
+        if cancel {
+            self.fixed = None;
+        }
+        match action {
+            Some((v, Ok(action))) => {
+                self.fixed = None;
+                self.propose_actions(&format!("Fix {name} at {}", format_length(v)), vec![action]);
+            }
+            Some((_, Err(e))) => self.message = format!("Fixed: {e}"),
+            None => {}
+        }
+    }
+
+    /// The retype box of a double-clicked dimension: its value with the
+    /// parser echo (5.2), and Propose once it parses (T-214).
+    fn edit_box(&mut self, ui: &mut egui::Ui) {
+        let (Some(session), Some((id, text))) = (&self.session, &mut self.editing) else {
+            return;
+        };
+        let id = *id;
+        let doc = session.document();
+        let Some(constraint) = doc.constraints.get(&id) else {
+            self.editing = None;
+            return;
+        };
+        let fixed = matches!(constraint.kind, archviz_core::ConstraintKind::Fixed { .. });
+        ui.separator();
+        ui.strong(format!(
+            "Retype {}",
+            archviz_core::describe_constraint(&doc, &constraint.kind)
+        ));
+        let value = length_input_with(
+            ui,
+            text,
+            doc.project.default_unit,
+            "Propose",
+            if fixed {
+                dimension::parse_signed
+            } else {
+                dimension::parse_value
+            },
+        );
+        let cancel = ui.button("Cancel").clicked();
+        let action = value.map(|v| (v, dimension::set_value_action(&doc, id, v)));
+        if cancel {
+            self.editing = None;
+        }
+        match action {
+            Some((v, Ok(action))) => {
+                self.editing = None;
+                self.propose_actions(
+                    &format!("Retype dimension to {}", format_length(v)),
+                    vec![action],
+                );
+            }
+            Some((_, Err(e))) => self.message = format!("Retype: {e}"),
+            None => {}
+        }
+    }
+
+    /// For a selected dimension with a value: "Make reference" while it is
+    /// driving and "Make driving" while it is a reference (7.2, T-214).
+    fn dimension_status(&mut self, ui: &mut egui::Ui) {
+        let (Some(session), Some(id)) = (&self.session, self.plan.selected_dimension) else {
+            return;
+        };
+        let doc = session.document();
+        let Some(c) = doc.constraints.get(&id) else {
+            return;
+        };
+        if dimension::shown_value(&doc, id).is_none() {
+            return;
+        }
+        let (text, to) = match c.status {
+            archviz_core::ConstraintStatus::Driving => {
+                ("Make reference", archviz_core::ConstraintStatus::Reference)
+            }
+            archviz_core::ConstraintStatus::Reference => {
+                ("Make driving", archviz_core::ConstraintStatus::Driving)
+            }
+        };
+        if ui
+            .button(text)
+            .on_hover_text("Reference shows the measured value and constrains nothing")
+            .clicked()
+        {
+            match dimension::set_status_action(&doc, id, to) {
+                Ok(action) => self.propose_actions(text, vec![action]),
+                Err(e) => self.message = format!("{text}: {e}"),
+            }
         }
     }
 
@@ -1418,7 +1632,11 @@ impl App {
         if self.view3d {
             self.view_context(ui);
         }
+        self.dimension_status(ui);
+        self.dimension_kinds(ui);
         self.dimension_box(ui);
+        self.fixed_box(ui);
+        self.edit_box(ui);
         self.split_box(ui);
         self.review(ui);
         self.underlay_panel(ui);
@@ -1530,6 +1748,8 @@ impl App {
         // its first reference stays highlighted (T-204c).
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.dimension = None;
+            self.fixed = None;
+            self.editing = None;
             if self.plan.split.is_some() {
                 self.leave_split();
                 self.message = "Split: cancelled.".to_string();
@@ -1576,13 +1796,8 @@ impl App {
                 self.split = Some((point, format_length(point.offset)));
             }
             Event::Refused(why) => self.message = format!("Point not placed: {why}."),
-            Event::Picked(dimension::Pick::First) => {}
-            Event::Picked(dimension::Pick::Ready(pair)) => {
-                self.dimension = Some((pair, String::new()));
-            }
-            Event::Picked(dimension::Pick::Refused(why)) => {
-                self.message = format!("Not picked: {why}.");
-            }
+            Event::Edit(id) => self.edit_dimension(id),
+            Event::Picked(pick) => self.picked(pick),
             Event::Calibrate { at, snapped } => {
                 let unit = session.document().project.default_unit;
                 if let Some(c) = &mut self.calibration
@@ -1734,7 +1949,12 @@ fn describe_dimension(scene: &Built, id: Uuid) -> String {
         .find(|d| d.constraint == id)
         .map_or_else(
             || "nothing".to_string(),
-            |d| format!("dimension {} = {} (Delete removes it)", d.name, d.text),
+            |d| {
+                format!(
+                    "dimension {} = {} (double-click retypes it, Delete removes it)",
+                    d.name, d.text
+                )
+            },
         )
 }
 
@@ -1773,6 +1993,16 @@ impl App {
         }
         if let Some((what, _)) = &self.pending {
             return format!("Review {what} in the panel at the right: Confirm or Discard");
+        }
+        if let Some((picked, _)) = &self.fixed {
+            return format!(
+                "Type the value of {} from the origin datum in the panel at the right, then Propose",
+                picked.name
+            );
+        }
+        if self.editing.is_some() {
+            return "Type the new value of the dimension in the panel at the right, then Propose"
+                .to_string();
         }
         if let Some((pair, _)) = &self.dimension {
             return format!(
@@ -4351,5 +4581,336 @@ mod tests {
                 .count();
             assert_eq!(others, 0, "only the chosen one became a reference");
         }
+    }
+
+    const FT: i64 = 304_800_000;
+    const INCH: i64 = 25_400_000;
+
+    fn distance_value(doc: &archviz_core::Document, nm: i64) -> Uuid {
+        doc.constraints
+            .iter()
+            .find(|(_, c)| {
+                matches!(&c.kind, archviz_core::ConstraintKind::Distance { value, .. }
+                    if value.nanometers() == nm)
+            })
+            .map(|(id, _)| *id)
+            .unwrap_or_else(|| panic!("a distance of {nm} nm"))
+    }
+
+    fn doc_of(app: &App) -> archviz_core::Document {
+        app.session
+            .as_ref()
+            .unwrap_or_else(|| panic!("a project"))
+            .document()
+    }
+
+    /// Done when: double-clicking a dimension opens its value with the
+    /// parser echo; Propose opens a review and nothing commits until
+    /// Confirm; the committed value is the typed one.
+    #[test]
+    fn double_clicking_a_dimension_opens_its_value_and_proposes_the_retype() {
+        let ctx = context();
+        let mut app = App::new();
+        let (dir, doc) = crate::session::dimension_tests::t203_room("dimension-retype");
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        let width = distance_value(&doc, 14 * FT + 6 * INCH + INCH / 2);
+
+        click_on(&ctx, &mut app, "14'-6 1/2\"");
+        assert_eq!(app.plan.selected_dimension, Some(width));
+        assert!(app.editing.is_none(), "one click only selects");
+        click_on(&ctx, &mut app, "14'-6 1/2\"");
+        assert_eq!(
+            app.editing,
+            Some((width, "14'-6 1/2\"".to_string())),
+            "{}",
+            app.message
+        );
+
+        // The parser echoes what is typed; an off-grid value is refused.
+        if let Some((_, text)) = &mut app.editing {
+            *text = "15'".to_string();
+        }
+        let drawn = texts(&ctx, &mut app);
+        assert!(
+            drawn.iter().any(|(t, _)| t == "reads as 15'-0\""),
+            "{drawn:?}"
+        );
+        if let Some((_, text)) = &mut app.editing {
+            *text = "15' 1/32\"".to_string();
+        }
+        let drawn = texts(&ctx, &mut app);
+        assert!(
+            drawn
+                .iter()
+                .any(|(t, _)| t.starts_with("finer than 1/16 in")),
+            "{drawn:?}"
+        );
+        if let Some((_, text)) = &mut app.editing {
+            *text = "15'".to_string();
+        }
+
+        click_on(&ctx, &mut app, "Propose");
+        assert!(app.editing.is_none());
+        let (what, review) = app
+            .pending
+            .as_ref()
+            .unwrap_or_else(|| panic!("{}", app.message));
+        assert_eq!(what, "Retype dimension to 15'-0\"");
+        assert!(
+            review.echo.iter().any(|e| e.contains("15'-0\"")),
+            "{:?}",
+            review.echo
+        );
+        assert_eq!(
+            distance_value(&doc_of(&app), 14 * FT + 6 * INCH + INCH / 2),
+            width,
+            "nothing commits before Confirm"
+        );
+        click_on(&ctx, &mut app, "Confirm");
+        assert!(app.pending.is_none(), "{}", app.message);
+        distance_value(&doc_of(&app), 15 * FT);
+    }
+
+    /// A selected dimension gets "Make reference", then "Make driving";
+    /// each goes through review, and the second restores the document.
+    #[test]
+    fn a_selected_dimension_is_made_reference_and_driving() {
+        let ctx = context();
+        let mut app = App::new();
+        let (dir, doc) = crate::session::dimension_tests::t203_room("dimension-status");
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        let width = distance_value(&doc, 14 * FT + 6 * INCH + INCH / 2);
+        let json = archviz_core::to_canonical_json(&doc_of(&app)).unwrap_or_else(|e| panic!("{e}"));
+
+        let drawn = texts(&ctx, &mut app);
+        assert!(
+            !drawn.iter().any(|(t, _)| t == "Make reference"),
+            "nothing selected"
+        );
+        click_on(&ctx, &mut app, "14'-6 1/2\"");
+        click_on(&ctx, &mut app, "Make reference");
+        let (what, _) = app
+            .pending
+            .as_ref()
+            .unwrap_or_else(|| panic!("{}", app.message));
+        assert_eq!(what, "Make reference");
+        click_on(&ctx, &mut app, "Confirm");
+        assert_eq!(
+            doc_of(&app).constraints[&width].status,
+            archviz_core::ConstraintStatus::Reference
+        );
+        let drawn = plan_texts(&ctx, &mut app);
+        assert!(
+            drawn.iter().any(|(t, _)| t == "(14'-6 1/2\")"),
+            "a reference shows its measured value in parentheses: {drawn:?}"
+        );
+
+        click_on(&ctx, &mut app, "Make driving");
+        click_on(&ctx, &mut app, "Confirm");
+        assert_eq!(
+            archviz_core::to_canonical_json(&doc_of(&app)).unwrap_or_else(|e| panic!("{e}")),
+            json
+        );
+    }
+
+    /// Done when: each kind can be created, drawn, selected and removed with
+    /// Delete. Align and Fixed are made from the Dimension tool's kind
+    /// selector and Equal from two drawn dimensions.
+    #[test]
+    fn each_kind_is_created_drawn_selected_and_removed_with_delete() {
+        use crate::dimension::{Pair, Picked};
+        use archviz_core::{
+            Axis, ConstraintKind, CreateDatum, DatumGeometry, Direction, Reference, WallSide,
+        };
+        let ctx = context();
+        let mut app = App::new();
+        let dir = crate::session::dimension_tests::bare_room("kinds-in-app");
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        let doc = doc_of(&app);
+        let wall = |d: Direction| {
+            doc.walls
+                .iter()
+                .find(|(_, w)| w.direction == d)
+                .map(|(id, _)| *id)
+                .unwrap_or_else(|| panic!("a {d:?} wall"))
+        };
+        let face = |w: Uuid, axis: Axis| Picked {
+            reference: Reference::WallFace {
+                wall: w,
+                side: WallSide::Right,
+                boundary: 0,
+            },
+            axis: Some(axis),
+            name: format!("{w} right face"),
+        };
+        let commit = |app: &App, action: Action| {
+            let s = app.session.as_ref().unwrap_or_else(|| panic!("a project"));
+            let pending = s.propose(action).unwrap_or_else(|e| panic!("{e}"));
+            s.commit(&crate::session::confirmed(s, pending))
+                .unwrap_or_else(|e| panic!("{e}"));
+        };
+        let kind_of = |app: &App, f: fn(&ConstraintKind) -> bool| {
+            doc_of(app)
+                .constraints
+                .iter()
+                .find(|(_, c)| f(&c.kind))
+                .map(|(id, _)| *id)
+        };
+        // Selects the dimension drawn as `marker`, deletes it and confirms.
+        let remove = |app: &mut App, id: Uuid, marker: &str| {
+            // Dimensions are selected in select mode.
+            if app.plan.dimensions.is_some() {
+                app.toggle_dimensions();
+            }
+            click_on(&ctx, app, marker);
+            assert_eq!(app.plan.selected_dimension, Some(id), "{marker} selected");
+            let at = texts(&ctx, app)
+                .iter()
+                .find(|(t, _)| t == marker)
+                .map(|(_, r)| r.center())
+                .unwrap_or_else(|| panic!("{marker} drawn"));
+            shapes_after(&ctx, app, at, vec![key(egui::Key::Delete)]);
+            let (what, _) = app
+                .pending
+                .as_ref()
+                .unwrap_or_else(|| panic!("{}", app.message));
+            assert_eq!(what, "Remove dimension");
+            click_on(&ctx, app, "Confirm");
+            assert!(app.pending.is_none(), "{}", app.message);
+            assert!(!doc_of(app).constraints.contains_key(&id));
+            assert_eq!(app.plan.selected_dimension, None);
+        };
+
+        // Fixed: pick the face, type -2' from the origin datum.
+        app.toggle_dimensions();
+        click_on(&ctx, &mut app, "Fixed");
+        let east = wall(Direction::PosX);
+        let tool = app
+            .plan
+            .dimensions
+            .as_mut()
+            .unwrap_or_else(|| panic!("mode"));
+        assert_eq!(tool.kind(), crate::dimension::Kind::Fixed);
+        let pick = tool.click(Some(face(east, Axis::Y)));
+        app.picked(pick);
+        assert!(app.fixed.is_some(), "{}", app.message);
+        if let Some((_, text)) = &mut app.fixed {
+            *text = "-2'".to_string();
+        }
+        click_on(&ctx, &mut app, "Propose");
+        let (what, _) = app
+            .pending
+            .as_ref()
+            .unwrap_or_else(|| panic!("{}", app.message));
+        assert!(what.ends_with("at -2'-0\""), "{what}");
+        click_on(&ctx, &mut app, "Confirm");
+        let fixed = kind_of(&app, |k| matches!(k, ConstraintKind::Fixed { .. }))
+            .unwrap_or_else(|| panic!("a Fixed"));
+        // The plan is fitted to its dimensions with Fit, as for any dimension
+        // added after the last fit.
+        click_on(&ctx, &mut app, "Fit");
+        let drawn = plan_texts(&ctx, &mut app);
+        assert!(drawn.iter().any(|(t, _)| t == "-2'-0\""), "{drawn:?}");
+        remove(&mut app, fixed, "-2'-0\"");
+
+        // Align: a datum line and the opposite wall's face.
+        commit(
+            &app,
+            Action::CreateDatum(CreateDatum {
+                name: "Grid 1".into(),
+                geometry: DatumGeometry::YLine {
+                    y: Length::from_nanometers(3 * FT),
+                },
+            }),
+        );
+        let doc = doc_of(&app);
+        let line = doc
+            .datums
+            .iter()
+            .find(|(_, d)| d.name == "Grid 1")
+            .map(|(id, _)| *id)
+            .unwrap_or_else(|| panic!("the datum"));
+        let grid = Picked {
+            reference: Reference::Datum { datum: line },
+            axis: Some(Axis::Y),
+            name: "datum \"Grid 1\"".into(),
+        };
+        app.toggle_dimensions();
+        click_on(&ctx, &mut app, "Align");
+        let tool = app
+            .plan
+            .dimensions
+            .as_mut()
+            .unwrap_or_else(|| panic!("mode"));
+        assert_eq!(tool.kind(), crate::dimension::Kind::Align);
+        let first = tool.click(Some(grid));
+        let second = tool.click(Some(face(wall(Direction::NegX), Axis::Y)));
+        app.picked(first);
+        app.picked(second);
+        let (what, _) = app
+            .pending
+            .as_ref()
+            .unwrap_or_else(|| panic!("{}", app.message));
+        assert!(what.starts_with("Align datum \"Grid 1\" with "), "{what}");
+        click_on(&ctx, &mut app, "Confirm");
+        let align = kind_of(&app, |k| matches!(k, ConstraintKind::Align { .. }))
+            .unwrap_or_else(|| panic!("an Align"));
+        click_on(&ctx, &mut app, "Fit");
+        let drawn = texts(&ctx, &mut app);
+        assert!(drawn.iter().any(|(t, _)| t == "ALIGN"), "{drawn:?}");
+        remove(&mut app, align, "ALIGN");
+
+        // Equal: two distances from the origin datum, picked on the plan.
+        let origin = doc_of(&app)
+            .datums
+            .iter()
+            .find(|(_, d)| d.name == "Origin")
+            .map(|(id, _)| *id)
+            .unwrap_or_else(|| panic!("the origin"));
+        let from_origin = |axis: Axis, w: Uuid| Pair {
+            a: Picked {
+                reference: Reference::Datum { datum: origin },
+                axis: None,
+                name: "datum \"Origin\"".into(),
+            },
+            b: face(w, axis),
+            axis,
+        };
+        let zero = Length::from_nanometers(0);
+        for pair in [
+            from_origin(Axis::Y, east),
+            from_origin(Axis::X, wall(Direction::NegY)),
+        ] {
+            let action = crate::dimension::distance_action(&doc_of(&app), &pair, zero, false)
+                .unwrap_or_else(|e| panic!("{e}"));
+            commit(&app, action);
+        }
+        let ids: Vec<Uuid> = doc_of(&app).constraints.keys().copied().collect();
+        assert_eq!(ids.len(), 2);
+        app.toggle_dimensions();
+        click_on(&ctx, &mut app, "Equal");
+        let tool = app
+            .plan
+            .dimensions
+            .as_mut()
+            .unwrap_or_else(|| panic!("mode"));
+        assert_eq!(tool.kind(), crate::dimension::Kind::Equal);
+        let first = tool.click_dimension(ids[0], true);
+        let second = tool.click_dimension(ids[1], true);
+        app.picked(first);
+        app.picked(second);
+        let (what, _) = app
+            .pending
+            .as_ref()
+            .unwrap_or_else(|| panic!("{}", app.message));
+        assert_eq!(what, "Equal dimensions");
+        click_on(&ctx, &mut app, "Confirm");
+        let equal = kind_of(&app, |k| matches!(k, ConstraintKind::Equal { .. }))
+            .unwrap_or_else(|| panic!("an Equal"));
+        click_on(&ctx, &mut app, "Fit");
+        let drawn = plan_texts(&ctx, &mut app);
+        assert!(drawn.iter().any(|(t, _)| t == "="), "{drawn:?}");
+        remove(&mut app, equal, "=");
+        assert_eq!(doc_of(&app).constraints.len(), 2, "the distances remain");
     }
 }

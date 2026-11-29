@@ -14,7 +14,7 @@
 //! words), then by id. Rows are a count; the plan turns them into pixels.
 
 use archviz_core::{
-    Axis, ConstraintKind, ConstraintStatus, DatumGeometry, Document, Reference, Uuid,
+    Axis, ConstraintKind, ConstraintStatus, DatumGeometry, Document, Length, Reference, Uuid,
     describe_constraint, format_length, reference_coordinate,
 };
 
@@ -30,9 +30,63 @@ pub enum Side {
     Right,
 }
 
-/// One Distance constraint laid out on the plan.
+/// The kinds of constraint the plan draws as dimensions (7.1; MinClearance
+/// is an inequality and is not drawn).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Kind {
+    /// Two references and a value.
+    #[default]
+    Distance,
+    /// Two references held to one coordinate; no value.
+    Align,
+    /// Two Distance dimensions with one value; drawn joining them.
+    Equal,
+    /// One reference and its value from the origin datum.
+    Fixed,
+}
+
+impl Kind {
+    pub const ALL: [Kind; 4] = [Kind::Distance, Kind::Align, Kind::Equal, Kind::Fixed];
+
+    pub fn name(self) -> &'static str {
+        match self {
+            Kind::Distance => "Distance",
+            Kind::Align => "Align",
+            Kind::Equal => "Equal",
+            Kind::Fixed => "Fixed",
+        }
+    }
+}
+
+/// The coordinate of the origin datum on `axis` (6.2): the point datum named
+/// "Origin", which the app creates first (T-202b); the document origin if
+/// the project has none.
+pub fn origin_coordinate(doc: &Document, axis: Axis) -> Length {
+    doc.datums
+        .values()
+        .find_map(|d| match (&d.geometry, d.name.as_str()) {
+            (DatumGeometry::Point { x, y }, "Origin") => Some(match axis {
+                Axis::X => *x,
+                Axis::Y => *y,
+            }),
+            _ => None,
+        })
+        .unwrap_or(Length::from_nanometers(0))
+}
+
+/// `value`, a coordinate, measured from the origin datum on `axis`.
+pub fn from_origin(doc: &Document, axis: Axis, value: Length) -> Length {
+    let d = i128::from(value.nanometers()) - i128::from(origin_coordinate(doc, axis).nanometers());
+    Length::from_nanometers(i64::try_from(d).unwrap_or(i64::MAX))
+}
+
+/// One constraint laid out on the plan.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Placed {
+    pub kind: Kind,
+    /// For an Equal: the two Distance constraints it ties, first then
+    /// second. None otherwise.
+    pub tied: Option<[Uuid; 2]>,
     pub constraint: Uuid,
     /// The axis the distance is measured along.
     pub axis: Axis,
@@ -103,9 +157,11 @@ fn span(doc: &Document, scene: &Scene, r: &Reference, perp: Axis) -> Option<(i64
     }
 }
 
-/// Lays out every Distance constraint of `doc`; `scene` is built from the
-/// same document. A constraint whose references cannot be located is left
-/// out. Sorted by side, then row.
+/// Lays out every Distance, Align and Fixed constraint of `doc`, and every
+/// Equal joining two laid-out Distances; `scene` is built from the same
+/// document. A constraint whose references cannot be located is left out.
+/// Sorted by side, then row, with the Equals last: an Equal has no row of
+/// its own, as it is drawn joining the two dimensions it names.
 pub fn layout(doc: &Document, scene: &Scene) -> Vec<Placed> {
     let Some((min, max)) = scene.bounds() else {
         return Vec::new();
@@ -113,20 +169,84 @@ pub fn layout(doc: &Document, scene: &Scene) -> Vec<Placed> {
     // (side, sort key, placed) before rows are numbered.
     let mut items: Vec<(Side, (i64, String, Uuid), Placed)> = Vec::new();
     for (id, c) in &doc.constraints {
-        let ConstraintKind::Distance {
-            a, b, axis, value, ..
-        } = &c.kind
-        else {
-            continue;
+        // The kind, axis, the two coordinates, the extent of what each end
+        // stands on (None for the origin datum line), the value that orders
+        // the dimension, and its text.
+        let (kind, axis, ends, spans, order, text) = match &c.kind {
+            ConstraintKind::Distance {
+                a, b, axis, value, ..
+            } => {
+                let (Ok(ca), Ok(cb)) = (
+                    reference_coordinate(doc, a, *axis),
+                    reference_coordinate(doc, b, *axis),
+                ) else {
+                    continue;
+                };
+                let perp = across(*axis);
+                let (ca, cb) = (ca.nanometers(), cb.nanometers());
+                let text = match c.status {
+                    ConstraintStatus::Driving => format_length(*value),
+                    ConstraintStatus::Reference => {
+                        let measured =
+                            i64::try_from(i128::from(cb) - i128::from(ca)).unwrap_or(i64::MAX);
+                        format!("({})", format_length(Length::from_nanometers(measured)))
+                    }
+                };
+                (
+                    Kind::Distance,
+                    *axis,
+                    [ca, cb],
+                    [span(doc, scene, a, perp), span(doc, scene, b, perp)],
+                    value.nanometers(),
+                    text,
+                )
+            }
+            ConstraintKind::Align { a, b, axis } => {
+                let (Ok(ca), Ok(cb)) = (
+                    reference_coordinate(doc, a, *axis),
+                    reference_coordinate(doc, b, *axis),
+                ) else {
+                    continue;
+                };
+                let perp = across(*axis);
+                (
+                    Kind::Align,
+                    *axis,
+                    [ca.nanometers(), cb.nanometers()],
+                    [span(doc, scene, a, perp), span(doc, scene, b, perp)],
+                    0,
+                    "ALIGN".to_string(),
+                )
+            }
+            ConstraintKind::Fixed {
+                reference,
+                axis,
+                value,
+            } => {
+                let Ok(at) = reference_coordinate(doc, reference, *axis) else {
+                    continue;
+                };
+                let perp = across(*axis);
+                let shown = from_origin(doc, *axis, *value);
+                let text = match c.status {
+                    ConstraintStatus::Driving => format_length(shown),
+                    ConstraintStatus::Reference => {
+                        let measured = from_origin(doc, *axis, at);
+                        format!("({})", format_length(measured))
+                    }
+                };
+                (
+                    Kind::Fixed,
+                    *axis,
+                    [origin_coordinate(doc, *axis).nanometers(), at.nanometers()],
+                    [None, span(doc, scene, reference, perp)],
+                    value.nanometers(),
+                    text,
+                )
+            }
+            ConstraintKind::Equal { .. } | ConstraintKind::MinClearance { .. } => continue,
         };
-        let (Ok(ca), Ok(cb)) = (
-            reference_coordinate(doc, a, *axis),
-            reference_coordinate(doc, b, *axis),
-        ) else {
-            continue;
-        };
-        let perp = across(*axis);
-        let spans = [span(doc, scene, a, perp), span(doc, scene, b, perp)];
+        let perp = across(axis);
         let merged = spans
             .iter()
             .flatten()
@@ -143,27 +263,18 @@ pub fn layout(doc: &Document, scene: &Scene) -> Vec<Placed> {
             (Axis::Y, true) => Side::Right,
         };
         let foot = |s: Option<(i64, i64)>| s.map(|(lo, hi)| if high { hi } else { lo });
-        let (ca, cb) = (ca.nanometers(), cb.nanometers());
-        let text = match c.status {
-            ConstraintStatus::Driving => format_length(*value),
-            ConstraintStatus::Reference => {
-                let measured = i64::try_from(i128::from(cb) - i128::from(ca)).unwrap_or(i64::MAX);
-                format!(
-                    "({})",
-                    format_length(archviz_core::Length::from_nanometers(measured))
-                )
-            }
-        };
         let name = describe_constraint(doc, &c.kind);
         items.push((
             side,
-            (value.nanometers(), name.clone(), *id),
+            (order, name.clone(), *id),
             Placed {
+                kind,
+                tied: None,
                 constraint: *id,
-                axis: *axis,
+                axis,
                 side,
                 row: 0,
-                ends: [ca, cb],
+                ends,
                 feet: [foot(spans[0]), foot(spans[1])],
                 text,
                 status: c.status,
@@ -177,6 +288,33 @@ pub fn layout(doc: &Document, scene: &Scene) -> Vec<Placed> {
         placed.row = out.iter().filter(|p| p.side == side).count();
         out.push(placed);
     }
+    let mut equals = Vec::new();
+    for (id, c) in &doc.constraints {
+        let ConstraintKind::Equal { first, second } = c.kind else {
+            continue;
+        };
+        let find = |id: Uuid| {
+            out.iter()
+                .find(|p| p.constraint == id && p.kind == Kind::Distance)
+        };
+        let (Some(f), Some(_)) = (find(first), find(second)) else {
+            continue;
+        };
+        equals.push(Placed {
+            kind: Kind::Equal,
+            tied: Some([first, second]),
+            constraint: *id,
+            axis: f.axis,
+            side: f.side,
+            row: f.row,
+            ends: [0, 0],
+            feet: [None, None],
+            text: "=".to_string(),
+            status: c.status,
+            name: describe_constraint(doc, &c.kind),
+        });
+    }
+    out.extend(equals);
     out
 }
 
@@ -408,5 +546,98 @@ pub(crate) mod tests {
             .unwrap_or_else(|| panic!());
         assert_eq!((f4.side, f4.row), (Side::Above, 0));
         assert_eq!(f4.feet[0], Some(top), "a point datum's foot is the point");
+    }
+
+    /// Align, Equal and Fixed are laid out by the same rules as a Distance:
+    /// Align and Fixed take rows beside the Distances on their side; an Equal
+    /// takes none and names the two dimensions it ties.
+    #[test]
+    fn align_equal_and_fixed_are_laid_out_beside_the_distances() {
+        let (mut doc, placed) = room("layout-kinds");
+        assert!(placed.iter().all(|p| p.kind == Kind::Distance));
+        let distances: Vec<(Uuid, ConstraintKind)> = doc
+            .constraints
+            .iter()
+            .map(|(id, c)| (*id, c.kind.clone()))
+            .collect();
+        let ConstraintKind::Distance { a, b, axis, .. } = distances[0].1.clone() else {
+            panic!("a distance")
+        };
+        let at = reference_coordinate(&doc, &b, axis).unwrap_or_else(|e| panic!("{e}"));
+        let add = |doc: &mut Document, n: u8, kind: ConstraintKind| {
+            doc.constraints.insert(
+                Uuid::from_bytes([n; 16]),
+                Constraint {
+                    kind,
+                    status: ConstraintStatus::Driving,
+                    source: Source::UserStated,
+                    provenance: None,
+                },
+            );
+        };
+        add(&mut doc, 200, ConstraintKind::Align { a, b, axis });
+        add(
+            &mut doc,
+            201,
+            ConstraintKind::Fixed {
+                reference: b,
+                axis,
+                value: at,
+            },
+        );
+        add(
+            &mut doc,
+            202,
+            ConstraintKind::Equal {
+                first: distances[0].0,
+                second: distances[1].0,
+            },
+        );
+        let scene = Scene::build(&doc).unwrap_or_else(|e| panic!("{e}"));
+        let all = layout(&doc, &scene);
+        assert_eq!(
+            all,
+            layout(&doc, &scene),
+            "the same document, the same layout"
+        );
+        assert_eq!(all, scene.dimensions);
+        let kinds = |k: Kind| all.iter().filter(|p| p.kind == k).collect::<Vec<_>>();
+        assert_eq!(kinds(Kind::Distance).len(), 4);
+        let (align, fixed, equal) = (kinds(Kind::Align), kinds(Kind::Fixed), kinds(Kind::Equal));
+        assert_eq!((align.len(), fixed.len(), equal.len()), (1, 1, 1));
+        assert_eq!(align[0].text, "ALIGN");
+        assert_eq!(fixed[0].text, format_length(from_origin(&doc, axis, at)));
+        assert_eq!(fixed[0].ends[0], origin_coordinate(&doc, axis).nanometers());
+        assert_eq!(fixed[0].ends[1], at.nanometers());
+        assert_eq!(equal[0].tied, Some([distances[0].0, distances[1].0]));
+        assert_eq!(equal[0].text, "=");
+        assert_eq!(all.last().map(|p| p.kind), Some(Kind::Equal), "Equals last");
+        // Rows on a side are 0, 1, 2 ... with no gap and none shared; an
+        // Equal takes none.
+        for side in [Side::Below, Side::Above, Side::Left, Side::Right] {
+            let mut rows: Vec<usize> = all
+                .iter()
+                .filter(|p| p.side == side && p.kind != Kind::Equal)
+                .map(|p| p.row)
+                .collect();
+            rows.sort_unstable();
+            assert_eq!(rows, (0..rows.len()).collect::<Vec<_>>(), "{side:?}");
+        }
+        // A Reference Fixed shows its measured value in parentheses.
+        doc.constraints
+            .get_mut(&Uuid::from_bytes([201; 16]))
+            .unwrap_or_else(|| panic!("the Fixed"))
+            .status = ConstraintStatus::Reference;
+        let scene = Scene::build(&doc).unwrap_or_else(|e| panic!("{e}"));
+        let text = scene
+            .dimensions
+            .iter()
+            .find(|p| p.kind == Kind::Fixed)
+            .map(|p| p.text.clone());
+        assert_eq!(
+            text,
+            Some(format!("({})", format_length(from_origin(&doc, axis, at))))
+        );
+        let _ = IN;
     }
 }

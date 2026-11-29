@@ -19,11 +19,11 @@ use eframe::egui::{
     self, Align2, Color32, FontId, PointerButton, Pos2, Sense, Shape, Stroke, StrokeKind,
 };
 
-use std::collections::BTreeSet;
+use std::collections::{BTreeMap, BTreeSet};
 
 use archviz_core::Uuid;
 
-use crate::dimension::{DimensionTool, Mark, Pick, Picked, mark, pick};
+use crate::dimension::{DimensionTool, Kind, Mark, Pick, Picked, mark, pick};
 use crate::dimension_layout::Side;
 use crate::drag::{Drag, Preview};
 use crate::draw::{Click, Run, WallTool};
@@ -63,6 +63,9 @@ pub enum Event {
     /// Delete was pressed with this dimension selected; the app proposes
     /// RemoveConstraint (T-204d).
     Remove(Uuid),
+    /// This dimension was double-clicked: the app opens its value for
+    /// retyping (T-214).
+    Edit(Uuid),
     /// Delete was pressed with this entity selected; the app proposes
     /// DeleteEntity (T-209b).
     Delete(Entity),
@@ -203,10 +206,27 @@ impl PlanView {
                 .to_string();
         }
         if let Some(tool) = &self.dimensions {
-            let mut s = match tool.first() {
-                None => "Dimension: pick the first reference (wall face, wall center or datum)"
+            let mut s = match (tool.kind(), tool.first(), tool.first_dimension()) {
+                (Kind::Fixed, _, _) => "Fixed dimension: pick the reference to fix (wall face, \
+                                        wall center or datum line)"
                     .to_string(),
-                Some(p) => format!(
+                (Kind::Equal, _, None) => {
+                    "Equal: pick the first distance dimension on the plan".to_string()
+                }
+                (Kind::Equal, _, Some(_)) => "Equal: pick the second distance dimension, which \
+                                             takes the first's value, Esc to cancel"
+                    .to_string(),
+                (Kind::Align, None, _) => {
+                    "Align: pick the first reference (wall face, wall center or datum)".to_string()
+                }
+                (Kind::Align, Some(p), _) => {
+                    format!("Align {}: pick the second reference, Esc to cancel", p.name)
+                }
+                (Kind::Distance, None, _) => {
+                    "Dimension: pick the first reference (wall face, wall center or datum)"
+                        .to_string()
+                }
+                (Kind::Distance, Some(p), _) => format!(
                     "Dimension from {}: pick the second reference, Esc to cancel",
                     p.name
                 ),
@@ -220,7 +240,7 @@ impl PlanView {
                      scroll to zoom, right or middle drag to pan"
             .to_string();
         if self.selected_dimension.is_some() {
-            s.push_str("; Delete removes the selected dimension");
+            s.push_str("; double-click retypes it, Delete removes it");
         }
         s
     }
@@ -424,11 +444,34 @@ impl PlanView {
             self.drag = None;
             self.preview = None;
             let under = |p: World| pick(scene, p, viewport.nm(SNAP_PX));
-            self.hover = self.pointer.and_then(under);
+            let equal = tool.kind() == Kind::Equal;
+            self.hover = if equal {
+                None
+            } else {
+                self.pointer.and_then(under)
+            };
             if response.clicked_by(PointerButton::Primary)
                 && let Some(at) = at
             {
-                event = Event::Picked(tool.click(under(at)));
+                // Equal picks the dimensions drawn, not references.
+                let on = response.interact_pointer_pos();
+                let hit = on.and_then(|p| {
+                    self.dimension_hits
+                        .iter()
+                        .find(|(_, r)| r.contains(p))
+                        .map(|(id, _)| *id)
+                });
+                event = Event::Picked(match (equal, hit) {
+                    (true, Some(id)) => {
+                        let distance = scene
+                            .dimensions
+                            .iter()
+                            .any(|d| d.constraint == id && d.kind == Kind::Distance);
+                        tool.click_dimension(id, distance)
+                    }
+                    (true, None) => tool.click(None),
+                    (false, _) => tool.click(under(at)),
+                });
             }
             if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
                 tool.cancel();
@@ -469,6 +512,11 @@ impl PlanView {
                 Some(_) => None,
                 None => at.and_then(|w| scene.pick(w, viewport.nm(PICK_PX))),
             };
+        }
+        if response.double_clicked_by(PointerButton::Primary)
+            && let Some(id) = self.selected_dimension
+        {
+            event = Event::Edit(id);
         }
         if !ui.ctx().egui_wants_keyboard_input() && ui.input(|i| i.key_pressed(egui::Key::Delete)) {
             if let Some(id) = self.selected_dimension {
@@ -910,18 +958,26 @@ impl PlanView {
         };
         // min is the bottom left on screen, max the top right.
         let (smin, smax) = (v.to_screen(min), v.to_screen(max));
-        for d in &scene.dimensions {
-            let reference = d.status == ConstraintStatus::Reference;
+        // Where each dimension line is centered, for the Equals joining them.
+        let mut centers: BTreeMap<Uuid, Pos2> = BTreeMap::new();
+        let colored = |d: &crate::dimension_layout::Placed| {
             let selected = self.selected_dimension == Some(d.constraint);
             let color = if self.conflicting_dimensions.contains(&d.constraint) {
                 CONFLICT
             } else if selected {
                 SELECTED
-            } else if reference {
+            } else if d.status == ConstraintStatus::Reference {
                 gray
             } else {
                 ink
             };
+            (selected, color)
+        };
+        for d in scene.dimensions.iter().filter(|d| d.kind != Kind::Equal) {
+            // A reference dimension and an Align are dashed; a Fixed has a
+            // dot at the origin it is measured from.
+            let reference = d.status == ConstraintStatus::Reference || d.kind == Kind::Align;
+            let (selected, color) = colored(d);
             let stroke = Stroke::new(if selected { 2.0 } else { 1.0 }, color);
             let segment = |p: Screen, q: Screen| {
                 if let Some((p, q)) = clip_segment(p, q, lo, hi) {
@@ -980,8 +1036,12 @@ impl PlanView {
             }
             let (a, b) = (at(d.ends[0], base), at(d.ends[1], base));
             segment(a, b);
+            if d.kind == Kind::Fixed && rect.contains(pos(a)) {
+                painter.circle_filled(pos(a), 3.5, color);
+            }
             let mid = (i128::from(d.ends[0]) + i128::from(d.ends[1])) / 2;
             let mid = at(i64::try_from(mid).unwrap_or(d.ends[0]), base);
+            centers.insert(d.constraint, pos(mid));
             let galley = painter.layout_no_wrap(d.text.clone(), font.clone(), color);
             let size = galley.size();
             let text_rect = if horizontal {
@@ -1013,6 +1073,24 @@ impl PlanView {
             };
             let line = egui::Rect::from_two_pos(pos(a), pos(b)).expand(PICK_PX as f32);
             hits.push((d.constraint, line.union(text_rect)));
+        }
+        // An Equal joins the two dimensions it ties with a dotted line and
+        // an "=" at its middle.
+        for d in scene.dimensions.iter().filter(|d| d.kind == Kind::Equal) {
+            let Some([first, second]) = d.tied else {
+                continue;
+            };
+            let (Some(p), Some(q)) = (centers.get(&first), centers.get(&second)) else {
+                continue;
+            };
+            let (selected, color) = colored(d);
+            let stroke = Stroke::new(if selected { 2.0 } else { 1.0 }, color);
+            painter.add(Shape::dashed_line(&[*p, *q], stroke, 2.0, 3.0));
+            let galley = painter.layout_no_wrap(d.text.clone(), font.clone(), color);
+            let r = egui::Rect::from_center_size(p.lerp(*q, 0.5), galley.size());
+            painter.galley(r.min, galley, color);
+            // Only the "=" is clickable: the line between would cover the plan.
+            hits.push((d.constraint, r.expand(PICK_PX as f32)));
         }
         hits
     }
