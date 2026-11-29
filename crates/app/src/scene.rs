@@ -599,6 +599,29 @@ pub(crate) mod tests {
         );
     }
 
+    /// DEC-20: the shop's roof over `FromSpaces([Extension])` has the same
+    /// outline as its explicit footprint, because the part behind the
+    /// ledger face is cut off.
+    #[test]
+    fn a_from_spaces_roof_equals_the_shop_roof_at_the_ledger() {
+        let (_, mut doc) = shop("scene-roof-dec20");
+        let (&roof, _) = doc.roofs.iter().next().unwrap_or_else(|| panic!("roof"));
+        let want = archviz_core::roof_outline(&doc, roof).unwrap_or_else(|e| panic!("{e}"));
+        let extension = doc
+            .spaces
+            .iter()
+            .find(|(_, s)| s.name == "Extension")
+            .map(|(id, _)| *id)
+            .unwrap_or_else(|| panic!("Extension"));
+        if let Some(r) = doc.roofs.get_mut(&roof) {
+            r.footprint = archviz_core::Boundary::FromSpaces {
+                spaces: vec![extension],
+            };
+        }
+        let got = archviz_core::roof_outline(&doc, roof).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(got, want);
+    }
+
     #[test]
     fn point_in_polygon_is_exact() {
         let l = vec![(0, 0), (10, 0), (10, 4), (4, 4), (4, 10), (0, 10)];

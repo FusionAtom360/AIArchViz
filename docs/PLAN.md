@@ -501,7 +501,12 @@ Phase 2 puts the command API behind an egui app so a non-expert can enter measur
 
 - Done when: retyping each field in the app changes only that field, and its source becomes UserStated (tested through the app). Undo restores the document byte-identically. A non-positive thickness and a seed outside the walls each show their error or violation before Confirm (tested).
 
-**T-218 Shed roof.** Spec 6.5, 7.4; DEC-5; Q-86 (8). Depends on T-217.
+**T-218a Roof footprint at the ledger.** Spec 6.5; DEC-5; Q-90. Depends on T-217b.
+
+- Build: `roof_outline` cuts a ledger roof's footprint at the ledger face on the up-slope side (DEC-20); nothing else in core changes.
+- Done when: a roof over `FromSpaces([Extension])` in the shop has the same outline as the fixture's explicit roof (tested), a footprint behind the ledger face is cut there and one in front is not (tested), and no golden file changes.
+
+**T-218 Shed roof.** Spec 6.5, 7.4; DEC-5; Q-86 (8). Depends on T-218a.
 
 - Build: with a space selected, "Shed roof" opens a form for footprint (the space, or the space and its walls), an optional ledger picked on an existing wall face, pitch as rise:run or low-edge height, and blank overhang, thickness and fascia for Proposed defaults. Missing values appear in the interview panel. The roof is drawn on the plan with its slope arrow and shown in the 3D view.
 - Done when: the shop's extension roof can be entered in the app and equals the fixture's roof (tested by comparing with fixtures/shop), and its high edge sits on the ledger face at the stated height.

@@ -834,3 +834,21 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
 - Recommendation: (1), since thickness and elevation are the usual corrections after a first entry, as with Q-87.
 - Until answered, the Room tool's panel lists every space, slab and ceiling with its fields and their sources as read-only text, and a room is made only with typed or blank (Proposed) values.
 - Answer: 1, add the commands (owner, 2026-11-28). Task T-217b; the contract change is recorded as DEC-19 by that task, as DEC-18 was.
+
+
+## Q-90: The shed roof's footprint cannot equal the shop fixture's roof (T-218, status: answered)
+
+- Context: T-218's Done when says the roof entered in the app "equals the fixture's roof (tested by comparing with fixtures/shop)", and Q-86 (8)(a) offers two footprints: the space (`FromSpace`) or the space and its walls (`FromSpaces`, DEC-5). I replayed the shop fixture and read what core derives for its "Extension" space:
+  - Fixture roof: `Explicit` footprint x 18'-0" to 23'-4", y 3'-0" to 33'-0"; ledger W-005 right face (x = 18'-0"); high 9'-0", low 8'-0"; overhang, thickness and fascia Proposed.
+  - `FromSpace(Extension)`: x 18'-0" to 23'-0", y 3'-4" to 32'-8" (inner faces of the new walls).
+  - `FromSpaces([Extension])`: x 17'-8" to 23'-4", y 3'-0" to 33'-0" (out to the far face of every bounding wall, including the existing wall W-005 that carries the ledger).
+  - The fixture's footprint is the second one with its west edge cut back 4" to the ledger face. Neither offered choice produces it, so the test cannot show equality of the footprint, and a FromSpaces roof would reach 4" into W-005 (the ledger face, which is where the high edge and the roof's run start, is unaffected).
+- Options:
+  1. Core clips a ledger roof's footprint at the ledger face: when a roof names a ledger, the outline derived for its footprint stops at the ledger coordinate on the up-slope side (a small core task T-218a before T-218, recorded as DEC-20). FromSpaces then equals the fixture's footprint, and Explicit footprints already at the ledger are unchanged.
+  2. The app sends an `Explicit` footprint it builds from `FromSpaces` with the ledger edge moved to the ledger face. The app would compute coordinates (P2 and CLAUDE.md forbid it) and the footprint would stop following the walls.
+  3. Change the fixture to `FromSpaces([Extension])` so it matches what the app can send. The 3D shop and its goldens would then show the roof 4" inside W-005.
+  4. Keep the two footprints as they are and have the test compare everything but the footprint (ledger, direction, heights, run, overhang, thickness, fascia), accepting the 4" difference.
+- Also needed, not in T-218's text: core requires a high-edge height (or a low edge and a pitch) and, with no ledger, a slope direction (`CreateRoof`, 6.5). So the form also has a High edge height box, and a slope direction choice (+X, -X, +Y, -Y) shown only when no ledger is picked. With a ledger the direction is derived. Pitch and low-edge height stay optional; left blank they show in the interview panel (`/pitch` needs a value).
+- Recommendation: 1, since 6.5 says the high edge ends at the ledger and the roof should follow the walls (P2); and the two extra form fields as above.
+- Until answered, T-218 is not started: no code or commit was made.
+- Answer: 1, plus the High edge height and slope direction fields, as recommended (owner, 2026-11-28). Task T-218a (core, DEC-20) runs before T-218.

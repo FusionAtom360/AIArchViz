@@ -233,10 +233,33 @@ pub fn roof_outline(document: &Document, id: Uuid) -> Result<Vec<Point>, RoofPro
         .get(&id)
         .ok_or(RoofProblem::Footprint(SpaceError::UnknownEntity { id }))?;
     let outline = boundary_outline(document, &roof.footprint).map_err(RoofProblem::Footprint)?;
-    let plan: Vec<(i128, i128)> = outline
+    let mut plan: Vec<(i128, i128)> = outline
         .iter()
         .map(|p| (i128::from(p.x.nanometers()), i128::from(p.y.nanometers())))
         .collect();
+    // A ledger roof starts at the ledger face: whatever of the footprint
+    // lies behind it, such as the far side of the ledger wall that a
+    // FromSpaces outline reaches, is cut off there (DEC-20).
+    if roof.ledger.is_some() {
+        let at = i128::from(g.high_edge.nanometers());
+        let sign: i128 = match g.slope_direction {
+            Direction::PosX | Direction::PosY => 1,
+            Direction::NegX | Direction::NegY => -1,
+        };
+        for point in &mut plan {
+            let v = match g.axis() {
+                Axis::X => &mut point.0,
+                Axis::Y => &mut point.1,
+            };
+            if (*v - at) * sign < 0 {
+                *v = at;
+            }
+        }
+        plan.dedup();
+        if plan.len() > 1 && plan.first() == plan.last() {
+            plan.pop();
+        }
+    }
     // The side facing up-slope is the ledger edge when there is a ledger.
     let ledger_side = roof.ledger.as_ref().map(|_| opposite(g.slope_direction));
     let overhang = |side: Direction| {
@@ -716,6 +739,28 @@ mod tests {
                 pt(-12 * IN, 21 * FT),
             ]
         );
+        Ok(())
+    }
+
+    /// DEC-20: a footprint that reaches behind the ledger face, as a
+    /// FromSpaces outline does through the ledger wall, is cut at the face.
+    #[test]
+    fn a_footprint_behind_the_ledger_is_cut_at_the_ledger_face() -> Result<(), RoofProblem> {
+        let mut doc = base();
+        ledger_roof(&mut doc);
+        let at_face = roof_outline(&doc, ROOF)?;
+        let g = roof_geometry(&doc, ROOF)?;
+        // The same roof with its footprint starting 4 in behind the face.
+        if let Some(r) = doc.roofs.get_mut(&ROOF) {
+            r.footprint = rect(0, -2 * IN, 20 * FT, 2 * IN + 12 * FT);
+        }
+        assert_eq!(roof_outline(&doc, ROOF)?, at_face);
+        assert_eq!(roof_geometry(&doc, ROOF)?, g);
+        // A footprint wholly in front of the face is not moved.
+        if let Some(r) = doc.roofs.get_mut(&ROOF) {
+            r.footprint = rect(0, 6 * IN, 20 * FT, 2 * IN + 12 * FT);
+        }
+        assert_eq!(roof_outline(&doc, ROOF)?[0], pt(-12 * IN, 6 * IN));
         Ok(())
     }
 
