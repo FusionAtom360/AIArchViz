@@ -199,60 +199,57 @@ impl Viewer {
         }
     }
 
-    fn toolbar(&mut self, ui: &mut egui::Ui, unit: ProjectUnit) {
-        ui.horizontal(|ui| {
-            for (mode, name) in [(Mode::Orbit, "Orbit"), (Mode::Walk, "Walk")] {
-                if ui
-                    .add(egui::Button::selectable(self.camera.mode == mode, name))
-                    .clicked()
-                {
-                    self.camera.mode = mode;
-                }
-            }
-            if ui.button("Fit 3D").clicked() {
-                self.fit();
-            }
+    /// The 3D controls, drawn in the app's bottom bar (T-222): orbit and
+    /// walk, measure, and the section with its axis, offset and side.
+    pub fn controls(&mut self, ui: &mut egui::Ui, unit: ProjectUnit) {
+        for (mode, name) in [(Mode::Orbit, "Orbit"), (Mode::Walk, "Walk")] {
             if ui
-                .add(egui::Button::selectable(self.measuring, "Measure"))
+                .add(egui::Button::selectable(self.camera.mode == mode, name))
                 .clicked()
             {
-                self.measuring = !self.measuring;
-                self.first = None;
-                self.snap = None;
+                self.camera.mode = mode;
             }
-            ui.separator();
-            ui.checkbox(&mut self.section_on, "Section");
-            egui::ComboBox::from_id_salt("section-axis")
-                .selected_text(["X", "Y", "Z"][self.section_axis.min(2)])
-                .width(40.0)
-                .show_ui(ui, |ui| {
-                    for (k, name) in ["X", "Y", "Z"].iter().enumerate() {
-                        ui.selectable_value(&mut self.section_axis, k, *name);
-                    }
-                });
-            ui.label("at");
-            ui.add(egui::TextEdit::singleline(&mut self.section_text).desired_width(90.0));
-            match crate::dimension::parse_signed(&self.section_text, unit) {
-                Ok(v) => ui.label(format!("reads as {}", format_length(v))),
-                Err(e) => ui.colored_label(crate::WARN, e),
-            };
-            let keep = if self.keep_below {
-                ["Keep below", "Keep west", "Keep south"]
-            } else {
-                ["Keep above", "Keep east", "Keep north"]
-            };
-            let keep = match self.section_axis {
-                0 => keep[1],
-                1 => keep[2],
-                _ => keep[0],
-            };
-            if ui.button(keep).clicked() {
-                self.keep_below = !self.keep_below;
-            }
-        });
+        }
+        if ui
+            .add(egui::Button::selectable(self.measuring, "Measure"))
+            .clicked()
+        {
+            self.measuring = !self.measuring;
+            self.first = None;
+            self.snap = None;
+        }
+        ui.separator();
+        ui.checkbox(&mut self.section_on, "Section");
+        egui::ComboBox::from_id_salt("section-axis")
+            .selected_text(["X", "Y", "Z"][self.section_axis.min(2)])
+            .width(40.0)
+            .show_ui(ui, |ui| {
+                for (k, name) in ["X", "Y", "Z"].iter().enumerate() {
+                    ui.selectable_value(&mut self.section_axis, k, *name);
+                }
+            });
+        ui.label("at");
+        ui.add(egui::TextEdit::singleline(&mut self.section_text).desired_width(90.0));
+        match crate::dimension::parse_signed(&self.section_text, unit) {
+            Ok(v) => ui.label(format!("reads as {}", format_length(v))),
+            Err(e) => ui.colored_label(crate::WARN, e),
+        };
+        let keep = if self.keep_below {
+            ["Keep below", "Keep west", "Keep south"]
+        } else {
+            ["Keep above", "Keep east", "Keep north"]
+        };
+        let keep = match self.section_axis {
+            0 => keep[1],
+            1 => keep[2],
+            _ => keep[0],
+        };
+        if ui.button(keep).clicked() {
+            self.keep_below = !self.keep_below;
+        }
     }
 
-    /// Draws the toolbar and the view; handles navigation, picking and
+    /// Draws the view; handles navigation, picking and
     /// measuring. `render` is None without a wgpu renderer (in tests).
     pub fn show(
         &mut self,
@@ -263,7 +260,6 @@ impl Viewer {
         document: impl FnOnce() -> Document,
     ) -> Event {
         self.refresh(version, document);
-        self.toolbar(ui, unit);
         if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
             self.first = None;
             self.measure = None;

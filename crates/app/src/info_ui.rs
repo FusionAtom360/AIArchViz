@@ -30,13 +30,6 @@ impl App {
         ));
         ui.label("Commands sent to this folder from the command line run here while it is open.");
         ui.separator();
-        egui::Grid::new("collections").striped(true).show(ui, |ui| {
-            for (name, n) in &view.collections {
-                ui.label(name);
-                ui.label(n.to_string());
-                ui.end_row();
-            }
-        });
         ui.separator();
         let selection = match self.plan.selected_dimension {
             Some(id) => describe_dimension(&self.scene, id),
@@ -44,28 +37,54 @@ impl App {
         };
         ui.label(format!("Selection: {selection}"));
         self.wall_function(ui);
-        self.split_and_merge(ui);
-        self.rotate_buttons(ui);
-        self.opening_kinds(ui);
-        self.opening_box(ui);
+        // The plan's tools and their forms are not shown in the 3D view.
+        let plan = !self.view3d;
+        if plan {
+            self.split_and_merge(ui);
+            self.rotate_buttons(ui);
+            self.opening_kinds(ui);
+            self.opening_box(ui);
+        }
         self.opening_fields(ui);
         self.roof_panel(ui);
         self.room_fields(ui);
-        self.equipment_panel(ui);
-        self.room_panel(ui);
+        if plan {
+            self.equipment_panel(ui);
+            self.room_panel(ui);
+        }
         if self.view3d {
             self.view_context(ui);
         }
-        self.dimension_status(ui);
-        self.dimension_kinds(ui);
-        self.dimension_box(ui);
-        self.fixed_box(ui);
-        self.edit_box(ui);
-        self.split_box(ui);
+        if plan {
+            self.dimension_status(ui);
+            self.dimension_kinds(ui);
+            self.dimension_box(ui);
+            self.fixed_box(ui);
+            self.edit_box(ui);
+            self.split_box(ui);
+        }
         self.review(ui);
         self.storey_panel(ui);
         self.underlay_panel(ui);
         self.interview(ui);
+        ui.separator();
+        egui::CollapsingHeader::new("Project contents")
+            .default_open(false)
+            .show(ui, |ui| self.contents(ui));
+    }
+
+    /// The per-collection counts (Q-94 (3)).
+    fn contents(&self, ui: &mut egui::Ui) {
+        let Some(view) = &self.view else {
+            return;
+        };
+        egui::Grid::new("collections").striped(true).show(ui, |ui| {
+            for (name, n) in &view.collections {
+                ui.label(name);
+                ui.label(n.to_string());
+                ui.end_row();
+            }
+        });
     }
 
     /// For a selected wall: its function and buttons that propose changing

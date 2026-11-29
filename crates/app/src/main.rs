@@ -78,6 +78,7 @@
 //! under review is discarded first, with a message. The status line names
 //! the commit undone or redone by its echo text.
 
+mod bar_ui;
 mod camera;
 mod dimension;
 mod dimension_layout;
@@ -408,93 +409,12 @@ impl App {
     }
 
     /// The whole window: project controls on top, tools and the status line
-    /// at the bottom, the info and review panel at the right, the plan in
+    /// in the bottom bar (bar_ui.rs), the info and review panel at the right, the plan in
     /// the middle.
     fn layout(&mut self, ui: &mut egui::Ui) {
         self.step_keys(&ui.ctx().clone());
         egui::Panel::top("top").show(ui, |ui| self.top_bar(ui));
-        egui::Panel::bottom("status").show(ui, |ui| {
-            ui.horizontal(|ui| {
-                if ui
-                    .add(egui::Button::selectable(self.view3d, "3D view"))
-                    .clicked()
-                {
-                    self.toggle_3d();
-                }
-                if ui.button("Fit").clicked() {
-                    self.plan.fit();
-                    self.viewer.fit();
-                }
-                self.step_buttons(ui);
-                let drawing = self.plan.walls.is_some();
-                if ui
-                    .add_enabled(
-                        self.session.is_some(),
-                        egui::Button::selectable(drawing, "Draw walls"),
-                    )
-                    .clicked()
-                {
-                    self.toggle_walls();
-                }
-                let dimensioning = self.plan.dimensions.is_some();
-                if ui
-                    .add_enabled(
-                        self.session.is_some(),
-                        egui::Button::selectable(dimensioning, "Dimension"),
-                    )
-                    .clicked()
-                {
-                    self.toggle_dimensions();
-                }
-                if ui
-                    .add_enabled(
-                        self.session.is_some(),
-                        egui::Button::selectable(self.plan.openings.is_some(), "Opening tool"),
-                    )
-                    .on_hover_text("Place a door, window or opening by clicking on a wall (6.4).")
-                    .clicked()
-                {
-                    self.toggle_openings();
-                }
-                if ui
-                    .add_enabled(
-                        self.session.is_some(),
-                        egui::Button::selectable(self.plan.equipment, "Equipment tool"),
-                    )
-                    .on_hover_text("Place equipment by clicking where its center goes (6.3).")
-                    .clicked()
-                {
-                    self.toggle_equipment();
-                }
-                if ui
-                    .add_enabled(
-                        self.session.is_some(),
-                        egui::Button::selectable(self.plan.room, "Room tool"),
-                    )
-                    .on_hover_text("Click inside walls to make a space, floor slab and ceiling (6).")
-                    .clicked()
-                {
-                    self.toggle_room();
-                }
-                if drawing {
-                    ui.checkbox(&mut self.draw_existing, "Existing")
-                        .on_hover_text("Draw existing walls instead of new ones (6.7).");
-                }
-                if ui
-                    .add_enabled(
-                        self.session.is_some(),
-                        egui::Button::selectable(self.plan.phases, "Phases"),
-                    )
-                    .on_hover_text(
-                        "Show existing, new and demolished walls together, with each                          changed existing wall's baseline position.",
-                    )
-                    .clicked()
-                {
-                    self.plan.phases = !self.plan.phases;
-                }
-                ui.label(self.status());
-            });
-        });
+        self.bottom_bar(ui);
         egui::Panel::right("info")
             .resizable(true)
             .default_size(300.0)
@@ -517,6 +437,15 @@ impl eframe::App for App {
     }
 }
 
+/// The window opens maximized, keeping its title bar and the taskbar
+/// (Q-94 (1)).
+fn native_options() -> eframe::NativeOptions {
+    eframe::NativeOptions {
+        viewport: egui::ViewportBuilder::default().with_maximized(true),
+        ..eframe::NativeOptions::default()
+    }
+}
+
 fn main() -> std::process::ExitCode {
     let Some(fonts) = system_fonts() else {
         eprintln!("archviz-app: no usable font found in C:\\Windows\\Fonts");
@@ -524,7 +453,7 @@ fn main() -> std::process::ExitCode {
     };
     let result = eframe::run_native(
         "ArchViz",
-        eframe::NativeOptions::default(),
+        native_options(),
         Box::new(move |cc| {
             cc.egui_ctx.set_fonts(fonts);
             let mut app = App::new();
@@ -654,6 +583,7 @@ mod tests {
         // its test module.
         let files = [
             include_str!("main.rs"),
+            include_str!("bar_ui.rs"),
             include_str!("dimension_ui.rs"),
             include_str!("equipment_ui.rs"),
             include_str!("info_ui.rs"),
