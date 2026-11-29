@@ -827,9 +827,10 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
 - Recommendation: (b), because 6.4 and 7.4 say every default is versioned and listed as Proposed, and the CLI and agent need the same values. Until answered, (a) stays and the values are listed as Proposed in every review.
 
 
-## Q-89: Editing a space, slab or ceiling after creation (T-217, status: open)
+## Q-89: Editing a space, slab or ceiling after creation (T-217, status: answered)
 
 - Context: T-217 says "A selected space, slab or ceiling shows its fields for editing". Core has no command that changes a space's name, seed or finishes, or a slab's or ceiling's thickness or elevation (the 24 commands create them only; DeleteEntity removes them). The app cannot edit without one, and an app-side edit that bypassed the command log would break P2 and 8.1. Spaces and ceilings are also not selectable on the plan (only slabs are), so "selected" has nothing to attach to yet.
 - Options: (1) add `SetSpace`, `SetSlab` and `SetCeiling` (or one `SetRoomFields`) to core as its own task, recorded in DECISIONS.md as DEC-18 was, then an app form; (2) leave them fixed after creation: to change one, delete it and make it again.
 - Recommendation: (1), since thickness and elevation are the usual corrections after a first entry, as with Q-87.
 - Until answered, the Room tool's panel lists every space, slab and ceiling with its fields and their sources as read-only text, and a room is made only with typed or blank (Proposed) values.
+- Answer: 1, add the commands (owner, 2026-11-28). Task T-217b; the contract change is recorded as DEC-19 by that task, as DEC-18 was.

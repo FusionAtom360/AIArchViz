@@ -495,6 +495,12 @@ Phase 2 puts the command API behind an egui app so a non-expert can enter measur
 - Build: a Room tool. A click inside walls proposes CreateSpace with the click as its seed and a typed name, plus CreateSlab and CreateCeiling with Boundary FromSpace (each a checkbox, checked by default) with Proposed thickness and elevation, in one proposal. A click with no closed boundary is refused with the reason. A selected space, slab or ceiling shows its fields for editing.
 - Done when: the T-203 room gets a space, slab and ceiling in one proposal, and the slab's outline equals the walls' inner faces exactly (tested). Moving a wall afterwards moves the slab edge with it (tested).
 
+**T-217b Editing a room.** Spec 6, 6.4, 7.7, 8.2; DEC-5; Q-89. Depends on T-217.
+
+- Build: the arguments, apply, echo, CLI schemas and tests for `SetSpace {space, name, seed}`, `SetSlab {slab, thickness, elevation}` and `SetCeiling {ceiling, thickness, elevation}`, each field optional (at least one given), a given length stored UserStated on the 1/16 in grid, recorded as DEC-19. `propose` re-derives boundaries, so a seed that no longer lies in a closed boundary, or a non-positive thickness, is a violation or an Open/SeedInWall error in the proposal, never a panic. In the app, the Room panel's read-only lists become editable fields with parser echo, proposing through the review panel; a blank box leaves that field unchanged. Spaces and ceilings become selectable on the plan.
+
+- Done when: retyping each field in the app changes only that field, and its source becomes UserStated (tested through the app). Undo restores the document byte-identically. A non-positive thickness and a seed outside the walls each show their error or violation before Confirm (tested).
+
 **T-218 Shed roof.** Spec 6.5, 7.4; DEC-5; Q-86 (8). Depends on T-217.
 
 - Build: with a space selected, "Shed roof" opens a form for footprint (the space, or the space and its walls), an optional ledger picked on an existing wall face, pitch as rise:run or low-edge height, and blank overhang, thickness and fascia for Proposed defaults. Missing values appear in the interview panel. The roof is drawn on the plan with its slope arrow and shown in the 3D view.
@@ -505,7 +511,7 @@ Phase 2 puts the command API behind an egui app so a non-expert can enter measur
 - Build: the project's default unit (inches or feet) in the top bar's project controls, through SetProjectUnits. A Storey panel for name, elevation, floor-to-floor and default ceiling height, through SetStorey.
 - Done when: changing the default unit changes how a bare number typed afterwards is parsed and leaves every committed length unchanged (tested). Changing the default ceiling height moves every ceiling that takes the default and no other (tested). Then gate G-5.
 
-**T-208 Usability pass.** Depends on T-202b, T-203 to T-207, T-204b to T-204d, T-209 to T-219 (with T-209b, T-210b, T-213b and T-215b) and gate G-5. Runs after T-219, not in ID order (Q-85 (9), Q-86 (11)).
+**T-208 Usability pass.** Depends on T-202b, T-203 to T-207, T-204b to T-204d, T-209 to T-219 (with T-209b, T-210b, T-213b, T-215b and T-217b) and gate G-5. Runs after T-219, not in ID order (Q-85 (9), Q-86 (11)).
 
 - Build: fix the top issues found at G-5 and add a first-run walkthrough.
 - Done when: a non-expert completes the shop slice without help, confirmed by you.
