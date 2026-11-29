@@ -1,4 +1,4 @@
-//! The interview panel (T-203).
+//! The interview panel (T-203, T-227).
 
 use crate::App;
 use crate::dimension;
@@ -10,9 +10,10 @@ use archviz_core::format_length;
 use eframe::egui;
 
 impl App {
-    /// The interview panel (7.4): each group of walls with the same layers,
-    /// its total and each layer, then every required parameter with its
-    /// proposed default. Underconstrained walls are counted and drawn orange.
+    /// The Required parameters panel (7.4): one sentence with a Select button
+    /// for each value that still needs the user, then the layer editor of
+    /// each group of walls with the same layers, closed. Underconstrained
+    /// walls are counted and drawn orange.
     pub(crate) fn interview(&mut self, ui: &mut egui::Ui) {
         let Some(session) = &self.session else {
             return;
@@ -31,11 +32,12 @@ impl App {
             return;
         };
         self.plan.free = free.clone();
-        let rows = interview::rows(params);
+        let rows = interview::items(&session.document(), params);
         let free = free.len();
         let doc = session.document();
         let unit = doc.project.default_unit;
         let mut set: Option<(String, Result<Vec<Action>, String>)> = None;
+        let mut select = None;
         ui.separator();
         egui::CollapsingHeader::new(format!("Required parameters ({})", rows.len()))
             .default_open(true)
@@ -46,6 +48,22 @@ impl App {
                         format!("{free} walls are underconstrained (orange): dimension them."),
                     );
                 }
+                for row in &rows {
+                    ui.horizontal_wrapped(|ui| {
+                        if ui
+                            .add_enabled(row.select.is_some(), egui::Button::new("Select"))
+                            .clicked()
+                        {
+                            select = row.select;
+                        }
+                        ui.label(&row.sentence);
+                    });
+                }
+            });
+        // The layer editor of every wall group, closed until wanted.
+        egui::CollapsingHeader::new("Wall layers")
+            .default_open(false)
+            .show(ui, |ui| {
                 for group in interview::wall_groups(&doc) {
                     let names: Vec<&str> = group.walls.iter().map(|(_, l)| l.as_str()).collect();
                     let names = names.join(", ");
@@ -86,16 +104,11 @@ impl App {
                         }
                     }
                 }
-                ui.separator();
-                egui::Grid::new("required").striped(true).show(ui, |ui| {
-                    for (what, field, default) in &rows {
-                        ui.label(what);
-                        ui.label(field);
-                        ui.label(default);
-                        ui.end_row();
-                    }
-                });
             });
+        if let Some(entity) = select {
+            self.plan.selected = Some(entity);
+            self.plan.selected_dimension = None;
+        }
         match set {
             Some((what, Ok(actions))) => self.propose_actions(&what, actions),
             Some((what, Err(e))) => self.message = format!("{what}: {e}"),
@@ -141,11 +154,11 @@ mod tests {
         let Some((_, params, _)) = &app.checked else {
             panic!("the interview ran");
         };
-        let row = (
-            "roofs".to_string(),
-            "/pitch".to_string(),
-            "needs a value".to_string(),
+        let rows = interview::items(&doc_of(&app), params);
+        assert!(
+            rows.iter()
+                .any(|r| r.sentence == "roofs pitch: needs a value"),
+            "{rows:?}"
         );
-        assert!(interview::rows(params).contains(&row), "{params:?}");
     }
 }

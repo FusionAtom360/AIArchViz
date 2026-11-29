@@ -39,6 +39,7 @@ impl App {
         self.wall_state(ui);
         self.wall_function(ui);
         self.selection_dimensions(ui);
+        self.wall_thickness_box(ui);
         // The plan's tools and their forms are not shown in the 3D view.
         let plan = !self.view3d;
         if plan {

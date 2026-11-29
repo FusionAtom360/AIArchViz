@@ -14,7 +14,8 @@
 
 use archviz_core::{
     Action, Axis, CEILING_HEIGHT, Command, CreateDatum, CreateNode, CreateWall, DatumGeometry,
-    Direction, Document, FLOOR_TO_FLOOR, Function, Length, SetStorey, Uuid, proposed,
+    Direction, Document, FLOOR_TO_FLOOR, Function, Layer, Length, SetStorey, Sourced, Uuid,
+    proposed,
 };
 
 use crate::scene::Scene;
@@ -275,15 +276,17 @@ pub fn run_commands(
     storey: Uuid,
     ids: impl FnMut() -> (Uuid, Uuid),
 ) -> Option<Vec<Command>> {
-    run_commands_as(run, storey, Function::New, ids)
+    run_commands_as(run, storey, Function::New, None, ids)
 }
 
 /// As [`run_commands`], every wall with `function` (6.7): the wall tool
-/// draws existing walls when the user says so.
+/// draws existing walls when the user says so. With `layers` (and the left
+/// extent they give) every wall has them, not the catalog's (T-227).
 pub fn run_commands_as(
     run: &Run,
     storey: Uuid,
     function: Function,
+    layers: Option<&(Vec<Layer>, Sourced<Length>)>,
     mut ids: impl FnMut() -> (Uuid, Uuid),
 ) -> Option<Vec<Command>> {
     let mut commands = Vec::new();
@@ -319,8 +322,8 @@ pub fn run_commands_as(
                 node_b: *nodes.get(j)?,
                 direction: direction(a, b)?,
                 function,
-                layers: None,
-                left_extent: None,
+                layers: layers.map(|(l, _)| l.clone()),
+                left_extent: layers.map(|(_, left)| left.clone()),
                 base_offset: None,
                 top: None,
                 join_priority: None,
@@ -500,8 +503,8 @@ pub(crate) mod tests {
         };
         let storey = Uuid::from_bytes([9; 16]);
         let new = run_commands(&run, storey, ids()).unwrap_or_else(|| panic!());
-        let existing =
-            run_commands_as(&run, storey, Function::Existing, ids()).unwrap_or_else(|| panic!());
+        let existing = run_commands_as(&run, storey, Function::Existing, None, ids())
+            .unwrap_or_else(|| panic!());
         assert_eq!(new.len(), existing.len());
         let mut walls = 0;
         for (n, e) in new.iter().zip(&existing) {

@@ -143,6 +143,15 @@ impl App {
         if drawing {
             ui.checkbox(&mut self.draw_existing, "Existing")
                 .on_hover_text("Draw existing walls instead of new ones (6.7).");
+            ui.label("Thickness");
+            ui.add(
+                egui::TextEdit::singleline(&mut self.wall_thickness)
+                    .desired_width(60.0)
+                    .hint_text("catalog"),
+            )
+            .on_hover_text(
+                "Total thickness of the walls you draw, e.g. 6\". Blank draws catalog                  walls, Proposed (6.4).",
+            );
         }
         if ui
             .add_enabled(open, egui::Button::selectable(self.plan.phases, "Phases"))
@@ -279,6 +288,7 @@ mod tests {
             let mut labels = buttons.clone();
             if !view3d {
                 labels.push("Existing");
+                labels.push("Thickness");
             }
             for label in labels {
                 let r = rect_of(&drawn, label);
@@ -571,12 +581,13 @@ mod tests {
     #[test]
     fn project_contents_is_the_last_section_of_the_side_panel_and_collapsed() {
         let (ctx, mut app) = open_shop("bar-contents");
-        // Tall enough for the whole side panel: it is long, and scrolls.
-        let size = vec2(WIDTH, 4000.0);
+        // Tall enough for the whole side panel: it is long (a sentence for each
+        // required value of the shop), and scrolls.
+        let size = vec2(WIDTH, 8000.0);
         let side = |drawn: &[(String, Rect)]| -> Vec<(String, Rect)> {
             drawn
                 .iter()
-                .filter(|(_, r)| r.min.x > WIDTH - 300.0 && r.min.y < 3900.0)
+                .filter(|(_, r)| r.min.x > WIDTH - 300.0 && r.min.y < 7900.0)
                 .cloned()
                 .collect()
         };

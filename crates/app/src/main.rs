@@ -214,6 +214,9 @@ struct App {
     render: Option<eframe::egui_wgpu::RenderState>,
     /// The wall tool draws existing walls, not new ones (6.7).
     draw_existing: bool,
+    /// The total thickness typed in the wall tool's Thickness box; blank
+    /// draws catalog walls (T-227).
+    wall_thickness: String,
     /// What Delete would remove for the selection, and the version and
     /// selection that was worked out for (T-209b).
     delete_preview: Option<(u64, Entity, String)>,
@@ -272,6 +275,7 @@ impl App {
             viewer: viewer::Viewer::new(),
             render: None,
             draw_existing: false,
+            wall_thickness: String::new(),
             delete_preview: None,
             split: None,
             merge_preview: None,

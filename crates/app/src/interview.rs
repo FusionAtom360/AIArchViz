@@ -10,8 +10,10 @@
 //! with source UserStated, and its left extent set so the reference line
 //! stays on the core center (source Derived: it follows from the layers).
 
+use crate::scene::Entity;
 use archviz_core::{
-    Action, Document, Layer, Length, SetWallLayers, Source, Sourced, Uuid, format_length,
+    Action, Document, Layer, Length, SetWallLayers, Source, Sourced, Uuid, catalog_materials,
+    format_length, interior_wall,
 };
 
 /// Walls with the same layers.
@@ -147,26 +149,116 @@ pub fn set_layers(group: &WallGroup, layers: &[Layer]) -> Result<Vec<Action>, St
         .collect())
 }
 
-/// A required parameter as the panel lists it: what, which field, and the
-/// proposed default (`required-parameters` result rows, 7.4).
-pub fn rows(result: &serde_json::Value) -> Vec<(String, String, String)> {
+/// The catalog wall at `total` thickness: the catalog layers with the core
+/// taking the total less the finishes, UserStated, and the reference line
+/// on the core center (T-227, the T-203 rule). `project` is the project id
+/// the catalog materials derive from.
+pub fn catalog_wall(project: Uuid, total: Length) -> Result<(Vec<Layer>, Sourced<Length>), String> {
+    let [(gypsum, _), (stud, _)] = catalog_materials(project);
+    let (layers, _) = interior_wall(gypsum, stud);
+    let layers = with_total(&layers, total)?;
+    let left = core_center(&layers)?;
+    Ok((layers, left))
+}
+
+/// One row of the Required parameters panel: a sentence, and what its
+/// Select button selects (T-227).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Row {
+    pub sentence: String,
+    pub select: Option<Entity>,
+}
+
+/// One row for each `required-parameters` item, in the order given. A wall
+/// layer or reference line reads "W-003 layer 1 thickness: 0'-0 1/2"
+/// proposed, type a value to confirm it"; Select picks the wall (the first
+/// wall of a shared layer set).
+pub fn items(doc: &Document, result: &serde_json::Value) -> Vec<Row> {
     result["parameters"]
         .as_array()
         .into_iter()
         .flatten()
-        .map(|p| {
-            let what = p["label"].as_str().map_or_else(
-                || p["collection"].as_str().unwrap_or("").to_string(),
-                str::to_string,
-            );
-            let field = p["field"].as_str().unwrap_or("").to_string();
-            let default = p["proposed_display"]
-                .as_str()
-                .unwrap_or("needs a value")
-                .to_string();
-            (what, field, default)
-        })
+        .map(|p| row(doc, p))
         .collect()
+}
+
+fn row(doc: &Document, p: &serde_json::Value) -> Row {
+    let collection = p["collection"].as_str().unwrap_or("");
+    let field = p["field"].as_str().unwrap_or("");
+    let entity: Option<Uuid> = p["entity"]
+        .as_str()
+        .and_then(|s| serde_json::from_value(serde_json::Value::String(s.to_string())).ok());
+    let what = match p["proposed_display"].as_str() {
+        Some(shown) => format!("{shown} proposed, type a value to confirm it"),
+        None => "needs a value".to_string(),
+    };
+    let walls: Vec<(String, Uuid)> = match (collection, entity) {
+        ("walls", Some(id)) => doc
+            .walls
+            .get(&id)
+            .map(|w| vec![(w.label.to_string(), id)])
+            .unwrap_or_default(),
+        ("layer_sets", Some(set)) => {
+            let mut v: Vec<(String, Uuid)> = doc
+                .walls
+                .iter()
+                .filter(|(_, w)| w.layer_set == set)
+                .map(|(id, w)| (w.label.to_string(), *id))
+                .collect();
+            v.sort();
+            v
+        }
+        _ => Vec::new(),
+    };
+    let select = walls.first().map(|(_, id)| Entity::Wall(*id)).or_else(|| {
+        let id = entity?;
+        match collection {
+            "roofs" => Some(Entity::Roof(id)),
+            "slabs" => Some(Entity::Slab(id)),
+            "ceilings" => Some(Entity::Ceiling(id)),
+            "spaces" => Some(Entity::Space(id)),
+            "openings" => Some(Entity::Opening(id)),
+            "occurrences" => Some(Entity::Occurrence(id)),
+            _ => None,
+        }
+    });
+    let names: Vec<&str> = walls.iter().map(|(l, _)| l.as_str()).collect();
+    let name = if names.is_empty() {
+        p["label"]
+            .as_str()
+            .map_or_else(|| collection.to_string(), str::to_string)
+    } else {
+        names.join(", ")
+    };
+    let part = match (collection, field) {
+        ("walls", "/left_extent") => "reference line".to_string(),
+        ("layer_sets", f) => layer_part(doc, entity, f),
+        (_, f) => f.trim_start_matches('/').replace(['/', '_'], " "),
+    };
+    Row {
+        sentence: format!("{name} {part}: {what}"),
+        select,
+    }
+}
+
+/// "layer 2 (core) thickness" for `/layers/1/thickness` of layer set `set`.
+fn layer_part(doc: &Document, set: Option<Uuid>, field: &str) -> String {
+    let index = field
+        .strip_prefix("/layers/")
+        .and_then(|r| r.split('/').next())
+        .and_then(|n| n.parse::<usize>().ok());
+    let core = index
+        .zip(set.and_then(|s| doc.layer_sets.get(&s)))
+        .and_then(|(i, s)| s.layers.get(i))
+        .is_some_and(|l| l.core);
+    match (index, field.ends_with("/thickness")) {
+        (Some(i), true) => format!(
+            "layer {}{} thickness",
+            i + 1,
+            if core { " (core)" } else { "" }
+        ),
+        _ => field.trim_start_matches('/').replace('/', " "),
+    }
 }
 
 #[cfg(test)]
@@ -340,18 +432,59 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn rows_list_each_parameter_with_its_default() {
-        let result = serde_json::json!({"parameters": [
-            {"collection": "storeys", "label": null, "field": "/elevation", "proposed_display": "0'-0\""},
-            {"collection": "walls", "label": "W-001", "field": "/left_extent", "proposed_display": "0'-2 1/4\""},
-            {"collection": "roofs", "label": null, "field": "/pitch", "proposed_display": null},
-        ]});
+    fn the_catalog_wall_at_a_total() {
+        let project = Uuid::from_bytes([5; 16]);
+        let (layers, left) = catalog_wall(project, l(6 * IN)).unwrap_or_else(|e| panic!("{e}"));
+        let t: Vec<(i64, Source, bool)> = layers
+            .iter()
+            .map(|x| (x.thickness.value.nanometers(), x.thickness.source, x.core))
+            .collect();
         assert_eq!(
-            rows(&result),
+            t,
             [
-                ("storeys".into(), "/elevation".into(), "0'-0\"".into()),
-                ("W-001".into(), "/left_extent".into(), "0'-2 1/4\"".into()),
-                ("roofs".into(), "/pitch".into(), "needs a value".into()),
+                (IN / 2, Source::Proposed, false),
+                (5 * IN, Source::UserStated, true),
+                (IN / 2, Source::Proposed, false)
+            ]
+        );
+        assert_eq!((left.value, left.source), (l(3 * IN), Source::Derived));
+        assert!(catalog_wall(project, l(IN)).is_err());
+    }
+
+    #[test]
+    fn a_row_is_a_sentence_with_what_to_select() {
+        let doc = four_walls();
+        let w = doc.walls.iter().next().map(|(i, w)| (*i, w.clone()));
+        let (id, wall) = w.unwrap_or_else(|| panic!("a wall"));
+        let result = serde_json::json!({"parameters": [
+            {"collection": "layer_sets", "entity": wall.layer_set, "label": null,
+             "field": "/layers/1/thickness", "proposed_display": "0'-3 1/2\""},
+            {"collection": "walls", "entity": id, "label": wall.label.to_string(),
+             "field": "/left_extent", "proposed_display": "0'-2 1/4\""},
+            {"collection": "roofs", "entity": id, "label": null,
+             "field": "/pitch", "proposed_display": null},
+        ]});
+        let rows = items(&doc, &result);
+        let name = wall.label.to_string();
+        assert_eq!(
+            rows,
+            [
+                Row {
+                    sentence: format!(
+                        "{name} layer 2 (core) thickness: 0'-3 1/2\" proposed, type a value to confirm it"
+                    ),
+                    select: Some(Entity::Wall(id)),
+                },
+                Row {
+                    sentence: format!(
+                        "{name} reference line: 0'-2 1/4\" proposed, type a value to confirm it"
+                    ),
+                    select: Some(Entity::Wall(id)),
+                },
+                Row {
+                    sentence: "roofs pitch: needs a value".to_string(),
+                    select: Some(Entity::Roof(id)),
+                },
             ]
         );
     }
