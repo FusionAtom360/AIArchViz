@@ -600,7 +600,10 @@ fn slabs_and_ceilings(doc: &Document) -> Result<Vec<Element>, GltfError> {
     for (id, c) in &doc.ceilings {
         let outline = boundary_outline(doc, &c.boundary).map_err(GltfError::Space)?;
         let plan: Vec<P2> = outline.iter().map(p2).collect();
-        let bottom = storey_elevation(doc, c.storey)? + i128::from(c.elevation.value.nanometers());
+        let height = doc
+            .ceiling_elevation(c)
+            .ok_or(GltfError::UnknownStorey(c.storey))?;
+        let bottom = storey_elevation(doc, c.storey)? + i128::from(height.value.nanometers());
         let mut e = Element::new(*id, "ceiling", format!("ceiling {id}"));
         e.solid(
             &plan,

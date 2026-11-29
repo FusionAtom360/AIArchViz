@@ -189,7 +189,15 @@
           "$ref": "#/$defs/Boundary"
         },
         "elevation": {
-          "$ref": "#/$defs/Sourced"
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "None means the storey's default ceiling height (DEC-21)."
         },
         "storey": {
           "$ref": "#/$defs/Uuid"
@@ -201,8 +209,7 @@
       "required": [
         "storey",
         "boundary",
-        "thickness",
-        "elevation"
+        "thickness"
       ],
       "type": "object"
     },

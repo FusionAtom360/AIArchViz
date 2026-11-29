@@ -255,12 +255,9 @@ pub fn fill_slab(s: &mut CreateSlab) {
 
 pub fn fill_ceiling(doc: &Document, c: &mut CreateCeiling) -> Result<(), CommandError> {
     fill(&mut c.thickness, proposed(CEILING_THICKNESS));
-    if c.elevation.is_none() {
-        let storey = doc
-            .storeys
-            .get(&c.storey)
-            .ok_or(CommandError::UnknownEntity(c.storey))?;
-        c.elevation = Some(proposed(storey.default_ceiling_height.value));
+    // A blank elevation stays None: it follows the storey (DEC-21).
+    if !doc.storeys.contains_key(&c.storey) {
+        return Err(CommandError::UnknownEntity(c.storey));
     }
     Ok(())
 }
@@ -599,7 +596,7 @@ pub fn create_ceiling(
     let mut a = args.clone();
     fill_ceiling(doc, &mut a)?;
     boundary_exists(doc, &a.boundary)?;
-    let (Some(thickness), Some(elevation)) = (a.thickness, a.elevation) else {
+    let Some(thickness) = a.thickness else {
         return Err(invalid("ceiling defaults were not filled"));
     };
     let id = fresh(&doc.ceilings, id)?;
@@ -609,7 +606,7 @@ pub fn create_ceiling(
             storey: a.storey,
             boundary: a.boundary,
             thickness,
-            elevation,
+            elevation: a.elevation,
         },
     );
     Ok(())
@@ -708,7 +705,7 @@ pub fn create_element_type(
 mod tests {
     use super::*;
     use crate::command::tests::{cmd, genesis, set_storey};
-    use crate::command::{Action, Command, CreateNode, CreateOpening, apply};
+    use crate::command::{Action, Command, CreateNode, CreateOpening, SetStorey, apply};
     use crate::document::{Authority, Axis, OpeningEdge, OpeningKind, QuarterTurns, WallSide};
     use crate::log::History;
     use crate::proposal::{ProposedAction, derive, propose};
@@ -1085,8 +1082,10 @@ mod tests {
         );
         let after = apply(&doc, &c).map_err(|e| e.to_string())?;
         let ceiling = after.ceilings.get(&id(1)).ok_or("no ceiling")?;
-        assert_eq!(Some(ceiling.elevation.value), storey_height);
-        assert_eq!(ceiling.elevation.source, Source::Proposed);
+        assert_eq!(ceiling.elevation, None);
+        let resolved = after.ceiling_elevation(ceiling).ok_or("no storey")?;
+        assert_eq!(Some(resolved.value), storey_height);
+        assert_eq!(resolved.source, Source::Proposed);
         assert_eq!(ceiling.thickness, proposed(CEILING_THICKNESS));
         let ghost = Uuid::from_bytes([0xEE; 16]);
         let unknown = command(
@@ -1102,6 +1101,73 @@ mod tests {
             apply(&doc, &unknown),
             Err(CommandError::UnknownEntity(ghost))
         );
+        Ok(())
+    }
+
+    fn ceiling_action(elevation: Option<Sourced<Length>>) -> Action {
+        Action::CreateCeiling(CreateCeiling {
+            storey: id(STOREY),
+            boundary: Boundary::Explicit { points: vec![] },
+            thickness: None,
+            elevation,
+        })
+    }
+
+    fn storey_with_ceiling(inches: i64) -> Action {
+        Action::SetStorey(SetStorey {
+            storey: Some(id(STOREY)),
+            name: "Ground".into(),
+            elevation: user(0),
+            floor_to_floor: user(144),
+            default_ceiling_height: user(inches),
+        })
+    }
+
+    #[test]
+    fn a_ceiling_without_an_elevation_follows_the_storey_default() -> Result<(), String> {
+        let doc = build(vec![
+            set_storey(None, "Ground"),
+            ceiling_action(None),
+            ceiling_action(Some(user(100))),
+        ])?;
+        let (follows, fixed) = (id(1), id(2));
+        let after =
+            apply(&doc, &command(3, storey_with_ceiling(120))).map_err(|e| e.to_string())?;
+        let at = |d: &Document, c: Uuid| d.ceilings.get(&c).and_then(|x| d.ceiling_elevation(x));
+        assert_eq!(at(&after, follows).map(|e| e.value), Some(len(120)));
+        assert_eq!(
+            at(&after, follows).map(|e| e.source),
+            Some(Source::Proposed)
+        );
+        assert_eq!(at(&after, fixed), at(&doc, fixed));
+        assert_eq!(at(&after, fixed).map(|e| e.value), Some(len(100)));
+        assert_eq!(
+            at(&after, fixed).map(|e| e.source),
+            Some(Source::UserStated)
+        );
+        assert_eq!(after.ceilings.get(&follows), doc.ceilings.get(&follows));
+        Ok(())
+    }
+
+    #[test]
+    fn undoing_a_default_height_change_restores_the_document_exactly() -> Result<(), String> {
+        use crate::canonical::to_canonical_json;
+        use crate::proposal::commit;
+        let doc = build(vec![set_storey(None, "Ground"), ceiling_action(None)])?;
+        let mut h = History::new(doc);
+        let before = to_canonical_json(h.document()).map_err(|e| e.to_string())?;
+        let p = propose(
+            &h,
+            &ProposedAction::Commands {
+                commands: vec![command(2, storey_with_ceiling(120))],
+            },
+        )
+        .map_err(|e| e.to_string())?;
+        commit(&mut h, &p, 0, "user").map_err(|e| e.to_string())?;
+        let undo = propose(&h, &ProposedAction::Undo).map_err(|e| e.to_string())?;
+        commit(&mut h, &undo, 1, "user").map_err(|e| e.to_string())?;
+        let after = to_canonical_json(h.document()).map_err(|e| e.to_string())?;
+        assert_eq!(after, before);
         Ok(())
     }
 

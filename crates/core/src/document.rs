@@ -499,7 +499,8 @@ pub struct Ceiling {
     pub storey: Uuid,
     pub boundary: Boundary,
     pub thickness: Sourced<Length>,
-    pub elevation: Sourced<Length>,
+    /// None means the storey's default ceiling height (DEC-21).
+    pub elevation: Option<Sourced<Length>>,
 }
 
 /// Finish materials of a space.
@@ -914,6 +915,19 @@ pub struct Document {
 }
 
 impl Document {
+    /// A ceiling's elevation: its own, or the storey's default ceiling
+    /// height as Proposed when it has none (DEC-21). None only when the
+    /// storey does not exist.
+    pub fn ceiling_elevation(&self, c: &Ceiling) -> Option<Sourced<Length>> {
+        match &c.elevation {
+            Some(e) => Some(e.clone()),
+            None => self.storeys.get(&c.storey).map(|s| Sourced {
+                value: s.default_ceiling_height.value,
+                source: Source::Proposed,
+            }),
+        }
+    }
+
     /// An empty document for a new project.
     pub fn new(project: Project, building: Building) -> Self {
         Document {

@@ -130,7 +130,7 @@ pub(crate) fn set_ceiling(doc: &mut Document, args: &SetCeiling) -> Result<(), C
         ceiling.thickness = stated(v);
     }
     if let Some(v) = args.elevation {
-        ceiling.elevation = stated(v);
+        ceiling.elevation = Some(stated(v));
     }
     Ok(())
 }
@@ -241,17 +241,21 @@ mod tests {
             };
             committed(&mut h, action)?;
             let mut expect = before.clone();
-            let (thickness, elevation) = if which < 2 {
+            let value = stated(inches(7 + which));
+            if which < 2 {
                 let s = expect.slabs.get_mut(&slab).ok_or("slab")?;
-                (&mut s.thickness, &mut s.elevation)
+                if t.is_some() {
+                    s.thickness = value;
+                } else {
+                    s.elevation = value;
+                }
             } else {
                 let c = expect.ceilings.get_mut(&ceiling).ok_or("ceiling")?;
-                (&mut c.thickness, &mut c.elevation)
-            };
-            if t.is_some() {
-                *thickness = stated(inches(7 + which));
-            } else {
-                *elevation = stated(inches(7 + which));
+                if t.is_some() {
+                    c.thickness = value;
+                } else {
+                    c.elevation = Some(value);
+                }
             }
             assert_eq!(bytes(h.document()), bytes(&expect), "field {which}");
         }

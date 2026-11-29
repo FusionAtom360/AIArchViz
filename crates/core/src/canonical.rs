@@ -400,7 +400,7 @@ mod tests {
                 storey,
                 boundary: Boundary::Explicit { points: rect },
                 thickness: proposed(half_inch),
-                elevation: proposed(9 * FT),
+                elevation: None,
             },
         );
 

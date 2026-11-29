@@ -589,7 +589,8 @@ mod tests {
                     }
                 }
                 for c in doc.ceilings.values() {
-                    let top = i128::from(c.elevation.value.nanometers())
+                    let height = doc.ceiling_elevation(c).ok_or("ceiling without a storey")?;
+                    let top = i128::from(height.value.nanometers())
                         + i128::from(c.thickness.value.nanometers());
                     let outline = boundary_outline(&doc, &c.boundary).map_err(|e| e.to_string())?;
                     // The underside is a plane, so over the ceiling it is

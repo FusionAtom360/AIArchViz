@@ -189,7 +189,7 @@ pub(crate) fn l_room(with_openings: bool) -> Document {
             storey,
             boundary: Boundary::FromSpace { space },
             thickness: user(IN / 2),
-            elevation: user(108 * IN),
+            elevation: Some(user(108 * IN)),
         },
     );
     doc.roofs.insert(

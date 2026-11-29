@@ -343,11 +343,11 @@ fn room_edit_row(
             let (kind, thickness, elevation) = match entity {
                 Entity::Slab(_) => {
                     let s = doc.slabs.get(&id)?;
-                    ("slab", &s.thickness, &s.elevation)
+                    ("slab", &s.thickness, s.elevation.clone())
                 }
                 _ => {
                     let c = doc.ceilings.get(&id)?;
-                    ("ceiling", &c.thickness, &c.elevation)
+                    ("ceiling", &c.thickness, doc.ceiling_elevation(c)?)
                 }
             };
             ui.strong(format!("Room {kind}"));
@@ -6781,10 +6781,10 @@ mod tests {
                 "Change ceiling",
                 |d, id| {
                     if let Some(c) = d.ceilings.get_mut(&id) {
-                        c.elevation = archviz_core::Sourced {
+                        c.elevation = Some(archviz_core::Sourced {
                             value: Length::from_nanometers(100 * INCH),
                             source: Source::UserStated,
-                        };
+                        });
                     }
                 },
             ),

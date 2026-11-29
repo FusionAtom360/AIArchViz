@@ -968,7 +968,7 @@ impl<'a> Names<'a> {
     ) -> String {
         let (was_t, was_e) = match (self.before.slabs.get(&id), self.before.ceilings.get(&id)) {
             (Some(s), _) => (Some(s.thickness.clone()), Some(s.elevation.clone())),
-            (None, Some(c)) => (Some(c.thickness.clone()), Some(c.elevation.clone())),
+            (None, Some(c)) => (Some(c.thickness.clone()), self.before.ceiling_elevation(c)),
             (None, None) => (None, None),
         };
         let part = |name: &str, new: Option<Length>, was: Option<Sourced<Length>>| {
@@ -1603,7 +1603,7 @@ pub(crate) mod tests {
                 storey: STOREY,
                 boundary: ceiling_outline(),
                 thickness: prop(IN / 2),
-                elevation: prop(96 * IN),
+                elevation: Some(prop(96 * IN)),
             },
         );
         (doc, walls, constraints, window)
