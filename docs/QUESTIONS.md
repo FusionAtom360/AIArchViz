@@ -755,3 +755,67 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
      - Recommendation: (a). A G-5 tester with no way to delete a mis-drawn wall will report that first.
 - Recommendation: (1)(a), (2)(a), (3)(a), (4)(a), (5)(a), (6)(a), (7)(a), (8)(a), (9)(a). Each core command gets its own task, with its app work in a "b" task (as T-120b did for the creation commands), so every contract change is reviewed apart from its UI. RotateOccurrence is small enough to do core and app in one task.
 - Answer: (1)(a), (2)(a), (3)(a), (4)(a), (5)(a), (6)(a), (7)(a), (8)(a), (9)(a), as recommended (owner, 2026-11-28).
+
+## Q-86: Core features the app does not expose, and the one missing command (plan change, status: answered)
+- Context: of the 24 commands core implements, the app uses 13 (CreateNode, CreateWall, CreateDatum, SetStorey on first use, SetWallLayers, MoveWall, MoveOpening, MoveOccurrence, AddConstraint for Distance only, RemoveConstraint, CreateUnderlay, SetUnderlayCalibration, SetWallFunction). T-208's Done when is "a non-expert completes the shop slice without help", and spec 14 defines that slice as walls, openings, a slab, a shed roof and equipment, but the app cannot create openings, equipment, spaces, slabs, ceilings or roofs. No task in docs/PLAN.md adds them; T-208 says only "fix the top issues found at G-5". On 2026-11-28 the owner asked for these gaps to be added to the plan. The new tasks are in docs/PLAN.md (T-212 to T-219, T-510b) and wait on this answer. The gaps:
+  - Undo and redo. Core's log has both (8.4); the CLI has `undo` only; the app has neither.
+  - Choices in the review panel. It lists ReferenceSemantics candidates and PolicyChoice alternatives (8.7) as text only. The app's drag always sends `edit: None, absorb: []`, so a move that 8.7 (c) makes ambiguous can never be committed from the app.
+  - Acknowledging violations. 7.7 blocks commit "unless the user marks them Acknowledged", and Q-28 stores the marks as `Document.acknowledged`, a set of ViolationKey {kind, entities}. No command, CLI call or app control adds a mark, so a violation the user accepts (for example a machine deliberately against a wall) blocks commit everywhere. This is a core gap, not only a UI one.
+  - Editing a dimension. SetConstraintValue is unused: a dimension's value changes only by dragging. The Dimension tool makes Distance constraints only; Align, Equal and Fixed (7.1) have no UI.
+  - Creation: openings, doors and windows (CreateOpening); equipment (CreateElementType, PlaceOccurrence); spaces, slabs and ceilings (CreateSpace, CreateSlab, CreateCeiling); the shed roof (CreateRoof).
+  - Settings: the project's default unit (SetProjectUnits) and storey heights (SetStorey) cannot be edited.
+  - Materials and variants: CreateMaterial and SetVariantSelection are unused, and no command creates a VariantSlot.
+- Shared by every option: every edit goes through propose and the review panel (T-204), typed lengths use the parser with echo (T-203), clicked positions snap to the visible grid or a reference (T-202c), and a clicked position that no dimension drives yet is a Proposed placeholder, as T-202b does for wall nodes.
+- Items and options:
+  1. Acknowledging violations (core).
+     - (a) Add `AcknowledgeViolations {keys: [ViolationKey, ...], acknowledged: bool}` to the command set, recorded as DEC-17 like DEC-15. True adds the keys to `Document.acknowledged`; false removes them. A key that names no current violation is refused (a mark can only cover a violation the user has seen), checked after the other commands in the same proposal are applied, so the app can append it to the proposal that raises the violation. Pruning (Q-28) is unchanged. Echo: `Accept overlap of EQ-004 and W-002`. The CLI schemas gain it.
+     - (b) The commit request carries the keys and commit writes them. No new command, but the document then changes outside the command log, against P2 and 8.1.
+     - Recommendation: (a).
+  2. Acting in the review panel (app).
+     - (a) Each violation gets an "Accept" checkbox; ticking it re-proposes the same commands plus AcknowledgeViolations, so the echo and diff show the acceptance before Confirm. Each ReferenceSemantics candidate becomes a radio button and each PolicyChoice a checkbox; choosing one re-proposes the move with `edit` or `absorb` set, and the resulting dimensions are shown. A Conflict (7.5) shows both constraints, each with "Make reference", which re-proposes with that constraint's status set to Reference (SetConstraintValue cannot do this; see (4)).
+     - Recommendation: (a).
+  3. Undo and redo.
+     - (a) A `redo` CLI subcommand beside `undo`, with schemas. The app gets Undo and Redo buttons and Ctrl+Z / Ctrl+Y (Ctrl+Shift+Z too), disabled with a reason when there is nothing to undo or redo, and inactive while a text box has focus. Undo and redo apply at once, without review: they restore an exact earlier state (8.4) and are themselves undoable. The status line names what was undone or redone by its echo text. A pending proposal is discarded first, with a message.
+     - (b) As (a), but undo goes through the review panel showing the diff.
+     - Recommendation: (a). Every common editor undoes at once, and nothing is lost because redo restores it exactly.
+  4. Editing dimensions and the other constraint kinds.
+     - (a) Double-clicking a dimension on the plan (T-204d) opens its value with parser echo and proposes SetConstraintValue. A selected dimension also gets "Make reference" / "Make driving", which needs a status change that no command makes today: SetConstraintValue gains an optional `status`, recorded in DEC-17 with (1). The Dimension tool gains a kind selector: Distance (as now), Align (two references, no value), Equal (pick two existing dimensions) and Fixed (one reference, typed value measured from the origin datum on the chosen axis).
+     - (b) Value editing only; constraint kinds and status stay with the agent and CLI.
+     - Recommendation: (a). A conflict (7.5) is otherwise impossible to settle in the app, since "the user decides which is driving".
+  5. Openings, doors and windows.
+     - (a) An Opening tool with a Door / Window / Opening selector. The user clicks on a wall: the snapped point gives the along-wall position. The reference defaults to the face of the nearest wall that meets this wall's nearer end, measured to the opening's nearer edge, both highlighted and changeable by clicking another reference (as in T-204c). The offset box is filled from the click and can be retyped. Width, height and sill are left blank to take catalog defaults with source Proposed (6.4), or typed. Selecting an opening shows its fields for editing. The Dimension tool's `pick` gains OpeningEdge.
+     - (b) The user types every value; no clicked placement.
+     - Recommendation: (a). It matches how walls and dimensions are already entered.
+  6. Equipment.
+     - (a) An Equipment panel lists the project's element types. "New type" takes a name and typed width, depth and height (authority UserStated, fidelity Proxy, source "entered in the app", license "none (Proxy box)"). Placing: choose a type, click a snapped point for its center (Floor placement, rotation 0, elevation 0 unless typed; Proposed position until dimensioned), with Fixed and "may overlap" checkboxes and the clearance zone shown. Ceiling-mounted placement is offered with a Light option (kind, lumens, kelvin; Proposed defaults), since `light` is a field of the occurrence. Wall-mounted placement waits for T-208 unless G-5 needs it. Dimensions to item edges and centers use the Dimension tool, whose `pick` (today datums, wall faces and wall centers only) gains ItemEdge and ItemCenter.
+     - (b) As (a), with wall-mounted placement too.
+     - Recommendation: (a). The shop's equipment and fixed obstructions (6.3) are all Floor placements with an elevation.
+  7. Spaces, slabs and ceilings.
+     - (a) A Room tool: click inside walls to name a space (CreateSpace, seed at the click), with "Floor slab" and "Ceiling" boxes checked by default that add CreateSlab and CreateCeiling with Boundary FromSpace and Proposed thickness and elevation, all in one proposal. A click where no closed boundary exists is refused with the reason. Selecting a space, slab or ceiling shows its fields for editing.
+     - Recommendation: (a).
+  8. Shed roof.
+     - (a) With a space selected, "Shed roof" opens a form: footprint (that space, or that space plus its walls, Boundary FromSpaces as DEC-5), an optional ledger picked as an existing wall face (the lean-to case of 6.5, slope direction then derived), pitch as rise:run or low-edge height, and overhang, thickness and fascia left blank for Proposed defaults. Missing values appear in the interview panel (7.4).
+     - Recommendation: (a).
+  9. Settings.
+     - (a) The default unit (inches or feet, 5.2) in the top bar's project controls (SetProjectUnits). A Storey panel for name, elevation, floor-to-floor and default ceiling height (SetStorey).
+     - Recommendation: (a).
+  10. Materials and variants. Materials need the Phase 5 pipeline (T-509, T-510) to be more than a name, and no command creates a VariantSlot, so neither can be offered now.
+     - (a) Leave them out of Phase 2. Add T-510b, "Materials and variants in the app", after T-510: a material picker for wall layers, finishes and roof slots (CreateMaterial for Proxy materials), and the question of how variant slots are created raised in T-510b's own QUESTIONS entry.
+     - (b) A name-only CreateMaterial in Phase 2.
+     - Recommendation: (a).
+  11. Order.
+     - (a) T-212 to T-219 run after T-211 and before gate G-5, which moves to after T-219; T-208 depends on them. (b) Only T-212 to T-214 (undo, review choices, dimensions) before G-5, and the creation tools after T-208.
+     - Recommendation: (a). G-5 and T-208 test the shop slice, which needs openings, equipment, a slab and the roof.
+- Recommendation: (1)(a), (2)(a), (3)(a), (4)(a), (5)(a), (6)(a), (7)(a), (8)(a), (9)(a), (10)(a), (11)(a). The two contract changes (AcknowledgeViolations and SetConstraintValue's status) share one core task, T-213, ahead of their UI, as Q-85 did.
+- Answer: (1)(a), (2)(a), (3)(a), (4)(a), (5)(a), (6)(a), (7)(a), (8)(a), (9)(a), (10)(a), (11)(a), as recommended (owner, 2026-11-28).
+
+## Q-87: No command edits an opening's width, height or sill (T-215, status: answered)
+
+- Context: T-215 says "a selected opening shows its fields for editing". The app shows a selected opening's host, reference, anchor, offset and sizes, and retypes the offset through MoveOpening. Width, height and sill can be typed only when an opening is created. No command in the 8.2 set changes them afterwards, and the app may not edit the document any other way.
+- Options:
+  1. Add a core command `SetOpeningSize {opening, width, height, sill}` (each optional, user-stated), as its own task with schemas, echo and tests, then an app form on the selected opening. Needs a DECISIONS.md entry for the contract change, as AcknowledgeViolations had.
+  2. Leave sizes fixed after creation: to change one, delete the opening and place it again. The opening's id changes and any dimension on its edges is removed with it.
+- Recommendation: 1. Sizes are the most common correction after a first entry, and option 2 loses dimensions.
+- Until answered, the selected-opening panel shows the sizes and their sources as read-only text.
+- Answer: 1, add SetOpeningSize, as recommended (owner, 2026-11-28). Task T-215b; contract change recorded as DEC-18.
+

@@ -1061,6 +1061,31 @@
             "idempotency_key"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetOpeningSize"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_opening_size",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -3665,6 +3690,52 @@
       "required": [
         "target",
         "value"
+      ],
+      "type": "object"
+    },
+    "SetOpeningSize": {
+      "additionalProperties": false,
+      "description": "Sets an opening's width, height and sill (Q-87).",
+      "properties": {
+        "height": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new height, user-stated; absent leaves it as is."
+        },
+        "opening": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "sill": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new sill height, user-stated; absent leaves it as is."
+        },
+        "width": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new width, user-stated; absent leaves it as is."
+        }
+      },
+      "required": [
+        "opening"
       ],
       "type": "object"
     },

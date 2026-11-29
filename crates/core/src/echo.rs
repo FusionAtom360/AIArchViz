@@ -27,6 +27,7 @@ use crate::document::{
 use crate::edit::{MoveOutcome, displacement, request_for};
 use crate::identity::Uuid;
 use crate::length::Length;
+use crate::opening_size::SetOpeningSize;
 use crate::rotate::RotateOccurrence;
 use crate::split::{MergeWalls, SplitWall, WallEnd};
 use crate::units::{ProjectUnit, format_length};
@@ -724,6 +725,7 @@ impl<'a> Names<'a> {
                 format!("Set {}{status}", self.dimension_change(e))
             }
             Action::AcknowledgeViolations(a) => self.acknowledge(a),
+            Action::SetOpeningSize(a) => self.opening_size(a),
             Action::SetStorey(a) => {
                 let values = format!(
                     "elevation {}, floor to floor {}, ceiling height {}",
@@ -910,6 +912,28 @@ impl<'a> Names<'a> {
 
     /// `Remove the distance from ... along X (14'-6 1/2")`: the constraint
     /// as it was before, with its value (Q-82).
+    /// `Resize the door in W-001 at 6'-0" from node at (0'-0", 0'-0"): width
+    /// 3'-4" (was 3'-0"), sill 0'-2" (was 0'-0")`: only the sizes named, each
+    /// with the value it replaces (Q-87).
+    fn opening_size(&self, a: &SetOpeningSize) -> String {
+        let old = self.before.openings.get(&a.opening);
+        let part = |name: &str, new: Option<Length>, was: Option<Length>| {
+            new.map(|n| match was {
+                Some(w) => format!("{name} {} (was {})", len(n), len(w)),
+                None => format!("{name} {}", len(n)),
+            })
+        };
+        let parts: Vec<String> = [
+            part("width", a.width, old.map(|o| o.width.value)),
+            part("height", a.height, old.map(|o| o.height.value)),
+            part("sill", a.sill, old.map(|o| o.sill.value)),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        format!("Resize {}: {}", self.entity(a.opening, 0), parts.join(", "))
+    }
+
     /// `Accept overlap of EQ-004 and W-002` (Q-86 (1)(a)); a withdrawal
     /// reads `Withdraw acceptance of ...`. Several keys are joined by `; `.
     fn acknowledge(&self, a: &AcknowledgeViolations) -> String {
@@ -1922,6 +1946,15 @@ pub(crate) mod tests {
                 }),
                 "Withdraw acceptance of the non-positive length of W-001",
             ),
+            (
+                Action::SetOpeningSize(SetOpeningSize {
+                    opening: window,
+                    width: Some(Length::from_nanometers(40 * IN)),
+                    height: None,
+                    sill: Some(Length::from_nanometers(30 * IN)),
+                }),
+                r#"Resize the window in W-003 at 2'-0" from node at (24'-0", 0'-0"): width 3'-4" (was 3'-0"), sill 2'-6" (was 3'-0")"#,
+            ),
         ]
     }
 
@@ -1933,7 +1966,7 @@ pub(crate) mod tests {
         let rows = table(walls, constraints, window);
         let covered: BTreeSet<String> = rows.iter().map(|(a, _)| a.kind().to_string()).collect();
         assert_eq!(covered, all_kinds());
-        assert_eq!(covered.len(), 31);
+        assert_eq!(covered.len(), 32);
         for (action, expected) in rows {
             let (text, c, after) = echo(&doc, action);
             assert_eq!(text, expected, "{}", c.action.kind());

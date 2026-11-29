@@ -234,3 +234,40 @@ fn acknowledging_a_violation_that_is_not_there_is_refused() {
     );
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// DEC-18: SetOpeningSize goes through propose like any command; an opening
+/// that does not exist is refused, and so is a request that names no size.
+#[test]
+fn resizing_an_opening_that_is_not_there_is_refused() {
+    let dir = fresh_dir("set-opening-size");
+    let new = format!(
+        r#"{{"name":"Shop","building":"Main","project_id":"{PROJECT}","building_id":"{BUILDING}"}}"#
+    );
+    assert_eq!(archviz("new", &dir, &new).1, 0);
+    let opening = "44444444-4444-4444-8444-444444444444";
+    for (args, message) in [
+        (
+            format!(r#"{{"opening":"{opening}","width":914400000,"height":null,"sill":null}}"#),
+            format!("command 0: no entity {opening}"),
+        ),
+        (
+            format!(r#"{{"opening":"{opening}","width":null,"height":null,"sill":null}}"#),
+            "command 0: invalid arguments: none of width, height and sill is given".to_string(),
+        ),
+    ] {
+        let size = command(1, "set_opening_size", &args);
+        let (out, status) = archviz(
+            "propose",
+            &dir,
+            &format!(r#"{{"action":{{"kind":"commands","commands":[{size}]}}}}"#),
+        );
+        assert_eq!(status, 7, "{out}");
+        assert_eq!(json(&out)["error"]["code"], "COMMAND_FAILED");
+        let got = json(&out)["error"]["message"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        assert!(got.starts_with(&message), "{got}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

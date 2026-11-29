@@ -232,6 +232,9 @@ struct App {
     /// The offset typed for the selected opening, and the opening it is
     /// for (T-215).
     opening_edit: Option<(Uuid, String)>,
+    /// The width, height and sill typed for the selected opening, and the
+    /// opening they are for; blank leaves a size unchanged (Q-87).
+    opening_sizes: Option<(Uuid, [String; 3])>,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -278,15 +281,18 @@ fn length_input_with(
 
 /// A text box for a length and its parser echo (5.2).
 fn length_text(ui: &mut egui::Ui, text: &mut String, unit: ProjectUnit) {
-    ui.horizontal(|ui| {
-        ui.add(egui::TextEdit::singleline(text).desired_width(90.0));
-        if !text.trim().is_empty() {
-            match dimension::parse_value(text, unit) {
-                Ok(v) => ui.label(format!("reads as {}", format_length(v))),
-                Err(e) => ui.colored_label(WARN, e),
-            };
-        }
-    });
+    ui.horizontal(|ui| length_text_inline(ui, text, unit));
+}
+
+/// `length_text` in the row the caller is laying out.
+fn length_text_inline(ui: &mut egui::Ui, text: &mut String, unit: ProjectUnit) {
+    ui.add(egui::TextEdit::singleline(text).desired_width(90.0));
+    if !text.trim().is_empty() {
+        match dimension::parse_value(text, unit) {
+            Ok(v) => ui.label(format!("reads as {}", format_length(v))),
+            Err(e) => ui.colored_label(WARN, e),
+        };
+    }
 }
 
 fn direction_label(d: archviz_core::Direction) -> &'static str {
@@ -331,6 +337,7 @@ impl App {
             merge_preview: None,
             opening: None,
             opening_edit: None,
+            opening_sizes: None,
         }
     }
 
@@ -354,6 +361,7 @@ impl App {
         self.merge_preview = None;
         self.opening = None;
         self.opening_edit = None;
+        self.opening_sizes = None;
     }
 
     /// Puts `pending` in the review panel and highlights its conflicts. With
@@ -709,11 +717,12 @@ impl App {
     }
 
     /// For a selected opening: its fields, the offset retypable through
-    /// MoveOpening; the sizes are shown only, as no command edits them
-    /// (T-215, Q-87).
+    /// MoveOpening and the sizes through SetOpeningSize, a blank size box
+    /// leaving that size as it is (T-215, T-215b, Q-87).
     fn opening_fields(&mut self, ui: &mut egui::Ui) {
         let (Some(session), Some(Entity::Opening(id))) = (&self.session, self.plan.selected) else {
             self.opening_edit = None;
+            self.opening_sizes = None;
             return;
         };
         let doc = session.document();
@@ -739,23 +748,42 @@ impl App {
             return;
         };
         let typed = length_input_with(ui, text, unit, "Move", dimension::parse_signed);
-        for (name, v) in [
+        let current = [
             ("Width", &o.width),
             ("Height", &o.height),
             ("Sill", &o.sill),
-        ] {
-            ui.label(format!(
-                "{name} {} ({:?})",
-                format_length(v.value),
-                v.source
-            ));
+        ];
+        if self.opening_sizes.as_ref().is_none_or(|(e, _)| *e != id) {
+            self.opening_sizes = Some((id, Default::default()));
         }
-        ui.weak("Sizes cannot be edited yet: no command changes them (Q-87).");
+        let Some((_, sizes)) = &mut self.opening_sizes else {
+            return;
+        };
+        for ((name, v), text) in current.into_iter().zip(sizes.iter_mut()) {
+            ui.horizontal(|ui| {
+                ui.label(format!(
+                    "{name} {} ({:?}); new:",
+                    format_length(v.value),
+                    v.source
+                ));
+                length_text_inline(ui, text, unit);
+            });
+        }
+        let resize = opening::resize_action(id, sizes, unit);
+        if let Err(e) = &resize {
+            ui.colored_label(WARN, e);
+        }
+        let resize_clicked = ui
+            .add_enabled(matches!(resize, Ok(Some(_))), egui::Button::new("Resize"))
+            .clicked();
         if let Some(typed) = typed {
             match opening::retype_action(&doc, id, typed) {
                 Ok(action) => self.propose_actions("Move opening", vec![action]),
                 Err(e) => self.message = format!("Move opening: {e}"),
             }
+        } else if resize_clicked && let Ok(Some(action)) = resize {
+            self.opening_sizes = None;
+            self.propose_actions("Resize opening", vec![action]);
         }
     }
 
@@ -5341,7 +5369,11 @@ mod tests {
             .unwrap_or_else(|| panic!("an opening"));
         app.plan.selected = Some(Entity::Opening(id));
         let drawn = texts(&ctx, &mut app);
-        let width = format!("Width {} (UserStated)", format_length(o.width.value));
+        let width = format!(
+            "Width {} ({:?}); new:",
+            format_length(o.width.value),
+            o.width.source
+        );
         assert!(drawn.iter().any(|(t, _)| *t == width), "{width}: {drawn:?}");
         assert_eq!(app.opening_edit, Some((id, format_length(o.offset.value))));
         let moved = o.offset.value.nanometers() + 6 * INCH;
@@ -5358,5 +5390,61 @@ mod tests {
         let after = &doc_of(&app).openings[&id];
         assert_eq!(after.offset.value.nanometers(), moved, "{}", app.message);
         assert_eq!(after.width, o.width, "the sizes are untouched");
+    }
+    /// T-215b, Q-87: on a selected opening, retyping one size proposes
+    /// SetOpeningSize and changes only that size, whose source becomes
+    /// UserStated; undo restores the document byte-identically; blank
+    /// boxes propose nothing.
+    #[test]
+    fn retyping_an_openings_size_changes_only_that_size_and_undo_restores_it() {
+        use archviz_core::to_canonical_json;
+        let (ctx, mut app, doc) = shop_app("opening-size");
+        let (id, o) = doc
+            .openings
+            .iter()
+            .find(|(_, o)| o.kind == OpeningKind::Window)
+            .map(|(id, o)| (*id, o.clone()))
+            .unwrap_or_else(|| panic!("a window"));
+        app.plan.selected = Some(Entity::Opening(id));
+        texts(&ctx, &mut app);
+        click_on(&ctx, &mut app, "Resize");
+        assert!(app.pending.is_none());
+        let before = to_canonical_json(&doc_of(&app)).unwrap_or_default();
+        for which in 0..3 {
+            app.plan.selected = Some(Entity::Opening(id));
+            texts(&ctx, &mut app);
+            let current = [o.width.value, o.height.value, o.sill.value][which];
+            let typed = Length::from_nanometers(current.nanometers() + 2 * INCH);
+            if let Some((_, boxes)) = &mut app.opening_sizes {
+                boxes[which] = format_length(typed);
+            }
+            click_on(&ctx, &mut app, "Resize");
+            let (what, _) = app
+                .pending
+                .as_ref()
+                .unwrap_or_else(|| panic!("{}", app.message));
+            assert_eq!(what, "Resize opening");
+            confirm_offscreen(&mut app);
+            let after = doc_of(&app).openings[&id].clone();
+            let mut expect = o.clone();
+            let stated = archviz_core::Sourced {
+                value: typed,
+                source: Source::UserStated,
+            };
+            match which {
+                0 => expect.width = stated,
+                1 => expect.height = stated,
+                _ => expect.sill = stated,
+            }
+            // The start edge is derived: Center and End anchors move with the width.
+            expect.start = after.start;
+            assert_eq!(after, expect, "size {which}: {}", app.message);
+            click_on(&ctx, &mut app, "Undo");
+            assert_eq!(
+                to_canonical_json(&doc_of(&app)).unwrap_or_default(),
+                before,
+                "undo of size {which}"
+            );
+        }
     }
 }

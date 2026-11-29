@@ -34,6 +34,7 @@ use crate::document::{
 };
 use crate::identity::Uuid;
 use crate::length::Length;
+use crate::opening_size::SetOpeningSize;
 use crate::rotate::{RotateOccurrence, RotateRefusal};
 use crate::solver::{LayerA, SolveError, Solver};
 use crate::split::{MergeRefusal, MergeWalls, SplitRefusal, SplitWall};
@@ -258,6 +259,7 @@ pub enum Action {
     SetUnderlayCalibration(SetUnderlayCalibration),
     SetWallFunction(SetWallFunction),
     AcknowledgeViolations(AcknowledgeViolations),
+    SetOpeningSize(SetOpeningSize),
 }
 
 impl Action {
@@ -295,6 +297,7 @@ impl Action {
             Action::SetUnderlayCalibration(_) => "set_underlay_calibration",
             Action::SetWallFunction(_) => "set_wall_function",
             Action::AcknowledgeViolations(_) => "acknowledge_violations",
+            Action::SetOpeningSize(_) => "set_opening_size",
         }
     }
 }
@@ -756,6 +759,7 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
                 .function = args.function;
         }
         Action::AcknowledgeViolations(args) => crate::acknowledge::acknowledge(&mut doc, args)?,
+        Action::SetOpeningSize(args) => crate::opening_size::set_opening_size(&mut doc, args)?,
         other => return Err(CommandError::NotYetImplemented(other.kind())),
     }
     Ok(doc)

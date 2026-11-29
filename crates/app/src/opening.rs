@@ -12,8 +12,8 @@
 
 use archviz_core::{
     Action, Axis, CreateOpening, Direction, Document, Length, Motion, MoveOpening, OpeningEdge,
-    OpeningKind, ProjectUnit, Reference, Source, Sourced, Uuid, WallSide, format_length,
-    reference_coordinate,
+    OpeningKind, ProjectUnit, Reference, SetOpeningSize, Source, Sourced, Uuid, WallSide,
+    format_length, reference_coordinate,
 };
 
 use crate::dimension::{Picked, parse_signed, parse_value};
@@ -370,9 +370,54 @@ pub fn retype_action(doc: &Document, opening: Uuid, typed: Length) -> Result<Act
     }))
 }
 
+/// SetOpeningSize for the sizes typed on a selected opening, in the order
+/// width, height, sill. A blank box leaves that size unchanged (Q-87); None
+/// when all three are blank, an error naming the box that does not parse.
+pub fn resize_action(
+    opening: Uuid,
+    typed: &[String; 3],
+    unit: ProjectUnit,
+) -> Result<Option<Action>, String> {
+    let mut sizes = [None; 3];
+    for ((slot, text), name) in sizes.iter_mut().zip(typed).zip(SIZE_NAMES) {
+        if !text.trim().is_empty() {
+            *slot = Some(parse_value(text, unit).map_err(|e| format!("{name}: {e}"))?);
+        }
+    }
+    let [width, height, sill] = sizes;
+    if width.is_none() && height.is_none() && sill.is_none() {
+        return Ok(None);
+    }
+    Ok(Some(Action::SetOpeningSize(SetOpeningSize {
+        opening,
+        width,
+        height,
+        sill,
+    })))
+}
+
+/// The names of the three sizes, in command order.
+pub const SIZE_NAMES: [&str; 3] = ["width", "height", "sill"];
+
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn blank_sizes_are_left_out_and_all_blank_proposes_nothing() {
+        let id = Uuid::from_bytes([1; 16]);
+        let t = |a: &str, b: &str, c: &str| [a.to_string(), b.to_string(), c.to_string()];
+        let unit = ProjectUnit::Inches;
+        assert_eq!(resize_action(id, &t("", " ", ""), unit), Ok(None));
+        let Ok(Some(Action::SetOpeningSize(s))) = resize_action(id, &t("", "80", ""), unit) else {
+            panic!("a size");
+        };
+        assert_eq!(s.width, None);
+        assert_eq!(s.height, Some(Length::from_nanometers(80 * 25_400_000)));
+        assert_eq!(s.sill, None);
+        let e = resize_action(id, &t("", "", "x"), unit);
+        assert!(e.is_err_and(|e| e.starts_with("sill: ")));
+    }
 
     const IN: i64 = 25_400_000;
     const FT: i64 = 12 * IN;

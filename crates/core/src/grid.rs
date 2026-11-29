@@ -162,6 +162,17 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
         },
         Action::AddConstraint(_) => {}
         Action::SetConstraintValue(v) => s.always("/args/value", v.value),
+        Action::SetOpeningSize(o) => {
+            for (at, v) in [
+                ("/args/width", o.width),
+                ("/args/height", o.height),
+                ("/args/sill", o.sill),
+            ] {
+                if let Some(v) = v {
+                    s.always(at, v);
+                }
+            }
+        }
         Action::SetStorey(st) => {
             s.sourced("/args/elevation", &st.elevation);
             s.sourced("/args/floor_to_floor", &st.floor_to_floor);

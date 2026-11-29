@@ -131,7 +131,7 @@ Fourteen points need something only you can do: a licensed program, hardware, a 
 | G-2 | Before T-121 | Provide the shop's dimensions from the paper plan: exterior outline, interior walls, openings, equipment list with footprints, the two new walls and the extension (roof high edge, slope, pitch or low-edge height). | A list or file, with every measurement you are unsure of marked and a tolerance estimate |
 | G-3 | After T-118 | Open the exported DXF in AutoCAD 2018. | Checklist: opens without repair prompt; units read inches; a known wall dimension reads exactly; layers present; overlays on your own drawing with correct registration (S-7) |
 | G-4 | After T-122 | Import the GLB into a UE 5.8 editor project by hand and walk the scene. | Fiducials correct (S-3); a known dimension measured in UE; screenshots |
-| G-5 | After T-211 | Have a non-expert model a small plan in the app without your help. | Time taken and every point of confusion |
+| G-5 | After T-219 | Have a non-expert model a small plan in the app without your help. | Time taken and every point of confusion |
 | G-6 | After T-305 | Review the evaluation cases. | Approved or corrected set |
 | G-7 | Before T-306 | Store an OpenAI API key in Windows Credential Manager through the app and set a spending limit. | Confirmation only. Never paste the key into chat, files or commits. |
 | G-8 | During T-402 | Run the ingest spike on the client-class machine (16 to 32 GB RAM, NVIDIA mid-range GPU). | Load times, frame rate, crashes |
@@ -362,7 +362,7 @@ Phase 1 builds the exact core and ends with a vertical slice of the client's sho
 
 ## 7. Phase 2: App
 
-Phase 2 puts the command API behind an egui app so a non-expert can enter measurements, review proposals and verify dimensions without the command line. Exit: T-201 to T-211 done and gate G-5 passed. T-209 to T-211 run before T-208 (Q-85 (9)).
+Phase 2 puts the command API behind an egui app so a non-expert can enter measurements, review proposals and verify dimensions without the command line. Exit: T-201 to T-219 done and gate G-5 passed. T-209 to T-219 run before T-208 (Q-85 (9), Q-86 (11)).
 
 **T-201 App shell and host process.** Spec 3.1, D-14. Depends on T-117.
 
@@ -452,9 +452,60 @@ Phase 2 puts the command API behind an egui app so a non-expert can enter measur
 **T-211 RotateOccurrence.** Spec 6.3, 7.7, 8.2, 8.7; Q-85 (6), (8). Depends on T-209b.
 
 - Build: the arguments, apply, echo, CLI schemas and tests for RotateOccurrence, as Q-85 settles them. The recommended form is `{occurrence, turns: 1 | 2 | 3}`, about the footprint center, for Floor placement only. A half turn updates the values of constraints on item edges; a quarter turn that would change an edge constraint's axis is refused, naming the constraints. A Fixed occurrence is a Conflict. In the app, a selected Floor occurrence gets "Rotate 90° left", "Rotate 90° right" and "Rotate 180°", each through the review panel.
-- Done when: four quarter turns give back the original document (tested). The footprint center never moves (proptest over declared dimensions). Each refusal has a test. The app's buttons propose the matching command. Then gate G-5.
+- Done when: four quarter turns give back the original document (tested). The footprint center never moves (proptest over declared dimensions). Each refusal has a test. The app's buttons propose the matching command.
 
-**T-208 Usability pass.** Depends on T-202b, T-203 to T-207, T-204b to T-204d, T-209 to T-211 (with T-209b and T-210b) and gate G-5. Runs after T-211, not in ID order (Q-85 (9)).
+**T-212 Undo and redo.** Spec 8.4; Q-86 (3). Depends on T-211. Added by Q-86.
+
+- Build: a `redo` CLI subcommand beside `undo`, with request and response schemas. In the app, Undo and Redo buttons and Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z, applied at once without review, disabled with a reason when there is nothing to undo or redo, and inactive while a text box has focus. A pending proposal is discarded first, with a message. The status line names what was undone or redone by its echo text.
+- Done when: in the app, committing three edits, undoing all three and redoing all three gives documents byte-identical to those after each commit (tested). Undo with nothing to undo changes nothing and says why. Ctrl+Z in a text box does not undo a commit. Edits made by the CLI while the app is open are undone in the same order.
+
+**T-213 Acknowledging violations and constraint status.** Spec 7.2, 7.5, 7.7, 8.2; Q-28, Q-86 (1), (4). Depends on T-212. Added by Q-86.
+
+- Build: the arguments, apply, echo, CLI schemas and tests for `AcknowledgeViolations {keys, acknowledged}`, and an optional `status` (Driving or Reference) on SetConstraintValue, both recorded in docs/DECISIONS.md for owner approval as Q-86 settles them. A key that names no violation present after the proposal's other commands is refused.
+- Done when: a proposal that raises an overlap violation is blocked, and the same commands plus AcknowledgeViolations for its key commit (tested). A mark is pruned when its violation goes away and does not cover a later, different violation (tested). Setting one of two conflicting Distance constraints to Reference clears the Conflict and shows the residual (7.5, tested). Undo restores both exactly.
+
+**T-213b Choices in the review panel.** Spec 7.5, 7.7, 8.7, 9.4; Q-86 (2). Depends on T-213.
+
+- Build: in the review panel, each violation gets an "Accept" checkbox, each ReferenceSemantics candidate a radio button, each PolicyChoice a checkbox, and each Conflict a "Make reference" button for each of its constraints. Every choice re-proposes: Accept appends AcknowledgeViolations, a candidate or PolicyChoice sets the move's `edit` or `absorb`, and Make reference appends SetConstraintValue with status Reference. The echo and diff update before Confirm.
+- Done when: on the shop fixture, a wall drag that 8.7 (c) makes ambiguous can be committed by choosing a candidate, and the committed value of the chosen dimension changes by exactly the drag (tested through the app). An accepted violation commits and shows "(accepted)" in the next review. Nothing commits until Confirm.
+
+**T-214 Editing dimensions.** Spec 6.2, 7.1, 7.2; Q-86 (4). Depends on T-213b.
+
+- Build: double-clicking a dimension on the plan opens its value with parser echo and proposes SetConstraintValue. A selected dimension gets "Make reference" or "Make driving". The Dimension tool gains a kind selector: Distance (as now), Align (two references, no value), Equal (pick two existing dimensions) and Fixed (one reference and a typed value from the origin datum on the chosen axis). Align, Equal and Fixed are drawn on the plan in their own styles, placed by the T-204d rules.
+- Done when: on the T-203 room, retyping a dimension moves its wall by exactly the difference (tested). An Equal between two dimensions makes the second follow the first when the first is retyped (tested). Each kind can be created, drawn, selected and removed with Delete.
+
+**T-215 Doors, windows and openings.** Spec 6, 6.2, 6.4, 7.7; Q-86 (5). Depends on T-214.
+
+- Build: an Opening tool with a Door / Window / Opening selector, placed by clicking on a wall as Q-86 (5) settles: the snapped point gives the offset, the reference defaults to the face of the wall meeting the nearer end and can be re-picked, and the offset can be retyped with parser echo. Width, height and sill are blank for Proposed catalog defaults, or typed. A selected opening shows its fields for editing. The Dimension tool's `pick` gains OpeningEdge.
+- Done when: the shop fixture's openings can be entered in the app, and each committed opening equals the fixture's (host, reference, anchor, offset, sizes; tested by comparing with fixtures/shop). An opening too close to a wall end shows its violation (7.7) before Confirm.
+
+**T-215b Editing an opening's size.** Spec 6, 6.4, 7.7, 8.2; Q-87. Depends on T-215.
+
+- Build: the arguments, apply, echo, CLI schemas and tests for `SetOpeningSize {opening, width, height, sill}`, each size optional (at least one given), user-stated on the 1/16 in grid, recorded as DEC-18. `propose` re-solves, so the opening's `start` and its 7.7 violations update; a size that is not positive or puts the opening outside its host is a violation, never a panic. In the app, the selected opening's read-only sizes become editable width, height and sill boxes with parser echo, proposing SetOpeningSize through the review panel; a blank box leaves that size unchanged.
+
+- Done when: retyping each size in the app changes only that size, and its source becomes UserStated (tested through the app). Undo restores the document byte-identically. A non-positive size and a size that pushes the opening past its host each show a 7.7 violation before Confirm (tested).
+
+**T-216 Equipment.** Spec 6, 6.3, 7.7, 10.1; Q-86 (6). Depends on T-215.
+
+- Build: an Equipment panel listing element types, "New type" (name and typed width, depth and height; Proxy, UserStated), and placement by clicking a snapped center (Floor, rotation 0, elevation typed or 0, Proposed position) with Fixed and "may overlap" checkboxes and the clearance zone drawn. Ceiling-mounted placement with a Light option. The Dimension tool's `pick` gains ItemEdge and ItemCenter.
+- Done when: the shop fixture's equipment can be entered in the app, and every committed occurrence's footprint equals the fixture's once its dimensions are entered (tested). A Fixed item cannot be dragged (6.3), and an overlapping item shows its violation, which can be accepted (T-213b).
+
+**T-217 Rooms, floors and ceilings.** Spec 6, 6.4, 7.7; DEC-5; Q-86 (7). Depends on T-216.
+
+- Build: a Room tool. A click inside walls proposes CreateSpace with the click as its seed and a typed name, plus CreateSlab and CreateCeiling with Boundary FromSpace (each a checkbox, checked by default) with Proposed thickness and elevation, in one proposal. A click with no closed boundary is refused with the reason. A selected space, slab or ceiling shows its fields for editing.
+- Done when: the T-203 room gets a space, slab and ceiling in one proposal, and the slab's outline equals the walls' inner faces exactly (tested). Moving a wall afterwards moves the slab edge with it (tested).
+
+**T-218 Shed roof.** Spec 6.5, 7.4; DEC-5; Q-86 (8). Depends on T-217.
+
+- Build: with a space selected, "Shed roof" opens a form for footprint (the space, or the space and its walls), an optional ledger picked on an existing wall face, pitch as rise:run or low-edge height, and blank overhang, thickness and fascia for Proposed defaults. Missing values appear in the interview panel. The roof is drawn on the plan with its slope arrow and shown in the 3D view.
+- Done when: the shop's extension roof can be entered in the app and equals the fixture's roof (tested by comparing with fixtures/shop), and its high edge sits on the ledger face at the stated height.
+
+**T-219 Project and storey settings.** Spec 5.2, 6; Q-86 (9). Depends on T-218.
+
+- Build: the project's default unit (inches or feet) in the top bar's project controls, through SetProjectUnits. A Storey panel for name, elevation, floor-to-floor and default ceiling height, through SetStorey.
+- Done when: changing the default unit changes how a bare number typed afterwards is parsed and leaves every committed length unchanged (tested). Changing the default ceiling height moves every ceiling that takes the default and no other (tested). Then gate G-5.
+
+**T-208 Usability pass.** Depends on T-202b, T-203 to T-207, T-204b to T-204d, T-209 to T-219 (with T-209b, T-210b, T-213b and T-215b) and gate G-5. Runs after T-219, not in ID order (Q-85 (9), Q-86 (11)).
 
 - Build: fix the top issues found at G-5 and add a first-run walkthrough.
 - Done when: a non-expert completes the shop slice without help, confirmed by you.
@@ -560,7 +611,7 @@ Phase 5 adds real equipment models and materials, finishing operators and IFC ex
 | Acquisition tools | T-504 | T-514 |
 | Generator adapter | T-505 (gate G-10, S-6) | T-515 (gate G-14, S-8) |
 
-T-501 runs first. After it, the model tasks, the material tasks (in the order of the table, each after its model counterpart where it says so), T-506 (then T-506b) and T-507 can run in any order. T-508 runs last. Exit: T-501 to T-515 and T-506b done and gates G-9, G-10, G-12, G-13 and G-14 passed.
+T-501 runs first. After it, the model tasks, the material tasks (in the order of the table, each after its model counterpart where it says so), T-506 (then T-506b) and T-507 can run in any order; T-510b follows T-510. T-508 runs last. Exit: T-501 to T-515, T-506b and T-510b done and gates G-9, G-10, G-12, G-13 and G-14 passed.
 
 **T-501 Asset model and normalization.** Spec 10.1, 10.2, 10.4. Depends on T-111.
 
@@ -611,6 +662,11 @@ T-501 runs first. After it, the model tasks, the material tasks (in the order of
 
 - Build: a Proxy form (base color, roughness, metallic) for every catalog material, created on first use as catalog materials are today; scene.json `materials` entries carrying Proxy values; every material slot resolves.
 - Done when: every material slot in the shop and L-room fixtures resolves to a material whose values equal the declared ones exactly, and the Scene Package golden files are regenerated and reviewed.
+
+**T-510b Materials and variants in the app.** Spec 6, 10.1; Q-86 (10). Depends on T-510, T-219. Added by Q-86.
+
+- Build: a material picker for wall layers, space finishes and roof material slots, listing the project's materials and creating a Proxy material (name, base color, roughness, metallic) through CreateMaterial. No command creates a VariantSlot, so this task first writes a QUESTIONS.md entry on how slots are created, then builds the variant selector (SetVariantSelection) the answer allows.
+- Done when: a user gives a wall layer a new Proxy material in the app and it appears with that material in the 3D view and the Scene Package (tested), and the variant selector changes the selected option of a slot through the review panel.
 
 **T-511 Texture converter.** Spec 10.3, 10.5, D-10. Depends on T-509, T-503 and gate G-12. Mirrors T-503.
 

@@ -29,6 +29,7 @@ mod inverse;
 mod items;
 mod length;
 mod log;
+mod opening_size;
 mod params;
 mod proposal;
 mod roof;
@@ -73,6 +74,7 @@ pub use inverse::{InverseError, inverse};
 pub use items::{Rect, clearance_zone, footprint, height_range, proxy_box};
 pub use length::{Length, LengthError};
 pub use log::{Event, History, LogEntry, LogError, Snapshot, log_from_jsonl, log_to_jsonl};
+pub use opening_size::SetOpeningSize;
 pub use params::{
     DEPENDENCY_ORDER, Reason, RequiredParameter, Unit, is_provisional, proposed_items,
     required_parameters,
