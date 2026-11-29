@@ -25,6 +25,9 @@ use crate::viewport::World;
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Run {
     pub points: Vec<World>,
+    /// For each point, the existing node it lies on (6.1, T-224). Empty
+    /// means every point is new; a shorter list leaves the rest new.
+    pub nodes: Vec<Option<Uuid>>,
     /// The last point joins back to the first.
     pub closed: bool,
 }
@@ -43,6 +46,8 @@ pub enum Click {
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct WallTool {
     points: Vec<World>,
+    /// The existing node each point lies on, parallel to `points`.
+    nodes: Vec<Option<Uuid>>,
 }
 
 fn on(axis: Axis, p: World) -> i64 {
@@ -79,13 +84,57 @@ impl WallTool {
 
     pub fn cancel(&mut self) {
         self.points.clear();
+        self.nodes.clear();
+    }
+
+    /// The existing node a click at `at` lands on: the nearest within
+    /// `tolerance` that a wall from the last point could reach (the
+    /// segment must be axis-aligned), ties to the lowest id (T-224).
+    pub fn node_under(&self, scene: &Scene, at: World, tolerance: i64) -> Option<(Uuid, World)> {
+        let limit = i128::from(tolerance) * i128::from(tolerance);
+        scene
+            .nodes
+            .iter()
+            .filter(|(_, p)| {
+                self.points
+                    .last()
+                    .is_none_or(|&last| heading(last, *p).is_some())
+            })
+            .map(|&(id, p)| {
+                let dx = i128::from(p.0) - i128::from(at.0);
+                let dy = i128::from(p.1) - i128::from(at.1);
+                (dx * dx + dy * dy, id, p)
+            })
+            .filter(|&(d, _, _)| d <= limit)
+            .min_by_key(|&(d, id, _)| (d, id))
+            .map(|(_, id, p)| (id, p))
     }
 
     /// Where a click at `at` would place the next point: snapped to an
     /// on-grid reference within `tolerance` nanometers (the scene's, or a
     /// point of this run), else to a multiple of the visible grid `step`
     /// (Q-79), and after the first point moved along one axis only.
+    #[cfg(test)]
     pub fn next_point(&self, scene: &Scene, at: World, tolerance: i64, step: i64) -> World {
+        self.place(scene, at, tolerance, step).0
+    }
+
+    /// As [`WallTool::next_point`], and the existing node the point lies
+    /// on, if the click is on one: the point is then the node's own (T-224).
+    pub fn place(
+        &self,
+        scene: &Scene,
+        at: World,
+        tolerance: i64,
+        step: i64,
+    ) -> (World, Option<Uuid>) {
+        if let Some((id, p)) = self.node_under(scene, at, tolerance) {
+            return (p, Some(id));
+        }
+        (self.snapped_point(scene, at, tolerance, step), None)
+    }
+
+    fn snapped_point(&self, scene: &Scene, at: World, tolerance: i64, step: i64) -> World {
         let snapped = |axis: Axis| {
             let mut refs = scene.references(axis, None);
             for (i, p) in self.points.iter().enumerate() {
@@ -109,9 +158,10 @@ impl WallTool {
 
     /// Places the next point for a click at `at` (see `next_point`).
     pub fn click(&mut self, scene: &Scene, at: World, tolerance: i64, step: i64) -> Click {
-        let p = self.next_point(scene, at, tolerance, step);
+        let (p, node) = self.place(scene, at, tolerance, step);
         let Some(&last) = self.points.last() else {
             self.points.push(p);
+            self.nodes.push(node);
             return Click::Added;
         };
         let new = heading(last, p);
@@ -136,6 +186,7 @@ impl WallTool {
             }
             return Click::Closed(Run {
                 points: std::mem::take(&mut self.points),
+                nodes: std::mem::take(&mut self.nodes),
                 closed: true,
             });
         }
@@ -143,6 +194,7 @@ impl WallTool {
             return Click::Ignored("the run already has a point there");
         }
         self.points.push(p);
+        self.nodes.push(node);
         Click::Added
     }
 
@@ -153,6 +205,7 @@ impl WallTool {
         }
         Some(Run {
             points: std::mem::take(&mut self.points),
+            nodes: std::mem::take(&mut self.nodes),
             closed: false,
         })
     }
@@ -211,7 +264,7 @@ fn direction(a: World, b: World) -> Option<Direction> {
     })
 }
 
-/// The run as commands: a node at each point, then a catalog wall (layers,
+/// The run as commands: a node at each point not on an existing node, then a catalog wall (layers,
 /// extents and heights from the catalog, Proposed) from each point to the
 /// next, and from the last to the first when closed. `ids` gives each
 /// command its (id, idempotency key); a node's id is derived from its key
@@ -235,7 +288,11 @@ pub fn run_commands_as(
 ) -> Option<Vec<Command>> {
     let mut commands = Vec::new();
     let mut nodes = Vec::new();
-    for &(x, y) in &run.points {
+    for (i, &(x, y)) in run.points.iter().enumerate() {
+        if let Some(Some(existing)) = run.nodes.get(i) {
+            nodes.push(*existing);
+            continue;
+        }
         let (id, key) = ids();
         nodes.push(Uuid::derive(key, "command", "0"));
         commands.push(Command {
@@ -438,6 +495,7 @@ pub(crate) mod tests {
     fn the_tool_draws_existing_walls_when_asked() {
         let run = Run {
             points: vec![(0, 0), (10 * FT, 0), (10 * FT, 8 * FT)],
+            nodes: Vec::new(),
             closed: false,
         };
         let storey = Uuid::from_bytes([9; 16]);
@@ -468,6 +526,7 @@ pub(crate) mod tests {
     fn a_closed_run_is_nodes_then_catalog_walls_around_it() {
         let run = Run {
             points: vec![(0, 0), (10 * FT, 0), (10 * FT, 8 * FT), (0, 8 * FT)],
+            nodes: Vec::new(),
             closed: true,
         };
         let storey = Uuid::from_bytes([9; 16]);
@@ -506,6 +565,7 @@ pub(crate) mod tests {
         );
         let diagonal = Run {
             points: vec![(0, 0), (FT, FT)],
+            nodes: Vec::new(),
             closed: false,
         };
         assert_eq!(run_commands(&diagonal, storey, ids()), None);
@@ -558,6 +618,106 @@ pub(crate) mod tests {
             t.next_point(&empty(), (12 * FT + 5 * 25_400_000 + 7, -FT + 9), 0, step),
             (12 * FT, -FT)
         );
+    }
+
+    fn scene_with_nodes(nodes: &[(u8, World)]) -> Scene {
+        Scene {
+            nodes: nodes
+                .iter()
+                .map(|&(n, p)| (Uuid::from_bytes([n; 16]), p))
+                .collect(),
+            ..Scene::default()
+        }
+    }
+
+    /// T-224: a click within the tolerance of an existing node is that node.
+    #[test]
+    fn a_click_on_an_existing_node_reuses_it() {
+        let scene = scene_with_nodes(&[(1, (0, 0)), (2, (10 * FT, 0)), (3, (10 * FT, 8 * FT))]);
+        let near = 3 * G;
+        let mut t = WallTool::new();
+        // Off the node by less than the tolerance: its own position.
+        assert_eq!(t.click(&scene, (G, -2 * G), near, G), Click::Added);
+        assert_eq!(t.points(), &[(0, 0)]);
+        // Passing through a second node, then ending on a third.
+        assert_eq!(t.click(&scene, (10 * FT + G, G), near, G), Click::Added);
+        assert_eq!(
+            t.click(&scene, (10 * FT, 8 * FT - G), near, G),
+            Click::Added
+        );
+        // A click on no node places a new point, which is no node's.
+        assert_eq!(t.click(&scene, (4 * FT, 8 * FT), near, G), Click::Added);
+        let run = t.finish().unwrap_or_else(|| panic!());
+        let id = |n: u8| Some(Uuid::from_bytes([n; 16]));
+        assert_eq!(run.nodes, [id(1), id(2), id(3), None]);
+        assert_eq!(
+            run.points,
+            [(0, 0), (10 * FT, 0), (10 * FT, 8 * FT), (4 * FT, 8 * FT)]
+        );
+        // Outside the tolerance it is not the node.
+        let mut u = WallTool::new();
+        u.click(&scene, (4 * G, 0), near, G);
+        assert_eq!(u.points(), &[(4 * G, 0)]);
+        assert_eq!(u.place(&scene, (4 * G, 0), near, G).1, None);
+    }
+
+    /// A node the next wall could not run to (not axis-aligned with the last
+    /// point) is not taken; the point stays on the axis.
+    #[test]
+    fn a_node_off_the_axis_is_not_taken() {
+        let scene = scene_with_nodes(&[(1, (10 * FT, 5 * FT))]);
+        let mut t = WallTool::new();
+        t.click(&empty(), (0, 0), 0, G);
+        assert_eq!(t.place(&scene, (10 * FT, 5 * FT), 3 * G, G).1, None);
+        assert_eq!(
+            t.next_point(&scene, (10 * FT, 5 * FT), 3 * G, G),
+            (10 * FT, 0)
+        );
+    }
+
+    /// A node reused by a run gets no CreateNode; the wall names it.
+    #[test]
+    fn a_run_on_an_existing_node_creates_no_node_there() {
+        let existing = Uuid::from_bytes([77; 16]);
+        let run = Run {
+            points: vec![(0, 0), (10 * FT, 0), (10 * FT, 8 * FT)],
+            nodes: vec![Some(existing), None, Some(Uuid::from_bytes([78; 16]))],
+            closed: false,
+        };
+        let storey = Uuid::from_bytes([9; 16]);
+        let commands = run_commands(&run, storey, ids()).unwrap_or_else(|| panic!());
+        let kinds: Vec<&str> = commands.iter().map(|c| c.action.kind()).collect();
+        assert_eq!(kinds, ["create_node", "create_wall", "create_wall"]);
+        let new = Uuid::derive(
+            commands.first().unwrap_or_else(|| panic!()).idempotency_key,
+            "command",
+            "0",
+        );
+        let ends: Vec<(Uuid, Uuid)> = commands
+            .iter()
+            .filter_map(|c| match &c.action {
+                Action::CreateWall(w) => Some((w.node_a, w.node_b)),
+                _ => None,
+            })
+            .collect();
+        assert_eq!(ends, [(existing, new), (new, Uuid::from_bytes([78; 16]))]);
+    }
+
+    /// Closing on the first point works when it is an existing node.
+    #[test]
+    fn a_run_closes_on_its_own_first_point_when_that_is_an_existing_node() {
+        let scene = scene_with_nodes(&[(1, (0, 0))]);
+        let mut t = WallTool::new();
+        t.click(&scene, (0, 0), G, G);
+        for p in [(10 * FT, 0), (10 * FT, 8 * FT), (0, 8 * FT)] {
+            assert_eq!(t.click(&scene, p, G, G), Click::Added);
+        }
+        let Click::Closed(run) = t.click(&scene, (G / 2, G / 2), G, G) else {
+            panic!("not closed")
+        };
+        assert_eq!(run.points.len(), 4);
+        assert_eq!(run.nodes.first(), Some(&Some(Uuid::from_bytes([1; 16]))));
+        assert_eq!(run.nodes.iter().flatten().count(), 1);
     }
 
     proptest! {

@@ -231,6 +231,7 @@ pub(crate) mod tests {
         let ft = 12 * IN;
         let run = Run {
             points: vec![(0, 0), (8 * ft, 0), (8 * ft, 6 * ft), (0, 6 * ft)],
+            nodes: Vec::new(),
             closed: true,
         };
         let walls = run_commands(&run, storey, || session.ids()).unwrap_or_else(|| panic!());

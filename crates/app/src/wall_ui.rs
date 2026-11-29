@@ -544,4 +544,116 @@ mod tests {
             Some(item.center)
         );
     }
+
+    /// Draws `points` as one run in the wall tool by clicking where each is
+    /// drawn, finishes it with Enter, and confirms the proposal. Returns the
+    /// review's violations.
+    fn draw_run(ctx: &Context, app: &mut App, points: &[(i64, i64)]) -> Vec<String> {
+        let _ = texts(ctx, app);
+        for &p in points {
+            let at = app.plan.screen_of(p).unwrap_or_else(|| panic!("not drawn"));
+            click_at(ctx, app, at);
+        }
+        let last = points.last().copied().unwrap_or_default();
+        let at = app
+            .plan
+            .screen_of(last)
+            .unwrap_or_else(|| panic!("not drawn"));
+        shapes_after(ctx, app, at, vec![key(eframe::egui::Key::Enter)]);
+        let (what, review) = app
+            .pending
+            .as_ref()
+            .unwrap_or_else(|| panic!("no proposal: {}", app.status()));
+        assert_eq!(what, "Walls");
+        let violations = review.violations.clone();
+        confirm_offscreen(app);
+        violations
+    }
+
+    fn walls_app(tag: &str) -> (Context, App) {
+        let ctx = context();
+        let mut app = App::new();
+        fresh_project(&mut app, tag);
+        let _ = texts(&ctx, &mut app);
+        app.toggle_walls();
+        confirm_offscreen(&mut app);
+        assert!(app.plan.walls.is_some());
+        (ctx, app)
+    }
+
+    const FOOT: i64 = 304_800_000;
+
+    /// A footprint list that ignores ids and labels.
+    fn footprints(app: &App) -> Vec<Vec<(i64, i64)>> {
+        let scene = crate::scene::Scene::build(&document(app)).unwrap_or_else(|e| panic!("{e}"));
+        let mut out: Vec<Vec<(i64, i64)>> =
+            scene.walls.iter().map(|w| w.footprint.clone()).collect();
+        out.sort();
+        out
+    }
+
+    /// T-224 Done when: two runs drawn one after the other, the second
+    /// starting at the first's end, commit with one shared node and an L
+    /// join, with no WallOverlap violation; a rectangle drawn as two
+    /// L-shaped runs equals one drawn in a single run apart from ids and
+    /// labels.
+    #[test]
+    fn walls_drawn_separately_share_the_node_where_they_meet() {
+        let a = (0, 0);
+        let b = (16 * FOOT, 0);
+        let c = (16 * FOOT, 12 * FOOT);
+        let d = (0, 12 * FOOT);
+
+        let (ctx, mut app) = walls_app("join-two-runs");
+        assert!(draw_run(&ctx, &mut app, &[a, b, c]).is_empty());
+        let first = document(&app);
+        assert_eq!((first.nodes.len(), first.walls.len()), (3, 2));
+
+        // The node under the pointer is highlighted while drawing.
+        let _ = texts(&ctx, &mut app);
+        let on_c = app.plan.screen_of(c).unwrap_or_else(|| panic!());
+        let shapes = shapes_after(&ctx, &mut app, on_c, Vec::new());
+        assert!(crate::plan_view::tests::drawn(
+            &shapes,
+            crate::plan_view::NODE
+        ));
+        let off = app
+            .plan
+            .screen_of((8 * FOOT, 6 * FOOT))
+            .unwrap_or_else(|| panic!());
+        let shapes = shapes_after(&ctx, &mut app, off, Vec::new());
+        assert!(!crate::plan_view::tests::drawn(
+            &shapes,
+            crate::plan_view::NODE
+        ));
+
+        // The second run starts at the first's end and ends on its start.
+        let violations = draw_run(&ctx, &mut app, &[c, d, a]);
+        assert!(violations.is_empty(), "{violations:?}");
+        let two = document(&app);
+        assert_eq!((two.nodes.len(), two.walls.len()), (4, 4), "no node twice");
+        for node in two.nodes.values() {
+            assert_eq!(node.join, archviz_core::JoinType::L, "{node:?}");
+        }
+        let mut joined = std::collections::BTreeMap::new();
+        for w in two.walls.values() {
+            *joined.entry(w.node_a).or_insert(0) += 1;
+            *joined.entry(w.node_b).or_insert(0) += 1;
+        }
+        assert!(joined.values().all(|n| *n == 2), "{joined:?}");
+        let found = archviz_core::validate(&two, archviz_core::MIN_JAMB_DISTANCE)
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(
+            !found
+                .iter()
+                .any(|v| v.key.kind == archviz_core::ViolationKind::WallOverlap),
+            "{found:?}"
+        );
+
+        // The same rectangle in one run.
+        let (ctx, mut one) = walls_app("join-one-run");
+        assert!(draw_run(&ctx, &mut one, &[a, b, c, d, a]).is_empty());
+        assert_eq!(document(&one).walls.len(), 4);
+        assert_eq!(footprints(&app), footprints(&one));
+    }
 }

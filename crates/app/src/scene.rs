@@ -135,7 +135,8 @@ pub struct Scene {
     /// Roofs whose geometry core can derive (T-218).
     pub roofs: Vec<RoofShape>,
     pub datums: Vec<DatumShape>,
-    pub nodes: Vec<World>,
+    /// Every node with its id, for the wall tool to reuse (T-224).
+    pub nodes: Vec<(Uuid, World)>,
     /// Every Distance constraint, laid out for drawing (T-204d).
     pub dimensions: Vec<crate::dimension_layout::Placed>,
     /// Existing walls whose footprint differs from the baseline's, with the
@@ -350,8 +351,8 @@ impl Scene {
             .collect();
         scene.nodes = doc
             .nodes
-            .values()
-            .map(|n| (n.x.nanometers(), n.y.nanometers()))
+            .iter()
+            .map(|(id, n)| (*id, (n.x.nanometers(), n.y.nanometers())))
             .collect();
         scene.dimensions = crate::dimension_layout::layout(doc, &scene);
         Ok(scene)

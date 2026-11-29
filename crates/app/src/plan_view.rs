@@ -50,6 +50,8 @@ const SELECTION_WIDTH: f32 = 2.5;
 const HALO_WIDTH: f32 = 1.5;
 /// Dimension mode: the reference a click would pick, and the first pick.
 pub const HOVER: Color32 = Color32::from_rgb(0, 140, 255);
+/// The existing node the wall tool's next point lands on (T-224).
+pub const NODE: Color32 = Color32::from_rgb(240, 190, 0);
 pub const PICKED: Color32 = Color32::from_rgb(0, 190, 160);
 /// A selected dimension, and one named by a proposal's conflicts.
 pub const SELECTED: Color32 = Color32::from_rgb(0, 140, 255);
@@ -123,6 +125,8 @@ pub struct PlanView {
     pub walls: Option<WallTool>,
     /// In wall mode, where a click would place the next point.
     next: Option<World>,
+    /// Set when `next` lies on an existing node, which is highlighted (T-224).
+    next_node: Option<World>,
     /// Dimension mode: the references being picked. None otherwise.
     pub dimensions: Option<DimensionTool>,
     /// Dimension mode: the reference under the pointer, the one a click
@@ -213,6 +217,7 @@ impl PlanView {
             pointer: None,
             walls: None,
             next: None,
+            next_node: None,
             dimensions: None,
             hover: None,
             held: None,
@@ -525,9 +530,9 @@ impl PlanView {
             if escape {
                 tool.cancel();
             }
-            self.next = self
-                .pointer
-                .map(|p| tool.next_point(scene, p, tolerance, step));
+            let placed = self.pointer.map(|p| tool.place(scene, p, tolerance, step));
+            self.next = placed.map(|(p, _)| p);
+            self.next_node = placed.and_then(|(p, node)| node.map(|_| p));
         } else if self.equipment {
             // Equipment mode: the pointer shows where the item's center
             // would snap; a click reports it (T-216).
@@ -1048,6 +1053,12 @@ impl PlanView {
                 let s = v.to_screen(*p);
                 if clip_segment(s, s, lo, hi).is_some() {
                     painter.circle_stroke(pos(s), 4.0, Stroke::new(1.5, accent));
+                }
+            }
+            if let Some(p) = self.next_node {
+                let s = v.to_screen(p);
+                if clip_segment(s, s, lo, hi).is_some() {
+                    painter.circle_stroke(pos(s), 8.0, Stroke::new(2.5, NODE));
                 }
             }
         }

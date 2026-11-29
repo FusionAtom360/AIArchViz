@@ -778,6 +778,7 @@ pub(crate) mod dimension_tests {
         let storey = storey_for(&session.document()).unwrap_or_else(|| panic!("a storey"));
         let run = Run {
             points: vec![(0, 0), (10 * FT, 0), (10 * FT, 10 * FT), (0, 10 * FT)],
+            nodes: Vec::new(),
             closed: true,
         };
         let walls = run_commands(&run, storey, || session.ids()).unwrap_or_else(|| panic!());
@@ -846,6 +847,7 @@ pub(crate) mod dimension_tests {
         let storey = storey_for(&session.document()).unwrap_or_else(|| panic!("a storey"));
         let run = Run {
             points: vec![(0, 0), (10 * FT, 0), (10 * FT, 10 * FT), (0, 10 * FT)],
+            nodes: Vec::new(),
             closed: true,
         };
         let walls = run_commands(&run, storey, || session.ids()).unwrap_or_else(|| panic!());
@@ -1064,6 +1066,7 @@ mod review_tests {
         let storey = storey_for(&session.document()).unwrap_or_else(|| panic!("a storey"));
         let run = Run {
             points: vec![(0, 0), (10 * FT, 0), (10 * FT, 8 * FT)],
+            nodes: Vec::new(),
             closed: false,
         };
         let walls = run_commands(&run, storey, || session.ids()).unwrap_or_else(|| panic!());
