@@ -511,7 +511,12 @@ Phase 2 puts the command API behind an egui app so a non-expert can enter measur
 - Build: with a space selected, "Shed roof" opens a form for footprint (the space, or the space and its walls), an optional ledger picked on an existing wall face, pitch as rise:run or low-edge height, and blank overhang, thickness and fascia for Proposed defaults. Missing values appear in the interview panel. The roof is drawn on the plan with its slope arrow and shown in the 3D view.
 - Done when: the shop's extension roof can be entered in the app and equals the fixture's roof (tested by comparing with fixtures/shop), and its high edge sits on the ledger face at the stated height.
 
-**T-219 Project and storey settings.** Spec 5.2, 6; Q-86 (9). Depends on T-218.
+**T-219a Ceilings follow the storey's default height.** Spec 5.2, 6, 6.4; Q-93; DEC-21. Depends on T-218.
+
+- Build: `Ceiling.elevation` becomes optional; None means the storey's default ceiling height. `CreateCeiling` with no elevation stores None (no longer a Proposed copy); a given elevation, and any `SetCeiling` elevation, is stored UserStated and fixed. Geometry, export, echo, interview and the CLI read the storey's value when it is None and list it as Proposed. Schemas and golden files regenerate and each diff is reviewed by hand.
+- Done when: a ceiling created without an elevation moves when SetStorey changes the default ceiling height and a ceiling with a stated elevation does not (tested in core); undo restores the document byte-identically; the shop fixture's geometry is unchanged.
+
+**T-219 Project and storey settings.** Spec 5.2, 6; Q-86 (9); Q-93. Depends on T-219a.
 
 - Build: the project's default unit (inches or feet) in the top bar's project controls, through SetProjectUnits. A Storey panel for name, elevation, floor-to-floor and default ceiling height, through SetStorey.
 - Done when: changing the default unit changes how a bare number typed afterwards is parsed and leaves every committed length unchanged (tested). Changing the default ceiling height moves every ceiling that takes the default and no other (tested). Then gate G-5.

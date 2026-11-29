@@ -868,7 +868,7 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
 - Recommendation: (1), with (2) as a checkbox on the form, because without it the first-use-case extension cannot be modelled in the app as the fixture is. Until answered, (3).
 
 
-## Q-93: Which ceilings "take the default" ceiling height (T-219, status: open)
+## Q-93: Which ceilings "take the default" ceiling height (T-219, status: answered)
 
 - Context: T-219's Done when says changing the storey's default ceiling height "moves every ceiling that takes the default and no other". Core has no such link. `CreateCeiling` with a blank elevation copies the storey's default into `Ceiling.elevation` once, as `Sourced {value, source: Proposed}` (`fill_ceiling`, create.rs). After that the ceiling holds its own number, so `SetStorey` changes the storey and no ceiling moves. `SetCeiling` (Q-89) stores a given elevation as UserStated, so the app cannot move a Proposed ceiling without turning it into a stated one. The default ceiling height is read live only by ceiling-mounted equipment (`items.rs`), not by ceilings. Nothing in the spec (5.2, 6, 6.4) says whether a ceiling follows the storey.
 - Options:
@@ -878,4 +878,4 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
   4. Drop the second Done-when line: the default only applies to ceilings made afterwards, and the Storey panel says so.
 - Recommendation: 1. "Takes the default" is then a fact of the document and not a coincidence of values, and 6.4 says defaults are Proposed and listed as such. 2 is the smaller change.
 - The rest of T-219 (the default unit control, the Storey panel through SetStorey, and the unit test) has no open question.
-- Until answered, T-219 is not started: no code or commit was made.
+- Answer: 1 (owner, 2026-11-28). Recorded as DEC-21. New core task T-219a runs before T-219; T-219 then depends on it.
