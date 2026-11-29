@@ -1503,9 +1503,16 @@ pub(crate) mod tests {
             zoom in 0.0f64..=1.0,
             dx in -20.0f32..20.0,
             dy in -20.0f32..20.0,
+            end in 0usize..3,
         ) {
             let scene = &scenes()[usize::from(room)];
-            let at = target(scene, i, s, t);
+            let mut at = target(scene, i, s, t);
+            // T-225: sometimes aim at a wall's end, where a node is picked.
+            if end > 0
+                && let Some(w) = scene.walls.get(i % (scene.walls.len() + scene.datums.len()))
+            {
+                at = w.ends[end - 1];
+            }
             let scale = MIN_SCALE * (MAX_SCALE / MIN_SCALE).powf(zoom);
             let ctx = context();
             let mut plan = PlanView::new();

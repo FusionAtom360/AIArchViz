@@ -95,6 +95,7 @@ mod tests {
             left: h,
             right: -h,
             ends: [(x0, 0), (x1, 0)],
+            nodes: [Uuid::from_bytes([2; 16]), Uuid::from_bytes([3; 16])],
         }
     }
 

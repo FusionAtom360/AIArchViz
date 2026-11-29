@@ -118,6 +118,9 @@ pub fn pick(scene: &Scene, at: World, tolerance: i64) -> Option<Picked> {
     if let Some(p) = pick_item(scene, at, t) {
         return Some(p);
     }
+    if let Some(p) = pick_wall_end(scene, at, t) {
+        return Some(p);
+    }
     let w = scene.wall_at(at, tolerance)?;
     let v = on(w.across, at);
     // The nearest; on a tie the first listed (a face before the center).
@@ -237,6 +240,44 @@ fn pick_item(scene: &Scene, at: World, t: i128) -> Option<Picked> {
     best.map(|(_, p)| p)
 }
 
+/// The axis a wall runs along: the one it does not move across.
+fn along_of(w: &WallShape) -> Axis {
+    match w.across {
+        Axis::X => Axis::Y,
+        Axis::Y => Axis::X,
+    }
+}
+
+/// A wall's end node (T-225): the pointer is across the wall's thickness and
+/// within `t` of node_a or node_b along the wall's axis. The nearest end;
+/// on a tie the first wall, node_a before node_b. The reference is the
+/// node, on the wall's along axis.
+fn pick_wall_end(scene: &Scene, at: World, t: i128) -> Option<Picked> {
+    let mut best: Option<(i128, Picked)> = None;
+    for w in &scene.walls {
+        let v = i128::from(on(w.across, at));
+        let (left, right) = (i128::from(w.left), i128::from(w.right));
+        if v < left.min(right) || v > left.max(right) {
+            continue;
+        }
+        let along = along_of(w);
+        for (k, name) in ["node_a", "node_b"].into_iter().enumerate() {
+            let d = distance(on(along, at), on(along, w.ends[k]));
+            if d <= t && best.as_ref().is_none_or(|(bd, _)| d < *bd) {
+                best = Some((
+                    d,
+                    Picked {
+                        reference: Reference::Node { node: w.nodes[k] },
+                        axis: Some(along),
+                        name: format!("{} end at {name}", w.label),
+                    },
+                ));
+            }
+        }
+    }
+    best.map(|(_, p)| p)
+}
+
 fn item_side_name(side: ItemSide) -> &'static str {
     match side {
         ItemSide::Front => "front",
@@ -314,6 +355,20 @@ pub fn mark(scene: &Scene, picked: &Picked) -> Option<Mark> {
                 Axis::Y => Mark::Segment((lo, c), (hi, c)),
             })
         }
+        Reference::Node { node } => {
+            // The wall whose end this is on the picked axis: across its
+            // thickness at the node's coordinate along it.
+            let (w, k) = scene.walls.iter().find_map(|w| {
+                let k = w.nodes.iter().position(|n| *n == node)?;
+                (Some(along_of(w)) == picked.axis).then_some((w, k))
+            })?;
+            let (lo, hi) = (w.left.min(w.right), w.left.max(w.right));
+            let e = w.ends[k];
+            Some(match w.across {
+                Axis::X => Mark::Segment((lo, e.1), (hi, e.1)),
+                Axis::Y => Mark::Segment((e.0, lo), (e.0, hi)),
+            })
+        }
         Reference::OpeningEdge { opening, edge } => {
             let o = scene.openings.iter().find(|o| o.id == opening)?;
             let c = i64::try_from(opening_edge_coordinate(scene, o, edge)?).ok()?;
@@ -336,7 +391,6 @@ pub fn mark(scene: &Scene, picked: &Picked) -> Option<Mark> {
             let o = scene.occurrences.iter().find(|o| o.id == item)?;
             Some(Mark::Point(o.center))
         }
-        _ => None,
     }
 }
 
@@ -748,6 +802,7 @@ mod tests {
                     left: h,
                     right: -h,
                     ends: [(0, 0), (10 * ft, 0)],
+                    nodes: [uid(11), uid(12)],
                 },
                 WallShape {
                     id: uid(2),
@@ -764,6 +819,7 @@ mod tests {
                     left: 20 * ft - h,
                     right: 20 * ft + h,
                     ends: [(20 * ft, 0), (20 * ft, ft)],
+                    nodes: [uid(13), uid(14)],
                 },
             ],
             datums: vec![
@@ -806,6 +862,35 @@ mod tests {
             }
         );
         assert_eq!(p.axis, Some(Axis::Y));
+    }
+
+    /// T-225: near a wall's end the pick is the node, along the wall's axis,
+    /// and its mark lies across the wall's end.
+    #[test]
+    fn a_wall_end_is_picked_as_its_node_and_marked_across_the_end() {
+        let s = scene();
+        let ft = 12 * IN;
+        let h = 9 * IN / 4;
+        let p = pick(&s, (10 * ft - IN / 2, IN), IN).unwrap_or_else(|| panic!("end"));
+        assert_eq!(p.reference, Reference::Node { node: uid(12) });
+        assert_eq!(p.axis, Some(Axis::X), "the wall's along axis");
+        assert_eq!(p.name, "W-001 end at node_b");
+        assert_eq!(
+            mark(&s, &p),
+            Some(Mark::Segment((10 * ft, -h), (10 * ft, h)))
+        );
+        let a = pick(&s, (IN / 2, 0), IN).unwrap_or_else(|| panic!("start"));
+        assert_eq!(a.name, "W-001 end at node_a");
+        let north = pick(&s, (20 * ft + IN, 0), IN).unwrap_or_else(|| panic!("north"));
+        assert_eq!(north.reference, Reference::Node { node: uid(13) });
+        assert_eq!(north.axis, Some(Axis::Y));
+        assert_eq!(
+            mark(&s, &north),
+            Some(Mark::Segment((20 * ft - h, 0), (20 * ft + h, 0)))
+        );
+        // Along the wall, beyond the tolerance, it is a face again.
+        let face = pick(&s, (10 * ft - 2 * IN, 2 * IN), IN).unwrap_or_else(|| panic!("face"));
+        assert_eq!(face.name, "W-001 left face");
     }
 
     #[test]

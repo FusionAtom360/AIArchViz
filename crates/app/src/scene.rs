@@ -37,6 +37,8 @@ pub struct WallShape {
     pub right: i64,
     /// Where node_a and node_b lie (T-210b).
     pub ends: [World; 2],
+    /// The nodes node_a and node_b (T-225).
+    pub nodes: [Uuid; 2],
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -238,6 +240,7 @@ impl Scene {
                 left,
                 right,
                 ends,
+                nodes: [w.node_a, w.node_b],
             });
         }
         let profiles = wall_profiles(doc).map_err(|e| e.to_string())?;
