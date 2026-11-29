@@ -854,18 +854,20 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
 - Answer: 1, plus the High edge height and slope direction fields, as recommended (owner, 2026-11-28). Task T-218a (core, DEC-20) runs before T-218.
 
 
-## Q-91: A roof with no pitch and no low edge height blanks the whole 3D view (T-218, status: open)
+## Q-91: A roof with no pitch and no low edge height blanks the whole 3D view (T-218, status: answered)
 
 - Context: Q-90 left pitch and low-edge height optional on the Shed roof form, so a blank roof appears in the interview panel as `/pitch` "needs a value" (7.4). The plan shows it. But `solids` in crates/export (`roofs`) returns `RoofWithoutLowHeight` for such a roof, so `Model::build` fails for the whole document and the 3D view shows nothing, not only the roof. 7.4 says "The System MUST provide a provisional model using Proposed values so exploration is never blocked." Core has no catalog default pitch (6.4 lists none), so there is no Proposed value to draw it with. The form says so beside its boxes. Tested in `a_roof_missing_its_pitch_shows_in_the_interview_panel`.
 - Options: (a) leave as is, the form's note says it; (b) add a catalog default pitch (versioned, Proposed, for example 3:12) so the model is always provisional and the interview row becomes a ProposedDefault; (c) export skips a roof it cannot size and lists it in the proposed/missing items, so every other element still shows; (d) the form requires a pitch or a low edge height.
 - Recommendation: (b), as Q-88 recommends for lights: 7.4 asks for a provisional model and 6.4 says every default is versioned and listed as Proposed. (c) is the smaller change if the owner does not want a guessed pitch. Until answered, (a).
+- Answer: (b) (owner, 2026-11-28). Catalog default pitch 3:12, Proposed; task T-228.
 
 
-## Q-92: Walls entered in the app cannot take a roof as their top (T-218, status: open)
+## Q-92: Walls entered in the app cannot take a roof as their top (T-218, status: answered)
 
 - Context: the shop fixture's three extension walls have `top: Roof {roof}`, so their tops follow the roof's underside (DEC-6). That is settable only in CreateWall's `top`, and a wall's top cannot name a roof created in a later proposal. A roof entered in the app after its walls (T-218 form) therefore leaves those walls at the storey height or an explicit height; the roof equals the fixture's (tested), the walls do not. No command changes a wall's top afterwards. T-218's Done when does not cover the walls.
 - Options: (1) add `SetWallTop {wall, top}` to core, with its own task, schemas and DEC entry, and a "Top follows roof" control on the selected wall; (2) the Shed roof form's proposal also re-tops the walls bounding the space, through the same new command; (3) leave it: walls under a roof get an explicit height typed by the user.
 - Recommendation: (1), with (2) as a checkbox on the form, because without it the first-use-case extension cannot be modelled in the app as the fixture is. Until answered, (3).
+- Answer: (1) with (2), through the Q-94 triage (2026-11-28). SetWallTop is drafted as DEC-22 in T-229, for owner approval.
 
 
 ## Q-93: Which ceilings "take the default" ceiling height (T-219, status: answered)
@@ -879,3 +881,29 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
 - Recommendation: 1. "Takes the default" is then a fact of the document and not a coincidence of values, and 6.4 says defaults are Proposed and listed as such. 2 is the smaller change.
 - The rest of T-219 (the default unit control, the Storey panel through SetStorey, and the unit test) has no open question.
 - Answer: 1 (owner, 2026-11-28). Recorded as DEC-21. New core task T-219a runs before T-219; T-219 then depends on it.
+
+## Q-94: Owner's app notes before gate G-5: triage (T-208, plan change, status: answered)
+
+- Context: on 2026-11-28 the owner tried the app at T-219 and listed 18 issues, then asked for each to be analysed against the spec and plan, for tasks to be created for those worth fixing, and for every decision to be reported. The tasks are T-220 to T-233 in docs/PLAN.md, run after T-219 and before T-208; G-5 is best run after them. Spec 3.1 leaves app layout to the plan, so items 1 to 4, 7, 8 and 11 to 16 are plan changes only. Items 9, 10 and 5 follow 6.1 and 6.2. Item 17 needs two core commands, drafted as DEC-22 and DEC-23 for owner approval.
+- Items, each with the decision and its task:
+  1. Open fullscreen. Decision: open maximized (title bar and taskbar kept; true fullscreen hides the window controls). T-222.
+  2. Status bar overflows. Decision: the bottom bar becomes two rows, buttons then the status line. T-222.
+  3. Scene properties table in the way. Decision: it moves to the bottom of the side panel as "Project contents", collapsed. T-222.
+  4. Selection hidden by the orange highlight. Cause: in plan_view.rs a conflict and underconstrained outrank selection. Decision: selection wins the stroke; the state stays as a thin halo and is named in the selection panel. T-223.
+  5. A wall cannot be moved along its own axis by a dimension. Cause: `pick` offers a wall's faces and center (across its length) but not its ends, though 6.2 lists Node as a reference and core supports it. Decision: pick a wall end as its Node on the along axis. T-225.
+  6. No way to create a floor. Withdrawn by the owner; no change. (The Room tool's "Floor slab" box, T-217, makes one.)
+  7. "Required parameters" panel confusing. Decision: thickness is set where the user already is, in the wall tool before drawing and on a selected wall; the panel keeps its name (owner) and shows only values that still need the user, each in a sentence with Select; the layer editor is collapsed. T-227.
+  8. Selection panel lacks dimensions. Decision: list the selected element's own sizes and every constraint naming it, retypable. T-226.
+  9. Wall overlaps; split where needed. Decision: a drawn point on another wall splits it (SplitWall, T-210) for a T join, a crossing makes an X, and a collinear overlap is refused. Owner marked it low priority; it is scheduled late but kept, because the G-5 card's interior wall meets two walls mid-length. T-231.
+  10. Corners join only within one drawn run. Not intended: draw.rs creates a new node at every click, and 6.1 joins walls only at a shared node, so separately drawn walls never join. Decision: a click on an existing node reuses it. Nodes are picked by the wall tool and the Dimension tool but are not a selection of their own: their x and y are solved (6), so there is nothing to edit on one. T-224.
+  11. 3D drag stops at the window edge. Decision: grab and hide the cursor while dragging, turn by raw motion. T-232.
+  12. "Fit" and "Fit 3D" do the same. Confirmed: "Fit" already fits both views. Decision: remove "Fit 3D". T-222.
+  13. 2D tools shown in 3D; 3D controls in their own toolbar. Decision: the bottom bar shows the current view's tools only, the 3D controls among them. T-222.
+  14. Frame selected. Decision: a button and the F key, in both views. T-223.
+  15. Ceilings cannot be selected in 3D. Cause: the 3D pick maps element kinds to selection and has no "ceiling" or "roof" arm (main.rs, view_3d). Decision: map them. T-223.
+  16. Shed roof not selectable on the plan, and nothing in the panel when selected in 3D. Cause: no Roof entity in the app. Decision: add it, with its fields shown. T-223; editing in T-230.
+  17. Walls do not rise to meet the shed roof. Cause: Q-92. The gap was closed for the fixtures and the glTF export by DEC-6 (`WallTop::Roof`, T-122b): their scripts create the roof, with an explicit footprint, and its walls in one apply, so each wall names the roof at creation. In the app the walls come first, because the roof's footprint is derived from their space, and no command sets a wall's top afterwards. Decision: Q-92 (1) with (2): SetWallTop (DEC-22), reusing DEC-6 unchanged, and a "Walls follow the roof" box on the Shed roof form, T-229. A roof also cannot be edited after creation; slabs and ceilings have their own edit commands (SetSlab, SetCeiling, DEC-19), so the roof gets SetRoof on the same pattern (DEC-23), T-230.
+  18. Remember the last project or pick a folder. Owner marked it low priority. Decision: "Browse…" and a five-entry Recent menu, stored outside any project. T-233, last.
+  19. Owner, 2026-11-28: fix the tests that fail or stall intermittently, before the other tasks. T-220.
+  20. Owner, 2026-11-28: split crates/app/src/main.rs, before the other tasks and after T-220. T-221.
+- Answer: as above (triage at the owner's request, 2026-11-28; task numbers from T-220 at the owner's request). DEC-22 and DEC-23 still need owner approval in their tasks. Q-91 answered (b), T-228. Q-88 (light defaults) stays open.

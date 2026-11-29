@@ -362,7 +362,7 @@ Phase 1 builds the exact core and ends with a vertical slice of the client's sho
 
 ## 7. Phase 2: App
 
-Phase 2 puts the command API behind an egui app so a non-expert can enter measurements, review proposals and verify dimensions without the command line. Exit: T-201 to T-219 done and gate G-5 passed. T-209 to T-219 run before T-208 (Q-85 (9), Q-86 (11)).
+Phase 2 puts the command API behind an egui app so a non-expert can enter measurements, review proposals and verify dimensions without the command line. Exit: T-201 to T-219 and T-220 to T-233 done and gate G-5 passed. T-209 to T-219, then T-220 to T-233, run before T-208 (Q-85 (9), Q-86 (11), Q-94).
 
 **T-201 App shell and host process.** Spec 3.1, D-14. Depends on T-117.
 
@@ -521,9 +521,79 @@ Phase 2 puts the command API behind an egui app so a non-expert can enter measur
 - Build: the project's default unit (inches or feet) in the top bar's project controls, through SetProjectUnits. A Storey panel for name, elevation, floor-to-floor and default ceiling height, through SetStorey.
 - Done when: changing the default unit changes how a bare number typed afterwards is parsed and leaves every committed length unchanged (tested). Changing the default ceiling height moves every ceiling that takes the default and no other (tested). Then gate G-5.
 
-**T-208 Usability pass.** Depends on T-202b, T-203 to T-207, T-204b to T-204d, T-209 to T-219 (with T-209b, T-210b, T-213b, T-215b and T-217b) and gate G-5. Runs after T-219, not in ID order (Q-85 (9), Q-86 (11)).
+**T-220 Reliable app tests.** Spec 13.2; CLAUDE.md (same input, same output); Q-94 (19). Depends on T-219. Runs before T-221 to T-233.
 
-- Build: fix the top issues found at G-5 and add a first-run walkthrough.
+- Build: remove each known source of nondeterminism or stall in the app tests, as logged in docs/PROGRESS.md: `dimension_layout::tests::align_equal_and_fixed_are_laid_out_beside_the_distances` picks a constraint by an id that changes between runs (3 failures in 25 at T-216); a full `cargo test -p archviz-app` run stalled for over 10 minutes in the equipment test's `derive` (T-219); the app test binary once exited with STATUS_ACCESS_VIOLATION after every test passed (T-211). Each fix names its cause in PROGRESS.md; a stall is diagnosed from stacks of the hung process (cdb), not by guessing. A cause that cannot be found is written to docs/QUESTIONS.md with the evidence gathered, not hidden by a retry or a longer timeout.
+- Done when: the named test picks its constraint deterministically and passes 50 runs in a row; `cargo test -p archviz-app` passes 10 full runs in a row with no stall and no abnormal exit (the counts and times recorded in PROGRESS.md); `cargo xtask check` passes.
+
+**T-221 Split the app's main.rs.** CLAUDE.md (no new features); Q-94 (20). Depends on T-220.
+
+- Build: crates/app/src/main.rs (about 7,400 lines) is split by feature with no change in behaviour: the App struct, `layout` and `main` stay in main.rs; the top bar, the side panel (info and selection), the interview panel, the review panel's drawing, the 3D view's glue and each tool's App methods move to modules beside the ones that already exist (draw, dimension, opening, equipment, room, roof, settings and the like); each test moves with the code it tests, and the shared test helpers (`click_on`, `shapes_after` and the rest) go to one test-only module. No new abstraction, option or public API beyond what the move needs.
+- Done when: main.rs is under 1,000 lines and no file in crates/app/src is over 2,500; the set of test names (`cargo test -p archviz-app -- --list`, sorted, module paths dropped) is the same before and after; every test passes; no golden file changes; `cargo xtask check` passes.
+
+**T-222 Window and bar layout.** Spec 3.1; Q-94 (1), (2), (3), (12), (13). Depends on T-221.
+
+- Build: the window opens maximized. The bottom bar has two rows: the buttons, then the status line (T-204b) below them, so neither overflows. "Fit" fits the view shown (plan or 3D) and "Fit 3D" is removed. In the 3D view the plan-only tools (Draw walls, Dimension, Opening, Equipment, Room, Split and the like) are hidden, and the 3D controls (Orbit, Walk, Measure, Section and its axis) move from the viewer's toolbar into the bottom bar's button row; the plan view shows its own tools there as before. The per-collection counts table moves to the bottom of the side panel under a "Project contents" section, collapsed by default.
+- Done when: at a window 1280 px wide, every bottom-bar button and the whole status line are on screen in both views (tested on the laid-out rects); no plan-only tool is shown in the 3D view and no 3D control in the plan (tested); there is one Fit button, and it fits the current view (tested); the app's NativeOptions request a maximized window (tested).
+
+**T-223 Selection everywhere.** Spec 3.1, 6, 6.5; Q-94 (4), (14), (15), (16). Depends on T-222.
+
+- Build: a selected element is drawn in the selection color whatever its state; an underconstrained or conflicting selected wall keeps that state as a thin outer halo, and the selection panel says it in words. A click in the 3D view on a ceiling or a roof selects it (they now give "nothing"). Roofs become an `Entity` and are selectable on the plan (a click inside the roof outline, stepping with slab, ceiling and space as T-217b does); the selection panel shows a selected roof's fields read-only (editing is T-230). "Frame selected" (button and the F key, inactive while a text box has focus) zooms the plan or the 3D view to the selection's extents with the Fit margin.
+- Done when: a selected underconstrained wall's stroke is the selection color (tested on the drawn shapes); clicking a ceiling and the roof in the 3D view of the shop selects each and the panel names it (tested); a roof on the plan is selected by a click inside it (tested); Frame selected puts the whole selected element on screen and nothing changes without a selection (tested in both views).
+
+**T-224 Walls drawn separately join.** Spec 6, 6.1, 3.1, 5.3; Q-94 (10). Depends on T-223.
+
+- Build: the wall tool reuses an existing node when a click lands on it (within the 8 px reference snap of T-202c): the run starts, passes through or ends at that node instead of creating a new one at the same place, so two runs that meet at a corner share the node and core joins them as an L (6.1). The node under the pointer is highlighted while drawing. A run's first point on an existing node and its last point back on its own first point both work as before. Nodes are not a selection of their own: their x and y are solved (6), so there is nothing to edit on one. They are picked by the wall tool here and by the Dimension tool in T-225.
+- Done when: two runs drawn one after the other, the second starting at the first's end, commit with one shared node and an L join, with no WallOverlap violation (tested through the app); a rectangle drawn as two L-shaped runs equals one drawn in a single run apart from ids and labels (tested on wall footprints).
+
+**T-225 Dimensions to wall ends.** Spec 6.2, 7.1, 7.3; Q-94 (5). Depends on T-224.
+
+- Build: the Dimension tool's `pick` gains Node: near a wall's end (within tolerance of the node, along the wall's axis), the pick is the node with the wall's along axis, named "W-xxx end at node_a/node_b". Its highlight (T-204c) is drawn across the wall's end. A Distance, Fixed or Align to it moves the wall along its own axis; a wall end already set by a joining wall's face shows the resulting Conflict as any other.
+- Done when: on the G-5 shed, a Distance from the inside face of the west wall to the free end of an interior wall moves that end by exactly the retyped difference (tested); the highlighted reference near a wall end is always what a click there picks (the T-204c proptest extended).
+
+**T-226 Dimensions in the selection panel.** Spec 6.2, 7.1, 7.2; Q-94 (8). Depends on T-225.
+
+- Build: the selection panel lists, for a selected wall, its length (derived, with ~ when off the grid), thickness and height or top; for every selected element, each constraint naming one of its references, with kind, the other reference, value and Driving or Reference. A row's value can be retyped (SetConstraintValue, parser echo, review panel, as T-214), and clicking a row selects that dimension on the plan.
+- Done when: selecting a wall of the T-203 room lists exactly the constraints naming it (tested); retyping a value there gives the same proposal as double-clicking the dimension on the plan (tested).
+
+**T-227 Wall thickness where the user is.** Spec 6.1, 6.4, 7.4; Q-78 (x); Q-94 (7). Depends on T-226.
+
+- Build: the wall tool gets a "Thickness" box beside Existing: blank draws catalog walls (Proposed) as now, a typed value draws them at that total with the core layer taking the rest, UserStated (the T-203 rule). A selected wall (or several of the same layer set) gets a Thickness box in the selection panel proposing SetWallLayers for those walls only. The Required parameters panel keeps its name and shows only values that still need the user: each `required_parameters()` item once, no row for a value already UserStated and no wall group whose layers are all stated, each in a sentence ("W-003 thickness: 4 1/2 in proposed, type a value to confirm it") with a Select button. The layer-group editor moves into a "Wall layers" part of the panel, collapsed by default.
+- Done when: drawing the G-5 shed with 6" in the Thickness box commits four walls whose total thickness is 6" UserStated and leaves no wall-thickness row in the panel (tested through the app); every row shown corresponds to one `required_parameters()` item and stating its value removes it (tested); setting a selected wall's thickness changes only that wall (tested); each row's Select button selects its entity (tested).
+
+**T-228 Default roof pitch.** Spec 6.4, 6.5, 7.4; Q-91 (b). Depends on T-227.
+
+- Build: the defaults catalog gains a roof pitch of 3:12 and its version increases. A roof given neither pitch nor low-edge height takes the catalog pitch with source Proposed, so geometry, the 3D view and every export build a provisional roof, and the roof is listed among the Proposed items (7.4). The Required parameters row for it becomes a proposed default instead of "needs a value". The Shed roof form's note about a blank pitch is removed. Schemas and golden files regenerate and each diff is reviewed by hand.
+- Done when: a roof created with no pitch and no low edge builds a 3D model and a GLB with a 3:12 slope, Proposed (tested); stating a pitch or a low edge clears the Proposed item (tested); the shop and L-room fixtures' geometry and exports are unchanged; `a_roof_missing_its_pitch_shows_in_the_interview_panel` is updated to the proposed default.
+
+**T-229 Walls under a roof.** Spec 6.1, 6.5, 8.2; DEC-6; Q-92 (1), (2); Q-94 (17). Depends on T-228.
+
+- Build: the arguments, apply, echo, CLI schemas and tests for `SetWallTop {wall, top}` (top Storey, Height or Roof, a height stored UserStated on the 1/16 in grid), recorded as DEC-22 for owner approval. It sets the same `WallTop::Roof` that DEC-6 added and the fixtures use, and the geometry that closes the gap between wall tops and the roof underside is unchanged. The fixtures can use it only because their scripts create the roof, with an explicit footprint, before its walls in one apply; in the app the walls exist first, since the roof's footprint comes from their space, so a command that sets the top afterwards is the missing piece. A Roof top naming a roof that does not exist is refused; one whose roof does not reach the wall raises the DEC-6 violations in the proposal. In the app, a selected wall gets a Top choice (storey, height, follows roof), and the Shed roof form gets "Walls follow the roof", checked by default, which adds SetWallTop for each wall bounding the space under the footprint in the same proposal.
+- Done when: entering the shop's extension roof in the app with the box checked gives the three extension walls `top: Roof` equal to the fixture's, with no gap between wall tops and roof underside (the T-122b nanometer test, run on the app's document); undo restores the document byte-identically; each refusal has a test.
+
+**T-230 Editing a roof.** Spec 6.5, 7.4, 8.2; DEC-19, DEC-20; Q-94 (17). Depends on T-229.
+
+- Build: the arguments, apply, echo, CLI schemas and tests for `SetRoof {roof, high_edge_height, low_edge_height, pitch, overhang, thickness, fascia_depth}`, modelled on SetSlab and SetCeiling (DEC-19): each field optional, at least one given, lengths UserStated on the 1/16 in grid, recorded as DEC-23 for owner approval. Footprint, slope direction and ledger are not edited (delete and redraw). Giving a pitch clears a stated low edge and the reverse, as CreateRoof resolves them. `propose` re-derives the roof, so a non-positive thickness is an error in the proposal, never a panic. In the app, the selected roof's fields (T-223) become editable rows with parser echo and a "Change roof" button through the review panel; a blank box leaves that field unchanged, as for slabs and ceilings.
+- Done when: retyping each field in the app changes only that field (and the one it derives), and its source becomes UserStated (tested); walls following the roof follow the new slope (tested); undo restores byte-identically; a non-positive thickness is an error in the proposal (tested).
+
+**T-231 Walls drawn into walls split them.** Spec 6.1, 7.7, 8.2; Q-94 (9). Depends on T-230.
+
+- Build: when a drawn run's point lands on another wall's reference line away from its nodes, the proposal adds SplitWall for that wall at the point and the run uses the new node, so core makes a T join (6.1). A drawn segment that crosses a wall gets a node at the crossing and splits both, making an X. A segment collinear with and overlapping an existing wall is refused with the reason. Everything is one proposal through the review panel.
+- Done when: the G-5 interior wall drawn from the north wall's line to the south wall's line commits with both hosts split and T joins at both ends, no WallOverlap violation (tested through the app); a crossing gives one X node (tested); an overlapping collinear segment proposes nothing and says why (tested).
+
+**T-232 Unlimited 3D drag.** Spec 13.1; Q-94 (11). Depends on T-231.
+
+- Build: while the pointer drags to orbit or look in the 3D view, the cursor is hidden and grabbed (egui's CursorGrab and CursorVisible commands) and the camera turns by the raw mouse motion, so a drag never stops at the window edge; release restores the cursor where the drag started. Measure and picking are unchanged.
+- Done when: a drag delivering more raw motion than the window's width keeps turning the camera (tested on the camera from synthetic raw-motion events); the grab and visibility commands are sent on press and undone on release and on losing focus (tested).
+
+**T-233 Recent projects and a folder picker.** Spec 3.1; Q-94 (18). Depends on T-232.
+
+- Build: the top bar's project folder box gets "Browse…" (a native folder dialog) and a "Recent" menu of the last five projects opened, newest first, kept in a small JSON file in the user's app data folder (never inside a project). A recent entry whose folder is gone is shown disabled with the reason. The dialog crate, if one is added, goes in docs/DEPENDENCIES.md and passes `cargo deny check`.
+- Done when: opening three projects lists them newest first after a restart of the app state (tested against a temporary settings file); a missing folder is disabled (tested); the recent-list file is the same bytes for the same list (tested).
+
+**T-208 Usability pass.** Depends on T-202b, T-203 to T-207, T-204b to T-204d, T-209 to T-219 (with T-209b, T-210b, T-213b, T-215b and T-217b), T-220 to T-233 and gate G-5. Runs after T-233, not in ID order (Q-85 (9), Q-86 (11), Q-94).
+
+- Build: fix the top issues found at G-5 that T-220 to T-233 do not cover, and add a first-run walkthrough.
 - Done when: a non-expert completes the shop slice without help, confirmed by you.
 
 ## 8. Phase 3: Agent
