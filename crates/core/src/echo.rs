@@ -95,6 +95,15 @@ pub fn describe_constraint(doc: &Document, kind: &ConstraintKind) -> String {
     .constraint(kind, 0)
 }
 
+/// One reference of `doc` in the echo's words: `W-001 left face`.
+pub fn describe_reference(doc: &Document, reference: &Reference) -> String {
+    Names {
+        before: doc,
+        after: doc,
+    }
+    .reference(reference, 0)
+}
+
 /// The echo of an undo or redo of commit `sequence`.
 pub(crate) fn undo_redo(verb: &str, sequence: Option<u64>) -> String {
     match sequence {
@@ -2134,6 +2143,23 @@ pub(crate) mod tests {
             describe_constraint(&doc, &kind),
             r#"the distance from datum "West" to W-001 center along X"#
         );
+    }
+
+    /// One reference of a constraint is named alone, as inside the
+    /// constraint's own sentence (T-226).
+    #[test]
+    fn a_reference_is_described_alone_as_the_echo_names_it() {
+        let (doc, _, [c1, _, _], _) = labeled_chain();
+        let ConstraintKind::Distance { a, b, .. } = doc
+            .constraints
+            .get(&c1)
+            .map(|c| c.kind.clone())
+            .unwrap_or_else(|| unreachable!())
+        else {
+            unreachable!()
+        };
+        assert_eq!(describe_reference(&doc, &a), r#"datum "West""#);
+        assert_eq!(describe_reference(&doc, &b), "W-001 center");
     }
 
     /// Off-grid lengths keep their leading ~ (CLAUDE.md).

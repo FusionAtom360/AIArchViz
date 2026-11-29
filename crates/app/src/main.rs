@@ -102,6 +102,7 @@ mod roof_ui;
 mod room;
 mod room_ui;
 mod scene;
+mod selection_dims;
 mod session;
 mod settings;
 mod settings_ui;

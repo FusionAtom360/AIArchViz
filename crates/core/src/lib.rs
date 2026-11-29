@@ -65,6 +65,7 @@ pub use defaults::{
 pub use delete::{DeleteEntity, EntitySet, Undeletable};
 pub use document::*;
 pub use echo::describe_constraint;
+pub use echo::describe_reference;
 pub use edit::{Candidate, Case, MoveError, MoveOutcome};
 pub use geometry::{
     GeometryError, OpeningProblem, OpeningViolation, Void, WallGeometry, WallProfile, node_joins,
