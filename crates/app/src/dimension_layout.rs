@@ -555,11 +555,24 @@ pub(crate) mod tests {
     fn align_equal_and_fixed_are_laid_out_beside_the_distances() {
         let (mut doc, placed) = room("layout-kinds");
         assert!(placed.iter().all(|p| p.kind == Kind::Distance));
-        let distances: Vec<(Uuid, ConstraintKind)> = doc
+        // The two zero dimensions from the origin datum, X then Y. They are
+        // picked by what they say, never by id: the ids differ on every run
+        // and the solver accepts constraints in id order, so a first
+        // constraint by id would sometimes be one that the Align and the
+        // Fixed below contradict (T-220).
+        let mut distances: Vec<(Uuid, ConstraintKind)> = doc
             .constraints
             .iter()
+            .filter(|(_, c)| {
+                matches!(&c.kind, ConstraintKind::Distance { value, .. } if value.nanometers() == 0)
+            })
             .map(|(id, c)| (*id, c.kind.clone()))
             .collect();
+        distances.sort_by_key(|(id, k)| match k {
+            ConstraintKind::Distance { axis, .. } => (*axis == Axis::Y, *id),
+            _ => (true, *id),
+        });
+        assert_eq!(distances.len(), 2, "one zero dimension on each axis");
         let ConstraintKind::Distance { a, b, axis, .. } = distances[0].1.clone() else {
             panic!("a distance")
         };

@@ -907,3 +907,16 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
   19. Owner, 2026-11-28: fix the tests that fail or stall intermittently, before the other tasks. T-220.
   20. Owner, 2026-11-28: split crates/app/src/main.rs, before the other tasks and after T-220. T-221.
 - Answer: as above (triage at the owner's request, 2026-11-28; task numbers from T-220 at the owner's request). DEC-22 and DEC-23 still need owner approval in their tasks. Q-91 answered (b), T-228. Q-88 (light defaults) stays open.
+
+## Q-95: Two app-test failures that did not recur: a stall in `derive` and an access violation (T-220, status: open)
+
+- Context: T-220 asks that each cause be named, and that one that cannot be found be written here with the evidence, not hidden by a retry or a longer timeout. The flaky layout test has a cause and a fix (see PROGRESS.md). These two do not recur.
+- Evidence gathered:
+  1. Stall (T-219): one full `cargo test -p archviz-app` run sat for over 10 minutes with the CPU busy in the equipment test's `derive`; that test passes alone in 12 s. No stacks were taken at the time (cdb was not yet attached). At T-220, 20 further full runs of the same test binary (10 with exit codes not captured, 10 with them) all finished in 78 to 99 s; a watchdog was set to attach cdb (`~*kn 30`) to any run over 240 s and never fired. So there is no stack, only the observation that `derive` was busy.
+  2. Access violation (T-211): the test binary exited with STATUS_ACCESS_VIOLATION after all 112 tests had passed. In the 10 captured runs at T-220 every exit code was 0 (181 tests), and 4 runs after T-211 were clean.
+- Options:
+  (a) Leave both open, record here, and attach cdb at once if either recurs (the memory note on cdb has the command). No code change.
+  (b) Run the app test binary single-threaded (`--test-threads=1`) in `cargo xtask check`, trading time for less contention. This hides a stall's cause, so it needs your approval.
+  (c) Add a watchdog to the test harness that dumps all thread stacks after a limit. This is a new feature the plan does not ask for.
+- Recommendation: (a). Neither failure has been seen twice, and a change without a cause would be the hiding the task forbids.
+- Answer: (open)
