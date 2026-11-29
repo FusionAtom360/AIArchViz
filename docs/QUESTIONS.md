@@ -908,7 +908,7 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
   20. Owner, 2026-11-28: split crates/app/src/main.rs, before the other tasks and after T-220. T-221.
 - Answer: as above (triage at the owner's request, 2026-11-28; task numbers from T-220 at the owner's request). DEC-22 and DEC-23 still need owner approval in their tasks. Q-91 answered (b), T-228. Q-88 (light defaults) stays open.
 
-## Q-95: Two app-test failures that did not recur: a stall in `derive` and an access violation (T-220, status: open)
+## Q-95: Two app-test failures that did not recur: a stall in `derive` and an access violation (T-220, status: answered)
 
 - Context: T-220 asks that each cause be named, and that one that cannot be found be written here with the evidence, not hidden by a retry or a longer timeout. The flaky layout test has a cause and a fix (see PROGRESS.md). These two do not recur.
 - Evidence gathered:
@@ -919,4 +919,4 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
   (b) Run the app test binary single-threaded (`--test-threads=1`) in `cargo xtask check`, trading time for less contention. This hides a stall's cause, so it needs your approval.
   (c) Add a watchdog to the test harness that dumps all thread stacks after a limit. This is a new feature the plan does not ask for.
 - Recommendation: (a). Neither failure has been seen twice, and a change without a cause would be the hiding the task forbids.
-- Answer: (open)
+- Answer: (a), by the owner, 2026-11-28. Leave both open, change nothing, and attach cdb (`~*kn 30`) at once if either recurs.
