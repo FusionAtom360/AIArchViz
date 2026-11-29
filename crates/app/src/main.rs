@@ -86,6 +86,7 @@ mod draw;
 mod gpu;
 mod interview;
 mod model3d;
+mod opening;
 mod plan_view;
 mod review;
 mod scene;
@@ -102,9 +103,9 @@ use std::path::Path;
 use std::sync::Arc;
 
 use archviz_core::{
-    Action, Axis, DeleteEntity, EntitySet, Function, Length, MergeWalls, ProjectUnit,
-    RemoveConstraint, RotateOccurrence, SetWallFunction, Source, SplitWall, Turns, Uuid,
-    format_length,
+    Action, Axis, DeleteEntity, EntitySet, Function, Length, MergeWalls, OpeningEdge, OpeningKind,
+    ProjectUnit, RemoveConstraint, RotateOccurrence, SetWallFunction, Source, SplitWall, Turns,
+    Uuid, format_length,
 };
 
 use eframe::egui;
@@ -226,6 +227,11 @@ struct App {
     /// The walls the selected wall can be merged with, by label, and the
     /// version and wall they were found for (T-210b).
     merge_preview: Option<(u64, Uuid, Mergeable)>,
+    /// The opening being placed: its draft and the fields typed (T-215).
+    opening: Option<opening::Draft>,
+    /// The offset typed for the selected opening, and the opening it is
+    /// for (T-215).
+    opening_edit: Option<(Uuid, String)>,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -323,6 +329,8 @@ impl App {
             delete_preview: None,
             split: None,
             merge_preview: None,
+            opening: None,
+            opening_edit: None,
         }
     }
 
@@ -344,6 +352,8 @@ impl App {
         self.delete_preview = None;
         self.split = None;
         self.merge_preview = None;
+        self.opening = None;
+        self.opening_edit = None;
     }
 
     /// Puts `pending` in the review panel and highlights its conflicts. With
@@ -493,6 +503,7 @@ impl App {
             return;
         }
         self.plan.dimensions = None;
+        self.leave_opening();
         self.leave_split();
         self.plan.walls = Some(draw::WallTool::new());
         let Some(session) = &self.session else {
@@ -522,8 +533,59 @@ impl App {
             return;
         }
         self.plan.walls = None;
+        self.leave_opening();
         self.leave_split();
         self.plan.dimensions = Some(dimension::DimensionTool::default());
+    }
+
+    /// Turns opening mode on or off (T-215).
+    fn toggle_openings(&mut self) {
+        if self.plan.openings.is_some() {
+            self.leave_opening();
+            return;
+        }
+        self.plan.walls = None;
+        self.plan.dimensions = None;
+        self.dimension = None;
+        self.leave_split();
+        self.plan.openings = Some(OpeningKind::Door);
+    }
+
+    /// Leaves opening mode, dropping an opening being placed (T-215).
+    fn leave_opening(&mut self) {
+        self.plan.openings = None;
+        self.plan.opening_along = None;
+        self.opening = None;
+    }
+
+    /// A click on a wall in opening mode: a new draft there, or the
+    /// draft's opening moved there (T-215).
+    fn opening_site(&mut self, site: opening::Site) {
+        let (Some(session), Some((_, Ok(scene)))) = (&self.session, &self.scene) else {
+            return;
+        };
+        let doc = session.document();
+        if let Some(draft) = &mut self.opening {
+            draft.move_to(&doc, scene, site);
+            return;
+        }
+        let kind = self.plan.openings.unwrap_or(OpeningKind::Door);
+        self.opening = opening::Draft::new(kind, &doc, scene, site);
+        if self.opening.is_none() {
+            self.message =
+                "Opening not placed: the wall has no reference to measure from.".to_string();
+        }
+    }
+
+    /// A click on another reference along the host: the opening is measured
+    /// from it (T-215).
+    fn opening_reference(&mut self, picked: dimension::Picked) {
+        let (Some(session), Some(draft)) = (&self.session, &mut self.opening) else {
+            return;
+        };
+        if let Err(why) = draft.set_reference(&session.document(), picked) {
+            self.message = format!("Not picked: {why}.");
+        }
     }
 
     /// Leaves split mode, dropping a clicked point (T-210b).
@@ -540,9 +602,161 @@ impl App {
         }
         self.plan.walls = None;
         self.plan.dimensions = None;
+        self.leave_opening();
         self.dimension = None;
         self.split = None;
         self.plan.split = Some(wall);
+    }
+
+    /// In opening mode, the kind to place: Door, Window or Opening (T-215).
+    fn opening_kinds(&mut self, ui: &mut egui::Ui) {
+        let Some(current) = self.plan.openings else {
+            return;
+        };
+        ui.separator();
+        let mut chosen = current;
+        ui.horizontal(|ui| {
+            for kind in opening::KINDS {
+                if ui
+                    .add(egui::Button::selectable(
+                        current == kind,
+                        opening::kind_name(kind),
+                    ))
+                    .clicked()
+                {
+                    chosen = kind;
+                }
+            }
+        });
+        if chosen != current {
+            self.plan.openings = Some(chosen);
+            if let Some(d) = &mut self.opening {
+                d.kind = chosen;
+            }
+        }
+    }
+
+    /// The opening being placed: its host, reference, anchor and offset
+    /// with parser echo (5.2), the sizes (blank for catalog defaults), and
+    /// Propose once everything parses (T-215).
+    fn opening_box(&mut self, ui: &mut egui::Ui) {
+        let (Some(session), Some(draft)) = (&self.session, &mut self.opening) else {
+            return;
+        };
+        let unit = session.document().project.default_unit;
+        ui.separator();
+        ui.strong(format!(
+            "{} in {}",
+            opening::kind_name(draft.kind),
+            draft.host_label
+        ));
+        ui.label(format!(
+            "Measured from {} (click another reference on the plan to change)",
+            draft.reference.name
+        ));
+        let mut anchor = None;
+        ui.horizontal(|ui| {
+            ui.label("Offset to its");
+            for edge in [OpeningEdge::Start, OpeningEdge::Center, OpeningEdge::End] {
+                if ui
+                    .add(egui::Button::selectable(
+                        draft.anchor == edge,
+                        opening::edge_name(edge),
+                    ))
+                    .clicked()
+                {
+                    anchor = Some(edge);
+                }
+            }
+        });
+        if let Some(edge) = anchor {
+            draft.set_anchor(edge);
+        }
+        ui.label("Offset, positive toward the wall's far end:");
+        ui.horizontal(|ui| {
+            ui.add(egui::TextEdit::singleline(&mut draft.offset).desired_width(90.0));
+            match dimension::parse_signed(&draft.offset, unit) {
+                Ok(v) => ui.label(format!("reads as {}", format_length(v))),
+                Err(e) => ui.colored_label(WARN, e),
+            };
+        });
+        for (name, text) in [
+            ("Width", &mut draft.width),
+            ("Height", &mut draft.height),
+            ("Sill", &mut draft.sill),
+        ] {
+            ui.label(format!("{name} (blank for the catalog default):"));
+            length_text(ui, text, unit);
+        }
+        let action = draft.action(unit);
+        let (propose, cancel) = ui
+            .horizontal(|ui| {
+                (
+                    ui.add_enabled(action.is_ok(), egui::Button::new("Propose"))
+                        .clicked(),
+                    ui.button("Cancel").clicked(),
+                )
+            })
+            .inner;
+        let what = format!("{} in {}", opening::kind_name(draft.kind), draft.host_label);
+        if cancel {
+            self.opening = None;
+            self.message = "Opening: cancelled.".to_string();
+        } else if propose && let Ok(action) = action {
+            self.opening = None;
+            self.propose_actions(&what, vec![action]);
+        }
+    }
+
+    /// For a selected opening: its fields, the offset retypable through
+    /// MoveOpening; the sizes are shown only, as no command edits them
+    /// (T-215, Q-87).
+    fn opening_fields(&mut self, ui: &mut egui::Ui) {
+        let (Some(session), Some(Entity::Opening(id))) = (&self.session, self.plan.selected) else {
+            self.opening_edit = None;
+            return;
+        };
+        let doc = session.document();
+        let Some(o) = doc.openings.get(&id) else {
+            return;
+        };
+        let unit = doc.project.default_unit;
+        ui.separator();
+        ui.strong(format!(
+            "{} in {}",
+            opening::kind_name(o.kind),
+            wall_label(&self.scene, o.host)
+        ));
+        ui.label(format!(
+            "Offset from {} to its {}:",
+            opening::reference_name(&doc, &o.reference),
+            opening::edge_name(o.anchor)
+        ));
+        if self.opening_edit.as_ref().is_none_or(|(e, _)| *e != id) {
+            self.opening_edit = Some((id, format_length(o.offset.value)));
+        }
+        let Some((_, text)) = &mut self.opening_edit else {
+            return;
+        };
+        let typed = length_input_with(ui, text, unit, "Move", dimension::parse_signed);
+        for (name, v) in [
+            ("Width", &o.width),
+            ("Height", &o.height),
+            ("Sill", &o.sill),
+        ] {
+            ui.label(format!(
+                "{name} {} ({:?})",
+                format_length(v.value),
+                v.source
+            ));
+        }
+        ui.weak("Sizes cannot be edited yet: no command changes them (Q-87).");
+        if let Some(typed) = typed {
+            match opening::retype_action(&doc, id, typed) {
+                Ok(action) => self.propose_actions("Move opening", vec![action]),
+                Err(e) => self.message = format!("Move opening: {e}"),
+            }
+        }
     }
 
     /// The offset box of split mode: the wall and end it is measured from,
@@ -1629,6 +1843,9 @@ impl App {
         self.wall_function(ui);
         self.split_and_merge(ui);
         self.rotate_buttons(ui);
+        self.opening_kinds(ui);
+        self.opening_box(ui);
+        self.opening_fields(ui);
         if self.view3d {
             self.view_context(ui);
         }
@@ -1757,8 +1974,16 @@ impl App {
             if self.calibration.take().is_some() {
                 self.message = "Underlay: calibration cancelled.".to_string();
             }
+            if self.opening.take().is_some() {
+                self.message = "Opening: cancelled.".to_string();
+            }
         }
-        self.plan.held = self.dimension.as_ref().map(|(pair, _)| pair.a.clone());
+        self.plan.held = self
+            .dimension
+            .as_ref()
+            .map(|(pair, _)| pair.a.clone())
+            .or_else(|| self.opening.as_ref().map(|d| d.reference.clone()));
+        self.plan.opening_along = self.opening.as_ref().map(|d| d.site.along);
         self.show_underlays(ui.ctx());
         let Some(session) = &self.session else {
             return;
@@ -1795,6 +2020,8 @@ impl App {
             Event::Split(point) => {
                 self.split = Some((point, format_length(point.offset)));
             }
+            Event::Site(site) => self.opening_site(site),
+            Event::OpeningReference(picked) => self.opening_reference(picked),
             Event::Refused(why) => self.message = format!("Point not placed: {why}."),
             Event::Edit(id) => self.edit_dimension(id),
             Event::Picked(pick) => self.picked(pick),
@@ -2013,6 +2240,14 @@ impl App {
         if let Some(c) = &self.calibration {
             return c.instruction();
         }
+        if let (Some(d), false) = (&self.opening, self.view3d) {
+            return format!(
+                "{} in {}: set its fields in the panel at the right, then Propose; click another \
+                 point to move it, a reference to measure from it, Esc to cancel",
+                opening::kind_name(d.kind),
+                d.host_label
+            );
+        }
         if self.view3d {
             return self.viewer.instruction();
         }
@@ -2034,6 +2269,7 @@ impl App {
         let mut s = self.plan.instruction();
         let select = self.plan.walls.is_none()
             && self.plan.dimensions.is_none()
+            && self.plan.openings.is_none()
             && self.plan.split.is_none();
         if let (true, Some((version, entity, text)), Some(session)) =
             (select, &self.delete_preview, &self.session)
@@ -2109,6 +2345,16 @@ impl App {
                     .clicked()
                 {
                     self.toggle_dimensions();
+                }
+                if ui
+                    .add_enabled(
+                        self.session.is_some(),
+                        egui::Button::selectable(self.plan.openings.is_some(), "Opening tool"),
+                    )
+                    .on_hover_text("Place a door, window or opening by clicking on a wall (6.4).")
+                    .clicked()
+                {
+                    self.toggle_openings();
                 }
                 if drawing {
                     ui.checkbox(&mut self.draw_existing, "Existing")
@@ -4912,5 +5158,205 @@ mod tests {
         assert!(drawn.iter().any(|(t, _)| t == "="), "{drawn:?}");
         remove(&mut app, equal, "=");
         assert_eq!(doc_of(&app).constraints.len(), 2, "the distances remain");
+    }
+
+    /// The scene the app drew last, for tests.
+    fn scene_of(app: &App) -> &Scene {
+        match &app.scene {
+            Some((_, Ok(scene))) => scene,
+            _ => panic!("no scene"),
+        }
+    }
+
+    /// Where a click on `host` at `at` along it lands: on its centerline.
+    fn centerline(doc: &archviz_core::Document, host: Uuid, at: i64) -> (i64, i64) {
+        let wall = &doc.walls[&host];
+        let node = &doc.nodes[&wall.node_a];
+        match scene::along(wall.direction) {
+            Axis::X => (at, node.y.nanometers()),
+            Axis::Y => (node.x.nanometers(), at),
+        }
+    }
+
+    /// T-215 Done when: the shop fixture's openings entered in the app, each
+    /// by a click on its host (the anchor edge's coordinate), the reference
+    /// re-picked where it is not the default, the anchor chosen where it is
+    /// not the nearer edge, and the sizes typed, equal the fixture's. The
+    /// offset the tool works out from the click is the fixture's, so it is
+    /// never retyped.
+    #[test]
+    fn the_shop_fixtures_openings_can_be_entered_in_the_app() {
+        let (_, full) = crate::scene::tests::shop("opening-full");
+        let (dir, bare) =
+            crate::scene::tests::shop_with("opening-bare", |l| !l.contains("\"create_opening\""));
+        assert!(bare.openings.is_empty());
+        assert_eq!(full.openings.len(), 7);
+        let ctx = context();
+        let mut app = App::new();
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        let _ = texts(&ctx, &mut app);
+        click_on(&ctx, &mut app, "Opening tool");
+
+        for want in full.openings.values() {
+            let host = &full.walls[&want.host];
+            let axis = scene::along(host.direction);
+            let dir = opening::sign(host.direction);
+            let width = want.width.value.nanometers();
+            let shift = match want.anchor {
+                OpeningEdge::Start => 0,
+                OpeningEdge::End => dir * width,
+                OpeningEdge::Center => dir * (width / 2),
+            };
+            let at = want.start.nanometers() + shift;
+            let pointer = centerline(&full, want.host, at);
+
+            click_on(&ctx, &mut app, opening::kind_name(want.kind));
+            assert_eq!(app.plan.openings, Some(want.kind));
+            let site = opening::site(scene_of(&app), pointer, 1000, INCH / 16)
+                .unwrap_or_else(|| panic!("no wall at {pointer:?}"));
+            assert_eq!((site.host, site.at), (want.host, at));
+            app.opening_site(site);
+            let draft = app
+                .opening
+                .as_ref()
+                .unwrap_or_else(|| panic!("{}", app.message));
+            assert_eq!(draft.kind, want.kind);
+            app.opening_reference(dimension::Picked {
+                reference: want.reference,
+                axis: Some(axis),
+                name: String::new(),
+            });
+            let Some(draft) = &mut app.opening else {
+                panic!("{}", app.message);
+            };
+            draft.set_anchor(want.anchor);
+            assert_eq!(
+                draft.offset,
+                format_length(want.offset.value),
+                "the offset worked out from the click"
+            );
+            draft.width = format_length(want.width.value);
+            draft.height = format_length(want.height.value);
+            draft.sill = format_length(want.sill.value);
+
+            click_on(&ctx, &mut app, "Propose");
+            let before = doc_of(&app).openings.len();
+            assert!(app.opening.is_none(), "{}", app.message);
+            let review = review_of(&app);
+            assert!(review.blocked.is_empty(), "{:?}", review.blocked);
+            assert_eq!(
+                doc_of(&app).openings.len(),
+                before,
+                "nothing commits before Confirm"
+            );
+            click_on(&ctx, &mut app, "Confirm");
+            assert_eq!(doc_of(&app).openings.len(), before + 1, "{}", app.message);
+        }
+
+        let key = |o: &archviz_core::Opening| format!("{o:?}");
+        let mut expected: Vec<String> = full.openings.values().map(key).collect();
+        let mut got: Vec<String> = doc_of(&app).openings.values().map(key).collect();
+        expected.sort();
+        got.sort();
+        assert_eq!(
+            got, expected,
+            "host, reference, anchor, offset, sizes, start"
+        );
+    }
+
+    /// Done when: an opening too close to a wall end shows its violation
+    /// (7.7) in the review before Confirm, and nothing is committed.
+    #[test]
+    fn an_opening_too_close_to_a_wall_end_shows_its_violation_before_confirm() {
+        let (dir, bare) =
+            crate::scene::tests::shop_with("opening-close", |l| !l.contains("\"create_opening\""));
+        let ctx = context();
+        let mut app = App::new();
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        let _ = texts(&ctx, &mut app);
+        click_on(&ctx, &mut app, "Opening tool");
+        let (wall, shape) = {
+            let scene = scene_of(&app);
+            let w = scene
+                .walls
+                .iter()
+                .find(|w| w.function != Function::Demolished)
+                .unwrap_or_else(|| panic!("a wall"));
+            (w.id, w.clone())
+        };
+        let axis = scene::along(shape.direction);
+        let lo = shape
+            .footprint
+            .iter()
+            .map(|p| if axis == Axis::X { p.0 } else { p.1 })
+            .min()
+            .unwrap_or_else(|| panic!("footprint"));
+        let hi = shape
+            .footprint
+            .iter()
+            .map(|p| if axis == Axis::X { p.0 } else { p.1 })
+            .max()
+            .unwrap_or_else(|| panic!("footprint"));
+        // The start edge on the wall's end nearer node_a.
+        let at = if opening::sign(shape.direction) > 0 {
+            lo
+        } else {
+            hi
+        };
+        let pointer = centerline(&bare, wall, at);
+        let site = opening::site(scene_of(&app), pointer, 1000, INCH / 16)
+            .unwrap_or_else(|| panic!("a site"));
+        app.opening_site(site);
+        let Some(draft) = &mut app.opening else {
+            panic!("{}", app.message);
+        };
+        draft.set_anchor(OpeningEdge::Start);
+        draft.width = "3'".to_string();
+        draft.height = "6'-8\"".to_string();
+        draft.sill = "0".to_string();
+        click_on(&ctx, &mut app, "Propose");
+        let review = review_of(&app);
+        assert!(
+            review
+                .violations
+                .iter()
+                .any(|v| v.to_lowercase().contains("opening")),
+            "{:?}",
+            review.violations
+        );
+        assert!(!review.blocked.is_empty(), "a violation blocks commit");
+        assert!(doc_of(&app).openings.is_empty(), "nothing committed");
+    }
+
+    /// A selected opening shows its fields; retyping the offset proposes
+    /// MoveOpening and the committed offset is the typed one.
+    #[test]
+    fn a_selected_opening_shows_its_fields_and_its_offset_is_retyped() {
+        let (ctx, mut app, doc) = shop_app("opening-edit");
+        let (id, o) = doc
+            .openings
+            .iter()
+            .find(|(_, o)| o.anchor == OpeningEdge::Start && o.offset.value.nanometers() > 0)
+            .map(|(id, o)| (*id, o.clone()))
+            .unwrap_or_else(|| panic!("an opening"));
+        app.plan.selected = Some(Entity::Opening(id));
+        let drawn = texts(&ctx, &mut app);
+        let width = format!("Width {} (UserStated)", format_length(o.width.value));
+        assert!(drawn.iter().any(|(t, _)| *t == width), "{width}: {drawn:?}");
+        assert_eq!(app.opening_edit, Some((id, format_length(o.offset.value))));
+        let moved = o.offset.value.nanometers() + 6 * INCH;
+        if let Some((_, text)) = &mut app.opening_edit {
+            *text = format_length(Length::from_nanometers(moved));
+        }
+        click_on(&ctx, &mut app, "Move");
+        let (what, _) = app
+            .pending
+            .as_ref()
+            .unwrap_or_else(|| panic!("{}", app.message));
+        assert_eq!(what, "Move opening");
+        confirm_offscreen(&mut app);
+        let after = &doc_of(&app).openings[&id];
+        assert_eq!(after.offset.value.nanometers(), moved, "{}", app.message);
+        assert_eq!(after.width, o.width, "the sizes are untouched");
     }
 }

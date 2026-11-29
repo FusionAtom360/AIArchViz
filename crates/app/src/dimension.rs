@@ -23,9 +23,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use archviz_core::{
     Action, AddConstraint, Axis, ConstraintKind, ConstraintStatus, DatumGeometry, DimensionTarget,
-    Document, InputContext, Length, ParseError, ProjectUnit, ProposedAction, Provenance, Reference,
-    SetConstraintValue, Source, Uuid, WallSide, describe_constraint, format_length, parse_length,
-    reference_coordinate,
+    Document, InputContext, Length, OpeningEdge, ParseError, ProjectUnit, ProposedAction,
+    Provenance, Reference, SetConstraintValue, Source, Uuid, WallSide, describe_constraint,
+    format_length, parse_length, reference_coordinate,
 };
 
 pub use crate::dimension_layout::{Kind, from_origin, origin_coordinate};
@@ -112,6 +112,9 @@ pub fn pick(scene: &Scene, at: World, tolerance: i64) -> Option<Picked> {
             });
         }
     }
+    if let Some(p) = pick_opening_edge(scene, at, t) {
+        return Some(p);
+    }
     let w = scene.wall_at(at, tolerance)?;
     let v = on(w.across, at);
     // The nearest; on a tie the first listed (a face before the center).
@@ -123,6 +126,67 @@ pub fn pick(scene: &Scene, at: World, tolerance: i64) -> Option<Picked> {
         axis: Some(w.across),
         name: format!("{} {what}", w.label),
     })
+}
+
+/// The coordinate of `edge` of `o` on its host's along axis: Start is the
+/// edge nearer the host's node_a (T-215). None if the host is gone.
+fn opening_edge_coordinate(
+    scene: &Scene,
+    o: &crate::scene::OpeningShape,
+    edge: OpeningEdge,
+) -> Option<i128> {
+    let host = scene.walls.iter().find(|w| w.id == o.host)?;
+    let forward = crate::opening::sign(host.direction) > 0;
+    let (lo, hi) = (i128::from(o.start), i128::from(o.end));
+    Some(match (edge, forward) {
+        (OpeningEdge::Start, true) | (OpeningEdge::End, false) => lo,
+        (OpeningEdge::End, true) | (OpeningEdge::Start, false) => hi,
+        // Floor of the midpoint; off the grid when the width is odd.
+        (OpeningEdge::Center, _) => (lo + hi).div_euclid(2),
+    })
+}
+
+/// The opening edge or center line within `t` of `at` (T-215): the pointer
+/// must be across the host's thickness and not on one of its faces, which
+/// are picked as faces. The nearest of the three lines of the nearest
+/// opening; on a tie Start, End, then Center.
+fn pick_opening_edge(scene: &Scene, at: World, t: i128) -> Option<Picked> {
+    let mut best: Option<(i128, Picked)> = None;
+    for o in &scene.openings {
+        let host = scene.walls.iter().find(|w| w.id == o.host)?;
+        let v = i128::from(on(host.across, at));
+        let (left, right) = (i128::from(host.left), i128::from(host.right));
+        let (lo, hi) = (left.min(right), left.max(right));
+        if v < lo || v > hi || (v - left).abs() <= t || (v - right).abs() <= t {
+            continue;
+        }
+        let here = i128::from(on(o.along, at));
+        for edge in [OpeningEdge::Start, OpeningEdge::End, OpeningEdge::Center] {
+            let Some(c) = opening_edge_coordinate(scene, o, edge) else {
+                continue;
+            };
+            let d = (c - here).abs();
+            if d <= t && best.as_ref().is_none_or(|(bd, _)| d < *bd) {
+                let what = match edge {
+                    OpeningEdge::Start => "start edge",
+                    OpeningEdge::End => "end edge",
+                    OpeningEdge::Center => "center",
+                };
+                best = Some((
+                    d,
+                    Picked {
+                        reference: Reference::OpeningEdge {
+                            opening: o.id,
+                            edge,
+                        },
+                        axis: Some(o.along),
+                        name: format!("opening {what}"),
+                    },
+                ));
+            }
+        }
+    }
+    best.map(|(_, p)| p)
 }
 
 /// A wall's pickable references with their coordinates across it: the left
@@ -191,6 +255,16 @@ pub fn mark(scene: &Scene, picked: &Picked) -> Option<Mark> {
             Some(match w.across {
                 Axis::X => Mark::Segment((c, lo), (c, hi)),
                 Axis::Y => Mark::Segment((lo, c), (hi, c)),
+            })
+        }
+        Reference::OpeningEdge { opening, edge } => {
+            let o = scene.openings.iter().find(|o| o.id == opening)?;
+            let c = i64::try_from(opening_edge_coordinate(scene, o, edge)?).ok()?;
+            let host = scene.walls.iter().find(|w| w.id == o.host)?;
+            let (a, b) = (host.left.min(host.right), host.left.max(host.right));
+            Some(match o.along {
+                Axis::X => Mark::Segment((c, a), (c, b)),
+                Axis::Y => Mark::Segment((a, c), (b, c)),
             })
         }
         _ => None,
@@ -1010,5 +1084,62 @@ mod tests {
             name: String::new(),
         };
         assert!(fixed_action(&doc, &point, five).is_err());
+    }
+
+    /// T-215: the Dimension tool picks an opening's start edge, end edge and
+    /// center, marks each across its host, and leaves the host's own faces to
+    /// the wall faces.
+    #[test]
+    fn an_opening_edge_is_picked_and_marked_and_a_wall_face_still_wins_on_the_face() {
+        let (_, doc) = crate::scene::tests::shop("dimension-opening-edge");
+        let scene = Scene::build(&doc).unwrap_or_else(|e| panic!("{e}"));
+        assert!(!scene.openings.is_empty());
+        for o in &scene.openings {
+            let host = scene
+                .walls
+                .iter()
+                .find(|w| w.id == o.host)
+                .unwrap_or_else(|| panic!("host"));
+            let mid = (host.left + host.right) / 2;
+            let at = |c: i64| match o.along {
+                Axis::X => (c, mid),
+                Axis::Y => (mid, c),
+            };
+            for edge in [OpeningEdge::Start, OpeningEdge::End, OpeningEdge::Center] {
+                let reference = Reference::OpeningEdge {
+                    opening: o.id,
+                    edge,
+                };
+                let c = reference_coordinate(&doc, &reference, o.along)
+                    .unwrap_or_else(|e| panic!("{e:?}"))
+                    .nanometers();
+                let picked = pick(&scene, at(c), 1000).unwrap_or_else(|| panic!("{edge:?}"));
+                assert_eq!(picked.reference, reference, "{edge:?}");
+                assert_eq!(picked.axis, Some(o.along));
+                let (lo, hi) = (host.left.min(host.right), host.left.max(host.right));
+                let want = match o.along {
+                    Axis::X => Mark::Segment((c, lo), (c, hi)),
+                    Axis::Y => Mark::Segment((lo, c), (hi, c)),
+                };
+                assert_eq!(mark(&scene, &picked), Some(want), "{edge:?}");
+            }
+            // On the host's face line the face is picked, not the edge.
+            let start = Reference::OpeningEdge {
+                opening: o.id,
+                edge: OpeningEdge::Start,
+            };
+            let c = reference_coordinate(&doc, &start, o.along)
+                .unwrap_or_else(|e| panic!("{e:?}"))
+                .nanometers();
+            let on_face = match o.along {
+                Axis::X => (c, host.left),
+                Axis::Y => (host.left, c),
+            };
+            let picked = pick(&scene, on_face, 1000).unwrap_or_else(|| panic!("face"));
+            assert!(
+                matches!(picked.reference, Reference::WallFace { .. }),
+                "{picked:?}"
+            );
+        }
     }
 }

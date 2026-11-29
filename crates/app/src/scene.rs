@@ -419,6 +419,14 @@ pub(crate) mod tests {
 
     /// The shop slice fixture replayed into a fresh folder, and its document.
     pub(crate) fn shop(tag: &str) -> (std::path::PathBuf, Document) {
+        shop_with(tag, |_| true)
+    }
+
+    /// The shop fixture with only the commands `keep` accepts replayed.
+    pub(crate) fn shop_with(
+        tag: &str,
+        keep: impl Fn(&str) -> bool,
+    ) -> (std::path::PathBuf, Document) {
         static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let base =
@@ -430,7 +438,7 @@ pub(crate) mod tests {
                 .join("../../fixtures/shop/commands.txt"),
         )
         .unwrap_or_else(|e| panic!("{e}"));
-        for line in script.lines() {
+        for line in script.lines().filter(|l| keep(l)) {
             let (sub, json) = line.split_once(' ').unwrap_or((line, ""));
             let args = [sub.to_string(), dir.display().to_string()];
             let (out, status) = archviz_cli::run(&args, json, &mut crate::session::System);

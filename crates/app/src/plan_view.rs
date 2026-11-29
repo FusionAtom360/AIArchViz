@@ -14,7 +14,9 @@
 //! painter; every value that leaves this widget as a command argument is
 //! snapped first.
 
-use archviz_core::{Axis, ConstraintStatus, DatumGeometry, Function, Length, format_length};
+use archviz_core::{
+    Axis, ConstraintStatus, DatumGeometry, Function, Length, OpeningKind, format_length,
+};
 use eframe::egui::{
     self, Align2, Color32, FontId, PointerButton, Pos2, Sense, Shape, Stroke, StrokeKind,
 };
@@ -27,6 +29,7 @@ use crate::dimension::{DimensionTool, Kind, Mark, Pick, Picked, mark, pick};
 use crate::dimension_layout::Side;
 use crate::drag::{Drag, Preview};
 use crate::draw::{Click, Run, WallTool};
+use crate::opening::{self, Site};
 use crate::scene::{Entity, Scene};
 use crate::snap::{SnapKind, snap, to_grid, visible_step};
 use crate::split::{SplitPoint, split_point};
@@ -71,6 +74,12 @@ pub enum Event {
     Delete(Entity),
     /// A click in split mode: where the wall would be split (T-210b).
     Split(SplitPoint),
+    /// A click on a wall in opening mode: where the opening's anchor edge
+    /// would lie (T-215).
+    Site(Site),
+    /// A click on another reference along the host while an opening is being
+    /// placed (T-215).
+    OpeningReference(Picked),
     /// A click while an underlay is calibrated: where, and that point
     /// snapped as a plan point (T-205).
     Calibrate {
@@ -136,6 +145,14 @@ pub struct PlanView {
     pub split: Option<Uuid>,
     /// Split mode: where a click at the pointer would split the wall.
     pub split_hover: Option<SplitPoint>,
+    /// Opening mode: the kind being placed (T-215). None otherwise.
+    pub openings: Option<OpeningKind>,
+    /// Opening mode: the along axis of the opening being placed, if one is
+    /// (a click on a reference along it re-picks the reference); set by
+    /// the app each frame.
+    pub opening_along: Option<Axis>,
+    /// Opening mode: where a click at the pointer would place the opening.
+    pub opening_hover: Option<Site>,
 }
 
 /// Phase colors (6.7). New walls use the plan's ink.
@@ -184,6 +201,9 @@ impl PlanView {
             phases: false,
             split: None,
             split_hover: None,
+            openings: None,
+            opening_along: None,
+            opening_hover: None,
         }
     }
 
@@ -204,6 +224,12 @@ impl PlanView {
             return "Draw walls: click to place each point; click the first point to close, \
                     Enter or double-click to finish, Esc to cancel"
                 .to_string();
+        }
+        if let Some(kind) = self.openings {
+            return format!(
+                "{}: click on a wall to place it, or on a reference along the wall to measure                  from it; Esc to cancel",
+                opening::kind_name(kind)
+            );
         }
         if let Some(tool) = &self.dimensions {
             let mut s = match (tool.kind(), tool.first(), tool.first_dimension()) {
@@ -274,6 +300,13 @@ impl PlanView {
                 length(p.delta),
                 length(p.snap.value)
             ));
+        }
+        if let Some(p) = &self.opening_hover {
+            s = format!(
+                "opening at x {}  y {}",
+                length(p.across.0.0),
+                length(p.across.0.1)
+            );
         }
         if let Some(p) = &self.split_hover {
             s = format!(
@@ -373,6 +406,7 @@ impl PlanView {
             self.split = None;
         }
         self.split_hover = None;
+        self.opening_hover = None;
         if self.calibrating {
             // Calibrating an underlay: a click is an image point or, snapped
             // like a wall point, where the image's first point lies.
@@ -437,6 +471,31 @@ impl PlanView {
             self.next = self
                 .pointer
                 .map(|p| tool.next_point(scene, p, tolerance, step));
+        } else if self.openings.is_some() {
+            // Opening mode: the pointer shows where the opening's anchor
+            // edge would lie on the wall; a click on a reference along the
+            // host being placed on re-picks the reference, any other click
+            // on a wall places the opening there (T-215).
+            self.next = None;
+            self.drag = None;
+            self.preview = None;
+            let tolerance = viewport.nm(SNAP_PX);
+            let step = visible_step(viewport.scale());
+            self.opening_hover = self
+                .pointer
+                .and_then(|p| opening::site(scene, p, tolerance, step));
+            if response.clicked_by(PointerButton::Primary)
+                && let Some(at) = at
+            {
+                let reference = self
+                    .opening_along
+                    .and_then(|along| pick(scene, at, tolerance).filter(|p| p.axis == Some(along)));
+                event = match (reference, opening::site(scene, at, tolerance, step)) {
+                    (Some(p), _) => Event::OpeningReference(p),
+                    (None, Some(site)) => Event::Site(site),
+                    (None, None) => Event::Refused("click on a wall"),
+                };
+            }
         } else if let Some(tool) = &mut self.dimensions {
             // Dimension mode: clicks pick references; the one a click at
             // the pointer would pick is highlighted, found the same way.
@@ -873,6 +932,14 @@ impl PlanView {
                     font.clone(),
                     accent,
                 );
+            }
+        }
+        // Opening mode: a tick across the wall where the anchor edge would
+        // lie.
+        if let Some(p) = &self.opening_hover {
+            let (a, b) = (v.to_screen(p.across.0), v.to_screen(p.across.1));
+            if let Some((a, b)) = clip_segment(a, b, lo, hi) {
+                painter.line_segment([pos(a), pos(b)], Stroke::new(2.0, accent));
             }
         }
         // Calibration: the known distance's ends, then the check's, each
