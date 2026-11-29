@@ -90,6 +90,7 @@ mod model3d;
 mod opening;
 mod plan_view;
 mod review;
+mod room;
 mod scene;
 mod session;
 mod snap;
@@ -239,6 +240,8 @@ struct App {
     /// The Equipment panel: the type chosen, "New type" and the item being
     /// placed (T-216).
     equipment: equipment::Panel,
+    /// The room being proposed in the Room tool (T-217).
+    room: room::Panel,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -343,6 +346,7 @@ impl App {
             opening_edit: None,
             opening_sizes: None,
             equipment: equipment::Panel::default(),
+            room: room::Panel::default(),
         }
     }
 
@@ -368,6 +372,7 @@ impl App {
         self.opening_edit = None;
         self.opening_sizes = None;
         self.equipment = equipment::Panel::default();
+        self.room = room::Panel::default();
     }
 
     /// Puts `pending` in the review panel and highlights its conflicts. With
@@ -519,6 +524,7 @@ impl App {
         self.plan.dimensions = None;
         self.leave_opening();
         self.leave_equipment();
+        self.leave_room();
         self.leave_split();
         self.plan.walls = Some(draw::WallTool::new());
         let Some(session) = &self.session else {
@@ -550,6 +556,7 @@ impl App {
         self.plan.walls = None;
         self.leave_opening();
         self.leave_equipment();
+        self.leave_room();
         self.leave_split();
         self.plan.dimensions = Some(dimension::DimensionTool::default());
     }
@@ -565,6 +572,7 @@ impl App {
         self.dimension = None;
         self.leave_split();
         self.leave_equipment();
+        self.leave_room();
         self.plan.openings = Some(OpeningKind::Door);
     }
 
@@ -621,6 +629,7 @@ impl App {
         self.plan.dimensions = None;
         self.leave_opening();
         self.leave_equipment();
+        self.leave_room();
         self.dimension = None;
         self.split = None;
         self.plan.split = Some(wall);
@@ -1020,7 +1029,158 @@ impl App {
         self.dimension = None;
         self.leave_opening();
         self.leave_split();
+        self.leave_room();
         self.plan.equipment = true;
+    }
+
+    /// Turns room mode on or off (T-217).
+    fn toggle_room(&mut self) {
+        if self.plan.room {
+            self.leave_room();
+            return;
+        }
+        self.plan.walls = None;
+        self.plan.dimensions = None;
+        self.dimension = None;
+        self.leave_opening();
+        self.leave_split();
+        self.leave_equipment();
+        self.plan.room = true;
+    }
+
+    /// Leaves room mode, dropping a room being proposed (T-217).
+    fn leave_room(&mut self) {
+        self.plan.room = false;
+        self.room.draft = None;
+    }
+
+    /// A click on the plan in room mode: core says whether the walls
+    /// enclose it; if not the click is refused with the reason, else it
+    /// seeds a room to name (T-217).
+    fn room_click(&mut self, seed: viewport::World) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let doc = session.document();
+        let Some(storey) = draw::storey_for(&doc) else {
+            self.message = "Room: the project has no storey.".to_string();
+            return;
+        };
+        match room::check(&doc, storey, seed) {
+            Ok(()) => match &mut self.room.draft {
+                Some(draft) => draft.seed = seed,
+                None => self.room.draft = Some(room::Draft::new(seed)),
+            },
+            Err(why) => self.message = format!("Room not made: {why}."),
+        }
+    }
+
+    /// The Room panel (T-217): the room being proposed, and the project's
+    /// spaces, slabs and ceilings with their fields. Core has no command to
+    /// edit those fields yet, so they are text (Q-89).
+    fn room_panel(&mut self, ui: &mut egui::Ui) {
+        if !self.plan.room {
+            return;
+        }
+        let Some(session) = &self.session else {
+            return;
+        };
+        let doc = session.document();
+        let unit = doc.project.default_unit;
+        ui.separator();
+        ui.strong("Room");
+        let mut propose = None;
+        let mut cancel = false;
+        if let Some(draft) = &mut self.room.draft {
+            ui.label(format!(
+                "Seed at ({}, {})",
+                format_length(Length::from_nanometers(draft.seed.0)),
+                format_length(Length::from_nanometers(draft.seed.1))
+            ));
+            ui.horizontal(|ui| {
+                ui.label("Name");
+                ui.add(egui::TextEdit::singleline(&mut draft.name).desired_width(140.0));
+            });
+            ui.checkbox(&mut draft.slab, "Floor slab");
+            if draft.slab {
+                for (name, text) in [
+                    ("Slab thickness", &mut draft.slab_thickness),
+                    ("Slab elevation", &mut draft.slab_elevation),
+                ] {
+                    ui.label(format!("{name} (blank for the default):"));
+                    length_text(ui, text, unit);
+                }
+            }
+            ui.checkbox(&mut draft.ceiling, "Ceiling");
+            if draft.ceiling {
+                for (name, text) in [
+                    ("Ceiling thickness", &mut draft.ceiling_thickness),
+                    ("Ceiling elevation", &mut draft.ceiling_elevation),
+                ] {
+                    ui.label(format!("{name} (blank for the default):"));
+                    length_text(ui, text, unit);
+                }
+            }
+            let built = match draw::storey_for(&doc) {
+                Some(storey) => draft.commands(unit, storey, || session.ids()),
+                None => Err("the project has no storey".to_string()),
+            };
+            if let Err(e) = &built
+                && !draft.name.trim().is_empty()
+            {
+                ui.colored_label(WARN, e);
+            }
+            let name = draft.name.trim().to_string();
+            ui.horizontal(|ui| {
+                if ui
+                    .add_enabled(built.is_ok(), egui::Button::new("Propose"))
+                    .clicked()
+                    && let Ok(commands) = built
+                {
+                    propose = Some((name, commands));
+                }
+                cancel = ui.button("Cancel").clicked();
+            });
+        } else {
+            ui.label("Click inside walls to make a room.");
+        }
+        let mut spaces: Vec<_> = doc.spaces.iter().collect();
+        spaces.sort_by(|a, b| (&a.1.name, a.0).cmp(&(&b.1.name, b.0)));
+        for (_, s) in spaces {
+            ui.label(format!(
+                "Space {}: seed ({}, {})",
+                s.name,
+                format_length(s.seed.x),
+                format_length(s.seed.y)
+            ));
+        }
+        for (i, (_, s)) in doc.slabs.iter().enumerate() {
+            ui.label(format!(
+                "Slab {}: thickness {} ({:?}), elevation {} ({:?})",
+                i + 1,
+                format_length(s.thickness.value),
+                s.thickness.source,
+                format_length(s.elevation.value),
+                s.elevation.source
+            ));
+        }
+        for (i, (_, c)) in doc.ceilings.iter().enumerate() {
+            ui.label(format!(
+                "Ceiling {}: thickness {} ({:?}), elevation {} ({:?})",
+                i + 1,
+                format_length(c.thickness.value),
+                c.thickness.source,
+                format_length(c.elevation.value),
+                c.elevation.source
+            ));
+        }
+        if cancel {
+            self.room.draft = None;
+            self.message = "Room: cancelled.".to_string();
+        } else if let Some((name, commands)) = propose {
+            self.room.draft = None;
+            self.propose(&format!("Room {name}"), commands);
+        }
     }
 
     /// Leaves equipment mode, dropping an item being placed (T-216).
@@ -2120,6 +2280,7 @@ impl App {
         self.opening_box(ui);
         self.opening_fields(ui);
         self.equipment_panel(ui);
+        self.room_panel(ui);
         if self.view3d {
             self.view_context(ui);
         }
@@ -2254,6 +2415,9 @@ impl App {
             if self.equipment.draft.take().is_some() {
                 self.message = "Equipment: cancelled.".to_string();
             }
+            if self.room.draft.take().is_some() {
+                self.message = "Room: cancelled.".to_string();
+            }
         }
         self.show_equipment_preview();
         self.plan.held = self
@@ -2301,6 +2465,7 @@ impl App {
             Event::Site(site) => self.opening_site(site),
             Event::OpeningReference(picked) => self.opening_reference(picked),
             Event::Center(center) => self.equipment_click(center),
+            Event::Room(seed) => self.room_click(seed),
             Event::Refused(why) => self.message = format!("Point not placed: {why}."),
             Event::Edit(id) => self.edit_dimension(id),
             Event::Picked(pick) => self.picked(pick),
@@ -2550,6 +2715,7 @@ impl App {
             && self.plan.dimensions.is_none()
             && self.plan.openings.is_none()
             && !self.plan.equipment
+            && !self.plan.room
             && self.plan.split.is_none();
         if let (true, Some((version, entity, text)), Some(session)) =
             (select, &self.delete_preview, &self.session)
@@ -2645,6 +2811,16 @@ impl App {
                     .clicked()
                 {
                     self.toggle_equipment();
+                }
+                if ui
+                    .add_enabled(
+                        self.session.is_some(),
+                        egui::Button::selectable(self.plan.room, "Room tool"),
+                    )
+                    .on_hover_text("Click inside walls to make a space, floor slab and ceiling (6).")
+                    .clicked()
+                {
+                    self.toggle_room();
                 }
                 if drawing {
                     ui.checkbox(&mut self.draw_existing, "Existing")
@@ -6083,6 +6259,162 @@ mod tests {
         assert_eq!(
             (light.lumens.source, light.kelvin.source),
             (Source::Proposed, Source::Proposed)
+        );
+    }
+
+    /// The T-203 room open in the app with the Room tool on, and the
+    /// middle of its walls.
+    fn t203_room_with_room_tool(tag: &str) -> (Context, App, viewport::World) {
+        let ctx = context();
+        let mut app = App::new();
+        let (dir, doc) = crate::session::dimension_tests::t203_room(tag);
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        let _ = texts(&ctx, &mut app);
+        click_on(&ctx, &mut app, "Room tool");
+        assert!(app.plan.room);
+        let scene = Scene::build(&doc).unwrap_or_else(|e| panic!("{e}"));
+        let points: Vec<_> = scene
+            .walls
+            .iter()
+            .flat_map(|w| w.footprint.iter().copied())
+            .collect();
+        let mid = |f: fn(&viewport::World) -> i64| {
+            let (lo, hi) = points.iter().fold((i64::MAX, i64::MIN), |(lo, hi), p| {
+                (lo.min(f(p)), hi.max(f(p)))
+            });
+            (lo + hi) / 2
+        };
+        let center = (mid(|p| p.0), mid(|p| p.1));
+        (ctx, app, center)
+    }
+
+    /// The inner face of the walls on each side of the room: the footprint
+    /// edge of each wall that faces `center`, read from the scene.
+    fn inner_faces(doc: &archviz_core::Document, center: viewport::World) -> [i64; 4] {
+        let scene = Scene::build(doc).unwrap_or_else(|e| panic!("{e}"));
+        let (mut x0, mut x1, mut y0, mut y1) = (i64::MIN, i64::MAX, i64::MIN, i64::MAX);
+        for w in &scene.walls {
+            let lo = |f: fn(&viewport::World) -> i64| w.footprint.iter().map(f).min().unwrap_or(0);
+            let hi = |f: fn(&viewport::World) -> i64| w.footprint.iter().map(f).max().unwrap_or(0);
+            match w.across {
+                Axis::X if hi(|p| p.0) <= center.0 => x0 = x0.max(hi(|p| p.0)),
+                Axis::X => x1 = x1.min(lo(|p| p.0)),
+                Axis::Y if hi(|p| p.1) <= center.1 => y0 = y0.max(hi(|p| p.1)),
+                Axis::Y => y1 = y1.min(lo(|p| p.1)),
+            }
+        }
+        [x0, y0, x1, y1]
+    }
+
+    fn outline_box(outline: &[viewport::World]) -> [i64; 4] {
+        let min = |f: fn(&viewport::World) -> i64| outline.iter().map(f).min().unwrap_or(0);
+        let max = |f: fn(&viewport::World) -> i64| outline.iter().map(f).max().unwrap_or(0);
+        [min(|p| p.0), min(|p| p.1), max(|p| p.0), max(|p| p.1)]
+    }
+
+    /// T-217 Done when: the T-203 room gets a space, slab and ceiling in one
+    /// proposal, and the slab's outline equals the walls' inner faces
+    /// exactly; moving a wall afterwards moves the slab edge with it.
+    #[test]
+    fn the_t203_room_gets_a_space_slab_and_ceiling_in_one_proposal() {
+        let (ctx, mut app, center) = t203_room_with_room_tool("room-tool");
+        let before = canonical(&app);
+        app.room_click(center);
+        assert!(app.room.draft.is_some(), "{}", app.message);
+        // A name is required: Propose is not offered without one.
+        let Some(draft) = &mut app.room.draft else {
+            panic!("a draft");
+        };
+        draft.name = "Office".to_string();
+        click_on(&ctx, &mut app, "Propose");
+        assert!(app.room.draft.is_none(), "{}", app.message);
+        let review = review_of(&app);
+        assert!(review.blocked.is_empty(), "{:?}", review.blocked);
+        assert_eq!(canonical(&app), before, "nothing commits before Confirm");
+        confirm_offscreen(&mut app);
+
+        let doc = doc_of(&app);
+        assert_eq!(
+            (doc.spaces.len(), doc.slabs.len(), doc.ceilings.len()),
+            (1, 1, 1)
+        );
+        let slab = doc.slabs.values().next().unwrap_or_else(|| panic!("slab"));
+        let space_id = *doc.spaces.keys().next().unwrap_or_else(|| panic!("space"));
+        assert_eq!(
+            slab.boundary,
+            archviz_core::Boundary::FromSpace { space: space_id }
+        );
+        assert_eq!(slab.thickness.source, Source::Proposed);
+        assert_eq!(slab.elevation.source, Source::Proposed);
+        let ceiling = doc.ceilings.values().next().unwrap_or_else(|| panic!("c"));
+        assert_eq!(
+            ceiling.boundary,
+            archviz_core::Boundary::FromSpace { space: space_id }
+        );
+
+        // The slab's outline is the inner faces of the four walls.
+        let scene = Scene::build(&doc).unwrap_or_else(|e| panic!("{e}"));
+        let outline = &scene.slabs[0].outline;
+        assert_eq!(outline.len(), 4);
+        let faces = inner_faces(&doc, center);
+        assert_eq!(outline_box(outline), faces);
+
+        // Move the east wall's inner face 1 ft; the slab edge follows it.
+        let east = wall_id(&doc, "W-002");
+        let action = Action::MoveWall(archviz_core::MoveWall {
+            wall: east,
+            reference: archviz_core::Reference::WallFace {
+                wall: east,
+                side: archviz_core::WallSide::Right,
+                boundary: 0,
+            },
+            motion: archviz_core::Motion::Delta {
+                delta: Length::from_nanometers(FT),
+            },
+            edit: None,
+            absorb: Vec::new(),
+        });
+        app.propose_actions("Move wall", vec![action]);
+        assert!(app.pending.is_some(), "{}", app.message);
+        accept_all(&mut app);
+        let review = review_of(&app);
+        assert!(review.blocked.is_empty(), "{:?}", review.blocked);
+        confirm_offscreen(&mut app);
+        let moved = doc_of(&app);
+        let after = inner_faces(&moved, center);
+        assert_ne!(after, faces, "the wall moved");
+        let scene = Scene::build(&moved).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(outline_box(&scene.slabs[0].outline), after);
+    }
+
+    /// T-217: a click with no closed boundary is refused with the reason and
+    /// proposes nothing; each box leaves its command out.
+    #[test]
+    fn a_click_outside_the_walls_is_refused_with_the_reason() {
+        let (ctx, mut app, center) = t203_room_with_room_tool("room-refused");
+        let before = canonical(&app);
+        app.room_click((center.0 + 100 * FT, center.1 + 100 * FT));
+        assert!(app.room.draft.is_none());
+        assert!(
+            app.message.starts_with("Room not made: "),
+            "{}",
+            app.message
+        );
+        assert!(app.pending.is_none());
+        assert_eq!(canonical(&app), before);
+
+        app.room_click(center);
+        let Some(draft) = &mut app.room.draft else {
+            panic!("a draft");
+        };
+        draft.name = "Office".to_string();
+        draft.slab = false;
+        click_on(&ctx, &mut app, "Propose");
+        confirm_offscreen(&mut app);
+        let doc = doc_of(&app);
+        assert_eq!(
+            (doc.spaces.len(), doc.slabs.len(), doc.ceilings.len()),
+            (1, 0, 1)
         );
     }
 }

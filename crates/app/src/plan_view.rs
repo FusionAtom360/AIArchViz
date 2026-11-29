@@ -84,6 +84,8 @@ pub enum Event {
     /// A click in equipment mode: the snapped center to place an item at
     /// (T-216).
     Center(World),
+    /// A click in room mode: the seed of a space (T-217).
+    Room(World),
     /// A click while an underlay is calibrated: where, and that point
     /// snapped as a plan point (T-205).
     Calibrate {
@@ -164,6 +166,8 @@ pub struct PlanView {
     /// Equipment mode: the footprint and clearance zone of the item being
     /// placed or about to be, as core computes them; set by the app.
     pub equipment_preview: Option<(equipment::Corners, equipment::Corners)>,
+    /// Room mode (T-217).
+    pub room: bool,
 }
 
 /// Phase colors (6.7). New walls use the plan's ink.
@@ -220,6 +224,7 @@ impl PlanView {
             equipment: false,
             equipment_hover: None,
             equipment_preview: None,
+            room: false,
         }
     }
 
@@ -244,6 +249,9 @@ impl PlanView {
         if self.equipment {
             return "Equipment: pick a type in the panel, then click where its center goes;                     Esc to cancel"
                 .to_string();
+        }
+        if self.room {
+            return "Room: click inside walls to name a room; Esc to cancel".to_string();
         }
         if let Some(kind) = self.openings {
             return format!(
@@ -507,6 +515,16 @@ impl PlanView {
                 && let Some(at) = at
             {
                 event = Event::Center(equipment::center(scene, at, tolerance, step));
+            }
+        } else if self.room {
+            // Room mode: a click is the seed of a space, where it lies (T-217).
+            self.next = None;
+            self.drag = None;
+            self.preview = None;
+            if response.clicked_by(PointerButton::Primary)
+                && let Some(at) = at
+            {
+                event = Event::Room(at);
             }
         } else if self.openings.is_some() {
             // Opening mode: the pointer shows where the opening's anchor

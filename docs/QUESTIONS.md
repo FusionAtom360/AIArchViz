@@ -825,3 +825,11 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
 - Context: T-216 offers a Light option on ceiling-mounted items with "Proposed defaults" (Q-86 (6)). Core has no catalog default for `light.lumens` or `light.kelvin` (6.4 lists geometric parameters only) and `PlaceOccurrence.light` requires both. The app therefore sends blank boxes as constants in `crates/app/src/equipment.rs`: 800 lumens and 3000 K, source Proposed. These two values are my choice, not the spec's.
 - Options: (a) keep the app constants; (b) add the two defaults to core's catalog (versioned, listed by required_parameters) and let `PlaceOccurrence` take them null; (c) require typed values.
 - Recommendation: (b), because 6.4 and 7.4 say every default is versioned and listed as Proposed, and the CLI and agent need the same values. Until answered, (a) stays and the values are listed as Proposed in every review.
+
+
+## Q-89: Editing a space, slab or ceiling after creation (T-217, status: open)
+
+- Context: T-217 says "A selected space, slab or ceiling shows its fields for editing". Core has no command that changes a space's name, seed or finishes, or a slab's or ceiling's thickness or elevation (the 24 commands create them only; DeleteEntity removes them). The app cannot edit without one, and an app-side edit that bypassed the command log would break P2 and 8.1. Spaces and ceilings are also not selectable on the plan (only slabs are), so "selected" has nothing to attach to yet.
+- Options: (1) add `SetSpace`, `SetSlab` and `SetCeiling` (or one `SetRoomFields`) to core as its own task, recorded in DECISIONS.md as DEC-18 was, then an app form; (2) leave them fixed after creation: to change one, delete it and make it again.
+- Recommendation: (1), since thickness and elevation are the usual corrections after a first entry, as with Q-87.
+- Until answered, the Room tool's panel lists every space, slab and ceiling with its fields and their sources as read-only text, and a room is made only with typed or blank (Proposed) values.
