@@ -920,3 +920,13 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
   (c) Add a watchdog to the test harness that dumps all thread stacks after a limit. This is a new feature the plan does not ask for.
 - Recommendation: (a). Neither failure has been seen twice, and a change without a cause would be the hiding the task forbids.
 - Answer: (a), by the owner, 2026-11-28. Leave both open, change nothing, and attach cdb (`~*kn 30`) at once if either recurs.
+
+## Q-96: A 6" Thickness box cannot both keep the finishes Proposed and leave no wall-thickness row (T-227, status: open)
+
+- Context: T-227's Done when says drawing the G-5 shed with 6" in the Thickness box "commits four walls whose total thickness is 6" UserStated and leaves no wall-thickness row in the panel", and that "every row shown corresponds to one `required_parameters()` item". Q-78 (x), the T-203 rule the Build cites, sets only the core layer to the total less the other layers, UserStated, and keeps the finishes Proposed (`with_total`, asserted by `a_total_sets_the_core_and_keeps_the_finishes`, and by the T-203 room test: gypsum 1/2" Proposed, stud 5" UserStated). `required_parameters()` (core, params.rs) lists every Proposed value, so after the rule is applied each wall's two gypsum layers are still items, `/layers/0/thickness` and `/layers/2/thickness`. Those are wall-thickness rows. Both statements cannot hold at once.
+- Options:
+  (a) Keep Q-78 (x). The finishes stay Proposed and stay in the panel after a typed total, each as a row ("W-001 finish 1/2 in proposed, type a value to confirm it"). Done when is read as "no row for the total". The "no wall-thickness row" test then checks only the core layer and the left extent.
+  (b) A typed total confirms the whole wall: the core is UserStated at total less the finishes, and the finishes are marked UserStated at their current values, because the user has seen the total built from them. No row is left. This changes the T-203 rule and its two tests (the Interview panel's group total too, for the same reason).
+  (c) Keep (x) in the interview panel as it is, and make (b) apply only to the Thickness box (drawing, and a selected wall), so the two entry points differ.
+- Recommendation: (a). It changes nothing already approved, and the finishes really are catalog guesses the user has not stated; hiding them would make the model look final when `is_provisional` still says it is not. The panel stays honest, and the cost is two short rows per wall group, not per wall, if rows for walls with equal layers are one sentence naming all their labels (that grouping also needs your OK, since "each `required_parameters()` item once" could mean one row per item).
+- Answer: (open)
