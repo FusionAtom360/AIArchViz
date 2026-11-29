@@ -852,3 +852,17 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
 - Recommendation: 1, since 6.5 says the high edge ends at the ledger and the roof should follow the walls (P2); and the two extra form fields as above.
 - Until answered, T-218 is not started: no code or commit was made.
 - Answer: 1, plus the High edge height and slope direction fields, as recommended (owner, 2026-11-28). Task T-218a (core, DEC-20) runs before T-218.
+
+
+## Q-91: A roof with no pitch and no low edge height blanks the whole 3D view (T-218, status: open)
+
+- Context: Q-90 left pitch and low-edge height optional on the Shed roof form, so a blank roof appears in the interview panel as `/pitch` "needs a value" (7.4). The plan shows it. But `solids` in crates/export (`roofs`) returns `RoofWithoutLowHeight` for such a roof, so `Model::build` fails for the whole document and the 3D view shows nothing, not only the roof. 7.4 says "The System MUST provide a provisional model using Proposed values so exploration is never blocked." Core has no catalog default pitch (6.4 lists none), so there is no Proposed value to draw it with. The form says so beside its boxes. Tested in `a_roof_missing_its_pitch_shows_in_the_interview_panel`.
+- Options: (a) leave as is, the form's note says it; (b) add a catalog default pitch (versioned, Proposed, for example 3:12) so the model is always provisional and the interview row becomes a ProposedDefault; (c) export skips a roof it cannot size and lists it in the proposed/missing items, so every other element still shows; (d) the form requires a pitch or a low edge height.
+- Recommendation: (b), as Q-88 recommends for lights: 7.4 asks for a provisional model and 6.4 says every default is versioned and listed as Proposed. (c) is the smaller change if the owner does not want a guessed pitch. Until answered, (a).
+
+
+## Q-92: Walls entered in the app cannot take a roof as their top (T-218, status: open)
+
+- Context: the shop fixture's three extension walls have `top: Roof {roof}`, so their tops follow the roof's underside (DEC-6). That is settable only in CreateWall's `top`, and a wall's top cannot name a roof created in a later proposal. A roof entered in the app after its walls (T-218 form) therefore leaves those walls at the storey height or an explicit height; the roof equals the fixture's (tested), the walls do not. No command changes a wall's top afterwards. T-218's Done when does not cover the walls.
+- Options: (1) add `SetWallTop {wall, top}` to core, with its own task, schemas and DEC entry, and a "Top follows roof" control on the selected wall; (2) the Shed roof form's proposal also re-tops the walls bounding the space, through the same new command; (3) leave it: walls under a roof get an explicit height typed by the user.
+- Recommendation: (1), with (2) as a checkbox on the form, because without it the first-use-case extension cannot be modelled in the app as the fixture is. Until answered, (3).

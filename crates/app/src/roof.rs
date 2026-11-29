@@ -1,0 +1,408 @@
+//! The Shed roof form's logic (T-218, spec 6.5, 7.4; DEC-5, DEC-20; Q-86
+//! (8)(a); Q-90).
+//!
+//! With a space selected, the form proposes one CreateRoof. The footprint is
+//! the space (`FromSpace`) or the space and its walls (`FromSpaces`); a
+//! ledger is an existing wall face, and then core derives the slope
+//! direction and cuts the footprint at the ledger face (DEC-20). Without a
+//! ledger the user picks the slope direction. A typed length is UserStated;
+//! a blank overhang, thickness or fascia is left to core's catalog, applied
+//! with source Proposed (6.4). A blank pitch and low edge height are not
+//! guessed: core lists the pitch as a missing parameter (7.4). The form
+//! computes no geometry.
+
+use archviz_core::{
+    Action, Boundary, Command, CreateRoof, Direction, Document, Function, Length, Overhang, Pitch,
+    ProjectUnit, Reference, Source, Sourced, Uuid, WallSide, format_length,
+};
+
+use crate::dimension::parse_value;
+use crate::scene::Scene;
+
+/// The picked ledger: an existing wall and the face of it.
+pub type Ledger = (Uuid, WallSide);
+
+/// A roof being proposed over a space.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Draft {
+    pub space: Uuid,
+    /// The footprint is the space and its walls (`FromSpaces`, DEC-5), not
+    /// only the space (`FromSpace`).
+    pub with_walls: bool,
+    pub ledger: Option<Ledger>,
+    /// The way the roof slopes down; used only without a ledger.
+    pub direction: Option<Direction>,
+    /// Blank where not typed.
+    pub high: String,
+    pub low: String,
+    /// `rise:run`, for example `3:12`.
+    pub pitch: String,
+    /// One distance for every edge.
+    pub overhang: String,
+    pub thickness: String,
+    pub fascia: String,
+}
+
+impl Draft {
+    /// A draft over `space` with every box blank and no slope direction
+    /// chosen.
+    pub fn new(space: Uuid) -> Draft {
+        Draft {
+            space,
+            with_walls: true,
+            ledger: None,
+            direction: None,
+            high: String::new(),
+            low: String::new(),
+            pitch: String::new(),
+            overhang: String::new(),
+            thickness: String::new(),
+            fascia: String::new(),
+        }
+    }
+
+    /// The CreateRoof command, `ids` being its (id, key). An error names
+    /// the first box that does not parse or is missing.
+    pub fn command(
+        &self,
+        unit: ProjectUnit,
+        storey: Uuid,
+        ids: (Uuid, Uuid),
+    ) -> Result<Command, String> {
+        let length = |label: &str, text: &str| -> Result<Option<Sourced<Length>>, String> {
+            if text.trim().is_empty() {
+                return Ok(None);
+            }
+            let v = parse_value(text, unit).map_err(|e| format!("{label}: {e}"))?;
+            Ok(Some(user_stated(v)))
+        };
+        let positive = |label: &str, text: &str| -> Result<Option<Sourced<Length>>, String> {
+            let found = length(label, text)?;
+            match found {
+                Some(v) if v.value.nanometers() <= 0 => {
+                    Err(format!("{label}: must be more than 0"))
+                }
+                other => Ok(other),
+            }
+        };
+        let high = length("high edge height", &self.high)?;
+        let low = length("low edge height", &self.low)?;
+        let pitch = if self.pitch.trim().is_empty() {
+            None
+        } else {
+            Some(Sourced {
+                value: parse_pitch(&self.pitch).map_err(|e| format!("pitch: {e}"))?,
+                source: Source::UserStated,
+            })
+        };
+        if high.is_none() && (low.is_none() || pitch.is_none()) {
+            return Err(
+                "high edge height: type it, or type both a low edge height and a pitch".to_string(),
+            );
+        }
+        let slope_direction = match (self.ledger, self.direction) {
+            (Some(_), _) => None,
+            (None, Some(d)) => Some(d),
+            (None, None) => {
+                return Err("slope direction: choose one, or pick a ledger".to_string());
+            }
+        };
+        let overhang = length("overhang", &self.overhang)?.map(|each| Overhang {
+            pos_x: each.clone(),
+            neg_x: each.clone(),
+            pos_y: each.clone(),
+            neg_y: each,
+        });
+        let footprint = if self.with_walls {
+            Boundary::FromSpaces {
+                spaces: vec![self.space],
+            }
+        } else {
+            Boundary::FromSpace { space: self.space }
+        };
+        let action = Action::CreateRoof(CreateRoof {
+            storey,
+            footprint,
+            slope_direction,
+            high_edge_height: high,
+            low_edge_height: low,
+            pitch,
+            ledger: self.ledger.map(|(wall, side)| Reference::WallFace {
+                wall,
+                side,
+                boundary: 0,
+            }),
+            overhang,
+            thickness: positive("thickness", &self.thickness)?,
+            fascia_depth: positive("fascia depth", &self.fascia)?,
+            material_slots: std::collections::BTreeMap::new(),
+        });
+        Ok(Command {
+            id: ids.0,
+            idempotency_key: ids.1,
+            action,
+        })
+    }
+
+    /// Whether the roof would lack a pitch and a low edge height, so core
+    /// lists the pitch as missing and the 3D view cannot show it yet.
+    pub fn lacks_pitch(&self) -> bool {
+        self.pitch.trim().is_empty() && self.low.trim().is_empty()
+    }
+}
+
+fn user_stated<T>(value: T) -> Sourced<T> {
+    Sourced {
+        value,
+        source: Source::UserStated,
+    }
+}
+
+/// `rise:run` with whole numbers and a run above zero.
+pub fn parse_pitch(text: &str) -> Result<Pitch, String> {
+    let bad = || "type rise:run, for example 3:12".to_string();
+    let (rise, run) = text.trim().split_once(':').ok_or_else(bad)?;
+    let rise: u32 = rise.trim().parse().map_err(|_| bad())?;
+    let run: u32 = run.trim().parse().map_err(|_| bad())?;
+    if run == 0 {
+        return Err("the run must be more than 0".to_string());
+    }
+    Ok(Pitch { rise, run })
+}
+
+/// The faces an existing wall offers as a ledger, with a description naming
+/// the wall, the side and the coordinate of the face, in label order.
+pub fn ledger_faces(doc: &Document, scene: &Scene) -> Vec<(Ledger, String)> {
+    let mut walls: Vec<_> = scene
+        .walls
+        .iter()
+        .filter(|w| {
+            doc.walls
+                .get(&w.id)
+                .is_some_and(|d| d.function == Function::Existing)
+        })
+        .collect();
+    walls.sort_by(|a, b| (&a.label, a.id).cmp(&(&b.label, b.id)));
+    let mut out = Vec::new();
+    for w in walls {
+        let axis = match w.across {
+            archviz_core::Axis::X => "x",
+            archviz_core::Axis::Y => "y",
+        };
+        for (side, name, at) in [
+            (WallSide::Left, "left", w.left),
+            (WallSide::Right, "right", w.right),
+        ] {
+            out.push((
+                (w.id, side),
+                format!(
+                    "{} {name} face ({axis} = {})",
+                    w.label,
+                    format_length(Length::from_nanometers(at))
+                ),
+            ));
+        }
+    }
+    out
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    const IN: i64 = 25_400_000;
+    const FT: i64 = 12 * IN;
+
+    fn ids() -> (Uuid, Uuid) {
+        (Uuid::from_bytes([1; 16]), Uuid::from_bytes([2; 16]))
+    }
+
+    fn command(d: &Draft) -> Result<CreateRoof, String> {
+        let storey = Uuid::from_bytes([4; 16]);
+        match d.command(ProjectUnit::Inches, storey, ids())? {
+            Command {
+                action: Action::CreateRoof(r),
+                ..
+            } => Ok(r),
+            other => Err(format!("{other:?}")),
+        }
+    }
+
+    fn ledgered() -> Draft {
+        let mut d = Draft::new(Uuid::from_bytes([9; 16]));
+        d.ledger = Some((Uuid::from_bytes([7; 16]), WallSide::Right));
+        d.high = "9'".to_string();
+        d.low = "8'".to_string();
+        d
+    }
+
+    #[test]
+    fn a_ledger_roof_names_the_face_and_leaves_the_direction_to_core() {
+        let mut d = ledgered();
+        d.direction = Some(Direction::NegY);
+        let r = command(&d).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(
+            r.footprint,
+            Boundary::FromSpaces {
+                spaces: vec![d.space]
+            }
+        );
+        assert_eq!(r.slope_direction, None, "a ledger derives it");
+        assert_eq!(
+            r.ledger,
+            Some(Reference::WallFace {
+                wall: Uuid::from_bytes([7; 16]),
+                side: WallSide::Right,
+                boundary: 0
+            })
+        );
+        assert_eq!(
+            r.high_edge_height,
+            Some(user_stated(Length::from_nanometers(9 * FT)))
+        );
+        assert_eq!(
+            r.low_edge_height,
+            Some(user_stated(Length::from_nanometers(8 * FT)))
+        );
+        assert_eq!(r.pitch, None);
+        // Blank: core's catalog fills them, Proposed.
+        assert_eq!(
+            (r.overhang, r.thickness, r.fascia_depth),
+            (None, None, None)
+        );
+        d.with_walls = false;
+        let r = command(&d).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(r.footprint, Boundary::FromSpace { space: d.space });
+    }
+
+    #[test]
+    fn without_a_ledger_the_direction_is_chosen_not_guessed() {
+        let mut d = ledgered();
+        d.ledger = None;
+        assert!(command(&d).is_err_and(|e| e.starts_with("slope direction: ")));
+        d.direction = Some(Direction::PosX);
+        let r = command(&d).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!((r.slope_direction, r.ledger), (Some(Direction::PosX), None));
+    }
+
+    #[test]
+    fn a_high_edge_is_needed_unless_a_low_edge_and_a_pitch_give_it() {
+        let mut d = ledgered();
+        d.high.clear();
+        assert!(command(&d).is_err_and(|e| e.starts_with("high edge height: ")));
+        d.pitch = "3:12".to_string();
+        let r = command(&d).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(r.high_edge_height, None);
+        assert_eq!(r.pitch, Some(user_stated(Pitch { rise: 3, run: 12 })));
+        d.low.clear();
+        assert!(command(&d).is_err());
+    }
+
+    #[test]
+    fn a_blank_pitch_and_low_edge_are_not_guessed() {
+        let mut d = ledgered();
+        d.low.clear();
+        assert!(d.lacks_pitch());
+        let r = command(&d).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!((r.low_edge_height, r.pitch), (None, None));
+        d.pitch = "1:4".to_string();
+        assert!(!d.lacks_pitch());
+    }
+
+    #[test]
+    fn typed_overhang_thickness_and_fascia_are_user_stated() {
+        let mut d = ledgered();
+        d.overhang = "12".to_string();
+        d.thickness = "5 1/2".to_string();
+        d.fascia = "6".to_string();
+        let r = command(&d).unwrap_or_else(|e| panic!("{e}"));
+        let each = user_stated(Length::from_nanometers(12 * IN));
+        assert_eq!(
+            r.overhang,
+            Some(Overhang {
+                pos_x: each.clone(),
+                neg_x: each.clone(),
+                pos_y: each.clone(),
+                neg_y: each
+            })
+        );
+        assert_eq!(
+            r.thickness,
+            Some(user_stated(Length::from_nanometers(11 * IN / 2)))
+        );
+        assert_eq!(
+            r.fascia_depth,
+            Some(user_stated(Length::from_nanometers(6 * IN)))
+        );
+    }
+
+    #[test]
+    fn a_bad_box_names_itself() {
+        for (field, prefix) in [
+            ("high", "high edge height: "),
+            ("low", "low edge height: "),
+            ("pitch", "pitch: "),
+            ("overhang", "overhang: "),
+            ("thickness", "thickness: "),
+            ("fascia", "fascia depth: "),
+        ] {
+            let mut d = ledgered();
+            let bad = "x".to_string();
+            match field {
+                "high" => d.high = bad,
+                "low" => d.low = bad,
+                "pitch" => d.pitch = bad,
+                "overhang" => d.overhang = bad,
+                "thickness" => d.thickness = bad,
+                _ => d.fascia = bad,
+            }
+            let e = command(&d);
+            assert!(
+                e.as_ref().is_err_and(|e| e.starts_with(prefix)),
+                "{field}: {e:?}"
+            );
+        }
+        let mut d = ledgered();
+        d.thickness = "0".to_string();
+        assert!(command(&d).is_err_and(|e| e.starts_with("thickness: ")));
+        d.thickness = "-1".to_string();
+        assert!(command(&d).is_err());
+    }
+
+    #[test]
+    fn a_pitch_is_whole_rise_over_a_run_above_zero() {
+        assert_eq!(parse_pitch(" 3 : 12 "), Ok(Pitch { rise: 3, run: 12 }));
+        assert_eq!(parse_pitch("0:12"), Ok(Pitch { rise: 0, run: 12 }));
+        for bad in [
+            "", "3", "3/12", "3:", ":12", "a:b", "3:0", "-3:12", "3:12:1", "1.5:12",
+        ] {
+            assert!(parse_pitch(bad).is_err(), "{bad}");
+        }
+    }
+
+    #[test]
+    fn only_existing_walls_offer_faces_and_each_names_its_coordinate() {
+        let (_, doc) = crate::scene::tests::shop("roof-faces");
+        let scene = Scene::build(&doc).unwrap_or_else(|e| panic!("{e}"));
+        let faces = ledger_faces(&doc, &scene);
+        let existing = doc
+            .walls
+            .values()
+            .filter(|w| w.function == Function::Existing)
+            .count();
+        assert_eq!(faces.len(), 2 * existing);
+        for ((wall, _), _) in &faces {
+            assert_eq!(doc.walls[wall].function, Function::Existing);
+        }
+        let w5 = scene
+            .walls
+            .iter()
+            .find(|w| w.label == "W-005")
+            .unwrap_or_else(|| panic!("W-005"));
+        let right = faces
+            .iter()
+            .find(|((id, side), _)| *id == w5.id && *side == WallSide::Right)
+            .map(|(_, text)| text.as_str());
+        assert_eq!(right, Some("W-005 right face (x = 18'-0\")"));
+    }
+}

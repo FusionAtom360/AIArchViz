@@ -5,8 +5,8 @@
 
 use archviz_core::{
     Axis, DatumGeometry, Direction, Document, Function, ItemSide, Placement, Point, Reference,
-    Uuid, boundary_outline, clearance_zone, footprint, reference_coordinate, wall_geometry,
-    wall_profiles,
+    Uuid, boundary_outline, clearance_zone, footprint, reference_coordinate, roof_geometry,
+    roof_outline, wall_geometry, wall_profiles,
 };
 
 use crate::viewport::World;
@@ -76,6 +76,45 @@ pub struct SlabShape {
     pub outline: Vec<World>,
 }
 
+/// A shed roof as the plan draws it: its outline with the overhangs, the
+/// way it slopes down and the coordinate of its high edge on that axis.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct RoofShape {
+    pub id: Uuid,
+    pub outline: Vec<World>,
+    pub slope: Direction,
+    pub high_edge: i64,
+    /// The high edge is a ledger face.
+    pub ledger: bool,
+}
+
+impl RoofShape {
+    /// The slope arrow's tail and head: from the middle of the outline, a
+    /// quarter of its extent along the slope down the slope (T-218).
+    pub fn arrow(&self) -> Option<(World, World)> {
+        let axis = along(self.slope);
+        let (lo, hi) = extent(&self.outline, axis)?;
+        let across = match axis {
+            Axis::X => Axis::Y,
+            Axis::Y => Axis::X,
+        };
+        let (c_lo, c_hi) = extent(&self.outline, across)?;
+        let mid = |a: i64, b: i64| i64::try_from((i128::from(a) + i128::from(b)) / 2).ok();
+        let (m, c) = (mid(lo, hi)?, mid(c_lo, c_hi)?);
+        let reach = hi.checked_sub(lo)? / 4;
+        let sign = match self.slope {
+            Direction::PosX | Direction::PosY => 1,
+            Direction::NegX | Direction::NegY => -1,
+        };
+        let head = m.checked_add(sign * reach)?;
+        let at = |s: i64| match axis {
+            Axis::X => (s, c),
+            Axis::Y => (c, s),
+        };
+        Some((at(m), at(head)))
+    }
+}
+
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct DatumShape {
     pub id: Uuid,
@@ -92,6 +131,8 @@ pub struct Scene {
     /// Spaces and ceilings, selectable beneath the slab (T-217b).
     pub spaces: Vec<SlabShape>,
     pub ceilings: Vec<SlabShape>,
+    /// Roofs whose geometry core can derive (T-218).
+    pub roofs: Vec<RoofShape>,
     pub datums: Vec<DatumShape>,
     pub nodes: Vec<World>,
     /// Every Distance constraint, laid out for drawing (T-204d).
@@ -249,6 +290,19 @@ impl Scene {
                 });
             }
         }
+        // A roof core cannot derive yet is left out rather than failing the
+        // plan.
+        for (id, roof) in &doc.roofs {
+            if let (Ok(g), Ok(outline)) = (roof_geometry(doc, *id), roof_outline(doc, *id)) {
+                scene.roofs.push(RoofShape {
+                    id: *id,
+                    outline: outline.iter().map(xy).collect(),
+                    slope: g.slope_direction,
+                    high_edge: g.high_edge.nanometers(),
+                    ledger: roof.ledger.is_some(),
+                });
+            }
+        }
         for (id, o) in &doc.occurrences {
             let r = footprint(doc, *id).map_err(|e| e.to_string())?;
             let along = match &o.placement {
@@ -309,6 +363,7 @@ impl Scene {
             .iter()
             .flat_map(|w| w.footprint.iter().copied())
             .chain(self.slabs.iter().flat_map(|s| s.outline.iter().copied()))
+            .chain(self.roofs.iter().flat_map(|r| r.outline.iter().copied()))
             .chain(self.occurrences.iter().flat_map(|o| [o.rect.0, o.rect.1]))
             .chain(self.datums.iter().filter_map(|d| match d.geometry {
                 DatumGeometry::Point { x, y } => Some((x.nanometers(), y.nanometers())),
@@ -509,6 +564,42 @@ pub(crate) mod tests {
         tag: &str,
         keep: impl Fn(&str) -> bool,
     ) -> (std::path::PathBuf, Document) {
+        shop_lines(tag, |l| keep(l).then(|| l.to_string()))
+    }
+
+    /// The shop fixture without its roof (T-218): the roof's command is
+    /// taken out of the line it shares with the three new walls.
+    pub(crate) fn shop_without_roof(tag: &str) -> (std::path::PathBuf, Document) {
+        shop_lines(tag, |line| {
+            let Some(json) = line.strip_prefix("apply ") else {
+                return Some(line.to_string());
+            };
+            if !json.contains("\"create_roof\"") {
+                return Some(line.to_string());
+            }
+            let mut value: serde_json::Value =
+                serde_json::from_str(json).unwrap_or_else(|e| panic!("{e}"));
+            let commands = value
+                .pointer_mut("/action/commands")
+                .and_then(serde_json::Value::as_array_mut)
+                .unwrap_or_else(|| panic!("a command set"));
+            commands.retain(|c| c["kind"] != "create_roof");
+            // The walls that took the roof as their top take the default.
+            for c in commands.iter_mut() {
+                if c["args"]["top"]["kind"] == "roof" {
+                    c["args"]["top"] = serde_json::Value::Null;
+                }
+            }
+            Some(format!("apply {value}"))
+        })
+    }
+
+    /// The shop fixture with each line replaced by what `map` returns, or
+    /// skipped when it returns None.
+    fn shop_lines(
+        tag: &str,
+        map: impl Fn(&str) -> Option<String>,
+    ) -> (std::path::PathBuf, Document) {
         static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
         let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
         let base =
@@ -520,7 +611,8 @@ pub(crate) mod tests {
                 .join("../../fixtures/shop/commands.txt"),
         )
         .unwrap_or_else(|e| panic!("{e}"));
-        for line in script.lines().filter(|l| keep(l)) {
+        for line in script.lines().filter_map(&map) {
+            let line = line.as_str();
             let (sub, json) = line.split_once(' ').unwrap_or((line, ""));
             let args = [sub.to_string(), dir.display().to_string()];
             let (out, status) = archviz_cli::run(&args, json, &mut crate::session::System);
@@ -620,6 +712,42 @@ pub(crate) mod tests {
         }
         let got = archviz_core::roof_outline(&doc, roof).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!(got, want);
+    }
+
+    /// T-218: the shop's roof is in the scene with core's outline, its slope
+    /// and its high edge at the ledger face; the arrow runs down the slope.
+    #[test]
+    fn the_shop_roof_is_drawn_with_its_slope_and_high_edge() {
+        let (_, doc) = shop("scene-roof");
+        let scene = Scene::build(&doc).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(scene.roofs.len(), 1);
+        let r = &scene.roofs[0];
+        let want = archviz_core::roof_outline(&doc, r.id).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(r.outline, want.iter().map(xy).collect::<Vec<_>>());
+        assert!(r.ledger);
+        let g = archviz_core::roof_geometry(&doc, r.id).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(
+            (r.slope, r.high_edge),
+            (g.slope_direction, g.high_edge.nanometers())
+        );
+        let (tail, head) = r.arrow().unwrap_or_else(|| panic!("arrow"));
+        let s = along(r.slope);
+        let step = on(s, head) - on(s, tail);
+        let down = matches!(r.slope, Direction::PosX | Direction::PosY);
+        assert!(if down { step > 0 } else { step < 0 }, "{step}");
+        assert_eq!(on(across_axis(s), head), on(across_axis(s), tail));
+        // The roof is part of what "fit" shows.
+        let (lo, hi) = scene.bounds().unwrap_or(((0, 0), (0, 0)));
+        for p in &r.outline {
+            assert!(p.0 >= lo.0 && p.0 <= hi.0 && p.1 >= lo.1 && p.1 <= hi.1);
+        }
+    }
+
+    fn across_axis(axis: Axis) -> Axis {
+        match axis {
+            Axis::X => Axis::Y,
+            Axis::Y => Axis::X,
+        }
     }
 
     #[test]

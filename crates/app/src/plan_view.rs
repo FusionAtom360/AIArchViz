@@ -177,6 +177,8 @@ pub const DEMOLISHED: Color32 = Color32::from_rgb(200, 80, 80);
 pub const ZONE: Color32 = Color32::from_rgb(230, 150, 30);
 /// The baseline footprint of a changed existing wall.
 pub const BASELINE: Color32 = Color32::from_rgb(170, 170, 170);
+/// A shed roof's outline and slope arrow (T-218).
+pub const ROOF: Color32 = Color32::from_rgb(180, 105, 92);
 
 fn pos(s: Screen) -> Pos2 {
     Pos2::new(s.x as f32, s.y as f32)
@@ -769,6 +771,25 @@ impl PlanView {
                 stroke(Entity::Slab(s.id), Color32::from_rgb(150, 150, 110)),
                 None,
             );
+        }
+        // A shed roof: its outline with the overhangs, and an arrow along
+        // the slope from the high edge toward the low side (T-218).
+        for r in &scene.roofs {
+            let stroke = if r.ledger {
+                Stroke::new(1.5, ROOF)
+            } else {
+                Stroke::new(1.0, ROOF)
+            };
+            outline(&r.outline, stroke, None);
+            if let Some((tail, head)) = r.arrow() {
+                let (a, b) = (pos(v.to_screen(tail)), pos(v.to_screen(head)));
+                painter.add(Shape::line_segment([a, b], Stroke::new(2.0, ROOF)));
+                let back = (a - b).normalized() * 9.0;
+                let side = egui::Vec2::new(-back.y, back.x) * 0.5;
+                for wing in [back + side, back - side] {
+                    painter.add(Shape::line_segment([b, b + wing], Stroke::new(2.0, ROOF)));
+                }
+            }
         }
         // A selected ceiling or space shows its outline (T-217b).
         for (shapes, make) in [
