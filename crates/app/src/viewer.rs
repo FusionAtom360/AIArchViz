@@ -199,6 +199,23 @@ impl Viewer {
         }
     }
 
+    /// Frames element `id`: all of it on screen, the heading and pitch kept
+    /// (T-223). False when the element has no solid in the model.
+    pub fn frame(&mut self, id: Uuid) -> bool {
+        let Some((lo, hi)) = self
+            .model()
+            .and_then(|m| m.items.iter().find(|i| i.id == id))
+            .and_then(crate::model3d::Item::bounds)
+        else {
+            return false;
+        };
+        let aspect = self.rect.map_or(16.0 / 9.0, |r| {
+            f64::from(r.width()) / f64::from(r.height().max(1.0))
+        });
+        self.camera.frame(lo, hi, aspect);
+        true
+    }
+
     /// The 3D controls, drawn in the app's bottom bar (T-222): orbit and
     /// walk, measure, and the section with its axis, offset and side.
     pub fn controls(&mut self, ui: &mut egui::Ui, unit: ProjectUnit) {

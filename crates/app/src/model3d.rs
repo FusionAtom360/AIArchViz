@@ -29,6 +29,21 @@ pub struct Item {
     pub cuts: Vec<[P3; 2]>,
 }
 
+impl Item {
+    /// The box around every vertex of the element.
+    pub fn bounds(&self) -> Option<(P3, P3)> {
+        let mut points = self.triangles.iter().flatten();
+        let first = *points.next()?;
+        Some(points.fold((first, first), |(mut lo, mut hi), p| {
+            for k in 0..3 {
+                lo[k] = lo[k].min(p[k]);
+                hi[k] = hi[k].max(p[k]);
+            }
+            (lo, hi)
+        }))
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Model {
     pub items: Vec<Item>,

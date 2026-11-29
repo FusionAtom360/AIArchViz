@@ -42,6 +42,12 @@ const SNAP_PX: f64 = 8.0;
 /// Pixels outside the canvas that clipped shapes extend to, so clip edges
 /// never show.
 const PAD: f64 = 64.0;
+/// Pixels of margin that fit and frame leave around what they show.
+const FIT_MARGIN: f64 = 40.0;
+/// A selected element's stroke, and how far a state halo shows beyond it on
+/// each side.
+const SELECTION_WIDTH: f32 = 2.5;
+const HALO_WIDTH: f32 = 1.5;
 /// Dimension mode: the reference a click would pick, and the first pick.
 pub const HOVER: Color32 = Color32::from_rgb(0, 140, 255);
 pub const PICKED: Color32 = Color32::from_rgb(0, 190, 160);
@@ -168,6 +174,8 @@ pub struct PlanView {
     pub equipment_preview: Option<(equipment::Corners, equipment::Corners)>,
     /// Room mode (T-217).
     pub room: bool,
+    /// Frame the selection on the next frame (T-223).
+    framing: bool,
 }
 
 /// Phase colors (6.7). New walls use the plan's ink.
@@ -227,12 +235,19 @@ impl PlanView {
             equipment_hover: None,
             equipment_preview: None,
             room: false,
+            framing: false,
         }
     }
 
     /// Fits the whole scene on the next frame.
     pub fn fit(&mut self) {
         self.viewport = None;
+    }
+
+    /// Zooms to the selected element's whole extent on the next frame, with
+    /// the fit margin (T-223). Nothing happens without a selection.
+    pub fn frame_selected(&mut self) {
+        self.framing = true;
     }
 
     /// Where a world point was drawn last frame (tests click on it).
@@ -372,7 +387,7 @@ impl PlanView {
         let origin = screen(rect.center());
         // Fit leaves room for the rows of dimensions outside the plan.
         let rows = scene.dimensions.iter().map(|d| d.row + 1).max();
-        let margin = 40.0
+        let margin = FIT_MARGIN
             + rows.map_or(0.0, |n| {
                 DIMENSION_GAP + DIMENSION_ROW * f64::from(u32::try_from(n).unwrap_or(u32::MAX))
             });
@@ -387,6 +402,17 @@ impl PlanView {
             None => Viewport::new((0, 0), 1.0 / 25_400_000.0, origin),
         });
         viewport.set_origin(origin);
+        if std::mem::take(&mut self.framing)
+            && let Some((min, max)) = self.selected.and_then(|e| scene.extent(e))
+        {
+            *viewport = Viewport::fit(
+                min,
+                max,
+                (f64::from(rect.width()), f64::from(rect.height())),
+                FIT_MARGIN,
+                origin,
+            );
+        }
 
         // Navigation.
         if response.dragged_by(PointerButton::Middle)
@@ -759,7 +785,7 @@ impl PlanView {
         let selected = |e: Entity| self.selected == Some(e);
         let stroke = |e: Entity, color: Color32| {
             if selected(e) {
-                Stroke::new(2.5, accent)
+                Stroke::new(SELECTION_WIDTH, accent)
             } else {
                 Stroke::new(1.0, color)
             }
@@ -775,7 +801,9 @@ impl PlanView {
         // A shed roof: its outline with the overhangs, and an arrow along
         // the slope from the high edge toward the low side (T-218).
         for r in &scene.roofs {
-            let stroke = if r.ledger {
+            let stroke = if selected(Entity::Roof(r.id)) {
+                Stroke::new(SELECTION_WIDTH, accent)
+            } else if r.ledger {
                 Stroke::new(1.5, ROOF)
             } else {
                 Stroke::new(1.0, ROOF)
@@ -823,22 +851,36 @@ impl PlanView {
                 Function::Demolished => DEMOLISHED,
                 Function::New => ink,
             };
-            // A conflict outranks underconstrained, which outranks selection.
-            let plain = !self.conflicting.contains(&w.id)
-                && !self.free.contains(&w.id)
-                && !selected(Entity::Wall(w.id));
-            let s = if self.conflicting.contains(&w.id) {
-                Stroke::new(3.0, Color32::from_rgb(230, 40, 40))
+            // A selected wall is stroked in the selection color whatever its
+            // state; a conflict or underconstrained state stays as a thin
+            // halo under it, a conflict outranking underconstrained
+            // (Q-94 (4), T-223).
+            let state = if self.conflicting.contains(&w.id) {
+                Some(Stroke::new(3.0, Color32::from_rgb(230, 40, 40)))
             } else if self.free.contains(&w.id) {
-                Stroke::new(2.0, Color32::from_rgb(240, 150, 0))
-            } else if self.phases && plain && w.function == Function::New {
-                Stroke::new(2.0, ink)
+                Some(Stroke::new(2.0, Color32::from_rgb(240, 150, 0)))
             } else {
-                stroke(Entity::Wall(w.id), color)
+                None
             };
+            let chosen = selected(Entity::Wall(w.id));
+            let plain = state.is_none() && !chosen;
             if self.phases && plain && w.function == Function::Demolished {
                 dashed(&w.footprint, Stroke::new(1.5, DEMOLISHED));
+            } else if chosen {
+                if let Some(state) = state {
+                    outline(
+                        &w.footprint,
+                        Stroke::new(SELECTION_WIDTH + 2.0 * HALO_WIDTH, state.color),
+                        None,
+                    );
+                }
+                outline(&w.footprint, Stroke::new(SELECTION_WIDTH, accent), None);
             } else {
+                let s = match state {
+                    Some(state) => state,
+                    None if self.phases && w.function == Function::New => Stroke::new(2.0, ink),
+                    None => stroke(Entity::Wall(w.id), color),
+                };
                 outline(&w.footprint, s, None);
             }
         }
@@ -960,7 +1002,7 @@ impl PlanView {
                     .iter()
                     .find(|o| o.id == id)
                     .map(|o| rect_of(&o.rect)),
-                Entity::Slab(_) | Entity::Space(_) | Entity::Ceiling(_) => None,
+                Entity::Slab(_) | Entity::Space(_) | Entity::Ceiling(_) | Entity::Roof(_) => None,
             };
             if let Some(shape) = shape {
                 let moved: Vec<World> = shape
@@ -1532,5 +1574,109 @@ pub(crate) mod tests {
         assert!(plan.hover.is_none());
         assert!(!drawn(&shapes, HOVER) && !drawn(&shapes, PICKED));
         assert!(!plan.instruction().contains("under the pointer"));
+    }
+
+    /// The closed outlines in `shapes`, in drawing order: their screen
+    /// points, stroke width and color.
+    pub(crate) fn outlines(shapes: &[ClippedShape]) -> Vec<(Vec<Pos2>, f32, Color32)> {
+        fn walk(shape: &Shape, out: &mut Vec<(Vec<Pos2>, f32, Color32)>) {
+            match shape {
+                Shape::Path(p) if p.closed => {
+                    if let egui::epaint::ColorMode::Solid(c) = p.stroke.color {
+                        out.push((p.points.clone(), p.stroke.width, c));
+                    }
+                }
+                Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                _ => {}
+            }
+        }
+        let mut out = Vec::new();
+        shapes.iter().for_each(|c| walk(&c.shape, &mut out));
+        out
+    }
+
+    /// Whether two outlines have the same bounding box on screen.
+    pub(crate) fn same_box(a: &[Pos2], b: &[Pos2]) -> bool {
+        let bounds = |p: &[Pos2]| {
+            p.iter().fold(
+                (f32::MAX, f32::MAX, f32::MIN, f32::MIN),
+                |(x0, y0, x1, y1), q| (x0.min(q.x), y0.min(q.y), x1.max(q.x), y1.max(q.y)),
+            )
+        };
+        let (p, q) = (bounds(a), bounds(b));
+        [(p.0, q.0), (p.1, q.1), (p.2, q.2), (p.3, q.3)]
+            .iter()
+            .all(|(x, y)| (x - y).abs() < 0.5)
+    }
+
+    /// T-223 done when: a selected wall's stroke is the selection color
+    /// whatever its state. An underconstrained or conflicting one keeps its
+    /// state as a thin halo under the selection stroke; an unselected one
+    /// is drawn in its state's color as before.
+    #[test]
+    fn a_selected_wall_is_stroked_in_the_selection_color_whatever_its_state() {
+        let orange = Color32::from_rgb(240, 150, 0);
+        let scene = &scenes()[1];
+        let wall = scene.walls.first().unwrap_or_else(|| panic!("walls"));
+        let ctx = context();
+        for (state, halo) in [
+            ("plain", None),
+            ("free", Some(orange)),
+            ("conflict", Some(CONFLICT)),
+        ] {
+            let mut plan = PlanView::new();
+            match state {
+                "free" => {
+                    plan.free.insert(wall.id);
+                }
+                "conflict" => {
+                    plan.conflicting.insert(wall.id);
+                }
+                _ => {}
+            }
+            frame(&ctx, &mut plan, scene, Vec::new());
+            let v = plan.viewport.clone().unwrap_or_else(|| panic!("viewport"));
+            let want: Vec<Pos2> = wall
+                .footprint
+                .iter()
+                .map(|p| pos(v.to_screen(*p)))
+                .collect();
+            let mine = |shapes: &[ClippedShape]| {
+                outlines(shapes)
+                    .into_iter()
+                    .filter(|(points, _, _)| same_box(points, &want))
+                    .collect::<Vec<_>>()
+            };
+
+            // Unselected: one outline, in the state's color.
+            let (_, shapes) = frame(&ctx, &mut plan, scene, Vec::new());
+            let drawn = mine(&shapes);
+            assert_eq!(drawn.len(), 1, "{state}: {drawn:?}");
+            if let Some(color) = halo {
+                assert_eq!(drawn[0].2, color, "{state}");
+            }
+
+            // Selected: the last outline on the wall is the selection's.
+            plan.selected = Some(Entity::Wall(wall.id));
+            let (_, shapes) = frame(&ctx, &mut plan, scene, Vec::new());
+            let drawn = mine(&shapes);
+            let Some((_, width, color)) = drawn.last() else {
+                panic!("{state}: not drawn");
+            };
+            assert_eq!((*color, *width), (SELECTED, 2.5), "{state}: {drawn:?}");
+            match halo {
+                None => assert_eq!(drawn.len(), 1, "{state}: {drawn:?}"),
+                Some(state_color) => {
+                    // The state stays, under the selection and a little wider.
+                    assert_eq!(drawn.len(), 2, "{state}: {drawn:?}");
+                    let (_, halo_width, halo_color) = &drawn[0];
+                    assert_eq!(*halo_color, state_color, "{state}");
+                    assert!(
+                        *halo_width > 2.5 && *halo_width <= 2.5 + 4.0,
+                        "{state}: halo {halo_width} wide"
+                    );
+                }
+            }
+        }
     }
 }

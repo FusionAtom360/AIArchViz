@@ -7,9 +7,74 @@ use crate::roof;
 use crate::scene::Entity;
 use crate::widgets::direction_label;
 use crate::widgets::length_text_inline;
+use archviz_core::format_length;
 use eframe::egui;
 
 impl App {
+    /// For a selected roof: its fields with their sources, read-only
+    /// (T-223; editing a roof is T-230).
+    pub(crate) fn roof_fields(&self, ui: &mut egui::Ui) {
+        let (Some(session), Some(Entity::Roof(id))) = (&self.session, self.plan.selected) else {
+            return;
+        };
+        let doc = session.document();
+        let Some(roof) = doc.roofs.get(&id) else {
+            return;
+        };
+        let length = |l: &archviz_core::Sourced<archviz_core::Length>| {
+            format!("{} ({:?})", format_length(l.value), l.source)
+        };
+        ui.separator();
+        ui.strong("Roof (read-only)");
+        ui.label(format!(
+            "Slope direction: down toward {} ({:?})",
+            direction_label(roof.slope_direction.value),
+            roof.slope_direction.source
+        ));
+        ui.label(format!(
+            "High edge height: {}",
+            length(&roof.high_edge_height)
+        ));
+        if let Some(low) = &roof.low_edge_height {
+            ui.label(format!("Low edge height: {}", length(low)));
+        }
+        match &roof.pitch {
+            Some(p) => ui.label(format!(
+                "Pitch: {}:{} ({:?})",
+                p.value.rise, p.value.run, p.source
+            )),
+            None => ui.label("Pitch: not set"),
+        };
+        let ledger = match (&roof.ledger, &self.scene) {
+            (Some(archviz_core::Reference::WallFace { wall, side, .. }), Some((_, Ok(scene)))) => {
+                roof::ledger_faces(&doc, scene)
+                    .into_iter()
+                    .find(|((w, s), _)| w == wall && s == side)
+                    .map(|(_, text)| text)
+            }
+            _ => None,
+        };
+        ui.label(format!(
+            "Ledger: {}",
+            match (&roof.ledger, ledger) {
+                (None, _) => "none".to_string(),
+                (Some(_), Some(text)) => text,
+                (Some(_), None) => "a wall face".to_string(),
+            }
+        ));
+        let o = &roof.overhang;
+        for (side, value) in [
+            ("+X", &o.pos_x),
+            ("-X", &o.neg_x),
+            ("+Y", &o.pos_y),
+            ("-Y", &o.neg_y),
+        ] {
+            ui.label(format!("Overhang {side}: {}", length(value)));
+        }
+        ui.label(format!("Thickness: {}", length(&roof.thickness)));
+        ui.label(format!("Fascia depth: {}", length(&roof.fascia_depth)));
+    }
+
     /// With a space selected, "Shed roof" opens the form that proposes a
     /// CreateRoof over it; the form stays until Propose or Cancel (T-218).
     pub(crate) fn roof_panel(&mut self, ui: &mut egui::Ui) {

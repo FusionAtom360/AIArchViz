@@ -22,7 +22,8 @@ impl App {
                 | Entity::Occurrence(id)
                 | Entity::Slab(id)
                 | Entity::Space(id)
-                | Entity::Ceiling(id) => id,
+                | Entity::Ceiling(id)
+                | Entity::Roof(id) => id,
             });
         }
     }
@@ -64,6 +65,8 @@ impl App {
                 "wall" => Some(Entity::Wall(id)),
                 "door" | "window" => Some(Entity::Opening(id)),
                 "slab" => Some(Entity::Slab(id)),
+                "ceiling" => Some(Entity::Ceiling(id)),
+                "roof" => Some(Entity::Roof(id)),
                 "occurrence" => Some(Entity::Occurrence(id)),
                 _ => None,
             });
@@ -262,6 +265,176 @@ mod tests {
         }
         eprintln!("measured exactly in the 3D view: {measured:?}");
         assert!(measured.len() >= 4, "{measured:?}");
+    }
+
+    /// The shop, open in the app, with a ceiling over its Shop room (the
+    /// fixture has none), committed.
+    fn shop_with_a_ceiling(tag: &str) -> (egui::Context, App, archviz_core::Document) {
+        let (ctx, mut app, doc) = shop_app(tag);
+        let space = doc
+            .spaces
+            .iter()
+            .find(|(_, s)| s.name == "Shop")
+            .map(|(id, _)| *id)
+            .unwrap_or_else(|| panic!("the Shop space"));
+        app.propose_actions(
+            "Ceiling",
+            vec![archviz_core::Action::CreateCeiling(
+                archviz_core::CreateCeiling {
+                    storey: storey_of(&app),
+                    boundary: archviz_core::Boundary::FromSpace { space },
+                    thickness: None,
+                    elevation: None,
+                },
+            )],
+        );
+        commit_review(&mut app);
+        let doc = document(&app);
+        assert_eq!(doc.ceilings.len(), 1);
+        (ctx, app, doc)
+    }
+
+    /// Looks at the middle of the biggest face of element `id`, from
+    /// `pitch` degrees above (positive) or below (negative) it, `feet` away,
+    /// and clicks the middle of the 3D view.
+    fn click_element_in_3d(ctx: &egui::Context, app: &mut App, id: archviz_core::Uuid, up: bool) {
+        let doc = document(app);
+        let model = crate::model3d::Model::build(&doc).unwrap_or_else(|e| panic!("{e}"));
+        let item = model
+            .items
+            .iter()
+            .find(|i| i.id == id)
+            .unwrap_or_else(|| panic!("no solid"));
+        let area = |t: &[[i128; 3]; 3]| {
+            let v = |a: usize, b: usize| [0, 1, 2].map(|k| (t[b][k] - t[a][k]) as f64);
+            let (u, w) = (v(0, 1), v(0, 2));
+            let c = [
+                u[1] * w[2] - u[2] * w[1],
+                u[2] * w[0] - u[0] * w[2],
+                u[0] * w[1] - u[1] * w[0],
+            ];
+            c.iter().map(|x| x * x).sum::<f64>()
+        };
+        let face = item
+            .triangles
+            .iter()
+            .max_by(|a, b| area(a).total_cmp(&area(b)))
+            .unwrap_or_else(|| panic!("a face"));
+        let middle = [0, 1, 2].map(|k| (face[0][k] + face[1][k] + face[2][k]) / 3);
+        if !app.view3d {
+            app.toggle_3d();
+        }
+        texts(ctx, app);
+        // Orbit to look up (from below the ceiling) or down (onto the roof).
+        let target = if up { 60f64 } else { -45f64 };
+        let now = app.viewer.camera.pose().pitch.value();
+        let turn = (target - f64::from(now) / 1000.0).to_radians() / 0.005;
+        app.viewer.camera.drag(0.0, -turn);
+        let feet = if up { 4.0 } else { 40.0 };
+        app.viewer.camera.look_at(middle, feet * 304_800_000.0);
+        texts(ctx, app);
+        let at = app
+            .viewer
+            .rect
+            .unwrap_or_else(|| panic!("no 3D view"))
+            .center();
+        click_at(ctx, app, at);
+    }
+
+    /// T-223 done when: clicking a ceiling and the roof in the 3D view of
+    /// the shop selects each and the panel names it.
+    #[test]
+    fn clicking_a_ceiling_and_the_roof_in_the_3d_view_selects_each() {
+        let (ctx, mut app, doc) = shop_with_a_ceiling("select-3d");
+        let ceiling = *doc.ceilings.keys().next().unwrap_or_else(|| panic!("one"));
+        let roof = *doc.roofs.keys().next().unwrap_or_else(|| panic!("a roof"));
+
+        click_element_in_3d(&ctx, &mut app, ceiling, true);
+        assert_eq!(
+            app.plan.selected,
+            Some(crate::scene::Entity::Ceiling(ceiling)),
+            "{}",
+            app.status()
+        );
+        let panel = texts(&ctx, &mut app);
+        assert!(
+            panel.iter().any(|(t, _)| t == "Selection: ceiling"),
+            "{panel:?}"
+        );
+
+        click_element_in_3d(&ctx, &mut app, roof, false);
+        assert_eq!(
+            app.plan.selected,
+            Some(crate::scene::Entity::Roof(roof)),
+            "{}",
+            app.status()
+        );
+        let panel = texts(&ctx, &mut app);
+        assert!(
+            panel.iter().any(|(t, _)| t == "Selection: roof"),
+            "{panel:?}"
+        );
+        // The roof's fields are shown, read-only (editing is T-230).
+        for label in ["Slope direction", "Pitch", "Thickness"] {
+            assert!(
+                panel.iter().any(|(t, _)| t.starts_with(label)),
+                "{label} missing: {panel:?}"
+            );
+        }
+    }
+
+    /// T-223 done when: a roof on the plan is selected by a click inside
+    /// it, and the panel names it and shows its fields.
+    #[test]
+    fn a_roof_on_the_plan_is_selected_by_a_click_inside_it() {
+        let (ctx, mut app, doc) = shop_app("select-roof-plan");
+        let roof = *doc.roofs.keys().next().unwrap_or_else(|| panic!("a roof"));
+        let scene = scene_of(&app).clone();
+        let shape = scene
+            .roofs
+            .iter()
+            .find(|r| r.id == roof)
+            .unwrap_or_else(|| panic!("the roof is drawn"));
+        // A point inside the outline where nothing else is picked first.
+        let ((x0, y0), (x1, y1)) = scene
+            .extent(crate::scene::Entity::Roof(roof))
+            .unwrap_or_default();
+        let tolerance = 6 * 25_400_000;
+        let point = (1..20)
+            .flat_map(|i| (1..20).map(move |j| (i, j)))
+            .map(|(i, j)| (x0 + (x1 - x0) * i / 20, y0 + (y1 - y0) * j / 20))
+            .find(|p| scene.pick(*p, tolerance) == Some(crate::scene::Entity::Roof(roof)))
+            .unwrap_or_else(|| panic!("no point is the roof's alone"));
+        let at = app
+            .plan
+            .screen_of(point)
+            .unwrap_or_else(|| panic!("not drawn"));
+        click_at(&ctx, &mut app, at);
+        assert_eq!(
+            app.plan.selected,
+            Some(crate::scene::Entity::Roof(roof)),
+            "{}",
+            app.status()
+        );
+        let panel = texts(&ctx, &mut app);
+        assert!(
+            panel.iter().any(|(t, _)| t == "Selection: roof"),
+            "{panel:?}"
+        );
+        // The selected roof's outline is drawn in the selection color.
+        let shapes = shapes_after(&ctx, &mut app, Pos2::new(1200.0, 700.0), Vec::new());
+        let want: Vec<Pos2> = shape
+            .outline
+            .iter()
+            .map(|p| app.plan.screen_of(*p).unwrap_or_default())
+            .collect();
+        assert!(
+            crate::plan_view::tests::outlines(&shapes)
+                .iter()
+                .any(|(p, _, c)| *c == crate::plan_view::SELECTED
+                    && crate::plan_view::tests::same_box(p, &want)),
+            "the selected roof is not outlined"
+        );
     }
 
     /// T-206 done when: the view context matches the camera. The info panel

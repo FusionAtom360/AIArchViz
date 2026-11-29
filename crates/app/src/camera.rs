@@ -109,6 +109,24 @@ impl Camera {
         self.mode = Mode::Orbit;
     }
 
+    /// Frames the box (T-223): orbits about its center from far enough that
+    /// all of it is in a view of the given width over height, keeping the
+    /// heading and pitch.
+    pub fn frame(&mut self, min: P3, max: P3, aspect: f64) {
+        let Some(anchor) = center(min, max) else {
+            return;
+        };
+        let half: Vec<f64> = (0..3).map(|k| (max[k] - min[k]) as f64 / 2.0).collect();
+        let radius = half.iter().map(|h| h * h).sum::<f64>().sqrt();
+        // The narrower of the two half angles of view limits the distance.
+        let half_y = FOV_Y / 2.0;
+        let half_x = (half_y.tan() * aspect.max(0.01)).atan();
+        self.anchor = anchor;
+        self.distance = (radius / half_y.min(half_x).sin() * 1.1).clamp(MIN_DISTANCE, MAX_DISTANCE);
+        self.eye = add([0.0; 3], self.forward(), -self.distance);
+        self.mode = Mode::Orbit;
+    }
+
     /// Orbits about the exact point `target` from `distance` away, keeping
     /// the heading and pitch: a double click on a vertex does this.
     pub fn look_at(&mut self, target: P3, distance: f64) {
@@ -404,6 +422,38 @@ mod tests {
             let p = [0, 1, 2].map(|k| if i >> k & 1 == 0 { a[k] } else { b[k] });
             let px = c.project(p, SIZE).unwrap_or_else(|| panic!("behind"));
             assert!((0.0..=SIZE[0]).contains(&px[0]) && (0.0..=SIZE[1]).contains(&px[1]));
+        }
+    }
+
+    /// Frame selected (T-223): the box fills the view, from where the eye
+    /// was looking, in a wide window or a tall one.
+    #[test]
+    fn frame_keeps_the_heading_and_shows_the_whole_box() {
+        let mut c = fitted();
+        c.drag(31.0, 12.0);
+        let before = c.pose();
+        let a = [MILE + 10 * FT, MILE + 5 * FT, 0];
+        let b = [MILE + 14 * FT, MILE + 6 * FT, 8 * FT];
+        for size in [SIZE, [360.0, 720.0]] {
+            let mut framed = c.clone();
+            framed.frame(a, b, size[0] / size[1]);
+            let pose = framed.pose();
+            assert_eq!((pose.heading, pose.pitch), (before.heading, before.pitch));
+            let mut widest: f64 = 0.0;
+            for i in 0..8 {
+                let p = [0, 1, 2].map(|k| if i >> k & 1 == 0 { a[k] } else { b[k] });
+                let px = framed.project(p, size).unwrap_or_else(|| panic!("behind"));
+                assert!(
+                    (0.0..=size[0]).contains(&px[0]) && (0.0..=size[1]).contains(&px[1]),
+                    "{px:?} off {size:?}"
+                );
+                widest = widest
+                    .max((px[0] - size[0] / 2.0).abs() / size[0])
+                    .max((px[1] - size[1] / 2.0).abs() / size[1]);
+            }
+            // It fills the view: some corner is well out from the middle (the
+            // box is framed by its bounding sphere, so a thin one has slack).
+            assert!(widest > 0.15, "{widest} of {size:?}");
         }
     }
 

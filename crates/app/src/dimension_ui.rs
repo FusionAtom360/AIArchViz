@@ -462,6 +462,91 @@ mod tests {
         assert!(orange, "an underconstrained wall is drawn orange");
     }
 
+    /// T-223 done when: a selected underconstrained wall's stroke is the
+    /// selection color (tested on the drawn shapes), its state stays as a
+    /// thin orange halo under it, and the selection panel says it in words.
+    #[test]
+    fn a_selected_underconstrained_wall_is_drawn_in_the_selection_color() {
+        use crate::plan_view::tests::{outlines, same_box};
+        let ctx = context();
+        let mut app = App::new();
+        let (dir, doc) = crate::session::dimension_tests::t203_room("selected-free");
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        assert!(app.session.is_some(), "{}", app.message);
+        // The 14'-6 1/2" dimension goes, leaving W-002 underconstrained.
+        let drawn = plan_texts(&ctx, &mut app);
+        let at = drawn
+            .iter()
+            .find(|(t, _)| t == "14'-6 1/2\"")
+            .map(|(_, r)| r.center())
+            .unwrap_or_else(|| panic!("drawn"));
+        click_on(&ctx, &mut app, "14'-6 1/2\"");
+        shapes_after(&ctx, &mut app, at, vec![key(egui::Key::Delete)]);
+        click_on(&ctx, &mut app, "Confirm");
+        assert!(app.pending.is_none(), "{}", app.message);
+        let east = doc
+            .walls
+            .iter()
+            .find(|(_, w)| w.label.to_string() == "W-002")
+            .map(|(id, _)| *id)
+            .unwrap_or_else(|| panic!("W-002"));
+        let pointer = Pos2::new(1200.0, 600.0);
+        let orange = egui::Color32::from_rgb(240, 150, 0);
+        let selected = crate::plan_view::SELECTED;
+        let footprint = |app: &App| -> Vec<Pos2> {
+            let wall = crate::test_support::wall_shape(app, "W-002");
+            wall.footprint
+                .iter()
+                .map(|p| {
+                    app.plan
+                        .screen_of(*p)
+                        .unwrap_or_else(|| panic!("not drawn"))
+                })
+                .collect()
+        };
+        shapes_after(&ctx, &mut app, pointer, Vec::new());
+        assert!(app.plan.free.contains(&east), "{:?}", app.plan.free);
+
+        // Unselected: orange, as before.
+        let shapes = shapes_after(&ctx, &mut app, pointer, Vec::new());
+        let want = footprint(&app);
+        let mine: Vec<_> = outlines(&shapes)
+            .into_iter()
+            .filter(|(p, _, _)| same_box(p, &want))
+            .collect();
+        assert_eq!(mine.len(), 1, "{mine:?}");
+        assert_eq!(mine[0].2, orange);
+
+        // Selected: the selection color on top of a thin orange halo.
+        app.plan.selected = Some(crate::scene::Entity::Wall(east));
+        let shapes = shapes_after(&ctx, &mut app, pointer, Vec::new());
+        let mine: Vec<_> = outlines(&shapes)
+            .into_iter()
+            .filter(|(p, _, _)| same_box(p, &want))
+            .collect();
+        assert_eq!(mine.len(), 2, "{mine:?}");
+        assert_eq!((mine[1].2, mine[1].1), (selected, 2.5), "{mine:?}");
+        assert_eq!(mine[0].2, orange, "{mine:?}");
+        assert!(mine[0].1 > 2.5 && mine[0].1 <= 6.5, "{mine:?}");
+
+        // The panel names the state in words.
+        let panel = texts(&ctx, &mut app);
+        assert!(
+            panel
+                .iter()
+                .any(|(t, _)| t.starts_with("State: underconstrained")),
+            "{panel:?}"
+        );
+        // A wall with no state says nothing of the kind.
+        let other = crate::test_support::wall_id(&doc, "W-004");
+        app.plan.selected = Some(crate::scene::Entity::Wall(other));
+        let panel = texts(&ctx, &mut app);
+        assert!(
+            !panel.iter().any(|(t, _)| t.starts_with("State:")),
+            "{panel:?}"
+        );
+    }
+
     /// A proposal that conflicts with a dimension draws that dimension red
     /// until it is discarded; Delete while a text box has focus removes
     /// nothing.

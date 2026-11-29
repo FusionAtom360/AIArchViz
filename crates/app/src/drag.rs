@@ -115,7 +115,7 @@ impl Drag {
                     from: o.center,
                 })
             }
-            Entity::Slab(_) | Entity::Space(_) | Entity::Ceiling(_) => None,
+            Entity::Slab(_) | Entity::Space(_) | Entity::Ceiling(_) | Entity::Roof(_) => None,
         }
     }
 
@@ -170,7 +170,14 @@ impl Drag {
                 absorb: vec![],
             })),
             // `begin` never makes these.
-            (Entity::Wall(_) | Entity::Slab(_) | Entity::Space(_) | Entity::Ceiling(_), _) => None,
+            (
+                Entity::Wall(_)
+                | Entity::Slab(_)
+                | Entity::Space(_)
+                | Entity::Ceiling(_)
+                | Entity::Roof(_),
+                _,
+            ) => None,
         };
         Some(Preview {
             axis,

@@ -413,6 +413,7 @@ impl App {
     /// the middle.
     fn layout(&mut self, ui: &mut egui::Ui) {
         self.step_keys(&ui.ctx().clone());
+        self.frame_keys(&ui.ctx().clone());
         egui::Panel::top("top").show(ui, |ui| self.top_bar(ui));
         self.bottom_bar(ui);
         egui::Panel::right("info")

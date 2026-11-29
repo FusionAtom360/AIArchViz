@@ -20,6 +20,7 @@ pub enum Entity {
     Slab(Uuid),
     Space(Uuid),
     Ceiling(Uuid),
+    Roof(Uuid),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -377,6 +378,39 @@ impl Scene {
         })
     }
 
+    /// The box around `entity` as drawn (min, max), or None when it is not
+    /// in the scene: "frame selected" shows all of it (T-223).
+    pub fn extent(&self, entity: Entity) -> Option<(World, World)> {
+        let of = |points: &[World]| {
+            let (x0, x1) = extent(points, Axis::X)?;
+            let (y0, y1) = extent(points, Axis::Y)?;
+            Some(((x0, y0), (x1, y1)))
+        };
+        let shape = |shapes: &[SlabShape], id: Uuid| {
+            shapes
+                .iter()
+                .find(|s| s.id == id)
+                .and_then(|s| of(&s.outline))
+        };
+        match entity {
+            Entity::Wall(id) => self
+                .walls
+                .iter()
+                .find(|w| w.id == id)
+                .and_then(|w| of(&w.footprint)),
+            Entity::Opening(id) => self.openings.iter().find(|o| o.id == id).map(|o| o.rect),
+            Entity::Occurrence(id) => self.occurrences.iter().find(|o| o.id == id).map(|o| o.rect),
+            Entity::Slab(id) => shape(&self.slabs, id),
+            Entity::Space(id) => shape(&self.spaces, id),
+            Entity::Ceiling(id) => shape(&self.ceilings, id),
+            Entity::Roof(id) => self
+                .roofs
+                .iter()
+                .find(|r| r.id == id)
+                .and_then(|r| of(&r.outline)),
+        }
+    }
+
     /// Whether `entity` is in the scene.
     pub fn contains(&self, entity: Entity) -> bool {
         match entity {
@@ -386,6 +420,7 @@ impl Scene {
             Entity::Slab(id) => self.slabs.iter().any(|s| s.id == id),
             Entity::Space(id) => self.spaces.iter().any(|s| s.id == id),
             Entity::Ceiling(id) => self.ceilings.iter().any(|s| s.id == id),
+            Entity::Roof(id) => self.roofs.iter().any(|r| r.id == id),
         }
     }
 
@@ -404,15 +439,23 @@ impl Scene {
         if let Some(w) = self.wall_at(p, tolerance) {
             return Some(Entity::Wall(w.id));
         }
-        self.slabs
+        if let Some(s) = self
+            .slabs
             .iter()
             .find(|s| inside(&s.outline, p) || near_outline(&s.outline, p, tolerance))
-            .map(|s| Entity::Slab(s.id))
+        {
+            return Some(Entity::Slab(s.id));
+        }
+        self.roofs
+            .iter()
+            .find(|r| inside(&r.outline, p) || near_outline(&r.outline, p, tolerance))
+            .map(|r| Entity::Roof(r.id))
     }
 
-    /// `pick`, except that a click on a room's floor steps through what
-    /// lies there: the slab, then its ceiling, then its space, each click
-    /// taking the one after the current selection (T-217b).
+    /// `pick`, except that a click on a room's floor or under a roof steps
+    /// through what lies there: the slab, then its ceiling, then its space,
+    /// then the roof, each click taking the one after the current selection
+    /// (T-217b, T-223).
     pub fn pick_cycling(
         &self,
         p: World,
@@ -420,11 +463,16 @@ impl Scene {
         current: Option<Entity>,
     ) -> Option<Entity> {
         let first = self.pick(p, tolerance)?;
-        if !matches!(first, Entity::Slab(_)) {
+        if !matches!(first, Entity::Slab(_) | Entity::Roof(_)) {
             return Some(first);
         }
         let over = |s: &&SlabShape| inside(&s.outline, p) || near_outline(&s.outline, p, tolerance);
-        let stack: Vec<Entity> = std::iter::once(first)
+        let stack: Vec<Entity> = self
+            .slabs
+            .iter()
+            .filter(over)
+            .map(|s| Entity::Slab(s.id))
+            .take(1)
             .chain(
                 self.ceilings
                     .iter()
@@ -432,6 +480,12 @@ impl Scene {
                     .map(|s| Entity::Ceiling(s.id)),
             )
             .chain(self.spaces.iter().filter(over).map(|s| Entity::Space(s.id)))
+            .chain(
+                self.roofs
+                    .iter()
+                    .filter(|r| inside(&r.outline, p) || near_outline(&r.outline, p, tolerance))
+                    .map(|r| Entity::Roof(r.id)),
+            )
             .collect();
         let at = current.and_then(|c| stack.iter().position(|e| *e == c));
         match at {
@@ -764,5 +818,104 @@ pub(crate) mod tests {
             (i64::MIN, i64::MAX),
         ];
         assert!(inside(&big, (0, 0)));
+    }
+
+    fn square(n: i64) -> Vec<World> {
+        vec![(0, 0), (n, 0), (n, n), (0, n)]
+    }
+
+    /// T-223 done when: a roof on the plan is selected by a click inside
+    /// it, and a click where a room's slab, ceiling, space and roof overlap
+    /// steps through them as T-217b does.
+    #[test]
+    fn a_roof_is_picked_inside_its_outline_and_steps_with_the_floor_stack() {
+        let id = |n: u8| Uuid::from_bytes([n; 16]);
+        let mut scene = Scene::default();
+        scene.roofs.push(RoofShape {
+            id: id(4),
+            outline: square(100),
+            slope: Direction::PosY,
+            high_edge: 100,
+            ledger: false,
+        });
+        let at = (50, 50);
+        assert_eq!(scene.pick(at, 0), Some(Entity::Roof(id(4))));
+        assert_eq!(scene.pick((150, 50), 0), None, "outside the outline");
+        assert!(scene.contains(Entity::Roof(id(4))));
+        assert!(!scene.contains(Entity::Roof(id(5))));
+        // A roof alone stays selected by a second click.
+        let first = scene.pick_cycling(at, 0, None);
+        assert_eq!(first, Some(Entity::Roof(id(4))));
+        assert_eq!(scene.pick_cycling(at, 0, first), first);
+
+        scene.slabs.push(SlabShape {
+            id: id(1),
+            outline: square(100),
+        });
+        scene.ceilings.push(SlabShape {
+            id: id(2),
+            outline: square(100),
+        });
+        scene.spaces.push(SlabShape {
+            id: id(3),
+            outline: square(100),
+        });
+        let mut current = None;
+        let mut seen = Vec::new();
+        for _ in 0..5 {
+            current = scene.pick_cycling(at, 0, current);
+            seen.push(current);
+        }
+        let want = [
+            Entity::Slab(id(1)),
+            Entity::Ceiling(id(2)),
+            Entity::Space(id(3)),
+            Entity::Roof(id(4)),
+            Entity::Slab(id(1)),
+        ];
+        assert_eq!(seen, want.map(Some));
+    }
+
+    /// The extent of what is selected, for "frame selected" (T-223): each
+    /// kind reads off its own outline or rectangle.
+    #[test]
+    fn the_extent_of_a_selection_is_its_own_outline() {
+        let id = |n: u8| Uuid::from_bytes([n; 16]);
+        let mut scene = Scene::default();
+        scene.roofs.push(RoofShape {
+            id: id(4),
+            outline: vec![(10, 20), (110, 20), (110, 70), (10, 70)],
+            slope: Direction::PosY,
+            high_edge: 70,
+            ledger: false,
+        });
+        scene.slabs.push(SlabShape {
+            id: id(1),
+            outline: square(30),
+        });
+        assert_eq!(
+            scene.extent(Entity::Roof(id(4))),
+            Some(((10, 20), (110, 70)))
+        );
+        assert_eq!(scene.extent(Entity::Slab(id(1))), Some(((0, 0), (30, 30))));
+        assert_eq!(scene.extent(Entity::Slab(id(9))), None, "not in the scene");
+
+        let (_, doc) = shop("scene-extent");
+        let scene = Scene::build(&doc).unwrap_or_else(|e| panic!("{e}"));
+        for w in &scene.walls {
+            let xs = w.footprint.iter().map(|p| p.0);
+            let ys = w.footprint.iter().map(|p| p.1);
+            let want = (
+                (xs.clone().min().unwrap_or(0), ys.clone().min().unwrap_or(0)),
+                (xs.max().unwrap_or(0), ys.max().unwrap_or(0)),
+            );
+            assert_eq!(scene.extent(Entity::Wall(w.id)), Some(want), "{}", w.label);
+        }
+        for o in &scene.occurrences {
+            assert_eq!(scene.extent(Entity::Occurrence(o.id)), Some(o.rect));
+        }
+        for o in &scene.openings {
+            assert_eq!(scene.extent(Entity::Opening(o.id)), Some(o.rect));
+        }
     }
 }

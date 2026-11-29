@@ -36,6 +36,7 @@ impl App {
             None => describe(&self.scene, self.plan.selected),
         };
         ui.label(format!("Selection: {selection}"));
+        self.wall_state(ui);
         self.wall_function(ui);
         // The plan's tools and their forms are not shown in the 3D view.
         let plan = !self.view3d;
@@ -46,6 +47,7 @@ impl App {
             self.opening_box(ui);
         }
         self.opening_fields(ui);
+        self.roof_fields(ui);
         self.roof_panel(ui);
         self.room_fields(ui);
         if plan {
@@ -85,6 +87,27 @@ impl App {
                 ui.end_row();
             }
         });
+    }
+
+    /// For a selected wall that is underconstrained or named by a conflict,
+    /// the state in words: the plan keeps it as a thin halo under the
+    /// selection color (Q-94 (4), T-223).
+    pub(crate) fn wall_state(&self, ui: &mut egui::Ui) {
+        let Some(Entity::Wall(id)) = self.plan.selected else {
+            return;
+        };
+        if self.plan.conflicting.contains(&id) {
+            ui.label(
+                "State: in conflict with the proposal under review (thin red halo); \
+                 see the review panel",
+            );
+        }
+        if self.plan.free.contains(&id) {
+            ui.label(
+                "State: underconstrained (thin orange halo): a free end or face no \
+                 dimension fixes; dimension it",
+            );
+        }
     }
 
     /// For a selected wall: its function and buttons that propose changing
@@ -193,7 +216,8 @@ pub(crate) fn entity_id(entity: Entity) -> Uuid {
         | Entity::Occurrence(id)
         | Entity::Slab(id)
         | Entity::Space(id)
-        | Entity::Ceiling(id) => id,
+        | Entity::Ceiling(id)
+        | Entity::Roof(id) => id,
     }
 }
 
@@ -235,6 +259,11 @@ pub(crate) fn describe(scene: &Built, selected: Option<Entity>) -> String {
             .map(|o| format!("item {}", o.label)),
         Some(Entity::Slab(_)) => Some("slab".to_string()),
         Some(Entity::Ceiling(_)) => Some("ceiling".to_string()),
+        Some(Entity::Roof(id)) => s
+            .roofs
+            .iter()
+            .find(|r| r.id == id)
+            .map(|_| "roof".to_string()),
         Some(Entity::Space(id)) => s
             .spaces
             .iter()
