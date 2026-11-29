@@ -179,7 +179,8 @@ mod tests {
             assert!(response.rect.max.y < 200.0, "{id} not in the top bar");
         }
         // Every text box in the top bar is one of those four.
-        let source = include_str!("top_bar_ui.rs");
+        // CI checks the source out with CRLF line ends.
+        let source = include_str!("top_bar_ui.rs").replace('\r', "");
         let body = source
             .split("fn top_bar(")
             .nth(1)
