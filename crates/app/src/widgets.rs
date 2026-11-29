@@ -1,0 +1,87 @@
+//! Text boxes for lengths shared by the app's panels.
+
+use crate::WARN;
+use crate::dimension;
+use archviz_core::Length;
+use archviz_core::ProjectUnit;
+use archviz_core::format_length;
+use eframe::egui;
+
+/// A text box for a length, its parser echo (5.2) and a button; the parsed
+/// value when the button is clicked.
+pub(crate) fn length_input(
+    ui: &mut egui::Ui,
+    text: &mut String,
+    unit: ProjectUnit,
+    button: &str,
+) -> Option<Length> {
+    length_input_with(ui, text, unit, button, dimension::parse_value)
+}
+
+/// `length_input` with the parser to use: a coordinate from the origin may
+/// be negative (`dimension::parse_signed`).
+pub(crate) fn length_input_with(
+    ui: &mut egui::Ui,
+    text: &mut String,
+    unit: ProjectUnit,
+    button: &str,
+    parse: fn(&str, ProjectUnit) -> Result<Length, String>,
+) -> Option<Length> {
+    let mut out = None;
+    ui.horizontal(|ui| {
+        ui.add(egui::TextEdit::singleline(text).desired_width(90.0));
+        let parsed = parse(text, unit);
+        if !text.trim().is_empty() {
+            match &parsed {
+                Ok(v) => ui.label(format!("reads as {}", format_length(*v))),
+                Err(e) => ui.colored_label(WARN, e),
+            };
+        }
+        if ui
+            .add_enabled(parsed.is_ok(), egui::Button::new(button))
+            .clicked()
+        {
+            out = parsed.ok();
+        }
+    });
+    out
+}
+
+/// A text box for a coordinate or elevation, which may be negative, and its
+/// parser echo (5.2).
+pub(crate) fn length_text_signed(ui: &mut egui::Ui, text: &mut String, unit: ProjectUnit) {
+    ui.horizontal(|ui| {
+        ui.add(egui::TextEdit::singleline(text).desired_width(90.0));
+        if !text.trim().is_empty() {
+            match dimension::parse_signed(text, unit) {
+                Ok(v) => ui.label(format!("reads as {}", format_length(v))),
+                Err(e) => ui.colored_label(WARN, e),
+            };
+        }
+    });
+}
+
+/// A text box for a length and its parser echo (5.2).
+pub(crate) fn length_text(ui: &mut egui::Ui, text: &mut String, unit: ProjectUnit) {
+    ui.horizontal(|ui| length_text_inline(ui, text, unit));
+}
+
+/// `length_text` in the row the caller is laying out.
+pub(crate) fn length_text_inline(ui: &mut egui::Ui, text: &mut String, unit: ProjectUnit) {
+    ui.add(egui::TextEdit::singleline(text).desired_width(90.0));
+    if !text.trim().is_empty() {
+        match dimension::parse_value(text, unit) {
+            Ok(v) => ui.label(format!("reads as {}", format_length(v))),
+            Err(e) => ui.colored_label(WARN, e),
+        };
+    }
+}
+
+pub(crate) fn direction_label(d: archviz_core::Direction) -> &'static str {
+    match d {
+        archviz_core::Direction::PosX => "+X",
+        archviz_core::Direction::NegX => "-X",
+        archviz_core::Direction::PosY => "+Y",
+        archviz_core::Direction::NegY => "-Y",
+    }
+}

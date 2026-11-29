@@ -1,0 +1,323 @@
+//! The plan and the 3D view in the central panel (T-206).
+
+use crate::App;
+use crate::info_ui::delete_action;
+use crate::plan_view::Event;
+use crate::scene::Entity;
+use crate::scene::Scene;
+use crate::viewer;
+use archviz_core::Action;
+use archviz_core::RemoveConstraint;
+use archviz_core::format_length;
+use eframe::egui;
+
+impl App {
+    /// Swaps the plan and the 3D view; the plan's selection carries over.
+    pub(crate) fn toggle_3d(&mut self) {
+        self.view3d = !self.view3d;
+        if self.view3d {
+            self.viewer.selected = self.plan.selected.map(|e| match e {
+                Entity::Wall(id)
+                | Entity::Opening(id)
+                | Entity::Occurrence(id)
+                | Entity::Slab(id)
+                | Entity::Space(id)
+                | Entity::Ceiling(id) => id,
+            });
+        }
+    }
+
+    /// The view context as get_view_context returns it (9.1).
+    pub(crate) fn view_context(&self, ui: &mut egui::Ui) {
+        let context = self.viewer.context();
+        let c = &context.camera;
+        ui.label(format!(
+            "View: eye ({}, {}, {}), heading {}.{:03} deg, pitch {}{}.{:03} deg",
+            format_length(c.x),
+            format_length(c.y),
+            format_length(c.z),
+            c.heading.value() / 1000,
+            c.heading.value() % 1000,
+            if c.pitch.value() < 0 { "-" } else { "" },
+            c.pitch.value().unsigned_abs() / 1000,
+            c.pitch.value().unsigned_abs() % 1000,
+        ));
+        egui::CollapsingHeader::new("View context").show(ui, |ui| {
+            let json = archviz_core::to_canonical_json(&context).unwrap_or_else(|e| e.to_string());
+            ui.monospace(json);
+        });
+    }
+
+    pub(crate) fn view_3d(&mut self, ui: &mut egui::Ui) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let (version, unit) = (session.version(), session.document().project.default_unit);
+        let event = self
+            .viewer
+            .show(ui, self.render.as_ref(), version, unit, || {
+                session.document()
+            });
+        if let viewer::Event::Select(picked) = event {
+            self.plan.selected_dimension = None;
+            self.plan.selected = picked.and_then(|(id, kind)| match kind {
+                "wall" => Some(Entity::Wall(id)),
+                "door" | "window" => Some(Entity::Opening(id)),
+                "slab" => Some(Entity::Slab(id)),
+                "occurrence" => Some(Entity::Occurrence(id)),
+                _ => None,
+            });
+        }
+    }
+
+    pub(crate) fn plan(&mut self, ui: &mut egui::Ui) {
+        // Esc cancels a picked pair as it cancels a first pick; until then
+        // its first reference stays highlighted (T-204c).
+        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
+            self.dimension = None;
+            self.fixed = None;
+            self.editing = None;
+            if self.plan.split.is_some() {
+                self.leave_split();
+                self.message = "Split: cancelled.".to_string();
+            }
+            if self.calibration.take().is_some() {
+                self.message = "Underlay: calibration cancelled.".to_string();
+            }
+            if self.opening.take().is_some() {
+                self.message = "Opening: cancelled.".to_string();
+            }
+            if self.equipment.draft.take().is_some() {
+                self.message = "Equipment: cancelled.".to_string();
+            }
+            if self.room.draft.take().is_some() {
+                self.message = "Room: cancelled.".to_string();
+            }
+        }
+        self.show_equipment_preview();
+        self.plan.held = self
+            .dimension
+            .as_ref()
+            .map(|(pair, _)| pair.a.clone())
+            .or_else(|| self.opening.as_ref().map(|d| d.reference.clone()));
+        self.plan.opening_along = self.opening.as_ref().map(|d| d.site.along);
+        self.show_underlays(ui.ctx());
+        let Some(session) = &self.session else {
+            return;
+        };
+        let version = session.version();
+        if self.scene.as_ref().is_none_or(|(v, _)| *v != version) {
+            let scene = Scene::build(&session.document())
+                .map(|scene| scene.with_baseline(&session.baseline()));
+            self.scene = Some((version, scene));
+        }
+        let scene = match &self.scene {
+            Some((_, Ok(scene))) => scene,
+            Some((_, Err(_))) | None => return,
+        };
+        match self.plan.show(ui, scene) {
+            Event::None => {}
+            Event::Move(action) => match session.propose(*action) {
+                Ok(pending) => self.hold("Move", pending),
+                Err(e) => self.message = format!("Move: {e}"),
+            },
+            Event::Run(run) => self.propose_run(&run),
+            Event::Remove(constraint) => {
+                let action = Action::RemoveConstraint(RemoveConstraint { constraint });
+                match session.propose(action) {
+                    Ok(pending) => self.hold("Remove dimension", pending),
+                    Err(e) => self.message = format!("Remove dimension: {e}"),
+                }
+            }
+            Event::Delete(entity) => match delete_action(entity).map(|a| session.propose(a)) {
+                Some(Ok(pending)) => self.hold("Delete", pending),
+                Some(Err(e)) => self.message = format!("Delete: {e}"),
+                None => {}
+            },
+            Event::Split(point) => {
+                self.split = Some((point, format_length(point.offset)));
+            }
+            Event::Site(site) => self.opening_site(site),
+            Event::OpeningReference(picked) => self.opening_reference(picked),
+            Event::Center(center) => self.equipment_click(center),
+            Event::Room(seed) => self.room_click(seed),
+            Event::Refused(why) => self.message = format!("Point not placed: {why}."),
+            Event::Edit(id) => self.edit_dimension(id),
+            Event::Picked(pick) => self.picked(pick),
+            Event::Calibrate { at, snapped } => {
+                let unit = session.document().project.default_unit;
+                if let Some(c) = &mut self.calibration
+                    && let Err(why) = c.click(unit, at, snapped)
+                {
+                    self.message = format!("Underlay: {why}.");
+                }
+            }
+        }
+        self.preview_delete();
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::App;
+    use crate::scene::tests::shop;
+    use crate::session::Session;
+    use crate::test_support::*;
+    use archviz_core::format_length;
+    use eframe::egui;
+    use eframe::egui::Pos2;
+    use eframe::egui::vec2;
+
+    /// T-206 done when: measuring a known wall length in the 3D view reads
+    /// exactly. Each end of a wall's longest footprint edge (a length read
+    /// from core) is framed and clicked a few pixels inside the wall's top
+    /// face, at fractional pointer positions; the status line shows the
+    /// length with no ~.
+    #[test]
+    fn measuring_a_known_wall_length_in_the_3d_view_reads_exactly() {
+        use crate::camera::P3;
+        let ctx = context();
+        let mut app = App::new();
+        let (dir, doc) = shop("viewer-measure");
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        assert!(app.session.is_some(), "{}", app.message);
+        app.toggle_3d();
+        texts(&ctx, &mut app);
+        assert!(app.viewer.rect.is_some(), "the 3D view is drawn");
+        app.viewer.measuring = true;
+
+        let model = crate::model3d::Model::build(&doc).unwrap_or_else(|e| panic!("{e}"));
+        let geometry = archviz_core::wall_geometry(&doc).unwrap_or_else(|e| panic!("{e}"));
+        let mut measured = Vec::new();
+        for (id, wall) in &doc.walls {
+            let Some(g) = geometry.get(id) else { continue };
+            let fp: Vec<(i128, i128)> = g
+                .footprint
+                .iter()
+                .map(|p| (i128::from(p.x.nanometers()), i128::from(p.y.nanometers())))
+                .collect();
+            let n = fp.len();
+            let Some((p, q)) = (0..n)
+                .map(|i| (fp[i], fp[(i + 1) % n]))
+                .max_by_key(|(p, q)| ((q.0 - p.0).abs() + (q.1 - p.1).abs(), *p))
+            else {
+                continue;
+            };
+            let known = (q.0 - p.0).abs() + (q.1 - p.1).abs();
+            let Some(item) = model.items.iter().find(|i| i.id == *id) else {
+                panic!("{} has no solid", wall.label);
+            };
+            let verts: Vec<P3> = item.triangles.iter().flatten().copied().collect();
+            let top = |xy: (i128, i128)| {
+                verts
+                    .iter()
+                    .filter(|v| (v[0], v[1]) == xy)
+                    .map(|v| v[2])
+                    .max()
+                    .unwrap_or(0)
+            };
+            let (a, b) = ([p.0, p.1, top(p)], [q.0, q.1, top(q)]);
+            let tops: Vec<&P3> = verts.iter().filter(|v| v[2] == a[2]).collect();
+            let middle =
+                [0, 1, 2].map(|k| tops.iter().map(|v| v[k]).sum::<i128>() / tops.len() as i128);
+            app.viewer.measure = None;
+            for (end, frac) in [(a, (0.37, -0.29)), (b, (-0.41, 0.13))] {
+                app.viewer.camera.look_at(end, 8.0 * 304_800_000.0);
+                let rect = app.viewer.rect.unwrap_or_else(|| panic!("no 3D view"));
+                let size = [f64::from(rect.width()), f64::from(rect.height())];
+                let cam = &app.viewer.camera;
+                let span: Vec<f64> = (0..3).map(|k| (middle[k] - end[k]) as f64).collect();
+                let k = 6.0 * 25_400_000.0 / span.iter().map(|v| v * v).sum::<f64>().sqrt();
+                let toward = [0, 1, 2].map(|i| end[i] + (span[i] * k).round() as i128);
+                let (Some(e), Some(t)) = (cam.project(end, size), cam.project(toward, size)) else {
+                    panic!("behind the eye");
+                };
+                let s = 3.0 / (t[0] - e[0]).hypot(t[1] - e[1]).max(3.0);
+                let at = Pos2::new(
+                    rect.min.x + (e[0] + (t[0] - e[0]) * s + frac.0) as f32,
+                    rect.min.y + (e[1] + (t[1] - e[1]) * s + frac.1) as f32,
+                );
+                let press = |pressed| egui::Event::PointerButton {
+                    pos: at,
+                    button: egui::PointerButton::Primary,
+                    pressed,
+                    modifiers: egui::Modifiers::default(),
+                };
+                shapes_after(&ctx, &mut app, at, vec![press(true)]);
+                shapes_after(&ctx, &mut app, at, vec![press(false)]);
+            }
+            let Some(m) = app.viewer.measure else {
+                continue;
+            };
+            if (m.a, m.b) != (a, b) {
+                // The pointer landed on a neighbour at a corner.
+                continue;
+            }
+            let length = archviz_core::Length::from_nanometers(known as i64);
+            let want = format!("Measured {} (", format_length(length));
+            assert!(!want.contains('~'));
+            let status = app.status();
+            assert!(status.contains(&want), "{}: {status}", wall.label);
+            measured.push(format!("{} {}", wall.label, format_length(length)));
+        }
+        eprintln!("measured exactly in the 3D view: {measured:?}");
+        assert!(measured.len() >= 4, "{measured:?}");
+    }
+
+    /// T-206 done when: the view context matches the camera. The info panel
+    /// shows the context get_view_context returns, and its selection is
+    /// what a click in the 3D view selected.
+    #[test]
+    fn the_view_context_follows_the_3d_camera_and_selection() {
+        let ctx = context();
+        let mut app = App::new();
+        let (dir, doc) = shop("viewer-context");
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        app.toggle_3d();
+        texts(&ctx, &mut app);
+        let rect = app.viewer.rect.unwrap_or_else(|| panic!("no 3D view"));
+        let at = rect.center();
+        let press = |pressed| egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::default(),
+        };
+        shapes_after(&ctx, &mut app, at, vec![press(true)]);
+        shapes_after(&ctx, &mut app, at, vec![press(false)]);
+        let context = app.viewer.context();
+        let selected = app
+            .viewer
+            .selected
+            .unwrap_or_else(|| panic!("nothing picked"));
+        assert_eq!(context.selection, vec![selected]);
+        assert_eq!(context.hovered, Some(selected));
+        assert_eq!(context.camera, app.viewer.camera.pose());
+        assert!(
+            doc.walls.contains_key(&selected)
+                || doc.slabs.contains_key(&selected)
+                || doc.openings.contains_key(&selected)
+                || doc.occurrences.contains_key(&selected)
+                || doc.ceilings.contains_key(&selected)
+                || doc.roofs.contains_key(&selected)
+        );
+        // Dragging turns the camera; the context follows.
+        let before = app.viewer.context().camera;
+        let drag = vec![
+            egui::Event::PointerButton {
+                pos: at,
+                button: egui::PointerButton::Primary,
+                pressed: true,
+                modifiers: egui::Modifiers::default(),
+            },
+            egui::Event::PointerMoved(at + vec2(120.0, 0.0)),
+        ];
+        shapes_after(&ctx, &mut app, at, drag);
+        let after = app.viewer.context().camera;
+        assert_ne!(before.heading, after.heading);
+        assert_eq!(after, app.viewer.camera.pose());
+        let json = archviz_core::to_canonical_json(&app.viewer.context())
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(json.starts_with("{\"camera\":{\"heading\":"), "{json}");
+    }
+}

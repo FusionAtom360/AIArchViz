@@ -1,0 +1,547 @@
+//! The wall tool, and splitting, merging and rotating (T-202b, T-210b, T-211).
+
+use crate::App;
+use crate::draw;
+use crate::info_ui::wall_label;
+use crate::scene::Entity;
+use crate::widgets::length_input;
+use archviz_core::Action;
+use archviz_core::Function;
+use archviz_core::Length;
+use archviz_core::MergeWalls;
+use archviz_core::RotateOccurrence;
+use archviz_core::SplitWall;
+use archviz_core::Turns;
+use archviz_core::Uuid;
+use archviz_core::format_length;
+use eframe::egui;
+
+impl App {
+    /// Turns wall mode on or off. On first use in a project without a
+    /// storey or datum, proposes them (one proposal).
+    pub(crate) fn toggle_walls(&mut self) {
+        if self.plan.walls.take().is_some() {
+            return;
+        }
+        self.plan.dimensions = None;
+        self.leave_opening();
+        self.leave_equipment();
+        self.leave_room();
+        self.leave_split();
+        self.plan.walls = Some(draw::WallTool::new());
+        let Some(session) = &self.session else {
+            return;
+        };
+        let setup = draw::setup_actions(&session.document());
+        if setup.is_empty() {
+            return;
+        }
+        let commands = setup
+            .into_iter()
+            .map(|action| {
+                let (id, idempotency_key) = session.ids();
+                archviz_core::Command {
+                    id,
+                    idempotency_key,
+                    action,
+                }
+            })
+            .collect();
+        self.propose("Storey and origin datum", commands);
+    }
+
+    /// Proposes a drawn run of walls.
+    pub(crate) fn propose_run(&mut self, run: &draw::Run) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let Some(storey) = draw::storey_for(&session.document()) else {
+            self.message = "Confirm the storey and origin datum before drawing walls.".to_string();
+            return;
+        };
+        let function = if self.draw_existing {
+            Function::Existing
+        } else {
+            Function::New
+        };
+        match draw::run_commands_as(run, storey, function, || session.ids()) {
+            Some(commands) => self.propose("Walls", commands),
+            None => self.message = "Walls must be horizontal or vertical.".to_string(),
+        }
+    }
+
+    /// Leaves split mode, dropping a clicked point (T-210b).
+    pub(crate) fn leave_split(&mut self) {
+        self.plan.split = None;
+        self.split = None;
+    }
+
+    /// Enters split mode for `wall`, or leaves it if it is on (T-210b).
+    pub(crate) fn toggle_split(&mut self, wall: Uuid) {
+        if self.plan.split.is_some() {
+            self.leave_split();
+            return;
+        }
+        self.plan.walls = None;
+        self.plan.dimensions = None;
+        self.leave_opening();
+        self.leave_equipment();
+        self.leave_room();
+        self.dimension = None;
+        self.split = None;
+        self.plan.split = Some(wall);
+    }
+
+    /// The offset box of split mode: the wall and end it is measured from,
+    /// the offset with its parser echo (5.2), and Propose once it parses
+    /// (T-210b).
+    pub(crate) fn split_box(&mut self, ui: &mut egui::Ui) {
+        if self.plan.split.is_none() {
+            self.split = None;
+        }
+        let (Some(session), Some((point, text))) = (&self.session, &mut self.split) else {
+            return;
+        };
+        let point = *point;
+        let label = wall_label(&self.scene, point.wall);
+        ui.separator();
+        ui.strong(format!(
+            "Split {label} from node at ({}, {})",
+            format_length(Length::from_nanometers(point.end.0)),
+            format_length(Length::from_nanometers(point.end.1))
+        ));
+        let unit = session.document().project.default_unit;
+        let offset = length_input(ui, text, unit, "Propose");
+        let cancel = ui.button("Cancel").clicked();
+        if cancel {
+            self.leave_split();
+            self.message = "Split: cancelled.".to_string();
+        } else if let Some(offset) = offset {
+            self.leave_split();
+            self.propose_actions(
+                &format!("Split {label}"),
+                vec![Action::SplitWall(SplitWall {
+                    wall: point.wall,
+                    from: point.from,
+                    offset,
+                })],
+            );
+        }
+    }
+
+    /// For a selected wall: Split, and "Merge with W-xxx" for each wall
+    /// core would merge it with (T-210b).
+    pub(crate) fn split_and_merge(&mut self, ui: &mut egui::Ui) {
+        let Some(Entity::Wall(id)) = self.plan.selected else {
+            return;
+        };
+        let merges = self.merge_candidates(id);
+        let mut merge = None;
+        let splitting = self.plan.split == Some(id);
+        let mut split = false;
+        ui.horizontal_wrapped(|ui| {
+            split = ui
+                .add(egui::Button::selectable(splitting, "Split"))
+                .on_hover_text("Click the point on the wall to split it at, then Propose")
+                .clicked();
+            for (other, label) in &merges {
+                if ui.button(format!("Merge with {label}")).clicked() {
+                    merge = Some(*other);
+                }
+            }
+        });
+        if split {
+            self.toggle_split(id);
+        }
+        if let Some(other) = merge {
+            self.leave_split();
+            let what = format!(
+                "Merge {} with {}",
+                wall_label(&self.scene, id),
+                wall_label(&self.scene, other)
+            );
+            self.propose_actions(
+                &what,
+                vec![Action::MergeWalls(MergeWalls { walls: [id, other] })],
+            );
+        }
+    }
+
+    /// For a selected Floor occurrence: rotate 90° left, 90° right or 180°
+    /// about its center, each through the review panel (T-211).
+    pub(crate) fn rotate_buttons(&mut self, ui: &mut egui::Ui) {
+        let Some(Entity::Occurrence(id)) = self.plan.selected else {
+            return;
+        };
+        let Some((_, Ok(scene))) = &self.scene else {
+            return;
+        };
+        let Some(item) = scene.occurrences.iter().find(|o| o.id == id && o.floor) else {
+            return;
+        };
+        let label = item.label.clone();
+        let mut chosen = None;
+        ui.horizontal_wrapped(|ui| {
+            for (text, turns) in ROTATIONS {
+                if ui.button(text).clicked() {
+                    chosen = Some((text, turns));
+                }
+            }
+        });
+        let Some((text, turns)) = chosen else {
+            return;
+        };
+        let Some(turns) = Turns::new(turns) else {
+            return;
+        };
+        self.propose_actions(
+            &format!("{text} {label}"),
+            vec![Action::RotateOccurrence(RotateOccurrence {
+                occurrence: id,
+                turns,
+            })],
+        );
+    }
+
+    /// The walls `wall` can be merged with, sorted by label: each wall that
+    /// shares a node with it and for which core accepts MergeWalls, proposed
+    /// against a copy of the document (nothing is sent or stored). Worked
+    /// out once per version and wall.
+    pub(crate) fn merge_candidates(&mut self, wall: Uuid) -> Vec<(Uuid, String)> {
+        let Some(session) = &self.session else {
+            return Vec::new();
+        };
+        let version = session.version();
+        if let Some((v, w, found)) = &self.merge_preview
+            && *v == version
+            && *w == wall
+        {
+            return found.clone();
+        }
+        let doc = session.document();
+        let found = mergeable(&doc, wall);
+        self.merge_preview = Some((version, wall, found.clone()));
+        found
+    }
+}
+
+/// Proposes `action` against a copy of `doc`, with command ids derived from
+/// `seed` and `slot` (no ids of the session's are used, and nothing is sent
+/// or stored).
+pub(crate) fn propose_locally(
+    doc: &archviz_core::Document,
+    seed: Uuid,
+    slot: &str,
+    action: Action,
+) -> Result<archviz_core::Proposal, archviz_core::ProposeError> {
+    let command = archviz_core::Command {
+        id: Uuid::derive(seed, "app", slot),
+        idempotency_key: Uuid::derive(seed, "app", &format!("{slot}-key")),
+        action,
+    };
+    let history = archviz_core::History::new(doc.clone());
+    archviz_core::propose(
+        &history,
+        &archviz_core::ProposedAction::Commands {
+            commands: vec![command],
+        },
+    )
+}
+
+/// The walls `wall` can be merged with, sorted by label: each wall that
+/// shares a node with it and for which core accepts MergeWalls (T-210b).
+/// Core refuses walls that share no node, so no other wall is tried.
+pub(crate) fn mergeable(doc: &archviz_core::Document, wall: Uuid) -> Vec<(Uuid, String)> {
+    let ends = doc.walls.get(&wall).map(|w| [w.node_a, w.node_b]);
+    let mut found: Vec<(Uuid, String)> = doc
+        .walls
+        .iter()
+        .filter(|(other, w)| {
+            **other != wall && ends.is_some_and(|e| e.contains(&w.node_a) || e.contains(&w.node_b))
+        })
+        .filter(|(other, _)| {
+            let action = Action::MergeWalls(MergeWalls {
+                walls: [wall, **other],
+            });
+            propose_locally(doc, **other, "merge-preview", action).is_ok()
+        })
+        .map(|(other, w)| (*other, w.label.to_string()))
+        .collect();
+    found.sort_by(|a, b| a.1.cmp(&b.1));
+    found
+}
+
+/// The rotate buttons and their counterclockwise quarter turns (T-211).
+pub(crate) const ROTATIONS: [(&str, u8); 3] = [
+    ("Rotate 90° left", 1),
+    ("Rotate 90° right", 3),
+    ("Rotate 180°", 2),
+];
+
+#[cfg(test)]
+mod tests {
+    use crate::App;
+    use crate::scene::Entity;
+    use crate::scene::tests::shop;
+    use crate::session::Session;
+    use crate::test_support::*;
+    use archviz_core::Action;
+    use archviz_core::Length;
+    use archviz_core::SplitWall;
+    use archviz_core::format_length;
+    use eframe::egui::Context;
+    use eframe::egui::Pos2;
+    use eframe::egui::vec2;
+
+    /// T-210b Done when: a user splits a wall at a typed offset and the
+    /// committed node lies exactly at that offset, from fractional pointer
+    /// positions; once accepting the clicked offset and once retyping it.
+    #[test]
+    fn splitting_a_wall_puts_the_node_exactly_at_the_offset() {
+        let ctx = context();
+        let mut app = App::new();
+        let (dir, doc) = shop("split-in-app");
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        texts(&ctx, &mut app);
+        let before = canonical(&app);
+        let wall = wall_shape(&app, "W-008");
+        app.plan.selected = Some(Entity::Wall(wall.id));
+        assert!(!click_on(&ctx, &mut app, "Split"));
+        assert_eq!(app.plan.split, Some(wall.id));
+        assert!(
+            app.status()
+                .starts_with("Split W-008: click the point on the wall to split it at"),
+            "{}",
+            app.status()
+        );
+
+        // Several fractional positions: each shows and fills a grid offset
+        // from the nearer end.
+        for (fraction, nudge) in [
+            ((1, 7), vec2(0.37, 0.41)),
+            ((5, 8), vec2(-0.29, 0.13)),
+            ((2, 3), vec2(0.5, -0.77)),
+        ] {
+            click_split_point(&ctx, &mut app, &wall, fraction, nudge);
+            assert!(app.pending.is_none(), "a click proposes nothing");
+        }
+
+        // 1. Accept the clicked offset: the node lies exactly there.
+        let point = click_split_point(&ctx, &mut app, &wall, (3, 10), vec2(0.23, 0.61));
+        let shown = format_length(point.offset);
+        let drawn = texts(&ctx, &mut app);
+        assert!(
+            drawn.iter().any(|(t, _)| *t == format!("reads as {shown}")),
+            "the parser echo is drawn"
+        );
+        assert!(!click_on(&ctx, &mut app, "Propose"));
+        assert!(app.plan.split.is_none() && app.split.is_none());
+        let (what, review) = app
+            .pending
+            .as_ref()
+            .unwrap_or_else(|| panic!("{}", app.status()));
+        assert_eq!(what, "Split W-008");
+        let echo = review.echo.first().cloned().unwrap_or_default();
+        assert!(
+            echo.starts_with(&format!("Split W-008 at {shown} from node at")),
+            "{echo}"
+        );
+        confirm_offscreen(&mut app);
+        assert!(app.pending.is_none(), "{}", app.status());
+        assert_split_at(&doc, &document(&app), wall.id, point.from, point.offset);
+
+        // Undo it from the command line.
+        let args = ["undo".to_string(), dir.display().to_string()];
+        let (out, code) = archviz_cli::host::run_client(&args, "", &mut Unused);
+        assert_eq!(code, 0, "{out}");
+        assert_eq!(canonical(&app), before);
+
+        // 2. Retype the offset: the node lies exactly at the typed value.
+        texts(&ctx, &mut app);
+        app.plan.selected = Some(Entity::Wall(wall.id));
+        assert!(!click_on(&ctx, &mut app, "Split"));
+        let point = click_split_point(&ctx, &mut app, &wall, (9, 10), vec2(-0.45, 0.05));
+        if let Some((_, text)) = &mut app.split {
+            *text = "2'-3 5/16\"".to_string();
+        }
+        let drawn = texts(&ctx, &mut app);
+        assert!(
+            drawn.iter().any(|(t, _)| t == "reads as 2'-3 5/16\""),
+            "the parser echo is drawn"
+        );
+        assert!(!click_on(&ctx, &mut app, "Propose"));
+        confirm_offscreen(&mut app);
+        assert!(app.pending.is_none(), "{}", app.status());
+        let typed = Length::from_nanometers(27 * 25_400_000 + 5 * 25_400_000 / 16);
+        assert_split_at(&doc, &document(&app), wall.id, point.from, typed);
+    }
+
+    /// T-210b Done when: Esc leaves split mode with nothing proposed, before
+    /// and after a click; so does Cancel.
+    #[test]
+    fn esc_leaves_split_mode_with_nothing_proposed() {
+        let ctx = context();
+        let mut app = App::new();
+        let (dir, _) = shop("split-esc");
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        texts(&ctx, &mut app);
+        let before = canonical(&app);
+        let version = app.session.as_ref().map(Session::version);
+        let wall = wall_shape(&app, "W-008");
+        app.plan.selected = Some(Entity::Wall(wall.id));
+        let pointer = Pos2::new(1200.0, 600.0);
+
+        // Before a click.
+        click_on(&ctx, &mut app, "Split");
+        assert_eq!(app.plan.split, Some(wall.id));
+        shapes_after(&ctx, &mut app, pointer, vec![escape()]);
+        assert!(app.plan.split.is_none() && app.split.is_none());
+
+        // After a click.
+        click_on(&ctx, &mut app, "Split");
+        click_split_point(&ctx, &mut app, &wall, (1, 3), vec2(0.3, 0.3));
+        shapes_after(&ctx, &mut app, pointer, vec![escape()]);
+        assert!(app.plan.split.is_none() && app.split.is_none());
+        assert!(app.plan.split_hover.is_none());
+        assert!(!app.status().starts_with("Split W-008"), "{}", app.status());
+
+        // Cancel.
+        click_on(&ctx, &mut app, "Split");
+        click_split_point(&ctx, &mut app, &wall, (1, 3), vec2(0.3, 0.3));
+        click_on(&ctx, &mut app, "Cancel");
+        assert!(app.plan.split.is_none() && app.split.is_none());
+
+        assert!(app.pending.is_none());
+        assert_eq!(canonical(&app), before);
+        assert_eq!(app.session.as_ref().map(Session::version), version);
+    }
+
+    /// T-210b Done when: on the shop fixture the Merge buttons appear
+    /// exactly for the walls core would accept, checked against every other
+    /// wall; before and after W-008 is split, when the halves can be merged
+    /// back. Merging them through the button gives back the shop.
+    #[test]
+    fn merge_buttons_appear_exactly_for_the_walls_core_accepts() {
+        let ctx = context();
+        let mut app = App::new();
+        let (dir, doc) = shop("merge-in-app");
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        texts(&ctx, &mut app);
+        for id in doc.walls.keys() {
+            assert_eq!(
+                merge_buttons(&ctx, &mut app, *id),
+                core_merges(&doc, *id),
+                "{id}"
+            );
+        }
+
+        // Split W-008; its halves merge, and nothing else changes.
+        let wall = wall_shape(&app, "W-008");
+        app.propose_actions(
+            "Split W-008",
+            vec![Action::SplitWall(SplitWall {
+                wall: wall.id,
+                from: archviz_core::WallEnd::NodeA,
+                offset: Length::from_nanometers(104 * 25_400_000),
+            })],
+        );
+        confirm_offscreen(&mut app);
+        assert!(app.pending.is_none(), "{}", app.status());
+        let split = document(&app);
+        let mut accepted = 0;
+        for id in split.walls.keys() {
+            let want = core_merges(&split, *id);
+            accepted += want.len();
+            assert_eq!(merge_buttons(&ctx, &mut app, *id), want, "{id}");
+        }
+        assert!(accepted >= 2, "the halves can be merged");
+        let half = wall_shape(&app, "W-016");
+        assert_eq!(merge_buttons(&ctx, &mut app, half.id), ["W-008"]);
+        assert_eq!(merge_buttons(&ctx, &mut app, wall.id), ["W-016"]);
+
+        // Merge with W-016 goes through the review panel.
+        assert!(!click_on(&ctx, &mut app, "Merge with W-016"));
+        let (what, review) = app
+            .pending
+            .as_ref()
+            .unwrap_or_else(|| panic!("{}", app.status()));
+        assert_eq!(what, "Merge W-008 with W-016");
+        let confirmed = review.clone().confirm();
+        let command = &confirmed.pending().action["commands"][0];
+        assert_eq!(command["kind"], "merge_walls", "{command}");
+        assert_eq!(split, document(&app), "nothing commits until Confirm");
+        confirm_offscreen(&mut app);
+        assert!(app.pending.is_none(), "{}", app.status());
+        let merged = document(&app);
+        assert_eq!(merged.walls, doc.walls);
+        assert_eq!(merged.nodes, doc.nodes);
+        assert_eq!(merged.constraints, doc.constraints);
+        assert_eq!(merged.openings, doc.openings);
+    }
+
+    /// T-211 Done when: the app's buttons propose the matching command. A
+    /// selected Floor occurrence of the shop shows the three buttons; each
+    /// proposes RotateOccurrence for exactly it with 1 (left), 3 (right) or
+    /// 2 (180°) counterclockwise quarter turns through the review panel,
+    /// and nothing commits until Confirm. A selected wall shows none.
+    #[test]
+    fn rotate_buttons_propose_the_matching_command() {
+        let ctx = context();
+        let mut app = App::new();
+        let (dir, doc) = shop("rotate-in-app");
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        texts(&ctx, &mut app);
+        let before = canonical(&app);
+        let rotate_texts = |ctx: &Context, app: &mut App| -> Vec<String> {
+            texts(ctx, app)
+                .into_iter()
+                .map(|(t, _)| t)
+                .filter(|t| t.starts_with("Rotate "))
+                .collect()
+        };
+        let wall = wall_shape(&app, "W-008");
+        app.plan.selected = Some(Entity::Wall(wall.id));
+        assert!(rotate_texts(&ctx, &mut app).is_empty());
+
+        let (id, item) = doc
+            .occurrences
+            .iter()
+            .find(|(_, o)| matches!(o.placement, archviz_core::Placement::Floor { .. }))
+            .unwrap_or_else(|| panic!("the shop has floor items"));
+        let label = item.label.to_string();
+        let start = floor_rotation(&doc, *id).unwrap_or_default();
+        app.plan.selected = Some(Entity::Occurrence(*id));
+        assert_eq!(
+            rotate_texts(&ctx, &mut app),
+            ["Rotate 90° left", "Rotate 90° right", "Rotate 180°"]
+        );
+        for (text, turns) in [
+            ("Rotate 90° left", 1),
+            ("Rotate 90° right", 3),
+            ("Rotate 180°", 2),
+        ] {
+            app.pending = None;
+            assert!(!click_on(&ctx, &mut app, text));
+            let (what, review) = app
+                .pending
+                .as_ref()
+                .unwrap_or_else(|| panic!("{text}: {}", app.status()));
+            assert_eq!(what, &format!("{text} {label}"));
+            let confirmed = review.clone().confirm();
+            let command = &confirmed.pending().action["commands"][0];
+            assert_eq!(command["kind"], "rotate_occurrence", "{command}");
+            assert_eq!(command["args"]["occurrence"], id.to_string(), "{command}");
+            assert_eq!(command["args"]["turns"], turns, "{command}");
+            assert_eq!(canonical(&app), before, "nothing commits until Confirm");
+        }
+        // Confirm the last (180°): the item turns, its center stays.
+        confirm_offscreen(&mut app);
+        assert!(app.pending.is_none(), "{}", app.status());
+        let after = document(&app);
+        assert_eq!(floor_rotation(&after, *id), Some((start + 2) % 4));
+        assert_eq!(
+            after.occurrences.get(id).map(|o| o.center),
+            Some(item.center)
+        );
+    }
+}

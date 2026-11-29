@@ -1,0 +1,151 @@
+//! The interview panel (T-203).
+
+use crate::App;
+use crate::dimension;
+use crate::interview;
+use crate::widgets::length_input;
+use archviz_core::Action;
+use archviz_core::Source;
+use archviz_core::format_length;
+use eframe::egui;
+
+impl App {
+    /// The interview panel (7.4): each group of walls with the same layers,
+    /// its total and each layer, then every required parameter with its
+    /// proposed default. Underconstrained walls are counted and drawn orange.
+    pub(crate) fn interview(&mut self, ui: &mut egui::Ui) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let version = session.version();
+        if self.checked.as_ref().is_none_or(|(v, _, _)| *v != version) {
+            let doc = session.document();
+            let params = session.required_parameters().unwrap_or_default();
+            let free = session
+                .solve()
+                .map(|s| dimension::underconstrained_walls(&doc, &s))
+                .unwrap_or_default();
+            self.checked = Some((version, params, free));
+        }
+        let Some((_, params, free)) = &self.checked else {
+            return;
+        };
+        self.plan.free = free.clone();
+        let rows = interview::rows(params);
+        let free = free.len();
+        let doc = session.document();
+        let unit = doc.project.default_unit;
+        let mut set: Option<(String, Result<Vec<Action>, String>)> = None;
+        ui.separator();
+        egui::CollapsingHeader::new(format!("Required parameters ({})", rows.len()))
+            .default_open(true)
+            .show(ui, |ui| {
+                if free > 0 {
+                    ui.colored_label(
+                        egui::Color32::from_rgb(240, 150, 0),
+                        format!("{free} walls are underconstrained (orange): dimension them."),
+                    );
+                }
+                for group in interview::wall_groups(&doc) {
+                    let names: Vec<&str> = group.walls.iter().map(|(_, l)| l.as_str()).collect();
+                    let names = names.join(", ");
+                    let first = group.walls.first().map_or("", |w| w.1.as_str());
+                    let total = interview::total(&group.layers)
+                        .map(format_length)
+                        .unwrap_or_default();
+                    let mark = if interview::proposed(&group.layers) {
+                        " (Proposed)"
+                    } else {
+                        ""
+                    };
+                    ui.strong(format!("Walls {names}: {total} thick{mark}"));
+                    ui.label("Total thickness (sets the core layer)");
+                    let text = self.typed.entry(format!("{first}/total")).or_default();
+                    if let Some(v) = length_input(ui, text, unit, "Set") {
+                        let result = interview::with_total(&group.layers, v)
+                            .and_then(|layers| interview::set_layers(&group, &layers));
+                        set = Some((format!("Thickness of {names}"), result));
+                    }
+                    for (i, layer) in group.layers.iter().enumerate() {
+                        let core = if layer.core { ", core" } else { "" };
+                        let source = if layer.thickness.source == Source::Proposed {
+                            " (Proposed)"
+                        } else {
+                            ""
+                        };
+                        ui.label(format!(
+                            "Layer {}{core}: {}{source}",
+                            i + 1,
+                            format_length(layer.thickness.value)
+                        ));
+                        let text = self.typed.entry(format!("{first}/{i}")).or_default();
+                        if let Some(v) = length_input(ui, text, unit, "Set") {
+                            let result = interview::with_layer(&group.layers, i, v)
+                                .and_then(|layers| interview::set_layers(&group, &layers));
+                            set = Some((format!("Layer {} of {names}", i + 1), result));
+                        }
+                    }
+                }
+                ui.separator();
+                egui::Grid::new("required").striped(true).show(ui, |ui| {
+                    for (what, field, default) in &rows {
+                        ui.label(what);
+                        ui.label(field);
+                        ui.label(default);
+                        ui.end_row();
+                    }
+                });
+            });
+        match set {
+            Some((what, Ok(actions))) => self.propose_actions(&what, actions),
+            Some((what, Err(e))) => self.message = format!("{what}: {e}"),
+            None => {}
+        }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use crate::interview;
+    use crate::test_support::*;
+
+    /// T-218: a roof with neither a pitch nor a low edge height is made
+    /// anyway and the interview panel lists the pitch as needing a value.
+    #[test]
+    fn a_roof_missing_its_pitch_shows_in_the_interview_panel() {
+        let (ctx, mut app, _, _, full) = shop_ready_for_roof("roof-missing");
+        let ledger = open_roof_form(&ctx, &mut app, &full);
+        let Some(draft) = &mut app.roof else {
+            panic!("a form");
+        };
+        draft.ledger = Some(ledger);
+        draft.high = "9'".to_string();
+        let drawn = texts(&ctx, &mut app);
+        assert!(
+            drawn.iter().any(|(t, _)| t.contains("missing a pitch")),
+            "the form says what is missing"
+        );
+        click_on(&ctx, &mut app, "Propose");
+        confirm_offscreen(&mut app);
+        let roof = doc_of(&app)
+            .roofs
+            .values()
+            .next()
+            .cloned()
+            .unwrap_or_else(|| panic!("roof"));
+        assert_eq!((roof.pitch, roof.low_edge_height), (None, None));
+        // Core cannot build the solids of such a roof yet, so the 3D view has
+        // nothing to show until a pitch or low edge height is given (Q-91).
+        assert!(crate::model3d::Model::build(&doc_of(&app)).is_err());
+        let _ = texts(&ctx, &mut app);
+        let Some((_, params, _)) = &app.checked else {
+            panic!("the interview ran");
+        };
+        let row = (
+            "roofs".to_string(),
+            "/pitch".to_string(),
+            "needs a value".to_string(),
+        );
+        assert!(interview::rows(params).contains(&row), "{params:?}");
+    }
+}
