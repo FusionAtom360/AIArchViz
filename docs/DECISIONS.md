@@ -197,3 +197,11 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Decision: when a roof names a ledger, the outline `roof_outline` derives from its footprint is cut at the ledger coordinate on the up-slope side: any vertex behind the ledger face moves onto it, repeated points are dropped, and the result is checked as a simple rectilinear polygon as before. The ledger edge still takes no overhang (Q-68). The roof's solved geometry (high edge, run, heights) already measures from the ledger and is unchanged. Roofs without a ledger, and ledger footprints that already start at or in front of the face, are unchanged.
 - Rationale: a roof over FromSpaces (DEC-5) reaches the far face of every bounding wall, including the existing wall that carries the ledger, so it would lie 4 in inside that wall. 6.5 says the high edge ends at the ledger. Deriving the cut in core keeps the app from computing coordinates (P2) and lets the roof keep following the walls.
 - Status: approved (owner, Q-90, 2026-11-28)
+
+## DEC-21: A ceiling with no stated elevation follows the storey's default ceiling height
+- Date: 2026-11-28
+- Task or spike: T-219a (Q-93)
+- Spec section: 5.2, 6, 6.4
+- Decision: `Ceiling.elevation` becomes optional. None means "the storey's default ceiling height", read from the storey wherever the elevation is needed (geometry, export, echo, interview, CLI) and listed as Proposed. CreateCeiling with no elevation stores None instead of copying the default. A given elevation, in CreateCeiling or SetCeiling, is stored UserStated and does not follow the storey. The document format and schemas change; golden files are regenerated and reviewed by hand.
+- Rationale: copying the default at creation left the ceiling with its own number, so changing the storey's default moved nothing, and no command could move a Proposed ceiling without making it UserStated. Making "takes the default" a fact of the document keeps the change in the command log (P2, 8.1) and matches 6.4, which says defaults are Proposed and listed.
+- Status: approved (owner, Q-93, 2026-11-28)
