@@ -102,6 +102,11 @@ impl Drag {
             }
             Entity::Occurrence(id) => {
                 let o = scene.occurrences.iter().find(|o| o.id == id)?;
+                // A Fixed item never moves as a consequence of an edit and
+                // is not dragged (6.3, T-216).
+                if o.fixed {
+                    return None;
+                }
                 Some(Drag {
                     entity,
                     grip: Grip::Center,

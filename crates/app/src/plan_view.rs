@@ -29,6 +29,7 @@ use crate::dimension::{DimensionTool, Kind, Mark, Pick, Picked, mark, pick};
 use crate::dimension_layout::Side;
 use crate::drag::{Drag, Preview};
 use crate::draw::{Click, Run, WallTool};
+use crate::equipment;
 use crate::opening::{self, Site};
 use crate::scene::{Entity, Scene};
 use crate::snap::{SnapKind, snap, to_grid, visible_step};
@@ -80,6 +81,9 @@ pub enum Event {
     /// A click on another reference along the host while an opening is being
     /// placed (T-215).
     OpeningReference(Picked),
+    /// A click in equipment mode: the snapped center to place an item at
+    /// (T-216).
+    Center(World),
     /// A click while an underlay is calibrated: where, and that point
     /// snapped as a plan point (T-205).
     Calibrate {
@@ -153,11 +157,20 @@ pub struct PlanView {
     pub opening_along: Option<Axis>,
     /// Opening mode: where a click at the pointer would place the opening.
     pub opening_hover: Option<Site>,
+    /// Equipment mode (T-216).
+    pub equipment: bool,
+    /// Equipment mode: the snapped center a click at the pointer would use.
+    pub equipment_hover: Option<World>,
+    /// Equipment mode: the footprint and clearance zone of the item being
+    /// placed or about to be, as core computes them; set by the app.
+    pub equipment_preview: Option<(equipment::Corners, equipment::Corners)>,
 }
 
 /// Phase colors (6.7). New walls use the plan's ink.
 pub const EXISTING: Color32 = Color32::from_rgb(120, 120, 120);
 pub const DEMOLISHED: Color32 = Color32::from_rgb(200, 80, 80);
+/// A clearance zone's outline.
+pub const ZONE: Color32 = Color32::from_rgb(230, 150, 30);
 /// The baseline footprint of a changed existing wall.
 pub const BASELINE: Color32 = Color32::from_rgb(170, 170, 170);
 
@@ -204,6 +217,9 @@ impl PlanView {
             openings: None,
             opening_along: None,
             opening_hover: None,
+            equipment: false,
+            equipment_hover: None,
+            equipment_preview: None,
         }
     }
 
@@ -223,6 +239,10 @@ impl PlanView {
         if self.walls.is_some() {
             return "Draw walls: click to place each point; click the first point to close, \
                     Enter or double-click to finish, Esc to cancel"
+                .to_string();
+        }
+        if self.equipment {
+            return "Equipment: pick a type in the panel, then click where its center goes;                     Esc to cancel"
                 .to_string();
         }
         if let Some(kind) = self.openings {
@@ -407,6 +427,7 @@ impl PlanView {
         }
         self.split_hover = None;
         self.opening_hover = None;
+        self.equipment_hover = None;
         if self.calibrating {
             // Calibrating an underlay: a click is an image point or, snapped
             // like a wall point, where the image's first point lies.
@@ -471,6 +492,22 @@ impl PlanView {
             self.next = self
                 .pointer
                 .map(|p| tool.next_point(scene, p, tolerance, step));
+        } else if self.equipment {
+            // Equipment mode: the pointer shows where the item's center
+            // would snap; a click reports it (T-216).
+            self.next = None;
+            self.drag = None;
+            self.preview = None;
+            let tolerance = viewport.nm(SNAP_PX);
+            let step = visible_step(viewport.scale());
+            self.equipment_hover = self
+                .pointer
+                .map(|p| equipment::center(scene, p, tolerance, step));
+            if response.clicked_by(PointerButton::Primary)
+                && let Some(at) = at
+            {
+                event = Event::Center(equipment::center(scene, at, tolerance, step));
+            }
         } else if self.openings.is_some() {
             // Opening mode: the pointer shows where the opening's anchor
             // edge would lie on the wall; a click on a reference along the
@@ -786,6 +823,21 @@ impl PlanView {
                 &rect_of(&o.rect),
                 stroke(Entity::Occurrence(o.id), Color32::from_rgb(40, 150, 90)),
                 None,
+            );
+            // The clearance zone, where it reaches past the footprint
+            // (Q-32, T-216).
+            if o.zone != o.rect {
+                outline(&rect_of(&o.zone), Stroke::new(1.0, ZONE), None);
+            }
+        }
+        // Equipment mode: the footprint and clearance zone of the item
+        // being placed.
+        if let Some((footprint, zone)) = &self.equipment_preview {
+            outline(&rect_of(zone), Stroke::new(1.5, ZONE), None);
+            outline(
+                &rect_of(footprint),
+                Stroke::new(2.0, accent),
+                Some(accent.gamma_multiply(0.15)),
             );
         }
         for d in &scene.datums {

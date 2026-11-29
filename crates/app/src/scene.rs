@@ -4,8 +4,9 @@
 //! extents off core's outlines.
 
 use archviz_core::{
-    Axis, DatumGeometry, Direction, Document, Function, Placement, Point, Uuid, boundary_outline,
-    footprint, wall_geometry, wall_profiles,
+    Axis, DatumGeometry, Direction, Document, Function, ItemSide, Placement, Point, Reference,
+    Uuid, boundary_outline, clearance_zone, footprint, reference_coordinate, wall_geometry,
+    wall_profiles,
 };
 
 use crate::viewport::World;
@@ -57,6 +58,14 @@ pub struct OccurrenceShape {
     pub along: Option<Axis>,
     /// Placed on the floor, so it can be rotated (T-211).
     pub floor: bool,
+    /// Never moves as a consequence of another edit, and cannot be dragged
+    /// (6.3, T-216).
+    pub fixed: bool,
+    /// The footprint grown by the clearance extents, min and max (Q-32).
+    pub zone: (World, World),
+    /// Each side's edge: the side, the axis it lies across and its
+    /// coordinate on that axis, as core resolves ItemEdge (6.2, T-216).
+    pub edges: Vec<(ItemSide, Axis, i64)>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -225,6 +234,21 @@ impl Scene {
                 }
                 _ => None,
             };
+            let zone = clearance_zone(doc, *id).map_err(|e| e.to_string())?;
+            let mut edges = Vec::new();
+            for side in [
+                ItemSide::Front,
+                ItemSide::Back,
+                ItemSide::Left,
+                ItemSide::Right,
+            ] {
+                for axis in [Axis::X, Axis::Y] {
+                    let edge = Reference::ItemEdge { item: *id, side };
+                    if let Ok(c) = reference_coordinate(doc, &edge, axis) {
+                        edges.push((side, axis, c.nanometers()));
+                    }
+                }
+            }
             scene.occurrences.push(OccurrenceShape {
                 id: *id,
                 label: o.label.to_string(),
@@ -232,6 +256,9 @@ impl Scene {
                 center: xy(&o.center),
                 along,
                 floor: matches!(o.placement, Placement::Floor { .. }),
+                fixed: o.fixed,
+                zone: (xy(&zone.min), xy(&zone.max)),
+                edges,
             });
         }
         scene.datums = doc

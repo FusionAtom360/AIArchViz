@@ -819,3 +819,9 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
 - Until answered, the selected-opening panel shows the sizes and their sources as read-only text.
 - Answer: 1, add SetOpeningSize, as recommended (owner, 2026-11-28). Task T-215b; contract change recorded as DEC-18.
 
+
+## Q-88: Defaults of a light's lumens and kelvin (T-216, status: open)
+
+- Context: T-216 offers a Light option on ceiling-mounted items with "Proposed defaults" (Q-86 (6)). Core has no catalog default for `light.lumens` or `light.kelvin` (6.4 lists geometric parameters only) and `PlaceOccurrence.light` requires both. The app therefore sends blank boxes as constants in `crates/app/src/equipment.rs`: 800 lumens and 3000 K, source Proposed. These two values are my choice, not the spec's.
+- Options: (a) keep the app constants; (b) add the two defaults to core's catalog (versioned, listed by required_parameters) and let `PlaceOccurrence` take them null; (c) require typed values.
+- Recommendation: (b), because 6.4 and 7.4 say every default is versioned and listed as Proposed, and the CLI and agent need the same values. Until answered, (a) stays and the values are listed as Proposed in every review.

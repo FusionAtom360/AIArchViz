@@ -23,7 +23,7 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use archviz_core::{
     Action, AddConstraint, Axis, ConstraintKind, ConstraintStatus, DatumGeometry, DimensionTarget,
-    Document, InputContext, Length, OpeningEdge, ParseError, ProjectUnit, ProposedAction,
+    Document, InputContext, ItemSide, Length, OpeningEdge, ParseError, ProjectUnit, ProposedAction,
     Provenance, Reference, SetConstraintValue, Source, Uuid, WallSide, describe_constraint,
     format_length, parse_length, reference_coordinate,
 };
@@ -115,6 +115,9 @@ pub fn pick(scene: &Scene, at: World, tolerance: i64) -> Option<Picked> {
     if let Some(p) = pick_opening_edge(scene, at, t) {
         return Some(p);
     }
+    if let Some(p) = pick_item(scene, at, t) {
+        return Some(p);
+    }
     let w = scene.wall_at(at, tolerance)?;
     let v = on(w.across, at);
     // The nearest; on a tie the first listed (a face before the center).
@@ -187,6 +190,60 @@ fn pick_opening_edge(scene: &Scene, at: World, t: i128) -> Option<Picked> {
         }
     }
     best.map(|(_, p)| p)
+}
+
+/// The item center or edge within `t` of `at` (T-216): the center when the
+/// pointer is on it, else the nearest edge line the pointer is alongside
+/// (inside the item's extent on the other axis). On a tie the side order
+/// Front, Back, Left, Right decides.
+fn pick_item(scene: &Scene, at: World, t: i128) -> Option<Picked> {
+    let mut best: Option<(i128, Picked)> = None;
+    for o in &scene.occurrences {
+        if distance(at.0, o.center.0) <= t && distance(at.1, o.center.1) <= t {
+            return Some(Picked {
+                reference: Reference::ItemCenter { item: o.id },
+                axis: None,
+                name: format!("{} center", o.label),
+            });
+        }
+        for (side, axis, c) in &o.edges {
+            let (lo, hi) = match axis {
+                Axis::X => (o.rect.0.1, o.rect.1.1),
+                Axis::Y => (o.rect.0.0, o.rect.1.0),
+            };
+            let across = match axis {
+                Axis::X => at.1,
+                Axis::Y => at.0,
+            };
+            let d = distance(on(*axis, at), *c);
+            if d > t || !(lo..=hi).contains(&across) {
+                continue;
+            }
+            if best.as_ref().is_none_or(|(bd, _)| d < *bd) {
+                best = Some((
+                    d,
+                    Picked {
+                        reference: Reference::ItemEdge {
+                            item: o.id,
+                            side: *side,
+                        },
+                        axis: Some(*axis),
+                        name: format!("{} {} edge", o.label, item_side_name(*side)),
+                    },
+                ));
+            }
+        }
+    }
+    best.map(|(_, p)| p)
+}
+
+fn item_side_name(side: ItemSide) -> &'static str {
+    match side {
+        ItemSide::Front => "front",
+        ItemSide::Back => "back",
+        ItemSide::Left => "left",
+        ItemSide::Right => "right",
+    }
 }
 
 /// A wall's pickable references with their coordinates across it: the left
@@ -266,6 +323,18 @@ pub fn mark(scene: &Scene, picked: &Picked) -> Option<Mark> {
                 Axis::X => Mark::Segment((c, a), (c, b)),
                 Axis::Y => Mark::Segment((a, c), (b, c)),
             })
+        }
+        Reference::ItemEdge { item, side } => {
+            let o = scene.occurrences.iter().find(|o| o.id == item)?;
+            let (_, axis, c) = o.edges.iter().find(|(s, _, _)| *s == side)?;
+            Some(match axis {
+                Axis::X => Mark::Segment((*c, o.rect.0.1), (*c, o.rect.1.1)),
+                Axis::Y => Mark::Segment((o.rect.0.0, *c), (o.rect.1.0, *c)),
+            })
+        }
+        Reference::ItemCenter { item } => {
+            let o = scene.occurrences.iter().find(|o| o.id == item)?;
+            Some(Mark::Point(o.center))
         }
         _ => None,
     }
@@ -1141,5 +1210,70 @@ mod tests {
                 "{picked:?}"
             );
         }
+    }
+
+    /// T-216: the Dimension tool picks an item's center and each of its four
+    /// edges, and marks them where they are.
+    #[test]
+    fn an_item_center_and_edges_are_picked_and_marked() {
+        let (_, doc) = crate::scene::tests::shop("dimension-item");
+        let scene = Scene::build(&doc).unwrap_or_else(|e| panic!("{e}"));
+        assert!(!scene.occurrences.is_empty());
+        for o in &scene.occurrences {
+            let center = pick(&scene, o.center, 1000);
+            assert_eq!(
+                center.as_ref().map(|p| (p.reference, p.axis)),
+                Some((Reference::ItemCenter { item: o.id }, None)),
+                "{}",
+                o.label
+            );
+            let Some(Mark::Point(p)) = center.and_then(|p| mark(&scene, &p)) else {
+                panic!("{}: a point", o.label);
+            };
+            assert_eq!(p, o.center);
+            assert_eq!(o.edges.len(), 4, "{}", o.label);
+            for (side, axis, c) in &o.edges {
+                // A quarter of the way along the edge, away from the center.
+                let (lo, hi) = match axis {
+                    Axis::X => (o.rect.0.1, o.rect.1.1),
+                    Axis::Y => (o.rect.0.0, o.rect.1.0),
+                };
+                let along = lo + (hi - lo) / 4;
+                let at = match axis {
+                    Axis::X => (*c, along),
+                    Axis::Y => (along, *c),
+                };
+                let Some(picked) = pick(&scene, at, 1000) else {
+                    panic!("{} {side:?}: nothing", o.label);
+                };
+                assert_eq!(
+                    (picked.reference, picked.axis),
+                    (
+                        Reference::ItemEdge {
+                            item: o.id,
+                            side: *side
+                        },
+                        Some(*axis)
+                    ),
+                    "{} {side:?}",
+                    o.label
+                );
+                let Some(Mark::Segment(a, b)) = mark(&scene, &picked) else {
+                    panic!("{}: a segment", o.label);
+                };
+                let on_axis = |p: World| if *axis == Axis::X { p.0 } else { p.1 };
+                assert_eq!((on_axis(a), on_axis(b)), (*c, *c));
+            }
+        }
+        // Each side's edge lies on the rectangle, the four together bounding it.
+        let o = &scene.occurrences[0];
+        let mut xs: Vec<i64> = o
+            .edges
+            .iter()
+            .filter(|e| e.1 == Axis::X)
+            .map(|e| e.2)
+            .collect();
+        xs.sort_unstable();
+        assert_eq!(xs, [o.rect.0.0, o.rect.1.0]);
     }
 }
