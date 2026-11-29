@@ -661,7 +661,7 @@ pub fn boundary_outline(
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::document::*;
     use crate::identity::LabelAllocator;
@@ -690,8 +690,8 @@ mod tests {
         Uuid::from_bytes(b)
     }
 
-    const STOREY: Uuid = Uuid::from_bytes([8; 16]);
-    const SPACE: Uuid = Uuid::from_bytes([11; 16]);
+    pub(crate) const STOREY: Uuid = Uuid::from_bytes([8; 16]);
+    pub(crate) const SPACE: Uuid = Uuid::from_bytes([11; 16]);
 
     fn sourced(nm: i64) -> Sourced<Length> {
         Sourced {
@@ -702,7 +702,7 @@ mod tests {
 
     /// Walls 4 in thick on their reference line, joining the given corner
     /// points (inches) in order and closing the loop; a space seeded at `seed`.
-    fn room(corners: &[(i64, i64)], seed: (i64, i64)) -> Document {
+    pub(crate) fn room(corners: &[(i64, i64)], seed: (i64, i64)) -> Document {
         let mut doc = Document::new(
             Project {
                 id: uid(9, 0),

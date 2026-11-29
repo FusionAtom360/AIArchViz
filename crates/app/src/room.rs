@@ -9,12 +9,15 @@
 //! core's answer (`space_boundary`), and the slab and ceiling outlines are
 //! derived by core from the solved walls (Q-24).
 
+use std::collections::BTreeMap;
+
 use archviz_core::{
     Action, Boundary, Command, CreateCeiling, CreateSlab, CreateSpace, Document, Length, Point,
-    ProjectUnit, Source, Sourced, Uuid, apply, space_boundary,
+    ProjectUnit, SetCeiling, SetSlab, SetSpace, Source, Sourced, Uuid, apply, space_boundary,
 };
 
 use crate::dimension::{parse_signed, parse_value};
+use crate::scene::Entity;
 use crate::viewport::World;
 
 /// A room being proposed: the click, the name and the floor and ceiling.
@@ -172,6 +175,79 @@ pub fn check(doc: &Document, storey: Uuid, seed: World) -> Result<(), String> {
 pub struct Panel {
     /// The room being proposed.
     pub draft: Option<Draft>,
+    /// The boxes typed for editing a space, slab or ceiling, by entity: a
+    /// space's name, seed x and seed y, or a slab's or ceiling's thickness
+    /// and elevation. Blank leaves a field unchanged (Q-89, T-217b).
+    pub edits: BTreeMap<Uuid, [String; 3]>,
+}
+
+/// SetSpace for what is typed on a space: name, seed x, seed y. A blank box
+/// leaves that field as it is (`current` supplies the other seed
+/// coordinate); None when all three are blank, an error naming the box that
+/// does not parse (Q-89).
+pub fn space_action(
+    space: Uuid,
+    current: Point,
+    typed: &[String; 3],
+    unit: ProjectUnit,
+) -> Result<Option<Action>, String> {
+    let [name, x, y] = typed;
+    let coordinate = |label: &str, text: &str| -> Result<Option<Length>, String> {
+        if text.trim().is_empty() {
+            return Ok(None);
+        }
+        parse_signed(text, unit)
+            .map(Some)
+            .map_err(|e| format!("{label}: {e}"))
+    };
+    let (x, y) = (coordinate("seed x", x)?, coordinate("seed y", y)?);
+    let seed = (x.is_some() || y.is_some()).then(|| Point {
+        x: x.unwrap_or(current.x),
+        y: y.unwrap_or(current.y),
+    });
+    let name = (!name.trim().is_empty()).then(|| name.trim().to_string());
+    if name.is_none() && seed.is_none() {
+        return Ok(None);
+    }
+    Ok(Some(Action::SetSpace(SetSpace { space, name, seed })))
+}
+
+/// SetSlab or SetCeiling for the thickness and elevation typed on `entity`
+/// (the third box is unused). A blank box leaves that field as it is; None
+/// when both are blank. A thickness of zero is left for core to refuse, so
+/// the error shown is core's (Q-89).
+pub fn surface_action(
+    entity: Entity,
+    typed: &[String; 3],
+    unit: ProjectUnit,
+) -> Result<Option<Action>, String> {
+    let [thickness, elevation, _] = typed;
+    let thickness = if thickness.trim().is_empty() {
+        None
+    } else {
+        Some(parse_value(thickness, unit).map_err(|e| format!("thickness: {e}"))?)
+    };
+    let elevation = if elevation.trim().is_empty() {
+        None
+    } else {
+        Some(parse_signed(elevation, unit).map_err(|e| format!("elevation: {e}"))?)
+    };
+    if thickness.is_none() && elevation.is_none() {
+        return Ok(None);
+    }
+    match entity {
+        Entity::Slab(slab) => Ok(Some(Action::SetSlab(SetSlab {
+            slab,
+            thickness,
+            elevation,
+        }))),
+        Entity::Ceiling(ceiling) => Ok(Some(Action::SetCeiling(SetCeiling {
+            ceiling,
+            thickness,
+            elevation,
+        }))),
+        _ => Err("only a slab or a ceiling has a thickness".to_string()),
+    }
 }
 
 #[cfg(test)]
@@ -222,6 +298,55 @@ mod tests {
         let keys: std::collections::BTreeSet<_> =
             commands.iter().map(|c| (c.id, c.idempotency_key)).collect();
         assert_eq!(keys.len(), 3, "each command has its own ids");
+    }
+
+    fn boxes(a: &str, b: &str, c: &str) -> [String; 3] {
+        [a.to_string(), b.to_string(), c.to_string()]
+    }
+
+    #[test]
+    fn blank_boxes_leave_fields_unchanged_and_all_blank_proposes_nothing() {
+        let id = Uuid::from_bytes([1; 16]);
+        let at = Point {
+            x: Length::from_nanometers(10 * IN),
+            y: Length::from_nanometers(20 * IN),
+        };
+        let unit = ProjectUnit::Inches;
+        assert_eq!(
+            space_action(id, at, &boxes("", " ", ""), unit),
+            Ok(None::<Action>)
+        );
+        let Ok(Some(Action::SetSpace(s))) = space_action(id, at, &boxes(" Den ", "", "-6"), unit)
+        else {
+            panic!("a space edit");
+        };
+        assert_eq!(s.name.as_deref(), Some("Den"));
+        assert_eq!(
+            s.seed,
+            Some(Point {
+                x: at.x,
+                y: Length::from_nanometers(-6 * IN)
+            })
+        );
+        let e = space_action(id, at, &boxes("", "x", ""), unit);
+        assert!(e.is_err_and(|e| e.starts_with("seed x: ")));
+        let slab = Entity::Slab(id);
+        assert_eq!(surface_action(slab, &boxes("", "", ""), unit), Ok(None));
+        let Ok(Some(Action::SetSlab(s))) = surface_action(slab, &boxes("", "-2", ""), unit) else {
+            panic!("a slab edit");
+        };
+        assert_eq!(s.thickness, None);
+        assert_eq!(s.elevation, Some(Length::from_nanometers(-2 * IN)));
+        let Ok(Some(Action::SetCeiling(c))) =
+            surface_action(Entity::Ceiling(id), &boxes("1/2", "", ""), unit)
+        else {
+            panic!("a ceiling edit");
+        };
+        assert_eq!(c.thickness, Some(Length::from_nanometers(IN / 2)));
+        assert_eq!(c.elevation, None);
+        // A negative thickness is refused where it is typed.
+        let e = surface_action(slab, &boxes("-3", "", ""), unit);
+        assert!(e.is_err_and(|e| e.starts_with("thickness: ")));
     }
 
     #[test]

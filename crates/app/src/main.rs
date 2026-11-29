@@ -286,6 +286,104 @@ fn length_input_with(
     out
 }
 
+/// A text box for a coordinate or elevation, which may be negative, and its
+/// parser echo (5.2).
+fn length_text_signed(ui: &mut egui::Ui, text: &mut String, unit: ProjectUnit) {
+    ui.horizontal(|ui| {
+        ui.add(egui::TextEdit::singleline(text).desired_width(90.0));
+        if !text.trim().is_empty() {
+            match dimension::parse_signed(text, unit) {
+                Ok(v) => ui.label(format!("reads as {}", format_length(v))),
+                Err(e) => ui.colored_label(WARN, e),
+            };
+        }
+    });
+}
+
+/// One space, slab or ceiling with its fields and sources, a "new" box for
+/// each field (blank leaves it unchanged, Q-89) and a button that proposes
+/// the change: the proposal's description, the entity and the action.
+fn room_edit_row(
+    ui: &mut egui::Ui,
+    doc: &archviz_core::Document,
+    entity: Entity,
+    edits: &mut std::collections::BTreeMap<Uuid, [String; 3]>,
+) -> Option<(String, Uuid, Action)> {
+    let unit = doc.project.default_unit;
+    let id = entity_id(entity);
+    let boxes = edits.entry(id).or_default();
+    let (what, button, built) = match entity {
+        Entity::Space(_) => {
+            let s = doc.spaces.get(&id)?;
+            ui.strong(format!("Space {}", s.name));
+            ui.label(format!(
+                "Seed ({}, {})",
+                format_length(s.seed.x),
+                format_length(s.seed.y)
+            ));
+            ui.horizontal(|ui| {
+                ui.label("New name:");
+                ui.add(egui::TextEdit::singleline(&mut boxes[0]).desired_width(140.0));
+            });
+            let [_, x, y] = boxes;
+            for (name, text) in [("seed X", x), ("seed Y", y)] {
+                ui.label(format!("New {name}:"));
+                length_text_signed(ui, text, unit);
+            }
+            (
+                format!("Edit space {}", s.name),
+                "Change space",
+                room::space_action(id, s.seed, boxes, unit),
+            )
+        }
+        Entity::Slab(_) | Entity::Ceiling(_) => {
+            let (kind, thickness, elevation) = match entity {
+                Entity::Slab(_) => {
+                    let s = doc.slabs.get(&id)?;
+                    ("slab", &s.thickness, &s.elevation)
+                }
+                _ => {
+                    let c = doc.ceilings.get(&id)?;
+                    ("ceiling", &c.thickness, &c.elevation)
+                }
+            };
+            ui.strong(format!("Room {kind}"));
+            ui.label(format!(
+                "Thickness {} ({:?}); new:",
+                format_length(thickness.value),
+                thickness.source
+            ));
+            length_text(ui, &mut boxes[0], unit);
+            ui.label(format!(
+                "Elevation {} ({:?}); new:",
+                format_length(elevation.value),
+                elevation.source
+            ));
+            length_text_signed(ui, &mut boxes[1], unit);
+            (
+                format!("Edit {kind}"),
+                if kind == "slab" {
+                    "Change slab"
+                } else {
+                    "Change ceiling"
+                },
+                room::surface_action(entity, boxes, unit),
+            )
+        }
+        _ => return None,
+    };
+    if let Err(e) = &built {
+        ui.colored_label(WARN, e);
+    }
+    let clicked = ui
+        .add_enabled(matches!(built, Ok(Some(_))), egui::Button::new(button))
+        .clicked();
+    match built {
+        Ok(Some(action)) if clicked => Some((what, id, action)),
+        _ => None,
+    }
+}
+
 /// A text box for a length and its parser echo (5.2).
 fn length_text(ui: &mut egui::Ui, text: &mut String, unit: ProjectUnit) {
     ui.horizontal(|ui| length_text_inline(ui, text, unit));
@@ -1146,33 +1244,20 @@ impl App {
         }
         let mut spaces: Vec<_> = doc.spaces.iter().collect();
         spaces.sort_by(|a, b| (&a.1.name, a.0).cmp(&(&b.1.name, b.0)));
-        for (_, s) in spaces {
-            ui.label(format!(
-                "Space {}: seed ({}, {})",
-                s.name,
-                format_length(s.seed.x),
-                format_length(s.seed.y)
-            ));
+        let mut edit = None;
+        let rows = spaces
+            .iter()
+            .map(|(id, _)| Entity::Space(**id))
+            .chain(doc.slabs.keys().map(|id| Entity::Slab(*id)))
+            .chain(doc.ceilings.keys().map(|id| Entity::Ceiling(*id)));
+        for entity in rows {
+            if let Some(found) = room_edit_row(ui, &doc, entity, &mut self.room.edits) {
+                edit = Some(found);
+            }
         }
-        for (i, (_, s)) in doc.slabs.iter().enumerate() {
-            ui.label(format!(
-                "Slab {}: thickness {} ({:?}), elevation {} ({:?})",
-                i + 1,
-                format_length(s.thickness.value),
-                s.thickness.source,
-                format_length(s.elevation.value),
-                s.elevation.source
-            ));
-        }
-        for (i, (_, c)) in doc.ceilings.iter().enumerate() {
-            ui.label(format!(
-                "Ceiling {}: thickness {} ({:?}), elevation {} ({:?})",
-                i + 1,
-                format_length(c.thickness.value),
-                c.thickness.source,
-                format_length(c.elevation.value),
-                c.elevation.source
-            ));
+        if let Some((what, id, action)) = edit {
+            self.room.edits.remove(&id);
+            self.propose_actions(&what, vec![action]);
         }
         if cancel {
             self.room.draft = None;
@@ -1180,6 +1265,29 @@ impl App {
         } else if let Some((name, commands)) = propose {
             self.room.draft = None;
             self.propose(&format!("Room {name}"), commands);
+        }
+    }
+
+    /// For a selected space, slab or ceiling outside the Room tool: its
+    /// fields, editable through SetSpace, SetSlab and SetCeiling (T-217b,
+    /// Q-89).
+    fn room_fields(&mut self, ui: &mut egui::Ui) {
+        let (Some(session), Some(entity)) = (&self.session, self.plan.selected) else {
+            return;
+        };
+        if self.plan.room
+            || !matches!(
+                entity,
+                Entity::Space(_) | Entity::Slab(_) | Entity::Ceiling(_)
+            )
+        {
+            return;
+        }
+        let doc = session.document();
+        ui.separator();
+        if let Some((what, id, action)) = room_edit_row(ui, &doc, entity, &mut self.room.edits) {
+            self.room.edits.remove(&id);
+            self.propose_actions(&what, vec![action]);
         }
     }
 
@@ -2279,6 +2387,7 @@ impl App {
         self.opening_kinds(ui);
         self.opening_box(ui);
         self.opening_fields(ui);
+        self.room_fields(ui);
         self.equipment_panel(ui);
         self.room_panel(ui);
         if self.view3d {
@@ -2347,7 +2456,9 @@ impl App {
                 Entity::Wall(id)
                 | Entity::Opening(id)
                 | Entity::Occurrence(id)
-                | Entity::Slab(id) => id,
+                | Entity::Slab(id)
+                | Entity::Space(id)
+                | Entity::Ceiling(id) => id,
             });
         }
     }
@@ -2591,7 +2702,12 @@ fn wall_label(scene: &Built, id: Uuid) -> String {
 /// The id of a selectable entity.
 fn entity_id(entity: Entity) -> Uuid {
     match entity {
-        Entity::Wall(id) | Entity::Opening(id) | Entity::Occurrence(id) | Entity::Slab(id) => id,
+        Entity::Wall(id)
+        | Entity::Opening(id)
+        | Entity::Occurrence(id)
+        | Entity::Slab(id)
+        | Entity::Space(id)
+        | Entity::Ceiling(id) => id,
     }
 }
 
@@ -2651,6 +2767,12 @@ fn describe(scene: &Built, selected: Option<Entity>) -> String {
             .find(|o| o.id == id)
             .map(|o| format!("item {}", o.label)),
         Some(Entity::Slab(_)) => Some("slab".to_string()),
+        Some(Entity::Ceiling(_)) => Some("ceiling".to_string()),
+        Some(Entity::Space(id)) => s
+            .spaces
+            .iter()
+            .find(|x| x.id == id)
+            .map(|_| "space".to_string()),
     };
     text.unwrap_or_else(|| "nothing".to_string())
 }
@@ -4249,10 +4371,7 @@ mod tests {
             let status = app.status();
             assert!(status.contains("; Delete removes "), "{entity:?}: {status}");
             shapes_after(&ctx, &mut app, pointer, vec![key(egui::Key::Delete)]);
-            let (Entity::Wall(id)
-            | Entity::Opening(id)
-            | Entity::Occurrence(id)
-            | Entity::Slab(id)) = entity;
+            let id = entity_id(entity);
             let (what, review) = app
                 .pending
                 .as_ref()
@@ -6416,5 +6535,216 @@ mod tests {
             (doc.spaces.len(), doc.slabs.len(), doc.ceilings.len()),
             (1, 0, 1)
         );
+    }
+
+    /// The T-203 room with a space, slab and ceiling made through the Room
+    /// tool and committed, the tool then turned off. Returns the context,
+    /// the app, the room's middle and the three entities.
+    fn room_made(tag: &str) -> (Context, App, viewport::World, [Uuid; 3]) {
+        let (ctx, mut app, center) = t203_room_with_room_tool(tag);
+        app.room_click(center);
+        let Some(draft) = &mut app.room.draft else {
+            panic!("a draft");
+        };
+        draft.name = "Office".to_string();
+        click_on(&ctx, &mut app, "Propose");
+        accept_all(&mut app);
+        confirm_offscreen(&mut app);
+        click_on(&ctx, &mut app, "Room tool");
+        assert!(!app.plan.room);
+        let doc = doc_of(&app);
+        let first = |ids: Vec<&Uuid>| ids.first().map_or_else(|| panic!("one"), |id| **id);
+        let ids = [
+            first(doc.spaces.keys().collect()),
+            first(doc.slabs.keys().collect()),
+            first(doc.ceilings.keys().collect()),
+        ];
+        (ctx, app, center, ids)
+    }
+
+    /// Types `text` in box `which` of the edit boxes for `id` and presses
+    /// `button`, as a user would after selecting `entity`.
+    fn retype_room(
+        ctx: &Context,
+        app: &mut App,
+        entity: Entity,
+        which: usize,
+        text: &str,
+        button: &str,
+    ) {
+        app.plan.selected = Some(entity);
+        texts(ctx, app);
+        app.room.edits.entry(entity_id(entity)).or_default()[which] = text.to_string();
+        click_on(ctx, app, button);
+    }
+
+    /// T-217b Done when: retyping each field in the app changes only that
+    /// field, and its source becomes UserStated; undo restores the document
+    /// byte-identically.
+    #[test]
+    fn retyping_each_room_field_changes_only_that_field_and_undo_restores_it() {
+        let (ctx, mut app, _, [space, slab, ceiling]) = room_made("room-edit");
+        let before_doc = doc_of(&app);
+        let before = canonical(&app);
+        // Nothing typed proposes nothing.
+        app.plan.selected = Some(Entity::Slab(slab));
+        texts(&ctx, &mut app);
+        click_on(&ctx, &mut app, "Change slab");
+        assert!(app.pending.is_none());
+
+        type Edit = fn(&mut archviz_core::Document, Uuid);
+        let cases: [(Entity, usize, &str, &str, Edit); 6] = [
+            (Entity::Space(space), 0, "Den", "Change space", |d, id| {
+                if let Some(s) = d.spaces.get_mut(&id) {
+                    s.name = "Den".to_string();
+                }
+            }),
+            (Entity::Space(space), 1, "-6", "Change space", |d, id| {
+                if let Some(s) = d.spaces.get_mut(&id) {
+                    s.seed.x = Length::from_nanometers(-6 * INCH);
+                }
+            }),
+            (Entity::Slab(slab), 0, "6", "Change slab", |d, id| {
+                if let Some(s) = d.slabs.get_mut(&id) {
+                    s.thickness = archviz_core::Sourced {
+                        value: Length::from_nanometers(6 * INCH),
+                        source: Source::UserStated,
+                    };
+                }
+            }),
+            (Entity::Slab(slab), 1, "-2", "Change slab", |d, id| {
+                if let Some(s) = d.slabs.get_mut(&id) {
+                    s.elevation = archviz_core::Sourced {
+                        value: Length::from_nanometers(-2 * INCH),
+                        source: Source::UserStated,
+                    };
+                }
+            }),
+            (
+                Entity::Ceiling(ceiling),
+                0,
+                "1/2",
+                "Change ceiling",
+                |d, id| {
+                    if let Some(c) = d.ceilings.get_mut(&id) {
+                        c.thickness = archviz_core::Sourced {
+                            value: Length::from_nanometers(INCH / 2),
+                            source: Source::UserStated,
+                        };
+                    }
+                },
+            ),
+            (
+                Entity::Ceiling(ceiling),
+                1,
+                "100",
+                "Change ceiling",
+                |d, id| {
+                    if let Some(c) = d.ceilings.get_mut(&id) {
+                        c.elevation = archviz_core::Sourced {
+                            value: Length::from_nanometers(100 * INCH),
+                            source: Source::UserStated,
+                        };
+                    }
+                },
+            ),
+        ];
+        for (entity, which, text, button, edit) in cases {
+            retype_room(&ctx, &mut app, entity, which, text, button);
+            assert!(app.pending.is_some(), "{text}: {}", app.message);
+            accept_all(&mut app);
+            let review = review_of(&app);
+            assert!(review.blocked.is_empty(), "{:?}", review.blocked);
+            confirm_offscreen(&mut app);
+            let mut expect = before_doc.clone();
+            edit(&mut expect, entity_id(entity));
+            let after = doc_of(&app);
+            assert_eq!(
+                (after.spaces, after.slabs, after.ceilings),
+                (expect.spaces, expect.slabs, expect.ceilings),
+                "{text}: {}",
+                app.message
+            );
+            click_on(&ctx, &mut app, "Undo");
+            assert_eq!(canonical(&app), before, "undo of {text}");
+        }
+    }
+
+    /// T-217b Done when: a non-positive thickness and a seed outside the
+    /// walls each show their error or violation before Confirm, and nothing
+    /// commits.
+    #[test]
+    fn a_bad_thickness_and_a_seed_outside_the_walls_show_before_confirm() {
+        let (ctx, mut app, center, [space, slab, ceiling]) = room_made("room-edit-bad");
+        let before = canonical(&app);
+        // Zero reaches core, which refuses it by name; no review opens.
+        retype_room(&ctx, &mut app, Entity::Slab(slab), 0, "0", "Change slab");
+        assert!(app.pending.is_none());
+        assert!(
+            app.message.contains("thickness must be more than 0"),
+            "{}",
+            app.message
+        );
+        // Negative is refused where it is typed: the button is disabled and
+        // the reason is drawn.
+        app.message.clear();
+        retype_room(
+            &ctx,
+            &mut app,
+            Entity::Ceiling(ceiling),
+            0,
+            "-3",
+            "Change ceiling",
+        );
+        assert!(app.pending.is_none());
+        let drawn = texts(&ctx, &mut app);
+        assert!(
+            drawn.iter().any(|(t, _)| t.contains("cannot be negative")),
+            "{drawn:?}"
+        );
+        // A seed in no closed boundary is a violation that blocks Confirm.
+        app.room.edits.clear();
+        let far = format_length(Length::from_nanometers(center.0 + 100 * FT));
+        retype_room(
+            &ctx,
+            &mut app,
+            Entity::Space(space),
+            1,
+            &far,
+            "Change space",
+        );
+        assert!(app.pending.is_some(), "{}", app.message);
+        let review = review_of(&app);
+        assert!(!review.blocked.is_empty(), "{:?}", review.violations);
+        assert!(
+            review.violations.iter().any(|v| v.contains("space")),
+            "{:?}",
+            review.violations
+        );
+        assert_eq!(canonical(&app), before, "nothing committed");
+    }
+
+    /// T-217b: spaces and ceilings are selectable on the plan: clicks on a
+    /// room's floor step through the slab, its ceiling and its space.
+    #[test]
+    fn clicks_on_a_room_step_through_slab_ceiling_and_space() {
+        let (_, app, center, [space, slab, ceiling]) = room_made("room-edit-pick");
+        let scene = Scene::build(&doc_of(&app)).unwrap_or_else(|e| panic!("{e}"));
+        let mut at = None;
+        let mut seen = Vec::new();
+        for _ in 0..4 {
+            at = scene.pick_cycling(center, 0, at);
+            seen.extend(at);
+        }
+        assert_eq!(
+            seen,
+            [
+                Entity::Slab(slab),
+                Entity::Ceiling(ceiling),
+                Entity::Space(space),
+                Entity::Slab(slab)
+            ]
+        );
+        assert!(seen.iter().all(|e| scene.contains(*e)));
     }
 }

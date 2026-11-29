@@ -35,6 +35,7 @@ use crate::document::{
 use crate::identity::Uuid;
 use crate::length::Length;
 use crate::opening_size::SetOpeningSize;
+use crate::room_edit::{SetCeiling, SetSlab, SetSpace};
 use crate::rotate::{RotateOccurrence, RotateRefusal};
 use crate::solver::{LayerA, SolveError, Solver};
 use crate::split::{MergeRefusal, MergeWalls, SplitRefusal, SplitWall};
@@ -260,6 +261,9 @@ pub enum Action {
     SetWallFunction(SetWallFunction),
     AcknowledgeViolations(AcknowledgeViolations),
     SetOpeningSize(SetOpeningSize),
+    SetSpace(SetSpace),
+    SetSlab(SetSlab),
+    SetCeiling(SetCeiling),
 }
 
 impl Action {
@@ -298,6 +302,9 @@ impl Action {
             Action::SetWallFunction(_) => "set_wall_function",
             Action::AcknowledgeViolations(_) => "acknowledge_violations",
             Action::SetOpeningSize(_) => "set_opening_size",
+            Action::SetSpace(_) => "set_space",
+            Action::SetSlab(_) => "set_slab",
+            Action::SetCeiling(_) => "set_ceiling",
         }
     }
 }
@@ -760,6 +767,9 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
         }
         Action::AcknowledgeViolations(args) => crate::acknowledge::acknowledge(&mut doc, args)?,
         Action::SetOpeningSize(args) => crate::opening_size::set_opening_size(&mut doc, args)?,
+        Action::SetSpace(args) => crate::room_edit::set_space(&mut doc, args)?,
+        Action::SetSlab(args) => crate::room_edit::set_slab(&mut doc, args)?,
+        Action::SetCeiling(args) => crate::room_edit::set_ceiling(&mut doc, args)?,
         other => return Err(CommandError::NotYetImplemented(other.kind())),
     }
     Ok(doc)

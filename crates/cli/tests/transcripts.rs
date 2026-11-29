@@ -271,3 +271,53 @@ fn resizing_an_opening_that_is_not_there_is_refused() {
     }
     let _ = std::fs::remove_dir_all(&dir);
 }
+
+/// DEC-19: SetSpace, SetSlab and SetCeiling go through propose like any
+/// command; an entity that does not exist is refused, and so is a request
+/// that names no field or a non-positive thickness.
+#[test]
+fn editing_a_room_that_is_not_there_is_refused() {
+    let dir = fresh_dir("set-room");
+    let new = format!(
+        r#"{{"name":"Shop","building":"Main","project_id":"{PROJECT}","building_id":"{BUILDING}"}}"#
+    );
+    assert_eq!(archviz("new", &dir, &new).1, 0);
+    let id = "44444444-4444-4444-8444-444444444444";
+    for (kind, args, message) in [
+        (
+            "set_space",
+            format!(r#"{{"space":"{id}","name":"Office","seed":null}}"#),
+            format!("command 0: no entity {id}"),
+        ),
+        (
+            "set_space",
+            format!(r#"{{"space":"{id}","name":null,"seed":null}}"#),
+            "command 0: invalid arguments: none of name and seed is given".to_string(),
+        ),
+        (
+            "set_slab",
+            format!(r#"{{"slab":"{id}","thickness":0,"elevation":null}}"#),
+            "command 0: invalid arguments: thickness must be more than 0".to_string(),
+        ),
+        (
+            "set_ceiling",
+            format!(r#"{{"ceiling":"{id}","thickness":null,"elevation":914400000}}"#),
+            format!("command 0: no entity {id}"),
+        ),
+    ] {
+        let edit = command(1, kind, &args);
+        let (out, status) = archviz(
+            "propose",
+            &dir,
+            &format!(r#"{{"action":{{"kind":"commands","commands":[{edit}]}}}}"#),
+        );
+        assert_eq!(status, 7, "{out}");
+        assert_eq!(json(&out)["error"]["code"], "COMMAND_FAILED");
+        let got = json(&out)["error"]["message"]
+            .as_str()
+            .unwrap_or("")
+            .to_string();
+        assert!(got.starts_with(&message), "{got}");
+    }
+    let _ = std::fs::remove_dir_all(&dir);
+}

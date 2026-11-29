@@ -1086,6 +1086,81 @@
             "idempotency_key"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetSpace"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_space",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetSlab"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_slab",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetCeiling"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_ceiling",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -3665,6 +3740,41 @@
       ],
       "type": "object"
     },
+    "SetCeiling": {
+      "additionalProperties": false,
+      "description": "Sets a ceiling's thickness and elevation (Q-89).",
+      "properties": {
+        "ceiling": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "elevation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new elevation, user-stated; absent leaves it as is."
+        },
+        "thickness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new thickness, user-stated; absent leaves it as is."
+        }
+      },
+      "required": [
+        "ceiling"
+      ],
+      "type": "object"
+    },
     "SetConstraintValue": {
       "additionalProperties": false,
       "description": "Sets one dimension (8.2). Moves resolve to these.",
@@ -3749,6 +3859,72 @@
       },
       "required": [
         "default_unit"
+      ],
+      "type": "object"
+    },
+    "SetSlab": {
+      "additionalProperties": false,
+      "description": "Sets a slab's thickness and elevation (Q-89).",
+      "properties": {
+        "elevation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new elevation, user-stated; absent leaves it as is."
+        },
+        "slab": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "thickness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new thickness, user-stated; absent leaves it as is."
+        }
+      },
+      "required": [
+        "slab"
+      ],
+      "type": "object"
+    },
+    "SetSpace": {
+      "additionalProperties": false,
+      "description": "Renames a space or moves its seed (Q-89).",
+      "properties": {
+        "name": {
+          "description": "The new name; absent leaves it as is.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Point"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new seed, a point inside the room; absent leaves it as is."
+        },
+        "space": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "space"
       ],
       "type": "object"
     },

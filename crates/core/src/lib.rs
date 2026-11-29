@@ -33,6 +33,7 @@ mod opening_size;
 mod params;
 mod proposal;
 mod roof;
+mod room_edit;
 mod rotate;
 mod solver;
 mod space;
@@ -84,6 +85,7 @@ pub use proposal::{
     Flag, Proposal, ProposeError, ProposedAction, commit, derive, propose,
 };
 pub use roof::{RoofGeometry, RoofProblem, derive_roofs, roof_geometry, roof_outline};
+pub use room_edit::{SetCeiling, SetSlab, SetSpace};
 pub use rotate::{RotateOccurrence, RotateRefusal, Turns};
 pub use solver::{
     Conflict, ConstraintReport, FreeClass, LayerA, Member, Outcome, Solution, SolveError, Solver,

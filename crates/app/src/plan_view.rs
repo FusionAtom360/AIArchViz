@@ -624,7 +624,7 @@ impl PlanView {
             });
             self.selected = match self.selected_dimension {
                 Some(_) => None,
-                None => at.and_then(|w| scene.pick(w, viewport.nm(PICK_PX))),
+                None => at.and_then(|w| scene.pick_cycling(w, viewport.nm(PICK_PX), self.selected)),
             };
         }
         if response.double_clicked_by(PointerButton::Primary)
@@ -769,6 +769,15 @@ impl PlanView {
                 stroke(Entity::Slab(s.id), Color32::from_rgb(150, 150, 110)),
                 None,
             );
+        }
+        // A selected ceiling or space shows its outline (T-217b).
+        for (shapes, make) in [
+            (&scene.ceilings, Entity::Ceiling as fn(Uuid) -> Entity),
+            (&scene.spaces, Entity::Space as fn(Uuid) -> Entity),
+        ] {
+            for s in shapes.iter().filter(|s| selected(make(s.id))) {
+                outline(&s.outline, Stroke::new(2.5, accent), None);
+            }
         }
         // Phases: the baseline footprint of each changed existing wall, under
         // the walls as they are now (6.7).
@@ -930,7 +939,7 @@ impl PlanView {
                     .iter()
                     .find(|o| o.id == id)
                     .map(|o| rect_of(&o.rect)),
-                Entity::Slab(_) => None,
+                Entity::Slab(_) | Entity::Space(_) | Entity::Ceiling(_) => None,
             };
             if let Some(shape) = shape {
                 let moved: Vec<World> = shape

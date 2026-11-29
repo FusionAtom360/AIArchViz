@@ -173,6 +173,32 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
                 }
             }
         }
+        Action::SetSpace(sp) => {
+            if let Some(seed) = sp.seed {
+                s.always("/args/seed/x", seed.x);
+                s.always("/args/seed/y", seed.y);
+            }
+        }
+        Action::SetSlab(sl) => {
+            for (at, v) in [
+                ("/args/thickness", sl.thickness),
+                ("/args/elevation", sl.elevation),
+            ] {
+                if let Some(v) = v {
+                    s.always(at, v);
+                }
+            }
+        }
+        Action::SetCeiling(c) => {
+            for (at, v) in [
+                ("/args/thickness", c.thickness),
+                ("/args/elevation", c.elevation),
+            ] {
+                if let Some(v) = v {
+                    s.always(at, v);
+                }
+            }
+        }
         Action::SetStorey(st) => {
             s.sourced("/args/elevation", &st.elevation);
             s.sourced("/args/floor_to_floor", &st.floor_to_floor);

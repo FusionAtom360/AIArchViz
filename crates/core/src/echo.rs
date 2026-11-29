@@ -28,6 +28,7 @@ use crate::edit::{MoveOutcome, displacement, request_for};
 use crate::identity::Uuid;
 use crate::length::Length;
 use crate::opening_size::SetOpeningSize;
+use crate::room_edit::SetSpace;
 use crate::rotate::RotateOccurrence;
 use crate::split::{MergeWalls, SplitWall, WallEnd};
 use crate::units::{ProjectUnit, format_length};
@@ -726,6 +727,9 @@ impl<'a> Names<'a> {
             }
             Action::AcknowledgeViolations(a) => self.acknowledge(a),
             Action::SetOpeningSize(a) => self.opening_size(a),
+            Action::SetSpace(a) => self.set_space(a),
+            Action::SetSlab(a) => self.set_surface(a.slab, a.thickness, a.elevation),
+            Action::SetCeiling(a) => self.set_surface(a.ceiling, a.thickness, a.elevation),
             Action::SetStorey(a) => {
                 let values = format!(
                     "elevation {}, floor to floor {}, ceiling height {}",
@@ -932,6 +936,55 @@ impl<'a> Names<'a> {
         .flatten()
         .collect();
         format!("Resize {}: {}", self.entity(a.opening, 0), parts.join(", "))
+    }
+
+    /// `Edit space "Shop": name "Office" (was "Shop"), seed (5'-0", 4'-0")
+    /// (was (4'-0", 4'-0"))`: only the fields named (Q-89).
+    fn set_space(&self, a: &SetSpace) -> String {
+        let old = self.before.spaces.get(&a.space);
+        let mut parts = Vec::new();
+        if let Some(n) = &a.name {
+            parts.push(match old {
+                Some(o) => format!("name {:?} (was {:?})", n.trim(), o.name),
+                None => format!("name {:?}", n.trim()),
+            });
+        }
+        if let Some(s) = &a.seed {
+            parts.push(match old {
+                Some(o) => format!("seed {} (was {})", point(s), point(&o.seed)),
+                None => format!("seed {}", point(s)),
+            });
+        }
+        format!("Edit {}: {}", self.entity(a.space, 0), parts.join(", "))
+    }
+
+    /// `Edit slab at 1 on storey "Ground" ...: thickness 6" (was 4"
+    /// (Proposed))`: only the fields named, for a slab or a ceiling (Q-89).
+    fn set_surface(
+        &self,
+        id: Uuid,
+        thickness: Option<Length>,
+        elevation: Option<Length>,
+    ) -> String {
+        let (was_t, was_e) = match (self.before.slabs.get(&id), self.before.ceilings.get(&id)) {
+            (Some(s), _) => (Some(s.thickness.clone()), Some(s.elevation.clone())),
+            (None, Some(c)) => (Some(c.thickness.clone()), Some(c.elevation.clone())),
+            (None, None) => (None, None),
+        };
+        let part = |name: &str, new: Option<Length>, was: Option<Sourced<Length>>| {
+            new.map(|n| match was {
+                Some(w) => format!("{name} {} (was {})", len(n), sourced(&w)),
+                None => format!("{name} {}", len(n)),
+            })
+        };
+        let parts: Vec<String> = [
+            part("thickness", thickness, was_t),
+            part("elevation", elevation, was_e),
+        ]
+        .into_iter()
+        .flatten()
+        .collect();
+        format!("Edit {}: {}", self.entity(id, 0), parts.join(", "))
     }
 
     /// `Accept overlap of EQ-004 and W-002` (Q-86 (1)(a)); a withdrawal
@@ -1369,6 +1422,7 @@ pub(crate) mod tests {
     };
     use crate::document::*;
     use crate::edit::tests::{EAST, IN, STOREY, center, chain, datum, uid};
+    use crate::room_edit::{SetCeiling, SetSlab};
     use crate::underlay::{CreateUnderlay, SetUnderlayCalibration};
 
     fn l(nm: i64) -> Length {
@@ -1399,6 +1453,8 @@ pub(crate) mod tests {
     const SLOT: Uuid = Uuid::from_bytes([12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
     const SHOP: Uuid = Uuid::from_bytes([13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
     const SCAN: Uuid = Uuid::from_bytes([14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    const FLOOR: Uuid = Uuid::from_bytes([15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    const LID: Uuid = Uuid::from_bytes([16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
     const SCAN_IMAGE: Uuid = Uuid::from_bytes([15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
 
     fn scan_hash() -> ContentHash {
@@ -1530,6 +1586,24 @@ pub(crate) mod tests {
                     walls: None,
                     ceiling: None,
                 },
+            },
+        );
+        doc.slabs.insert(
+            FLOOR,
+            crate::document::Slab {
+                storey: STOREY,
+                boundary: ceiling_outline(),
+                thickness: prop(4 * IN),
+                elevation: user(0),
+            },
+        );
+        doc.ceilings.insert(
+            LID,
+            crate::document::Ceiling {
+                storey: STOREY,
+                boundary: ceiling_outline(),
+                thickness: prop(IN / 2),
+                elevation: prop(96 * IN),
             },
         );
         (doc, walls, constraints, window)
@@ -1955,6 +2029,33 @@ pub(crate) mod tests {
                 }),
                 r#"Resize the window in W-003 at 2'-0" from node at (24'-0", 0'-0"): width 3'-4" (was 3'-0"), sill 2'-6" (was 3'-0")"#,
             ),
+            (
+                Action::SetSpace(SetSpace {
+                    space: SHOP,
+                    name: Some(" Office ".into()),
+                    seed: Some(Point {
+                        x: l(72 * IN),
+                        y: l(36 * IN),
+                    }),
+                }),
+                r#"Edit space "Shop": name "Office" (was "Shop"), seed (6'-0", 3'-0") (was (5'-0", 3'-0"))"#,
+            ),
+            (
+                Action::SetSlab(SetSlab {
+                    slab: FLOOR,
+                    thickness: Some(l(6 * IN)),
+                    elevation: None,
+                }),
+                r#"Edit the slab on storey "Ground": thickness 0'-6" (was 0'-4" (Proposed))"#,
+            ),
+            (
+                Action::SetCeiling(SetCeiling {
+                    ceiling: LID,
+                    thickness: None,
+                    elevation: Some(l(100 * IN)),
+                }),
+                r#"Edit the ceiling on storey "Ground": elevation 8'-4" (was 8'-0" (Proposed))"#,
+            ),
         ]
     }
 
@@ -1966,7 +2067,7 @@ pub(crate) mod tests {
         let rows = table(walls, constraints, window);
         let covered: BTreeSet<String> = rows.iter().map(|(a, _)| a.kind().to_string()).collect();
         assert_eq!(covered, all_kinds());
-        assert_eq!(covered.len(), 32);
+        assert_eq!(covered.len(), 35);
         for (action, expected) in rows {
             let (text, c, after) = echo(&doc, action);
             assert_eq!(text, expected, "{}", c.action.kind());

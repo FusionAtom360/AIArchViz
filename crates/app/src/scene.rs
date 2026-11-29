@@ -18,6 +18,8 @@ pub enum Entity {
     Opening(Uuid),
     Occurrence(Uuid),
     Slab(Uuid),
+    Space(Uuid),
+    Ceiling(Uuid),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -87,6 +89,9 @@ pub struct Scene {
     pub openings: Vec<OpeningShape>,
     pub occurrences: Vec<OccurrenceShape>,
     pub slabs: Vec<SlabShape>,
+    /// Spaces and ceilings, selectable beneath the slab (T-217b).
+    pub spaces: Vec<SlabShape>,
+    pub ceilings: Vec<SlabShape>,
     pub datums: Vec<DatumShape>,
     pub nodes: Vec<World>,
     /// Every Distance constraint, laid out for drawing (T-204d).
@@ -226,6 +231,24 @@ impl Scene {
                 outline: outline.iter().map(xy).collect(),
             });
         }
+        // A space not enclosed yet has no boundary to draw; a ceiling whose
+        // outline core cannot derive is left out rather than failing the plan.
+        for (id, space) in &doc.spaces {
+            if space.boundary.len() >= 3 {
+                scene.spaces.push(SlabShape {
+                    id: *id,
+                    outline: space.boundary.iter().map(xy).collect(),
+                });
+            }
+        }
+        for (id, ceiling) in &doc.ceilings {
+            if let Ok(outline) = boundary_outline(doc, &ceiling.boundary) {
+                scene.ceilings.push(SlabShape {
+                    id: *id,
+                    outline: outline.iter().map(xy).collect(),
+                });
+            }
+        }
         for (id, o) in &doc.occurrences {
             let r = footprint(doc, *id).map_err(|e| e.to_string())?;
             let along = match &o.placement {
@@ -306,6 +329,8 @@ impl Scene {
             Entity::Opening(id) => self.openings.iter().any(|o| o.id == id),
             Entity::Occurrence(id) => self.occurrences.iter().any(|o| o.id == id),
             Entity::Slab(id) => self.slabs.iter().any(|s| s.id == id),
+            Entity::Space(id) => self.spaces.iter().any(|s| s.id == id),
+            Entity::Ceiling(id) => self.ceilings.iter().any(|s| s.id == id),
         }
     }
 
@@ -328,6 +353,36 @@ impl Scene {
             .iter()
             .find(|s| inside(&s.outline, p) || near_outline(&s.outline, p, tolerance))
             .map(|s| Entity::Slab(s.id))
+    }
+
+    /// `pick`, except that a click on a room's floor steps through what
+    /// lies there: the slab, then its ceiling, then its space, each click
+    /// taking the one after the current selection (T-217b).
+    pub fn pick_cycling(
+        &self,
+        p: World,
+        tolerance: i64,
+        current: Option<Entity>,
+    ) -> Option<Entity> {
+        let first = self.pick(p, tolerance)?;
+        if !matches!(first, Entity::Slab(_)) {
+            return Some(first);
+        }
+        let over = |s: &&SlabShape| inside(&s.outline, p) || near_outline(&s.outline, p, tolerance);
+        let stack: Vec<Entity> = std::iter::once(first)
+            .chain(
+                self.ceilings
+                    .iter()
+                    .filter(over)
+                    .map(|s| Entity::Ceiling(s.id)),
+            )
+            .chain(self.spaces.iter().filter(over).map(|s| Entity::Space(s.id)))
+            .collect();
+        let at = current.and_then(|c| stack.iter().position(|e| *e == c));
+        match at {
+            Some(i) => stack.get((i + 1) % stack.len()).copied(),
+            None => Some(first),
+        }
     }
 
     /// The wall whose footprint holds `p` or lies within `tolerance` of it.
