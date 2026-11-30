@@ -17,6 +17,7 @@ use eframe::egui_wgpu::RenderState;
 
 use crate::camera::{Camera, Mode, P3, V3, cross, dot};
 use crate::gpu::{Gpu, Vertex};
+use crate::grab::Grab;
 use crate::model3d::{Measure, Model, Section};
 
 /// Walking speed: 4 ft per second, four times that with Shift.
@@ -57,6 +58,8 @@ pub struct Viewer {
     /// Measure mode: the vertex a click would pick.
     snap: Option<P3>,
     gpu: Option<Gpu>,
+    /// The cursor grab of an orbit or look drag (T-232).
+    grab: Grab,
     /// Where the canvas was drawn last frame.
     pub rect: Option<Rect>,
 }
@@ -99,6 +102,7 @@ impl Viewer {
             hovered: None,
             snap: None,
             gpu: None,
+            grab: Grab::default(),
             rect: None,
         }
     }
@@ -339,8 +343,25 @@ impl Viewer {
     fn navigate(&mut self, ui: &egui::Ui, response: &egui::Response, size: [f64; 2]) {
         let delta = response.drag_delta();
         let (dx, dy) = (f64::from(delta.x), f64::from(delta.y));
-        if response.dragged_by(egui::PointerButton::Primary) {
-            self.camera.drag(dx, dy);
+        let (focused, raw) = ui.input(|i| {
+            let raw = i.events.iter().fold(egui::Vec2::ZERO, |sum, e| match e {
+                egui::Event::MouseMoved(d) => sum + *d,
+                _ => sum,
+            });
+            (i.viewport().focused.unwrap_or(true), raw)
+        });
+        let step = self.grab.step(
+            response.dragged_by(egui::PointerButton::Primary),
+            focused,
+            response.interact_pointer_pos(),
+            raw,
+            delta,
+        );
+        for command in step.commands {
+            ui.ctx().send_viewport_cmd(command);
+        }
+        if let Some([tx, ty]) = step.turn {
+            self.camera.drag(tx, ty);
         } else if response.dragged_by(egui::PointerButton::Secondary)
             || response.dragged_by(egui::PointerButton::Middle)
         {

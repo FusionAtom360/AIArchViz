@@ -88,6 +88,7 @@ mod draw;
 mod equipment;
 mod equipment_ui;
 mod gpu;
+mod grab;
 mod info_ui;
 mod interview;
 mod interview_ui;
