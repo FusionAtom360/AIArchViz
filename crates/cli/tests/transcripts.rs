@@ -310,6 +310,14 @@ fn editing_a_room_that_is_not_there_is_refused() {
             format!(r#"{{"wall":"{id}","top":{{"kind":"storey"}}}}"#),
             format!("command 0: no entity {id}"),
         ),
+        // DEC-23: a roof that is not there, and one edit that names no field.
+        (
+            "set_roof",
+            format!(
+                r#"{{"roof":"{id}","high_edge_height":null,"low_edge_height":null,"pitch":null,"overhang":null,"thickness":914400000,"fascia_depth":null}}"#
+            ),
+            format!("command 0: no entity {id}"),
+        ),
     ] {
         let edit = command(1, kind, &args);
         let (out, status) = archviz(

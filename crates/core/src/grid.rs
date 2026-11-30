@@ -204,6 +204,19 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
                 s.always("/args/top/height/value", height.value);
             }
         }
+        Action::SetRoof(r) => {
+            for (at, v) in [
+                ("/args/high_edge_height", r.high_edge_height),
+                ("/args/low_edge_height", r.low_edge_height),
+                ("/args/overhang", r.overhang),
+                ("/args/thickness", r.thickness),
+                ("/args/fascia_depth", r.fascia_depth),
+            ] {
+                if let Some(v) = v {
+                    s.always(at, v);
+                }
+            }
+        }
         Action::SetStorey(st) => {
             s.sourced("/args/elevation", &st.elevation);
             s.sourced("/args/floor_to_floor", &st.floor_to_floor);

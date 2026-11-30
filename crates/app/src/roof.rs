@@ -15,8 +15,8 @@
 
 use archviz_core::{
     Action, Boundary, Command, CreateRoof, Direction, Document, Function, Length, Overhang, Pitch,
-    ProjectUnit, Reference, SetWallTop, Source, Sourced, Uuid, WallSide, WallTop, bounding_walls,
-    format_length,
+    ProjectUnit, Reference, SetRoof, SetWallTop, Source, Sourced, Uuid, WallSide, WallTop,
+    bounding_walls, format_length,
 };
 
 use crate::dimension::parse_value;
@@ -182,6 +182,58 @@ pub fn follow_actions(
         .collect())
 }
 
+/// The boxes of a selected roof's edit rows, in the order they are shown.
+pub const EDIT_BOXES: [&str; 6] = [
+    "high edge height",
+    "low edge height",
+    "pitch",
+    "overhang",
+    "thickness",
+    "fascia depth",
+];
+
+/// SetRoof for what is typed on roof `roof`: high edge, low edge, pitch
+/// (`rise:run`), overhang for every edge, thickness and fascia depth. A
+/// blank box leaves that field as it is; None when all are blank, an error
+/// naming the first box that does not parse. A thickness of zero or less is
+/// left for core to refuse, so the error shown is core's (T-230, DEC-23).
+pub fn roof_action(
+    roof: Uuid,
+    typed: &[String; 6],
+    unit: ProjectUnit,
+) -> Result<Option<Action>, String> {
+    let length = |at: usize| -> Result<Option<Length>, String> {
+        let text = &typed[at];
+        if text.trim().is_empty() {
+            return Ok(None);
+        }
+        parse_value(text, unit)
+            .map(Some)
+            .map_err(|e| format!("{}: {e}", EDIT_BOXES[at]))
+    };
+    let pitch = if typed[2].trim().is_empty() {
+        None
+    } else {
+        Some(parse_pitch(&typed[2]).map_err(|e| format!("pitch: {e}"))?)
+    };
+    let edit = SetRoof {
+        roof,
+        high_edge_height: length(0)?,
+        low_edge_height: length(1)?,
+        pitch,
+        overhang: length(3)?,
+        thickness: length(4)?,
+        fascia_depth: length(5)?,
+    };
+    let blank = edit.high_edge_height.is_none()
+        && edit.low_edge_height.is_none()
+        && edit.pitch.is_none()
+        && edit.overhang.is_none()
+        && edit.thickness.is_none()
+        && edit.fascia_depth.is_none();
+    Ok((!blank).then_some(Action::SetRoof(edit)))
+}
+
 fn user_stated<T>(value: T) -> Sourced<T> {
     Sourced {
         value,
@@ -246,6 +298,50 @@ mod tests {
 
     fn ids() -> (Uuid, Uuid) {
         (Uuid::from_bytes([1; 16]), Uuid::from_bytes([2; 16]))
+    }
+
+    fn boxes(typed: [&str; 6]) -> [String; 6] {
+        typed.map(str::to_string)
+    }
+
+    #[test]
+    fn blank_boxes_leave_fields_unchanged_and_all_blank_proposes_nothing() {
+        let id = Uuid::from_bytes([9; 16]);
+        let unit = ProjectUnit::Inches;
+        assert_eq!(
+            roof_action(id, &boxes(["", " ", "", "", "", ""]), unit),
+            Ok(None)
+        );
+        let Ok(Some(Action::SetRoof(r))) =
+            roof_action(id, &boxes(["", "", " 4 : 12 ", "6", "", "0"]), unit)
+        else {
+            panic!("a roof edit");
+        };
+        assert_eq!(r.roof, id);
+        assert_eq!(r.pitch, Some(Pitch { rise: 4, run: 12 }));
+        assert_eq!(r.overhang, Some(Length::from_nanometers(6 * IN)));
+        // Zero is left for core to refuse, so the error shown is core's.
+        assert_eq!(r.fascia_depth, Some(Length::from_nanometers(0)));
+        assert!(r.high_edge_height.is_none() && r.low_edge_height.is_none());
+        assert!(r.thickness.is_none());
+    }
+
+    #[test]
+    fn a_bad_roof_edit_box_names_itself() {
+        let id = Uuid::from_bytes([9; 16]);
+        let unit = ProjectUnit::Inches;
+        for (at, label) in [(0, "high edge height"), (3, "overhang"), (4, "thickness")] {
+            let mut typed = boxes(["", "", "", "", "", ""]);
+            typed[at] = "wide".to_string();
+            let Err(e) = roof_action(id, &typed, unit) else {
+                panic!("{label} should not parse");
+            };
+            assert!(e.starts_with(label), "{e}");
+        }
+        let Err(e) = roof_action(id, &boxes(["", "", "3:0", "", "", ""]), unit) else {
+            panic!("a pitch with no run");
+        };
+        assert!(e.starts_with("pitch:"), "{e}");
     }
 
     fn command(d: &Draft) -> Result<CreateRoof, String> {

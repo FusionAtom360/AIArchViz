@@ -1073,6 +1073,31 @@
             "idempotency_key"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetRoof"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_roof",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -2971,6 +2996,85 @@
       },
       "required": [
         "default_unit"
+      ],
+      "type": "object"
+    },
+    "SetRoof": {
+      "additionalProperties": false,
+      "description": "Changes a roof's heights, pitch, overhang, thickness and fascia (DEC-23).",
+      "properties": {
+        "fascia_depth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new fascia depth, user-stated; absent leaves it as is."
+        },
+        "high_edge_height": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The underside at the high edge, user-stated; absent leaves it as is."
+        },
+        "low_edge_height": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The underside at the low side, user-stated; absent leaves it as is."
+        },
+        "overhang": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "One overhang for every edge, user-stated; absent leaves them as are."
+        },
+        "pitch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pitch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new pitch, user-stated; absent leaves it as is."
+        },
+        "roof": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "thickness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new thickness, user-stated; absent leaves it as is."
+        }
+      },
+      "required": [
+        "roof"
       ],
       "type": "object"
     },

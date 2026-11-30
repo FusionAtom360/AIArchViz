@@ -11,9 +11,11 @@ use archviz_core::format_length;
 use eframe::egui;
 
 impl App {
-    /// For a selected roof: its fields with their sources, read-only
-    /// (T-223; editing a roof is T-230).
-    pub(crate) fn roof_fields(&self, ui: &mut egui::Ui) {
+    /// For a selected roof: its fields with their sources, each with a box
+    /// for a new value, and "Change roof" proposing one SetRoof through the
+    /// review panel. A blank box leaves that field unchanged; the footprint,
+    /// slope direction and ledger are shown only (T-223, T-230, DEC-23).
+    pub(crate) fn roof_fields(&mut self, ui: &mut egui::Ui) {
         let (Some(session), Some(Entity::Roof(id))) = (&self.session, self.plan.selected) else {
             return;
         };
@@ -21,30 +23,17 @@ impl App {
         let Some(roof) = doc.roofs.get(&id) else {
             return;
         };
+        let unit = doc.project.default_unit;
         let length = |l: &archviz_core::Sourced<archviz_core::Length>| {
             format!("{} ({:?})", format_length(l.value), l.source)
         };
         ui.separator();
-        ui.strong("Roof (read-only)");
+        ui.strong("Roof");
         ui.label(format!(
-            "Slope direction: down toward {} ({:?})",
+            "Slope direction: down toward {} ({:?}); not editable",
             direction_label(roof.slope_direction.value),
             roof.slope_direction.source
         ));
-        ui.label(format!(
-            "High edge height: {}",
-            length(&roof.high_edge_height)
-        ));
-        if let Some(low) = &roof.low_edge_height {
-            ui.label(format!("Low edge height: {}", length(low)));
-        }
-        match &roof.pitch {
-            Some(p) => ui.label(format!(
-                "Pitch: {}:{} ({:?})",
-                p.value.rise, p.value.run, p.source
-            )),
-            None => ui.label("Pitch: not set"),
-        };
         let ledger = match (&roof.ledger, &self.scene) {
             (Some(archviz_core::Reference::WallFace { wall, side, .. }), Some((_, Ok(scene)))) => {
                 roof::ledger_faces(&doc, scene)
@@ -55,7 +44,7 @@ impl App {
             _ => None,
         };
         ui.label(format!(
-            "Ledger: {}",
+            "Ledger: {}; not editable",
             match (&roof.ledger, ledger) {
                 (None, _) => "none".to_string(),
                 (Some(_), Some(text)) => text,
@@ -63,16 +52,67 @@ impl App {
             }
         ));
         let o = &roof.overhang;
-        for (side, value) in [
-            ("+X", &o.pos_x),
-            ("-X", &o.neg_x),
-            ("+Y", &o.pos_y),
-            ("-Y", &o.neg_y),
-        ] {
-            ui.label(format!("Overhang {side}: {}", length(value)));
+        let overhang = if [&o.neg_x, &o.pos_y, &o.neg_y]
+            .iter()
+            .all(|side| side.value == o.pos_x.value && side.source == o.pos_x.source)
+        {
+            format!("every edge {}", length(&o.pos_x))
+        } else {
+            format!(
+                "+X {}, -X {}, +Y {}, -Y {}",
+                length(&o.pos_x),
+                length(&o.neg_x),
+                length(&o.pos_y),
+                length(&o.neg_y)
+            )
+        };
+        let current = [
+            length(&roof.high_edge_height),
+            roof.low_edge_height
+                .as_ref()
+                .map_or("not set".to_string(), length),
+            roof.pitch.as_ref().map_or("not set".to_string(), |p| {
+                format!("{}:{} ({:?})", p.value.rise, p.value.run, p.source)
+            }),
+            overhang,
+            length(&roof.thickness),
+            length(&roof.fascia_depth),
+        ];
+        let mut boxes: [String; 6] = Default::default();
+        for (at, (name, now)) in roof::EDIT_BOXES.iter().zip(&current).enumerate() {
+            let text = self.typed.entry(format!("{id}/roof-{name}")).or_default();
+            ui.horizontal_wrapped(|ui| {
+                ui.label(format!("{}: {now}; new:", capitalized(name)));
+                if at == 2 {
+                    ui.add(egui::TextEdit::singleline(text).desired_width(90.0));
+                    if !text.trim().is_empty() {
+                        match roof::parse_pitch(text) {
+                            Ok(p) => ui.label(format!("reads as {}:{}", p.rise, p.run)),
+                            Err(e) => ui.colored_label(WARN, e),
+                        };
+                    }
+                } else {
+                    length_text_inline(ui, text, unit);
+                }
+            });
+            boxes[at] = text.clone();
         }
-        ui.label(format!("Thickness: {}", length(&roof.thickness)));
-        ui.label(format!("Fascia depth: {}", length(&roof.fascia_depth)));
+        let built = roof::roof_action(id, &boxes, unit);
+        if let Err(e) = &built {
+            ui.colored_label(WARN, e);
+        }
+        let clicked = ui
+            .add_enabled(
+                matches!(built, Ok(Some(_))),
+                egui::Button::new("Change roof"),
+            )
+            .clicked();
+        if let (true, Ok(Some(action))) = (clicked, built) {
+            for name in roof::EDIT_BOXES {
+                self.typed.remove(&format!("{id}/roof-{name}"));
+            }
+            self.propose_actions("Edit roof", vec![action]);
+        }
     }
 
     /// With a space selected, "Shed roof" opens the form that proposes a
@@ -227,6 +267,13 @@ impl App {
             self.propose(&format!("Shed roof over {space}"), commands);
         }
     }
+}
+
+fn capitalized(text: &str) -> String {
+    let mut chars = text.chars();
+    chars
+        .next()
+        .map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
 }
 
 #[cfg(test)]
@@ -465,6 +512,195 @@ mod tests {
         confirm_offscreen(&mut app);
         assert_eq!(doc_of(&app).walls[&wall].top, WallTop::Storey);
         assert_eq!(others(&app), rest);
+    }
+
+    /// Types `text` in the selected roof's `name` box and proposes with
+    /// "Change roof".
+    fn retype_roof(ctx: &egui::Context, app: &mut crate::App, roof: Uuid, name: &str, text: &str) {
+        app.plan.selected = Some(Entity::Roof(roof));
+        app.typed
+            .insert(format!("{roof}/roof-{name}"), text.to_string());
+        click_on(ctx, app, "Change roof");
+    }
+
+    /// T-230 Done when: retyping each field changes only that field (and the
+    /// one it derives), its source becomes UserStated, and undo restores the
+    /// document byte-identically. The shop's extension roof: a 9'-0" high
+    /// edge and an 8'-0" low edge, both stated, over a ledger.
+    #[test]
+    fn retyping_each_field_changes_only_that_field() {
+        let (ctx, mut app, _, _, full) = shop_ready_for_roof("roof-edit-fields");
+        let id = enter_roof(&ctx, &mut app, &full, true, true);
+        let roof_of = |app: &crate::App| doc_of(app).roofs[&id].clone();
+        let stated = |l: Length| archviz_core::Sourced {
+            value: l,
+            source: Source::UserStated,
+        };
+        let inches = |n: i64| Length::from_nanometers(n * 25_400_000);
+
+        for (name, text) in [
+            ("high edge height", "10'"),
+            ("overhang", "6\""),
+            ("thickness", "8\""),
+            ("fascia depth", "4\""),
+            ("pitch", "1:12"),
+            ("low edge height", "7'"),
+        ] {
+            let was = roof_of(&app);
+            let before = canonical(&app);
+            retype_roof(&ctx, &mut app, id, name, text);
+            assert!(app.pending.is_some(), "{name}: {}", app.message);
+            assert_eq!(
+                canonical(&app),
+                before,
+                "{name}: nothing commits before Confirm"
+            );
+            confirm_offscreen(&mut app);
+            let now = roof_of(&app);
+
+            let mut expect = was.clone();
+            match name {
+                "high edge height" => {
+                    expect.high_edge_height = stated(Length::from_nanometers(10 * FT));
+                }
+                "overhang" => {
+                    // The ledger edge takes no overhang (Q-68): core keeps
+                    // that side Derived at zero.
+                    for (side, was) in [
+                        (&mut expect.overhang.pos_x, &was.overhang.pos_x),
+                        (&mut expect.overhang.neg_x, &was.overhang.neg_x),
+                        (&mut expect.overhang.pos_y, &was.overhang.pos_y),
+                        (&mut expect.overhang.neg_y, &was.overhang.neg_y),
+                    ] {
+                        if was.source != Source::Derived {
+                            *side = stated(inches(6));
+                        }
+                    }
+                }
+                "thickness" => expect.thickness = stated(inches(8)),
+                "fascia depth" => expect.fascia_depth = stated(inches(4)),
+                "pitch" => {
+                    expect.pitch = Some(archviz_core::Sourced {
+                        value: archviz_core::Pitch { rise: 1, run: 12 },
+                        source: Source::UserStated,
+                    });
+                    // The stated low edge is cleared and derived again from
+                    // the high edge.
+                    let low = now
+                        .low_edge_height
+                        .clone()
+                        .unwrap_or_else(|| panic!("a low edge"));
+                    assert_eq!(low.source, Source::Derived);
+                    assert_ne!(Some(low.value), was.low_edge_height.map(|l| l.value));
+                    expect.low_edge_height = Some(low);
+                }
+                _ => {
+                    expect.low_edge_height = Some(stated(Length::from_nanometers(7 * FT)));
+                    // The stated low edge clears the pitch.
+                    expect.pitch = None;
+                }
+            }
+            assert_eq!(now, expect, "{name}");
+            assert!(
+                app.typed
+                    .iter()
+                    .all(|(k, v)| !k.contains("/roof-") || v.is_empty()),
+                "the boxes are cleared"
+            );
+
+            // Undo restores the document byte-identically.
+            app.take_step(Step::Undo);
+            assert_eq!(canonical(&app), before, "undo of {name}: {}", app.message);
+            app.take_step(Step::Redo);
+            assert_eq!(roof_of(&app), now, "redo of {name}");
+        }
+    }
+
+    /// Blank boxes propose nothing; a pitch that does not parse names itself.
+    #[test]
+    fn blank_boxes_leave_the_roof_alone() {
+        let (ctx, mut app, _, _, full) = shop_ready_for_roof("roof-edit-blank");
+        let id = enter_roof(&ctx, &mut app, &full, true, true);
+        let before = canonical(&app);
+        retype_roof(&ctx, &mut app, id, "thickness", "  ");
+        assert!(app.pending.is_none());
+        app.typed
+            .insert(format!("{id}/roof-pitch"), "steep".to_string());
+        let drawn = texts(&ctx, &mut app);
+        assert!(
+            drawn.iter().any(|(t, _)| t.contains("type rise:run")),
+            "{drawn:?}"
+        );
+        click_on(&ctx, &mut app, "Change roof");
+        assert!(app.pending.is_none());
+        assert_eq!(canonical(&app), before);
+    }
+
+    /// T-230 Done when: walls following the roof follow the new slope.
+    #[test]
+    fn walls_following_the_roof_follow_the_new_slope() {
+        let (ctx, mut app, _, _, full) = shop_ready_for_roof("roof-edit-walls");
+        let id = enter_roof(&ctx, &mut app, &full, true, true);
+        let before = archviz_core::wall_profiles(&doc_of(&app)).unwrap_or_else(|e| panic!("{e}"));
+        retype_roof(&ctx, &mut app, id, "pitch", "2:12");
+        assert!(app.pending.is_some(), "{}", app.message);
+        confirm_offscreen(&mut app);
+        let doc = doc_of(&app);
+        let after = archviz_core::wall_profiles(&doc).unwrap_or_else(|e| panic!("{e}"));
+        assert_ne!(before, after, "the wall tops moved");
+        let g = archviz_core::roof_geometry(&doc, id).unwrap_or_else(|e| panic!("{e}"));
+        let mut checked = 0;
+        for (wall, w) in &doc.walls {
+            let along_slope = matches!(
+                w.direction,
+                archviz_core::Direction::PosX | archviz_core::Direction::NegX
+            );
+            if w.top != (WallTop::Roof { roof: id }) || !along_slope {
+                continue;
+            }
+            for (u, z) in &after[wall].top_edge {
+                let under = g.underside(*u).unwrap_or_else(|e| panic!("{e}"));
+                assert_eq!(z.nanometers(), under.nanometers(), "{} at {u:?}", w.label);
+                checked += 1;
+            }
+        }
+        assert!(checked > 0, "a wall along the slope was checked");
+        let violations = archviz_core::validate(&doc, Length::from_nanometers(0))
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert!(
+            !violations
+                .iter()
+                .any(|v| v.key.kind == archviz_core::ViolationKind::WallTop),
+            "{violations:?}"
+        );
+    }
+
+    /// T-230 Done when: a non-positive thickness is an error in the
+    /// proposal. Zero reaches core, which refuses it by name, so no review
+    /// opens; a negative one is refused where it is typed.
+    #[test]
+    fn a_non_positive_thickness_is_an_error() {
+        let (ctx, mut app, _, _, full) = shop_ready_for_roof("roof-edit-bad");
+        let id = enter_roof(&ctx, &mut app, &full, true, true);
+        let before = canonical(&app);
+        retype_roof(&ctx, &mut app, id, "thickness", "0");
+        assert!(app.pending.is_none());
+        assert!(
+            app.message.contains("thickness must be more than 0"),
+            "{}",
+            app.message
+        );
+        app.message.clear();
+        app.typed
+            .insert(format!("{id}/roof-fascia depth"), "-3".to_string());
+        let drawn = texts(&ctx, &mut app);
+        assert!(
+            drawn.iter().any(|(t, _)| t.contains("cannot be negative")),
+            "{drawn:?}"
+        );
+        click_on(&ctx, &mut app, "Change roof");
+        assert!(app.pending.is_none());
+        assert_eq!(canonical(&app), before);
     }
 
     /// T-218: without a ledger the form asks for the slope direction; it is

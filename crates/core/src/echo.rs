@@ -28,6 +28,7 @@ use crate::edit::{MoveOutcome, displacement, request_for};
 use crate::identity::Uuid;
 use crate::length::Length;
 use crate::opening_size::SetOpeningSize;
+use crate::roof_edit::SetRoof;
 use crate::room_edit::SetSpace;
 use crate::rotate::RotateOccurrence;
 use crate::split::{MergeWalls, SplitWall, WallEnd};
@@ -739,6 +740,7 @@ impl<'a> Names<'a> {
             Action::SetSpace(a) => self.set_space(a),
             Action::SetSlab(a) => self.set_surface(a.slab, a.thickness, a.elevation),
             Action::SetCeiling(a) => self.set_surface(a.ceiling, a.thickness, a.elevation),
+            Action::SetRoof(a) => self.set_roof(a),
             Action::SetWallTop(a) => {
                 let was = self
                     .before
@@ -971,6 +973,71 @@ impl<'a> Names<'a> {
 
     /// `Edit space "Shop": name "Office" (was "Shop"), seed (5'-0", 4'-0")
     /// (was (4'-0", 4'-0"))`: only the fields named (Q-89).
+    /// `Edit the roof on storey "Ground" over ...: pitch 4:12 (was 3:12
+    /// (Proposed)), thickness 0'-8" (was 0'-6" (Proposed))`: only the fields
+    /// named (DEC-23). The overhang is one distance for every edge.
+    fn set_roof(&self, a: &SetRoof) -> String {
+        let old = self.before.roofs.get(&a.roof);
+        let with = |name: &str, new: Length, was: Option<String>| match was {
+            Some(w) => format!("{name} {} (was {w})", len(new)),
+            None => format!("{name} {}", len(new)),
+        };
+        let mut parts = Vec::new();
+        if let Some(v) = a.high_edge_height {
+            parts.push(with(
+                "high edge",
+                v,
+                old.map(|r| sourced(&r.high_edge_height)),
+            ));
+        }
+        if let Some(v) = a.low_edge_height {
+            parts.push(with(
+                "low edge",
+                v,
+                old.map(|r| r.low_edge_height.as_ref().map_or("not set".into(), sourced)),
+            ));
+        }
+        if let Some(p) = a.pitch {
+            let was = old.map(|r| {
+                r.pitch.as_ref().map_or("not set".to_string(), |w| {
+                    format!("{}:{}{}", w.value.rise, w.value.run, proposed(w.source))
+                })
+            });
+            parts.push(match was {
+                Some(w) => format!("pitch {}:{} (was {w})", p.rise, p.run),
+                None => format!("pitch {}:{}", p.rise, p.run),
+            });
+        }
+        if let Some(v) = a.overhang {
+            parts.push(with(
+                "overhang",
+                v,
+                old.map(|r| {
+                    let o = &r.overhang;
+                    if [&o.neg_x, &o.pos_y, &o.neg_y]
+                        .iter()
+                        .all(|e| **e == o.pos_x)
+                    {
+                        sourced(&o.pos_x)
+                    } else {
+                        "different on each edge".to_string()
+                    }
+                }),
+            ));
+        }
+        if let Some(v) = a.thickness {
+            parts.push(with("thickness", v, old.map(|r| sourced(&r.thickness))));
+        }
+        if let Some(v) = a.fascia_depth {
+            parts.push(with(
+                "fascia depth",
+                v,
+                old.map(|r| sourced(&r.fascia_depth)),
+            ));
+        }
+        format!("Edit {}: {}", self.entity(a.roof, 0), parts.join(", "))
+    }
+
     fn set_space(&self, a: &SetSpace) -> String {
         let old = self.before.spaces.get(&a.space);
         let mut parts = Vec::new();
@@ -1485,6 +1552,7 @@ pub(crate) mod tests {
     const SHOP: Uuid = Uuid::from_bytes([13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
     const SCAN: Uuid = Uuid::from_bytes([14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
     const FLOOR: Uuid = Uuid::from_bytes([15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+    const ROOF: Uuid = Uuid::from_bytes([17, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
     const LID: Uuid = Uuid::from_bytes([16, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
     const SCAN_IMAGE: Uuid = Uuid::from_bytes([15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
 
@@ -1635,6 +1703,38 @@ pub(crate) mod tests {
                 boundary: ceiling_outline(),
                 thickness: prop(IN / 2),
                 elevation: Some(prop(96 * IN)),
+            },
+        );
+        doc.roofs.insert(
+            ROOF,
+            crate::document::Roof {
+                storey: STOREY,
+                footprint: ceiling_outline(),
+                slope_direction: Sourced {
+                    value: Direction::PosY,
+                    source: Source::UserStated,
+                },
+                high_edge_height: prop(108 * IN),
+                // Already derived (3:12 over an 8 ft run is 2 ft), so that
+                // committing derives nothing.
+                low_edge_height: Some(Sourced {
+                    value: l(84 * IN),
+                    source: Source::Derived,
+                }),
+                pitch: Some(Sourced {
+                    value: Pitch { rise: 3, run: 12 },
+                    source: Source::Proposed,
+                }),
+                ledger: None,
+                overhang: crate::document::Overhang {
+                    pos_x: prop(12 * IN),
+                    neg_x: prop(12 * IN),
+                    pos_y: prop(12 * IN),
+                    neg_y: prop(12 * IN),
+                },
+                thickness: prop(6 * IN),
+                fascia_depth: prop(6 * IN),
+                material_slots: BTreeMap::new(),
             },
         );
         (doc, walls, constraints, window)
@@ -2088,6 +2188,18 @@ pub(crate) mod tests {
                 r#"Edit the ceiling on storey "Ground": elevation 8'-4" (was 8'-0" (Proposed))"#,
             ),
             (
+                Action::SetRoof(SetRoof {
+                    roof: ROOF,
+                    high_edge_height: None,
+                    low_edge_height: None,
+                    pitch: Some(Pitch { rise: 4, run: 12 }),
+                    overhang: Some(l(IN)),
+                    thickness: Some(l(8 * IN)),
+                    fascia_depth: None,
+                }),
+                r#"Edit the roof on storey "Ground": pitch 4:12 (was 3:12 (Proposed)), overhang 0'-1" (was 1'-0" (Proposed)), thickness 0'-8" (was 0'-6" (Proposed))"#,
+            ),
+            (
                 Action::SetWallTop(crate::wall_top::SetWallTop {
                     wall: walls[0],
                     top: WallTop::Height {
@@ -2110,7 +2222,7 @@ pub(crate) mod tests {
         let rows = table(walls, constraints, window);
         let covered: BTreeSet<String> = rows.iter().map(|(a, _)| a.kind().to_string()).collect();
         assert_eq!(covered, all_kinds());
-        assert_eq!(covered.len(), 36);
+        assert_eq!(covered.len(), 37);
         for (action, expected) in rows {
             let (text, c, after) = echo(&doc, action);
             assert_eq!(text, expected, "{}", c.action.kind());
