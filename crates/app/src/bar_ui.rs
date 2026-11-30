@@ -180,19 +180,6 @@ impl App {
         {
             self.toggle_room();
         }
-        if drawing {
-            ui.checkbox(&mut self.draw_existing, "Existing")
-                .on_hover_text("Draw existing walls instead of new ones (6.7).");
-            ui.label("Thickness");
-            ui.add(
-                egui::TextEdit::singleline(&mut self.wall_thickness)
-                    .desired_width(60.0)
-                    .hint_text("catalog"),
-            )
-            .on_hover_text(
-                "Total thickness of the walls you draw, e.g. 6\". Blank draws catalog                  walls, Proposed (6.4).",
-            );
-        }
         if ui
             .add_enabled(open, egui::Button::selectable(self.plan.phases, "Phases"))
             .on_hover_text(
@@ -327,12 +314,7 @@ mod tests {
                 assert!(screen.contains_rect(coordinates), "{coordinates:?}");
             }
             let mut lowest: f32 = 0.0;
-            let mut labels = buttons.clone();
-            if !view3d {
-                labels.push("Existing");
-                labels.push("Thickness");
-            }
-            for label in labels {
+            for label in buttons.clone() {
                 let r = rect_of(&drawn, label);
                 assert!(screen.contains_rect(r), "{label} {r:?} off {screen:?}");
                 lowest = lowest.max(r.max.y);
@@ -345,6 +327,100 @@ mod tests {
                 app.toggle_walls();
             }
         }
+    }
+
+    /// T-236 done when: at 1280 and 1920 px the panel opens 320 and 480 px
+    /// wide, and never under 300.
+    #[test]
+    fn the_side_panel_opens_a_quarter_of_the_window_wide() {
+        for (width, panel) in [(1280.0, 320.0), (1920.0, 480.0), (1000.0, 300.0)] {
+            let (ctx, mut app) = open_shop("panel-width");
+            let size = vec2(width, 720.0);
+            texts_in(&ctx, &mut app, size);
+            // The panel's text starts one inner margin inside its left edge.
+            let drawn = texts_in(&ctx, &mut app, size);
+            let left = drawn
+                .iter()
+                .find(|(t, _)| t.starts_with("Version "))
+                .map(|(_, r)| r.min.x)
+                .unwrap_or_else(|| panic!("no panel text: {drawn:?}"));
+            let opened = width - left;
+            assert!(
+                panel - opened > 0.0 && panel - opened < 16.0,
+                "at {width} the panel opens {opened} wide, not {panel}"
+            );
+        }
+    }
+
+    /// T-236 done when: with a proposal pending and a wall selected, the
+    /// review's echo is drawn above the selection text.
+    #[test]
+    fn a_pending_review_is_drawn_above_the_selection() {
+        let (ctx, mut app) = open_shop("panel-review");
+        let wall = app
+            .session
+            .as_ref()
+            .and_then(|s| s.document().walls.keys().next().copied())
+            .unwrap_or_else(|| panic!("a wall"));
+        app.plan.selected = Some(Entity::Wall(wall));
+        app.propose_actions(
+            "Demolish it",
+            vec![archviz_core::Action::SetWallFunction(
+                archviz_core::SetWallFunction {
+                    wall,
+                    function: archviz_core::Function::Demolished,
+                },
+            )],
+        );
+        let echo = app
+            .pending
+            .as_ref()
+            .and_then(|(_, r)| r.echo.first().cloned())
+            .unwrap_or_else(|| panic!("pending: {}", app.message));
+        let drawn = texts_in(&ctx, &mut app, vec2(1600.0, 900.0));
+        let echo_at = rect_of(&drawn, &echo);
+        let selection = drawn
+            .iter()
+            .find(|(t, _)| t.starts_with("Selection:"))
+            .map(|(_, r)| *r)
+            .unwrap_or_else(|| panic!("no selection text: {drawn:?}"));
+        assert!(
+            echo_at.max.y <= selection.min.y,
+            "{echo_at:?} {selection:?}"
+        );
+    }
+
+    /// T-236 done when: with Draw walls active, Existing and Thickness are
+    /// in the side panel and not in the bottom bar, and the buttons keep
+    /// their order less those two.
+    #[test]
+    fn the_wall_tools_options_are_in_the_side_panel_not_the_bar() {
+        let (ctx, mut app) = open_shop("panel-walls");
+        let size = vec2(1600.0, 900.0);
+        let before = texts_in(&ctx, &mut app, size);
+        assert!(!is_drawn(&before, "Existing") && !is_drawn(&before, "Thickness"));
+        app.toggle_walls();
+        let drawn = texts_in(&ctx, &mut app, size);
+        let bar_top = rect_of(&drawn, "Fit").min.y;
+        let panel_left = size.x - 400.0;
+        for label in ["Draw walls", "Existing", "Thickness"] {
+            let at = drawn
+                .iter()
+                .filter(|(t, _)| t == label)
+                .map(|(_, r)| *r)
+                .find(|r| r.min.x >= panel_left)
+                .unwrap_or_else(|| panic!("{label} not in the side panel: {drawn:?}"));
+            assert!(at.max.y < bar_top, "{label} {at:?} is in the bar");
+        }
+        // The bar's buttons, left to right, are the same as before.
+        let mut order: Vec<(f32, &str)> = ["3D view", "Fit", "Undo", "Redo"]
+            .into_iter()
+            .chain(PLAN_TOOLS)
+            .map(|l| (rect_of(&drawn, l).min.x, l))
+            .collect();
+        let sorted: Vec<&str> = order.iter().map(|(_, l)| *l).collect();
+        order.sort_by(|a, b| a.0.total_cmp(&b.0));
+        assert_eq!(order.iter().map(|(_, l)| *l).collect::<Vec<_>>(), sorted);
     }
 
     /// The width of `text` in the status row's font.

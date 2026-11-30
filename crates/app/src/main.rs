@@ -445,9 +445,10 @@ impl App {
         self.frame_keys(&ui.ctx().clone());
         egui::Panel::top("top").show(ui, |ui| self.top_bar(ui));
         self.bottom_bar(ui);
+        let window = ui.ctx().content_rect().width();
         egui::Panel::right("info")
             .resizable(true)
-            .default_size(300.0)
+            .default_size(side_panel_width(window))
             .show(ui, |ui| {
                 egui::ScrollArea::vertical().show(ui, |ui| self.info(ui));
             });
@@ -466,6 +467,12 @@ impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.layout(ui);
     }
+}
+
+/// The side panel opens one quarter of the window wide, never under 300 px
+/// (Q-97 (9)).
+fn side_panel_width(window: f32) -> f32 {
+    (window / 4.0).max(300.0)
 }
 
 /// The window opens maximized, keeping its title bar and the taskbar

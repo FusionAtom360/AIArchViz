@@ -15,6 +15,16 @@ use eframe::egui;
 
 impl App {
     pub(crate) fn info(&mut self, ui: &mut egui::Ui) {
+        if self.session.is_none() {
+            return;
+        }
+        // A pending proposal's review is first (Q-97 (5)), then the wall
+        // tool's options (Q-97 (6)).
+        let pending = self.pending.is_some();
+        if pending {
+            self.review(ui);
+        }
+        self.wall_tool_panel(ui);
         let Some(session) = &self.session else {
             return;
         };
@@ -68,7 +78,9 @@ impl App {
             self.edit_box(ui);
             self.split_box(ui);
         }
-        self.review(ui);
+        if !pending {
+            self.review(ui);
+        }
         self.storey_panel(ui);
         self.underlay_panel(ui);
         self.interview(ui);
@@ -76,6 +88,30 @@ impl App {
         egui::CollapsingHeader::new("Project contents")
             .default_open(false)
             .show(ui, |ui| self.contents(ui));
+    }
+
+    /// The "Draw walls" section, shown while the wall tool is active: what
+    /// the walls drawn next are (Q-97 (6)).
+    fn wall_tool_panel(&mut self, ui: &mut egui::Ui) {
+        if self.view3d || self.plan.walls.is_none() {
+            return;
+        }
+        ui.strong("Draw walls");
+        ui.checkbox(&mut self.draw_existing, "Existing")
+            .on_hover_text("Draw existing walls instead of new ones (6.7).");
+        ui.horizontal(|ui| {
+            ui.label("Thickness");
+            ui.add(
+                egui::TextEdit::singleline(&mut self.wall_thickness)
+                    .desired_width(60.0)
+                    .hint_text("catalog"),
+            )
+            .on_hover_text(
+                "Total thickness of the walls you draw, e.g. 6\". Blank draws catalog \
+                 walls, Proposed (6.4).",
+            );
+        });
+        ui.separator();
     }
 
     /// The per-collection counts (Q-94 (3)).
