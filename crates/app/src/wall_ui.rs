@@ -4,6 +4,7 @@ use crate::App;
 use crate::draw;
 use crate::info_ui::wall_label;
 use crate::interview;
+use crate::join;
 use crate::scene::Entity;
 use crate::widgets::length_input;
 use archviz_core::Action;
@@ -83,8 +84,20 @@ impl App {
                 }
             }
         };
-        match draw::run_commands_as(run, storey, function, layers.as_ref(), || session.ids()) {
-            Some(commands) => self.propose("Walls", commands),
+        // Walls drawn into walls split them (T-231); one proposal.
+        let (run, mut commands) =
+            match join::join_run(&session.document(), storey, run, || session.ids()) {
+                Ok(joined) => joined,
+                Err(e) => {
+                    self.message = format!("Walls: {e}.");
+                    return;
+                }
+            };
+        match draw::run_commands_as(&run, storey, function, layers.as_ref(), || session.ids()) {
+            Some(walls) => {
+                commands.extend(walls);
+                self.propose("Walls", commands);
+            }
             None => self.message = "Walls must be horizontal or vertical.".to_string(),
         }
     }
@@ -992,5 +1005,105 @@ mod tests {
             }
             assert_eq!(app.plan.selected, Some(entity), "row {i}: {}", row.sentence);
         }
+    }
+
+    /// A shed of existing walls, drawn and committed.
+    fn shed_app(tag: &str) -> (Context, App) {
+        let (ctx, mut app) = walls_app(tag);
+        app.draw_existing = true;
+        assert!(draw_run(&ctx, &mut app, &shed()).is_empty());
+        (ctx, app)
+    }
+
+    /// How many walls end at each node.
+    fn degrees(doc: &archviz_core::Document) -> Vec<usize> {
+        doc.nodes
+            .keys()
+            .map(|n| {
+                doc.walls
+                    .values()
+                    .map(|w| usize::from(w.node_a == *n) + usize::from(w.node_b == *n))
+                    .sum()
+            })
+            .collect()
+    }
+
+    fn no_overlap(doc: &archviz_core::Document) {
+        let found = archviz_core::validate(doc, archviz_core::MIN_JAMB_DISTANCE)
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(
+            !found
+                .iter()
+                .any(|v| v.key.kind == archviz_core::ViolationKind::WallOverlap),
+            "{found:?}"
+        );
+    }
+
+    /// T-231 Done when: the G-5 interior wall drawn from the north wall's
+    /// line to the south wall's line commits with both hosts split and T
+    /// joins at both ends, no WallOverlap violation.
+    #[test]
+    fn an_interior_wall_drawn_between_two_walls_splits_both() {
+        let (ctx, mut app) = shed_app("join-interior");
+        let before = document(&app);
+        assert_eq!((before.nodes.len(), before.walls.len()), (4, 4));
+        let x = 6 * FOOT;
+        app.draw_existing = false;
+        let violations = draw_run(&ctx, &mut app, &[(x, 0), (x, 12 * FOOT)]);
+        assert!(violations.is_empty(), "{violations:?}");
+        let doc = document(&app);
+        // Two hosts split in two, one wall added: 4 + 2 + 1.
+        assert_eq!(doc.walls.len(), 7);
+        assert_eq!(doc.nodes.len(), 6, "two nodes added, none twice");
+        let mut d = degrees(&doc);
+        d.sort_unstable();
+        assert_eq!(d, [2, 2, 2, 2, 3, 3], "a T at each end of the new wall");
+        no_overlap(&doc);
+        for n in doc.nodes.values() {
+            assert_ne!(n.join, archviz_core::JoinType::Straight, "{n:?}");
+        }
+    }
+
+    /// T-231 Done when: a crossing gives one X node.
+    #[test]
+    fn a_wall_drawn_across_a_wall_makes_one_x_node() {
+        let (ctx, mut app) = shed_app("join-cross");
+        let x = 6 * FOOT;
+        app.draw_existing = false;
+        let violations = draw_run(&ctx, &mut app, &[(x, 4 * FOOT), (x, 16 * FOOT)]);
+        assert!(violations.is_empty(), "{violations:?}");
+        let doc = document(&app);
+        let mut d = degrees(&doc);
+        d.sort_unstable();
+        // 4 corners, the cut node on the north wall (4: two halves and two
+        // halves of the drawn wall), the start and the far end (1 each).
+        assert_eq!(d, [1, 1, 2, 2, 2, 2, 4], "{d:?}");
+        assert_eq!(doc.walls.len(), 7);
+        no_overlap(&doc);
+    }
+
+    /// T-231 Done when: an overlapping collinear segment proposes nothing
+    /// and says why.
+    #[test]
+    fn a_wall_drawn_along_a_wall_is_refused_with_the_reason() {
+        let (ctx, mut app) = shed_app("join-overlap");
+        let before = document(&app);
+        let _ = texts(&ctx, &mut app);
+        for p in [(4 * FOOT, 0), (10 * FOOT, 0)] {
+            let at = app.plan.screen_of(p).unwrap_or_else(|| panic!("not drawn"));
+            click_at(&ctx, &mut app, at);
+        }
+        let at = app
+            .plan
+            .screen_of((10 * FOOT, 0))
+            .unwrap_or_else(|| panic!());
+        shapes_after(&ctx, &mut app, at, vec![key(eframe::egui::Key::Enter)]);
+        assert!(app.pending.is_none(), "proposed");
+        assert!(
+            app.message.contains("overlap") && app.message.contains("W-"),
+            "{}",
+            app.message
+        );
+        assert_eq!(document(&app), before);
     }
 }

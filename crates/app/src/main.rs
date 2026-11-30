@@ -91,6 +91,7 @@ mod gpu;
 mod info_ui;
 mod interview;
 mod interview_ui;
+mod join;
 mod model3d;
 mod opening;
 mod opening_ui;
