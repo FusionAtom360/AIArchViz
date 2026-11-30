@@ -199,6 +199,11 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
                 }
             }
         }
+        Action::SetWallTop(t) => {
+            if let WallTop::Height { height } = &t.top {
+                s.always("/args/top/height/value", height.value);
+            }
+        }
         Action::SetStorey(st) => {
             s.sourced("/args/elevation", &st.elevation);
             s.sourced("/args/floor_to_floor", &st.floor_to_floor);

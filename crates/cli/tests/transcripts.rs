@@ -304,6 +304,12 @@ fn editing_a_room_that_is_not_there_is_refused() {
             format!(r#"{{"ceiling":"{id}","thickness":null,"elevation":914400000}}"#),
             format!("command 0: no entity {id}"),
         ),
+        // DEC-22: a top on a wall that is not there.
+        (
+            "set_wall_top",
+            format!(r#"{{"wall":"{id}","top":{{"kind":"storey"}}}}"#),
+            format!("command 0: no entity {id}"),
+        ),
     ] {
         let edit = command(1, kind, &args);
         let (out, status) = archviz(

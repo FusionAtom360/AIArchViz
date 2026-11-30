@@ -175,6 +175,10 @@ impl App {
             });
         }
         ui.label("A blank overhang, thickness or fascia takes the default (Proposed).");
+        ui.checkbox(&mut draft.walls_follow, "Walls follow the roof")
+            .on_hover_text(
+                "The new walls around the space take the underside of this roof as their top",
+            );
         let built = match draw::storey_for(&doc) {
             Some(storey) => draft.command(unit, storey, session.ids()),
             None => Err("the project has no storey".to_string()),
@@ -198,19 +202,49 @@ impl App {
             self.roof = None;
             self.message = "Shed roof: cancelled.".to_string();
         } else if let Some(command) = propose {
-            self.roof = None;
-            self.propose(&format!("Shed roof over {space}"), vec![command]);
+            let Some(draft) = self.roof.take() else {
+                return;
+            };
+            let follow = roof::follow_actions(&doc, &draft, &command);
+            let mut commands = vec![command];
+            match follow {
+                Ok(actions) => {
+                    for action in actions {
+                        let (id, idempotency_key) = session.ids();
+                        commands.push(archviz_core::Command {
+                            id,
+                            idempotency_key,
+                            action,
+                        });
+                    }
+                }
+                Err(e) => {
+                    self.message = format!("Shed roof over {space}: {e}");
+                    self.roof = Some(draft);
+                    return;
+                }
+            }
+            self.propose(&format!("Shed roof over {space}"), commands);
         }
     }
 }
 
 #[cfg(test)]
 mod tests {
-    use crate::scene::Scene;
+    use crate::scene::{Entity, Scene};
+    use crate::session::Step;
     use crate::test_support::*;
     use archviz_core::Axis;
+    use archviz_core::Document;
     use archviz_core::Length;
     use archviz_core::Source;
+    use archviz_core::Uuid;
+    use archviz_core::WallTop;
+    use eframe::egui;
+
+    fn canonical_of(doc: &Document) -> String {
+        archviz_core::to_canonical_json(doc).unwrap_or_else(|e| panic!("{e}"))
+    }
 
     /// T-218 Done when: the shop's extension roof entered in the app (the
     /// space and its walls, the ledger on W-005's face, a 9'-0" high edge
@@ -281,6 +315,156 @@ mod tests {
                 .iter()
                 .any(|i| i.kind == "roof" && i.id == id && !i.triangles.is_empty())
         );
+    }
+
+    /// Enters the shop's extension roof as T-218 does, with `follow` for the
+    /// box, and confirms it. Returns the roof's id.
+    fn enter_roof(
+        ctx: &egui::Context,
+        app: &mut crate::App,
+        full: &Document,
+        follow: bool,
+        with_walls: bool,
+    ) -> Uuid {
+        let ledger = open_roof_form(ctx, app, full);
+        let Some(draft) = &mut app.roof else {
+            panic!("a form");
+        };
+        assert!(draft.walls_follow, "checked by default");
+        draft.walls_follow = follow;
+        draft.with_walls = with_walls;
+        draft.ledger = Some(ledger);
+        draft.high = "9'".to_string();
+        draft.low = "8'".to_string();
+        click_on(ctx, app, "Propose");
+        assert!(app.pending.is_some(), "{}", app.message);
+        confirm_offscreen(app);
+        *doc_of(app)
+            .roofs
+            .keys()
+            .next()
+            .unwrap_or_else(|| panic!("a roof"))
+    }
+
+    /// T-229 Done when: the shop's extension roof entered with the box
+    /// checked gives the three extension walls `top: Roof` equal to the
+    /// fixture's, with no gap between wall tops and the roof underside (the
+    /// T-122b nanometer test on the app's document); undo restores the
+    /// document byte-identically.
+    #[test]
+    fn walls_follow_the_roof_entered_with_the_box_checked() {
+        let (ctx, mut app, _, bare, full) = shop_ready_for_roof("roof-walls");
+        let before = canonical(&app);
+        let roof = enter_roof(&ctx, &mut app, &full, true, true);
+        let doc = doc_of(&app);
+        let (&want_roof, _) = full.roofs.iter().next().unwrap_or_else(|| panic!("roof"));
+
+        // The same walls follow a roof as in the fixture, and no others.
+        let tops = |d: &Document, r: Uuid| -> Vec<(Uuid, bool)> {
+            d.walls
+                .iter()
+                .map(|(id, w)| (*id, w.top == WallTop::Roof { roof: r }))
+                .collect()
+        };
+        assert_eq!(tops(&doc, roof), tops(&full, want_roof));
+        let following = tops(&doc, roof).iter().filter(|(_, f)| *f).count();
+        assert_eq!(following, 3, "the three extension walls");
+        for (id, w) in &doc.walls {
+            if w.top != (WallTop::Roof { roof }) {
+                assert_eq!(w.top, bare.walls[id].top, "{} is untouched", w.label);
+            }
+        }
+
+        // T-122b on the app's document: every wall's profile equals the
+        // fixture's to the nanometer, and along the slope each top edge is
+        // the roof's underside, so no gap opens.
+        let ours = archviz_core::wall_profiles(&doc).unwrap_or_else(|e| panic!("{e}"));
+        let theirs = archviz_core::wall_profiles(&full).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(ours, theirs);
+        let g = archviz_core::roof_geometry(&doc, roof).unwrap_or_else(|e| panic!("{e}"));
+        let mut checked = 0;
+        for (id, w) in &doc.walls {
+            let along_slope = matches!(
+                w.direction,
+                archviz_core::Direction::PosX | archviz_core::Direction::NegX
+            );
+            if w.top != (WallTop::Roof { roof }) || !along_slope {
+                continue;
+            }
+            for (u, z) in &ours[id].top_edge {
+                let under = g.underside(*u).unwrap_or_else(|e| panic!("{e}"));
+                assert_eq!(z.nanometers(), under.nanometers(), "{} at {u:?}", w.label);
+                checked += 1;
+            }
+        }
+        assert!(checked > 0, "a wall along the slope was checked");
+        let violations = archviz_core::validate(&doc, Length::from_nanometers(0))
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert!(
+            !violations
+                .iter()
+                .any(|v| v.key.kind == archviz_core::ViolationKind::WallTop),
+            "{violations:?}"
+        );
+
+        // Undo restores the document byte-identically.
+        app.take_step(Step::Undo);
+        assert_eq!(canonical(&app), before, "{}", app.message);
+    }
+
+    /// With the box unchecked no wall changes.
+    #[test]
+    fn an_unchecked_box_leaves_every_wall_alone() {
+        let (ctx, mut app, _, bare, full) = shop_ready_for_roof("roof-no-follow");
+        enter_roof(&ctx, &mut app, &full, false, true);
+        let doc = doc_of(&app);
+        for (id, w) in &doc.walls {
+            assert_eq!(w.top, bare.walls[id].top, "{}", w.label);
+        }
+    }
+
+    /// A selected wall's Top choice: follows the roof, the storey height,
+    /// or a typed height, each through the review panel.
+    #[test]
+    fn a_selected_wall_can_take_each_top() {
+        let (ctx, mut app, _, _, full) = shop_ready_for_roof("roof-top-choice");
+        let roof = enter_roof(&ctx, &mut app, &full, false, true);
+        let wall = *doc_of(&app)
+            .walls
+            .keys()
+            .find(|id| full.walls[*id].top != WallTop::Storey)
+            .unwrap_or_else(|| panic!("an extension wall"));
+        let others = |app: &crate::App| {
+            let mut d = doc_of(app);
+            d.walls.remove(&wall);
+            canonical_of(&d)
+        };
+        let rest = others(&app);
+        app.plan.selected = Some(Entity::Wall(wall));
+
+        click_on(&ctx, &mut app, "Top: follows roof");
+        confirm_offscreen(&mut app);
+        assert_eq!(doc_of(&app).walls[&wall].top, WallTop::Roof { roof });
+        assert_eq!(others(&app), rest, "no other wall changed");
+
+        app.typed
+            .insert(format!("{wall}/top-height"), "8'".to_string());
+        click_on(&ctx, &mut app, "Set height");
+        confirm_offscreen(&mut app);
+        assert_eq!(
+            doc_of(&app).walls[&wall].top,
+            WallTop::Height {
+                height: archviz_core::Sourced {
+                    value: Length::from_nanometers(8 * FT),
+                    source: Source::UserStated,
+                }
+            }
+        );
+
+        click_on(&ctx, &mut app, "Top: storey height");
+        confirm_offscreen(&mut app);
+        assert_eq!(doc_of(&app).walls[&wall].top, WallTop::Storey);
+        assert_eq!(others(&app), rest);
     }
 
     /// T-218: without a ledger the form asks for the slope direction; it is

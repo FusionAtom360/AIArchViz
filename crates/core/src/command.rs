@@ -41,6 +41,7 @@ use crate::solver::{LayerA, SolveError, Solver};
 use crate::split::{MergeRefusal, MergeWalls, SplitRefusal, SplitWall};
 use crate::underlay::{self, CreateUnderlay, SetUnderlayCalibration};
 use crate::units::ProjectUnit;
+use crate::wall_top::SetWallTop;
 
 /// One command.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -264,6 +265,7 @@ pub enum Action {
     SetSpace(SetSpace),
     SetSlab(SetSlab),
     SetCeiling(SetCeiling),
+    SetWallTop(SetWallTop),
 }
 
 impl Action {
@@ -305,6 +307,7 @@ impl Action {
             Action::SetSpace(_) => "set_space",
             Action::SetSlab(_) => "set_slab",
             Action::SetCeiling(_) => "set_ceiling",
+            Action::SetWallTop(_) => "set_wall_top",
         }
     }
 }
@@ -770,6 +773,7 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
         Action::SetSpace(args) => crate::room_edit::set_space(&mut doc, args)?,
         Action::SetSlab(args) => crate::room_edit::set_slab(&mut doc, args)?,
         Action::SetCeiling(args) => crate::room_edit::set_ceiling(&mut doc, args)?,
+        Action::SetWallTop(args) => crate::wall_top::set_wall_top(&mut doc, args)?,
         other => return Err(CommandError::NotYetImplemented(other.kind())),
     }
     Ok(doc)

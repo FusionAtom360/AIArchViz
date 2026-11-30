@@ -1161,6 +1161,31 @@
             "idempotency_key"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetWallTop"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_wall_top",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -4158,6 +4183,24 @@
         "wall",
         "layers",
         "left_extent"
+      ],
+      "type": "object"
+    },
+    "SetWallTop": {
+      "additionalProperties": false,
+      "description": "Sets a wall's top (DEC-22).",
+      "properties": {
+        "top": {
+          "$ref": "#/$defs/WallTop",
+          "description": "The storey's height, an explicit height (stored UserStated) or the\nunderside of a roof."
+        },
+        "wall": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "wall",
+        "top"
       ],
       "type": "object"
     },

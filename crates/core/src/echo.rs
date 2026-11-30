@@ -739,6 +739,19 @@ impl<'a> Names<'a> {
             Action::SetSpace(a) => self.set_space(a),
             Action::SetSlab(a) => self.set_surface(a.slab, a.thickness, a.elevation),
             Action::SetCeiling(a) => self.set_surface(a.ceiling, a.thickness, a.elevation),
+            Action::SetWallTop(a) => {
+                let was = self
+                    .before
+                    .walls
+                    .get(&a.wall)
+                    .map(|w| format!(" (was {})", self.top_text(&w.top)))
+                    .unwrap_or_default();
+                format!(
+                    "Set the top of {} to {}{was}",
+                    self.entity(a.wall, 0),
+                    self.top_text(&a.top)
+                )
+            }
             Action::SetStorey(a) => {
                 let values = format!(
                     "elevation {}, floor to floor {}, ceiling height {}",
@@ -841,6 +854,15 @@ impl<'a> Names<'a> {
                 len(a.declared_dimensions.depth),
                 len(a.declared_dimensions.height)
             ),
+        }
+    }
+
+    /// `the storey height`, `a height of 9'-0"` or `the underside of R-001`.
+    fn top_text(&self, top: &WallTop) -> String {
+        match top {
+            WallTop::Storey => "the storey height".to_string(),
+            WallTop::Height { height } => format!("a height of {}", sourced(height)),
+            WallTop::Roof { roof } => format!("the underside of {}", self.entity(*roof, 0)),
         }
     }
 
@@ -2065,6 +2087,18 @@ pub(crate) mod tests {
                 }),
                 r#"Edit the ceiling on storey "Ground": elevation 8'-4" (was 8'-0" (Proposed))"#,
             ),
+            (
+                Action::SetWallTop(crate::wall_top::SetWallTop {
+                    wall: walls[0],
+                    top: WallTop::Height {
+                        height: Sourced {
+                            value: l(96 * IN),
+                            source: Source::UserStated,
+                        },
+                    },
+                }),
+                r#"Set the top of W-001 to a height of 8'-0" (was the storey height)"#,
+            ),
         ]
     }
 
@@ -2076,7 +2110,7 @@ pub(crate) mod tests {
         let rows = table(walls, constraints, window);
         let covered: BTreeSet<String> = rows.iter().map(|(a, _)| a.kind().to_string()).collect();
         assert_eq!(covered, all_kinds());
-        assert_eq!(covered.len(), 35);
+        assert_eq!(covered.len(), 36);
         for (action, expected) in rows {
             let (text, c, after) = echo(&doc, action);
             assert_eq!(text, expected, "{}", c.action.kind());

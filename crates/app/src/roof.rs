@@ -8,12 +8,15 @@
 //! ledger the user picks the slope direction. A typed length is UserStated;
 //! a blank overhang, thickness or fascia is left to core's catalog, applied
 //! with source Proposed (6.4). With a blank pitch and low edge height, core
-//! applies the catalog pitch, Proposed (Q-91). The form computes no
-//! geometry.
+//! applies the catalog pitch, Proposed (Q-91). "Walls follow the roof"
+//! (checked by default, Q-92 (2), DEC-22) adds a SetWallTop for each new wall
+//! core says bounds the space, in the same proposal; existing and demolished
+//! walls keep their tops. The form computes no geometry.
 
 use archviz_core::{
     Action, Boundary, Command, CreateRoof, Direction, Document, Function, Length, Overhang, Pitch,
-    ProjectUnit, Reference, Source, Sourced, Uuid, WallSide, format_length,
+    ProjectUnit, Reference, SetWallTop, Source, Sourced, Uuid, WallSide, WallTop, bounding_walls,
+    format_length,
 };
 
 use crate::dimension::parse_value;
@@ -30,6 +33,9 @@ pub struct Draft {
     /// only the space (`FromSpace`).
     pub with_walls: bool,
     pub ledger: Option<Ledger>,
+    /// "Walls follow the roof": the new walls bounding the space take the
+    /// roof's underside as their top (DEC-22).
+    pub walls_follow: bool,
     /// The way the roof slopes down; used only without a ledger.
     pub direction: Option<Direction>,
     /// Blank where not typed.
@@ -51,6 +57,7 @@ impl Draft {
             space,
             with_walls: true,
             ledger: None,
+            walls_follow: true,
             direction: None,
             high: String::new(),
             low: String::new(),
@@ -143,6 +150,36 @@ impl Draft {
             action,
         })
     }
+}
+
+/// The SetWallTop that makes each new wall bounding `space` follow the
+/// roof the command `roof_command` creates, sorted by wall id. Empty when
+/// the box is unchecked. The roof's id is the one core derives from the
+/// command's key (`Uuid::derive(key, "command", "0")`).
+pub fn follow_actions(
+    doc: &Document,
+    draft: &Draft,
+    roof_command: &Command,
+) -> Result<Vec<Action>, String> {
+    if !draft.walls_follow {
+        return Ok(Vec::new());
+    }
+    let roof = Uuid::derive(roof_command.idempotency_key, "command", "0");
+    let walls = bounding_walls(doc, &[draft.space]).map_err(|e| format!("walls: {e}"))?;
+    Ok(walls
+        .into_iter()
+        .filter(|w| {
+            doc.walls
+                .get(w)
+                .is_some_and(|w| w.function == Function::New)
+        })
+        .map(|wall| {
+            Action::SetWallTop(SetWallTop {
+                wall,
+                top: WallTop::Roof { roof },
+            })
+        })
+        .collect())
 }
 
 fn user_stated<T>(value: T) -> Sourced<T> {

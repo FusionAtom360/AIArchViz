@@ -11,9 +11,11 @@ use archviz_core::Function;
 use archviz_core::Length;
 use archviz_core::MergeWalls;
 use archviz_core::RotateOccurrence;
+use archviz_core::SetWallTop;
 use archviz_core::SplitWall;
 use archviz_core::Turns;
 use archviz_core::Uuid;
+use archviz_core::WallTop;
 use archviz_core::format_length;
 use eframe::egui;
 
@@ -186,6 +188,72 @@ impl App {
         match result {
             Ok(actions) => self.propose_actions(&format!("Thickness of {label}"), actions),
             Err(e) => self.message = format!("Thickness of {label}: {e}"),
+        }
+    }
+
+    /// For a selected wall: where its top is, and buttons that propose the
+    /// storey height, a typed height or the underside of a roof (SetWallTop,
+    /// DEC-22), each through the review panel (T-229). The current top is
+    /// shown with the wall's sizes.
+    pub(crate) fn wall_top_box(&mut self, ui: &mut egui::Ui) {
+        let (Some(session), Some(Entity::Wall(id))) = (&self.session, self.plan.selected) else {
+            return;
+        };
+        let doc = session.document();
+        let Some(wall) = doc.walls.get(&id) else {
+            return;
+        };
+        let label = wall.label.to_string();
+        let now = wall.top.clone();
+        let roofs: Vec<Uuid> = doc
+            .roofs
+            .iter()
+            .filter(|(_, r)| r.storey == wall.storey)
+            .map(|(id, _)| *id)
+            .collect();
+        let unit = doc.project.default_unit;
+        let mut chosen: Option<(String, WallTop)> = None;
+        ui.separator();
+        ui.strong("Top");
+        ui.horizontal_wrapped(|ui| {
+            if ui
+                .add_enabled(
+                    now != WallTop::Storey,
+                    egui::Button::new("Top: storey height"),
+                )
+                .clicked()
+            {
+                chosen = Some(("the storey height".to_string(), WallTop::Storey));
+            }
+            for (n, roof) in roofs.iter().enumerate() {
+                let text = if roofs.len() == 1 {
+                    "Top: follows roof".to_string()
+                } else {
+                    format!("Top: follows roof {}", n + 1)
+                };
+                let current = now == WallTop::Roof { roof: *roof };
+                if ui.add_enabled(!current, egui::Button::new(text)).clicked() {
+                    chosen = Some(("the roof".to_string(), WallTop::Roof { roof: *roof }));
+                }
+            }
+        });
+        let text = self.typed.entry(format!("{id}/top-height")).or_default();
+        if let Some(height) = length_input(ui, text, unit, "Set height") {
+            chosen = Some((
+                format!("a height of {}", format_length(height)),
+                WallTop::Height {
+                    height: archviz_core::Sourced {
+                        value: height,
+                        source: archviz_core::Source::UserStated,
+                    },
+                },
+            ));
+        }
+        if let Some((what, top)) = chosen {
+            self.propose_actions(
+                &format!("Top of {label}: {what}"),
+                vec![Action::SetWallTop(SetWallTop { wall: id, top })],
+            );
         }
     }
 

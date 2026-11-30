@@ -598,6 +598,53 @@ pub fn space_boundary(document: &Document, id: Uuid) -> Result<Vec<Point>, Space
     grid.trace(&cells, id)
 }
 
+/// The walls bounding `spaces`, by id: each wall with a cell edge-adjacent
+/// to a room cell. A wall that only meets a corner is not one. Used to
+/// re-top the walls under a roof over a space (DEC-22).
+pub fn bounding_walls(document: &Document, spaces: &[Uuid]) -> Result<Vec<Uuid>, SpaceError> {
+    let mut ids: Vec<Uuid> = spaces.to_vec();
+    ids.sort();
+    ids.dedup();
+    let Some(&first) = ids.first() else {
+        return Err(SpaceError::NoSpaces);
+    };
+    let storey = document
+        .spaces
+        .get(&first)
+        .map(|s| s.storey)
+        .ok_or(SpaceError::UnknownEntity { id: first })?;
+    let grid = Grid::new(document, storey)?;
+    let mut cells = vec![false; grid.nx() * grid.ny()];
+    for id in &ids {
+        let space = document
+            .spaces
+            .get(id)
+            .ok_or(SpaceError::UnknownEntity { id: *id })?;
+        if space.storey != storey {
+            return Err(SpaceError::StoreyMismatch { space: *id });
+        }
+        for (c, inside) in cells.iter_mut().zip(grid.room(*id, &space.seed)?) {
+            *c |= inside;
+        }
+    }
+    let mut walls = std::collections::BTreeSet::new();
+    for j in 0..grid.ny() {
+        for i in 0..grid.nx() {
+            if !grid.covered(i, j) {
+                continue;
+            }
+            if grid
+                .neighbours(i, j)
+                .into_iter()
+                .any(|(a, b)| grid.at(&cells, a, b))
+            {
+                walls.extend(grid.wall_ids(i, j));
+            }
+        }
+    }
+    Ok(walls.into_iter().collect())
+}
+
 /// The union of `spaces` and the walls bounding them, out to each bounding
 /// wall's far face (DEC-5). The spaces must share a storey; order and
 /// repeats do not matter.
@@ -799,6 +846,38 @@ pub(crate) mod tests {
                 function: Function::New,
             },
         );
+    }
+
+    /// DEC-22: the walls bounding a space are those along its edges; a wall
+    /// elsewhere, even one in line with a side, is not.
+    #[test]
+    fn bounding_walls_are_the_walls_along_the_room() -> Result<(), SpaceError> {
+        let mut doc = room(&[(0, 0), (240, 0), (240, 144), (0, 144)], (120, 72));
+        let mut labels = LabelAllocator::new();
+        for _ in 0..4 {
+            let _ = labels.allocate("W");
+        }
+        // A wall 100 in beyond the east wall, in line with the south one.
+        for (k, x) in [(8u8, 340), (9, 440)] {
+            doc.nodes.insert(
+                uid(1, k),
+                Node {
+                    x: len(x * IN),
+                    y: len(0),
+                    join: JoinType::Isolated,
+                },
+            );
+        }
+        add_wall(&mut doc, &mut labels, 8, 9, Direction::PosX);
+        let mut want: Vec<Uuid> = (0..4).map(|n| uid(2, n)).collect();
+        want.sort();
+        assert_eq!(bounding_walls(&doc, &[SPACE])?, want);
+        assert_eq!(
+            bounding_walls(&doc, &[]),
+            Err(SpaceError::NoSpaces),
+            "no spaces"
+        );
+        Ok(())
     }
 
     #[test]

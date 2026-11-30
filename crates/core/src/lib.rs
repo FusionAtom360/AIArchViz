@@ -42,6 +42,7 @@ mod underlay;
 mod units;
 mod validity;
 mod view;
+mod wall_top;
 
 pub use acknowledge::AcknowledgeViolations;
 pub use canonical::{
@@ -93,8 +94,8 @@ pub use solver::{
     reference_coordinate,
 };
 pub use space::{
-    PolygonError, SpaceError, boundary_outline, check_polygon, polygon_area, space_boundary,
-    spaces_outline, update_spaces,
+    PolygonError, SpaceError, boundary_outline, bounding_walls, check_polygon, polygon_area,
+    space_boundary, spaces_outline, update_spaces,
 };
 pub use split::{MergeRefusal, MergeWalls, SplitRefusal, SplitWall, WallEnd};
 pub use underlay::{
@@ -109,3 +110,4 @@ pub use validity::{
     Detail, Violation, WallTopProblem, blocks_commit, prune_acknowledged, validate,
 };
 pub use view::{CameraPitch, CameraPose, ViewContext};
+pub use wall_top::SetWallTop;
