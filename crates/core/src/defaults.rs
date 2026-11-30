@@ -3,14 +3,15 @@
 //!
 //! Version 1: opening sizes and the minimum jamb distance. Version 2 adds
 //! the interior stud wall, storey heights, slab and ceiling thickness, eye
-//! height, clearance, and roof thickness, fascia and overhang.
+//! height, clearance, and roof thickness, fascia and overhang. Version 3
+//! adds the shed roof pitch, 3:12 (Q-91).
 
-use crate::document::{Layer, OpeningKind, Source, Sourced};
+use crate::document::{Layer, OpeningKind, Pitch, Source, Sourced};
 use crate::identity::Uuid;
 use crate::length::Length;
 
 /// The catalog version; bump it whenever a default changes.
-pub const CATALOG_VERSION: u32 = 2;
+pub const CATALOG_VERSION: u32 = 3;
 
 const IN: i64 = 25_400_000;
 
@@ -38,6 +39,9 @@ pub const ROOF_THICKNESS: Length = Length::from_nanometers(8 * IN);
 pub const FASCIA_DEPTH: Length = Length::from_nanometers(6 * IN);
 /// Shed roof eave overhang on every side: 12".
 pub const EAVE_OVERHANG: Length = Length::from_nanometers(12 * IN);
+
+/// Shed roof pitch when neither a pitch nor a low edge is given (Q-91): 3:12.
+pub const ROOF_PITCH: Pitch = Pitch { rise: 3, run: 12 };
 
 /// Tolerance of a Measured constraint that states none (7.5): 1/4 in.
 pub const MEASURED_TOLERANCE: Length = Length::from_nanometers(IN / 4);
@@ -108,7 +112,8 @@ mod tests {
 
     #[test]
     fn catalog_v1_values() {
-        assert_eq!(CATALOG_VERSION, 2);
+        assert_eq!(CATALOG_VERSION, 3);
+        assert_eq!(ROOF_PITCH, Pitch { rise: 3, run: 12 });
         assert_eq!(
             text(opening_size(OpeningKind::Door)),
             ["3'-0\"", "6'-8\"", "0'-0\""]

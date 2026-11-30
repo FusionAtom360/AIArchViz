@@ -7,9 +7,9 @@
 //! direction and cuts the footprint at the ledger face (DEC-20). Without a
 //! ledger the user picks the slope direction. A typed length is UserStated;
 //! a blank overhang, thickness or fascia is left to core's catalog, applied
-//! with source Proposed (6.4). A blank pitch and low edge height are not
-//! guessed: core lists the pitch as a missing parameter (7.4). The form
-//! computes no geometry.
+//! with source Proposed (6.4). With a blank pitch and low edge height, core
+//! applies the catalog pitch, Proposed (Q-91). The form computes no
+//! geometry.
 
 use archviz_core::{
     Action, Boundary, Command, CreateRoof, Direction, Document, Function, Length, Overhang, Pitch,
@@ -142,12 +142,6 @@ impl Draft {
             idempotency_key: ids.1,
             action,
         })
-    }
-
-    /// Whether the roof would lack a pitch and a low edge height, so core
-    /// lists the pitch as missing and the 3D view cannot show it yet.
-    pub fn lacks_pitch(&self) -> bool {
-        self.pitch.trim().is_empty() && self.low.trim().is_empty()
     }
 }
 
@@ -299,14 +293,11 @@ mod tests {
     }
 
     #[test]
-    fn a_blank_pitch_and_low_edge_are_not_guessed() {
+    fn a_blank_pitch_and_low_edge_are_left_to_core_s_catalog() {
         let mut d = ledgered();
         d.low.clear();
-        assert!(d.lacks_pitch());
         let r = command(&d).unwrap_or_else(|e| panic!("{e}"));
         assert_eq!((r.low_edge_height, r.pitch), (None, None));
-        d.pitch = "1:4".to_string();
-        assert!(!d.lacks_pitch());
     }
 
     #[test]

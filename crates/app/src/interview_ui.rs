@@ -135,8 +135,8 @@ mod tests {
         draft.high = "9'".to_string();
         let drawn = texts(&ctx, &mut app);
         assert!(
-            drawn.iter().any(|(t, _)| t.contains("missing a pitch")),
-            "the form says what is missing"
+            !drawn.iter().any(|(t, _)| t.contains("missing a pitch")),
+            "the form no longer warns about a blank pitch"
         );
         click_on(&ctx, &mut app, "Propose");
         confirm_offscreen(&mut app);
@@ -146,10 +146,17 @@ mod tests {
             .next()
             .cloned()
             .unwrap_or_else(|| panic!("roof"));
-        assert_eq!((roof.pitch, roof.low_edge_height), (None, None));
-        // Core cannot build the solids of such a roof yet, so the 3D view has
-        // nothing to show until a pitch or low edge height is given (Q-91).
-        assert!(crate::model3d::Model::build(&doc_of(&app)).is_err());
+        // Q-91 (b): core applied the catalog pitch, Proposed; the low edge
+        // follows from it.
+        assert_eq!(
+            roof.pitch.map(|p| (p.value.rise, p.value.run, p.source)),
+            Some((3, 12, archviz_core::Source::Proposed))
+        );
+        assert_eq!(
+            roof.low_edge_height.map(|l| l.source),
+            Some(archviz_core::Source::Derived)
+        );
+        assert!(crate::model3d::Model::build(&doc_of(&app)).is_ok());
         let _ = texts(&ctx, &mut app);
         let Some((_, params, _)) = &app.checked else {
             panic!("the interview ran");
@@ -157,7 +164,12 @@ mod tests {
         let rows = interview::items(&doc_of(&app), params);
         assert!(
             rows.iter()
-                .any(|r| r.sentence == "roofs pitch: needs a value"),
+                .all(|r| r.sentence != "roofs pitch: needs a value"),
+            "{rows:?}"
+        );
+        assert!(
+            rows.iter()
+                .any(|r| r.sentence.contains("pitch") && r.sentence.contains("3:12")),
             "{rows:?}"
         );
     }

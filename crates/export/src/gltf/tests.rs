@@ -752,3 +752,31 @@ fn a_demolished_wall_and_its_openings_are_left_out() -> Result<(), GltfError> {
     assert_eq!(ids(&existing)?, before);
     Ok(())
 }
+
+/// T-228, Q-91 (b): a roof with the catalog pitch (3:12, Proposed) exports a
+/// solid sloped at 3:12 and the GLB lists the pitch among its Proposed items.
+/// Over the room's 174 in run the underside falls 43 1/2 in from 132 in; the
+/// 12 in overhangs continue the slope, so it is 135 in at the high eave and
+/// 85 1/2 in at the low one, and the roof is 6 in thick.
+#[test]
+fn a_roof_on_the_catalog_pitch_exports_at_3_in_12_and_is_proposed() {
+    let mut doc = l_room(false);
+    let id = uid(16, 0);
+    if let Some(r) = doc.roofs.get_mut(&id) {
+        r.pitch = Some(Sourced {
+            value: Pitch { rise: 3, run: 12 },
+            source: Source::Proposed,
+        });
+    }
+    let bytes = glb(&doc);
+    let (json, bin) = chunks(&bytes);
+    let roof = node(&json, "roof 10000000-0000-0000-0000-000000000000");
+    let (lo, hi) = bounds(&triangles(&json, &bin, roof));
+    assert!((lo[1] - 85.5 * M).abs() < 1e-6, "{lo:?}");
+    assert!((hi[1] - 141.0 * M).abs() < 1e-6, "{hi:?}");
+    let listed = json["extras"]["proposed_items"].to_string();
+    assert!(
+        listed.contains("/pitch") && listed.contains("\"rise\":3"),
+        "{listed}"
+    );
+}

@@ -13,8 +13,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::command::CommandError;
 use crate::defaults::{
-    CEILING_THICKNESS, CLEARANCE, EAVE_OVERHANG, FASCIA_DEPTH, MEASURED_TOLERANCE, ROOF_THICKNESS,
-    SLAB_THICKNESS, WALL_BASE_OFFSET, interior_wall, proposed,
+    CEILING_THICKNESS, CLEARANCE, EAVE_OVERHANG, FASCIA_DEPTH, MEASURED_TOLERANCE, ROOF_PITCH,
+    ROOF_THICKNESS, SLAB_THICKNESS, WALL_BASE_OFFSET, interior_wall, proposed,
 };
 use crate::document::{
     Boundary, Ceiling, Clearance, Constraint, ConstraintKind, ConstraintStatus, Datum,
@@ -283,6 +283,13 @@ pub fn fill_roof(r: &mut CreateRoof) -> Result<(), CommandError> {
     );
     fill(&mut r.thickness, proposed(ROOF_THICKNESS));
     fill(&mut r.fascia_depth, proposed(FASCIA_DEPTH));
+    // Q-91 (b): neither a pitch nor a low edge takes the catalog pitch.
+    if r.pitch.is_none() && r.low_edge_height.is_none() {
+        r.pitch = Some(Sourced {
+            value: ROOF_PITCH,
+            source: Source::Proposed,
+        });
+    }
     Ok(())
 }
 
@@ -1219,6 +1226,65 @@ mod tests {
             apply(&doc, &command(42, lean_to(None, None))),
             Err(CommandError::InvalidArguments(_))
         ));
+        Ok(())
+    }
+
+    /// T-228, Q-91 (b): a roof given neither a pitch nor a low edge takes the
+    /// catalog 3:12 as Proposed; stating either one leaves no Proposed item.
+    #[test]
+    fn a_roof_with_no_pitch_and_no_low_edge_takes_the_catalog_pitch() -> Result<(), String> {
+        let doc = build(room())?;
+        let make = |n: usize, low: bool, pitch: bool| -> Result<Document, String> {
+            let Action::CreateRoof(mut r) = lean_to(None, Some(Direction::NegY)) else {
+                return Err("not a roof".into());
+            };
+            r.low_edge_height = low.then(|| user(96));
+            r.pitch = pitch.then_some(Sourced {
+                value: Pitch { rise: 1, run: 2 },
+                source: Source::UserStated,
+            });
+            let after =
+                apply(&doc, &command(n, Action::CreateRoof(r))).map_err(|e| e.to_string())?;
+            Ok(derive(after).map_err(|e| format!("{e:?}"))?.document)
+        };
+        let pitch_items = |d: &Document| -> Result<usize, String> {
+            Ok(crate::params::required_parameters(d)
+                .map_err(|e| e.to_string())?
+                .iter()
+                .filter(|p| p.collection == "roofs" && p.field == "/pitch")
+                .count())
+        };
+        let d = make(130, false, false)?;
+        let r = d.roofs.get(&id(130)).ok_or("no roof")?;
+        assert_eq!(
+            r.pitch,
+            Some(Sourced {
+                value: Pitch { rise: 3, run: 12 },
+                source: Source::Proposed
+            })
+        );
+        // A 58 in run at 3:12 drops 14.5 in below the stated 108 in high edge.
+        let g = crate::roof::roof_geometry(&d, id(130)).map_err(|e| e.to_string())?;
+        assert_eq!(
+            g.low_height,
+            Some(Length::from_nanometers(2_374_900_000)) // 93 1/2 in
+        );
+        assert_eq!(pitch_items(&d)?, 1);
+        let proposed = crate::params::proposed_items(&d).map_err(|e| e.to_string())?;
+        assert!(proposed.iter().any(|p| p.field == "/pitch"));
+        assert!(
+            crate::params::required_parameters(&d)
+                .map_err(|e| e.to_string())?
+                .iter()
+                .all(|p| p.reason != crate::params::Reason::Missing)
+        );
+        // A stated pitch or a stated low edge: no Proposed pitch.
+        for (n, low, pitch) in [(131, false, true), (132, true, false)] {
+            let d = make(n, low, pitch)?;
+            assert_eq!(pitch_items(&d)?, 0, "{n}");
+        }
+        let d = make(132, true, false)?;
+        assert_eq!(d.roofs.get(&id(132)).ok_or("no roof")?.pitch, None);
         Ok(())
     }
 

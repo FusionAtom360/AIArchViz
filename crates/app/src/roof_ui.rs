@@ -175,12 +175,6 @@ impl App {
             });
         }
         ui.label("A blank overhang, thickness or fascia takes the default (Proposed).");
-        if draft.lacks_pitch() {
-            ui.label(
-                "With no pitch and no low edge height the roof is listed as missing a pitch, \
-                 and the 3D view shows nothing until one is given.",
-            );
-        }
         let built = match draw::storey_for(&doc) {
             Some(storey) => draft.command(unit, storey, session.ids()),
             None => Err("the project has no storey".to_string()),
