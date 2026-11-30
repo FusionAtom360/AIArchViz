@@ -4,6 +4,7 @@
 //! its controls (orbit, walk, measure, section) in their place.
 
 use crate::App;
+use crate::status;
 use eframe::egui;
 
 impl App {
@@ -18,8 +19,41 @@ impl App {
                     self.plan_buttons(ui);
                 }
             });
-            ui.label(self.status());
+            self.status_row(ui);
         });
+    }
+
+    /// The status row (T-235): always one row of `status::ROW_HEIGHT`. The
+    /// pointer coordinates sit in a fixed-width slot at the right; the
+    /// instruction and then the last message fill the rest, cut with "…"
+    /// when they do not fit, the whole text on hover.
+    fn status_row(&self, ui: &mut egui::Ui) {
+        let (text, coordinates) = self.status_parts();
+        let full = ui.available_width();
+        let (row, _) =
+            ui.allocate_exact_size(egui::vec2(full, status::ROW_HEIGHT), egui::Sense::hover());
+        let slot_left = (row.max.x - status::COORDINATE_SLOT).max(row.min.x);
+        let slot = egui::Rect::from_min_max(egui::pos2(slot_left, row.min.y), row.max);
+        let rest = egui::Rect::from_min_max(
+            row.min,
+            egui::pos2((slot_left - status::GAP).max(row.min.x), row.max.y),
+        );
+        for (rect, shown) in [(rest, text), (slot, coordinates)] {
+            ui.scope_builder(
+                egui::UiBuilder::new()
+                    .max_rect(rect)
+                    .layout(egui::Layout::left_to_right(egui::Align::Center)),
+                |ui| {
+                    ui.set_clip_rect(rect.intersect(ui.clip_rect()));
+                    ui.add(
+                        egui::Label::new(shown.as_str())
+                            .truncate()
+                            .sense(egui::Sense::hover()),
+                    )
+                    .on_hover_text(shown);
+                },
+            );
+        }
     }
 
     /// Fits the view shown: the 3D camera or the plan (Q-94 (12)).
@@ -102,6 +136,9 @@ impl App {
         let drawing = self.plan.walls.is_some();
         if ui
             .add_enabled(open, egui::Button::selectable(drawing, "Draw walls"))
+            .on_hover_text(
+                "Click to place each point; click the first point to close, Enter or                  double-click to finish, Esc to cancel (6.4).",
+            )
             .clicked()
         {
             self.toggle_walls();
@@ -109,6 +146,9 @@ impl App {
         let dimensioning = self.plan.dimensions.is_some();
         if ui
             .add_enabled(open, egui::Button::selectable(dimensioning, "Dimension"))
+            .on_hover_text(
+                "Pick two references (wall face, wall center or datum), then type the value                  in the panel at the right; Esc to cancel.",
+            )
             .clicked()
         {
             self.toggle_dimensions();
@@ -118,7 +158,7 @@ impl App {
                 open,
                 egui::Button::selectable(self.plan.openings.is_some(), "Opening tool"),
             )
-            .on_hover_text("Place a door, window or opening by clicking on a wall (6.4).")
+            .on_hover_text("Place a door, window or opening by clicking on a wall, or on a reference along                  the wall to measure from it; Esc to cancel (6.4).")
             .clicked()
         {
             self.toggle_openings();
@@ -281,9 +321,11 @@ mod tests {
                 app.toggle_walls();
             }
             let drawn = texts_in(&ctx, &mut app, size);
-            let status = app.status();
-            let line = rect_of(&drawn, &status);
+            let (_, line, coordinates) = bar_rects(&drawn, &app);
             assert!(screen.contains_rect(line), "status {line:?} off {screen:?}");
+            if let Some(coordinates) = coordinates {
+                assert!(screen.contains_rect(coordinates), "{coordinates:?}");
+            }
             let mut lowest: f32 = 0.0;
             let mut labels = buttons.clone();
             if !view3d {
@@ -302,6 +344,254 @@ mod tests {
             if !view3d {
                 app.toggle_walls();
             }
+        }
+    }
+
+    /// The width of `text` in the status row's font.
+    fn width_of(ctx: &Context, text: &str) -> f32 {
+        let id = egui::TextStyle::Body.resolve(&ctx.global_style());
+        ctx.fonts_mut(|f| {
+            f.layout_no_wrap(text.to_string(), id, egui::Color32::WHITE)
+                .size()
+                .x
+        })
+    }
+
+    /// The bar's top edge, the status row, and the coordinates, as drawn.
+    fn bar_rects(drawn: &[(String, Rect)], app: &App) -> (f32, Rect, Option<Rect>) {
+        let top = rect_of(drawn, "Fit").min.y;
+        let coordinates = if app.session.is_some() && app.view3d {
+            app.viewer.readout()
+        } else if app.session.is_some() {
+            app.plan.coordinates()
+        } else {
+            String::new()
+        };
+        let left = drawn
+            .iter()
+            .find(|(t, r)| r.min.y > top && t.starts_with(&app.instruction()[..8]))
+            .map(|(_, r)| *r)
+            .unwrap_or_else(|| panic!("no status text: {drawn:?}"));
+        let coordinates = drawn
+            .iter()
+            .find(|(t, _)| !coordinates.is_empty() && *t == coordinates)
+            .map(|(_, r)| *r);
+        (top, left, coordinates)
+    }
+
+    /// T-235 done when: the bottom bar's height is the same in every mode,
+    /// in both views, and with a 500-character message; the coordinates
+    /// are fully on screen in every case.
+    #[test]
+    fn the_status_row_is_one_fixed_height_row_with_the_coordinates_on_screen() {
+        let (ctx, mut app) = open_shop("bar-fixed");
+        let size = vec2(1280.0, 720.0);
+        let screen = Rect::from_min_size(Pos2::ZERO, size);
+        let long = "A message that is far too long for one row. ".repeat(12);
+        assert!(long.chars().count() >= 500);
+        let mut heights: Vec<(String, f32, f32)> = Vec::new();
+        for view3d in [false, true] {
+            if app.view3d != view3d {
+                app.toggle_3d();
+            }
+            type Setup = fn(&mut App);
+            let modes: Vec<(&str, Setup)> = if view3d {
+                vec![
+                    ("orbit", |_| {}),
+                    ("walk", |a| a.viewer.camera.mode = crate::camera::Mode::Walk),
+                    ("measure", |a| a.viewer.measuring = true),
+                ]
+            } else {
+                vec![
+                    ("select", |_| {}),
+                    ("walls", |a| a.toggle_walls()),
+                    ("dimension", |a| a.toggle_dimensions()),
+                    ("opening", |a| a.toggle_openings()),
+                    ("equipment", |a| a.toggle_equipment()),
+                    ("room", |a| a.toggle_room()),
+                ]
+            };
+            for (name, setup) in modes {
+                setup(&mut app);
+                for message in ["", "Short.", long.as_str()] {
+                    app.message = message.to_string();
+                    let drawn = texts_in(&ctx, &mut app, size);
+                    let (top, left, coordinates) = bar_rects(&drawn, &app);
+                    heights.push((
+                        format!("{name} {view3d} {}", message.len()),
+                        top,
+                        left.max.y,
+                    ));
+                    assert!(screen.contains_rect(left), "{name}: {left:?}");
+                    if let Some(c) = coordinates {
+                        assert!(screen.contains_rect(c), "{name}: coordinates {c:?}");
+                        assert!(c.min.x >= left.max.x, "{name}: {c:?} overlaps {left:?}");
+                    }
+                }
+                // Back to Select / Orbit.
+                app.viewer.measuring = false;
+                app.viewer.camera.mode = crate::camera::Mode::Orbit;
+                app.plan.walls = None;
+                app.plan.dimensions = None;
+                app.plan.openings = None;
+                app.plan.equipment = false;
+                app.plan.room = false;
+            }
+        }
+        let (_, top0, bottom0) = heights[0].clone();
+        for (what, top, bottom) in &heights {
+            assert!((top - top0).abs() < 0.5, "{what}: bar top {top} vs {top0}");
+            assert!(
+                (bottom - bottom0).abs() < 2.0,
+                "{what}: status bottom {bottom} vs {bottom0}"
+            );
+        }
+        // A cut text ends in an ellipsis and is not wider than its room.
+        app.message = long;
+        let drawn = texts_in(&ctx, &mut app, size);
+        let (_, left, _) = bar_rects(&drawn, &app);
+        assert!(
+            left.width() <= crate::status::text_width(1280.0) + 1.0,
+            "{left:?}"
+        );
+    }
+
+    /// T-235 done when: each mode's instruction alone fits uncut at 1280 px
+    /// beside the coordinates.
+    #[test]
+    fn every_modes_instruction_fits_one_row_at_1280_px() {
+        let (ctx, mut app) = open_shop("bar-instructions");
+        texts_in(&ctx, &mut app, vec2(1280.0, 720.0));
+        let room = crate::status::text_width(1280.0);
+        let mut all: Vec<String> = Vec::new();
+        let name = "W-012 left face".to_string();
+        let first = crate::dimension::Picked {
+            reference: archviz_core::Reference::WallCenter {
+                wall: archviz_core::Uuid::from_bytes([1; 16]),
+            },
+            axis: Some(archviz_core::Axis::X),
+            name: name.clone(),
+        };
+
+        // The plan's tools.
+        all.push(app.instruction());
+        app.plan.selected_dimension = Some(archviz_core::Uuid::from_bytes([2; 16]));
+        all.push(app.instruction());
+        app.plan.selected_dimension = None;
+        app.toggle_walls();
+        all.push(app.instruction());
+        app.plan.walls = None;
+        app.toggle_equipment();
+        all.push(app.instruction());
+        app.plan.equipment = false;
+        app.toggle_room();
+        all.push(app.instruction());
+        app.plan.room = false;
+        for kind in [
+            archviz_core::OpeningKind::Door,
+            archviz_core::OpeningKind::Window,
+            archviz_core::OpeningKind::Opening,
+        ] {
+            app.plan.openings = Some(kind);
+            all.push(app.instruction());
+        }
+        app.plan.openings = None;
+        for kind in [
+            crate::dimension::Kind::Distance,
+            crate::dimension::Kind::Fixed,
+            crate::dimension::Kind::Equal,
+            crate::dimension::Kind::Align,
+        ] {
+            let mut tool = crate::dimension::DimensionTool::default();
+            tool.set_kind(kind);
+            app.plan.dimensions = Some(tool);
+            all.push(app.instruction());
+            if let Some(t) = app.plan.dimensions.as_mut() {
+                t.click(Some(first.clone()));
+            }
+            all.push(app.instruction());
+            app.plan.hover = Some(first.clone());
+            all.push(app.instruction());
+            app.plan.hover = None;
+        }
+        app.plan.dimensions = None;
+
+        // The panel's steps.
+        app.fixed = Some((first.clone(), String::new()));
+        all.push(app.instruction());
+        app.fixed = None;
+        app.editing = Some((archviz_core::Uuid::from_bytes([3; 16]), String::new()));
+        all.push(app.instruction());
+        app.editing = None;
+        app.dimension = Some((
+            crate::dimension::Pair {
+                a: first.clone(),
+                b: first.clone(),
+                axis: archviz_core::Axis::X,
+            },
+            String::new(),
+        ));
+        all.push(app.instruction());
+        app.dimension = None;
+        app.pending = None;
+        app.propose_actions(
+            "Wall W-012",
+            vec![archviz_core::Action::CreateNode(archviz_core::CreateNode {
+                x: archviz_core::Length::from_nanometers(0),
+                y: archviz_core::Length::from_nanometers(0),
+            })],
+        );
+        all.push(app.instruction());
+        app.pending = None;
+
+        // The 3D view.
+        app.toggle_3d();
+        all.push(app.instruction());
+        app.viewer.camera.mode = crate::camera::Mode::Walk;
+        all.push(app.instruction());
+        app.viewer.measuring = true;
+        all.push(app.instruction());
+        app.viewer.first = Some(Default::default());
+        all.push(app.instruction());
+
+        // No project.
+        all.push(App::new().instruction());
+
+        assert!(all.len() >= 25, "{}", all.len());
+        for text in &all {
+            let w = width_of(&ctx, text);
+            assert!(w <= room, "{w} px > {room} px: {text}");
+        }
+    }
+
+    /// T-235: the guidance moved off the status line is on the tool's button.
+    #[test]
+    fn the_longer_guidance_is_on_the_tool_buttons_hover_text() {
+        let (ctx, mut app) = open_shop("bar-hover");
+        let size = vec2(1280.0, 720.0);
+        let guidance = |ctx: &Context, app: &mut App, label: &str| -> String {
+            let at = rect_of(&texts_in(ctx, app, size), label).center();
+            let mut raw = crate::test_support::input(at);
+            raw.screen_rect = Some(Rect::from_min_size(Pos2::ZERO, size));
+            let mut text = String::new();
+            ctx.global_style_mut(|s| s.interaction.tooltip_delay = 0.0);
+            for _ in 0..30 {
+                let mut o = ctx.run_ui(raw.clone(), |ui| app.layout(ui));
+                o.textures_delta.clear();
+                raw.events.clear();
+                let mut out = Vec::new();
+                for c in &o.shapes {
+                    crate::test_support::collect(&c.shape, &mut out);
+                }
+                if let Some((t, _)) = out.iter().find(|(t, _)| t.contains("Esc")) {
+                    text = t.clone();
+                }
+            }
+            text
+        };
+        for label in ["Draw walls", "Dimension", "Opening tool"] {
+            let text = guidance(&ctx, &mut app, label);
+            assert!(text.contains("Esc"), "{label}: {text:?}");
         }
     }
 

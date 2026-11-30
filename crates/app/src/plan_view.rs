@@ -131,7 +131,7 @@ pub struct PlanView {
     pub dimensions: Option<DimensionTool>,
     /// Dimension mode: the reference under the pointer, the one a click
     /// there picks (T-204c).
-    hover: Option<Picked>,
+    pub(crate) hover: Option<Picked>,
     /// The first reference of a pair whose value is being typed; the app
     /// holds the pair and sets this each frame.
     pub held: Option<Picked>,
@@ -269,7 +269,7 @@ impl PlanView {
                 .to_string();
         }
         if self.equipment {
-            return "Equipment: pick a type in the panel, then click where its center goes;                     Esc to cancel"
+            return "Equipment: pick a type in the panel, then click where its center goes; Esc to cancel"
                 .to_string();
         }
         if self.room {
@@ -277,7 +277,7 @@ impl PlanView {
         }
         if let Some(kind) = self.openings {
             return format!(
-                "{}: click on a wall to place it, or on a reference along the wall to measure                  from it; Esc to cancel",
+                "{}: click on a wall to place it, or on a reference along it to measure from; Esc to cancel",
                 opening::kind_name(kind)
             );
         }
@@ -312,11 +312,10 @@ impl PlanView {
             }
             return s;
         }
-        let mut s = "Select: click to select, drag a wall, opening or item to move it; \
-                     scroll to zoom, right or middle drag to pan"
-            .to_string();
+        let mut s =
+            "Select: click to select, drag to move; scroll zooms, right drag pans".to_string();
         if self.selected_dimension.is_some() {
-            s.push_str("; double-click retypes it, Delete removes it");
+            s.push_str("; double-click retypes, Delete removes");
         }
         s
     }

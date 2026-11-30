@@ -79,6 +79,9 @@ pub(crate) fn texts(ctx: &Context, app: &mut App) -> Vec<(String, Rect)> {
 pub(crate) fn check(ctx: &Context, app: &mut App, message: &str, instruction: &str) -> String {
     app.message = message.to_string();
     let drawn = texts(ctx, app);
+    // The instruction and message are one cut text at the left (its
+    // galley holds the whole text); the coordinates are their own text in
+    // the slot at the right (T-235).
     let with: Vec<&(String, Rect)> = drawn.iter().filter(|(t, _)| t.contains(message)).collect();
     assert_eq!(
         with.len(),
@@ -86,29 +89,34 @@ pub(crate) fn check(ctx: &Context, app: &mut App, message: &str, instruction: &s
         "{message} drawn {} times: {drawn:?}",
         with.len()
     );
-    let Some((line, rect)) = with.first() else {
+    let Some((text, rect)) = with.first() else {
         panic!("not drawn");
     };
-    assert_eq!(*line, app.status());
     assert!(
         rect.min.y > HEIGHT - 60.0,
         "not in the bottom bar: {rect:?}"
     );
     let at = |part: &str| {
-        line.find(part)
-            .unwrap_or_else(|| panic!("{part:?} not in {line:?}"))
+        text.find(part)
+            .unwrap_or_else(|| panic!("{part:?} not in {text:?}"))
     };
-    assert_eq!(at(instruction), 0, "{line}");
-    assert!(at(instruction) < at(message), "{line}");
+    assert_eq!(at(instruction), 0, "{text}");
+    assert!(at(instruction) < at(message), "{text}");
+    assert!(text.ends_with(message), "{text}");
     let coordinates = app.plan.coordinates();
     if app.session.is_some() {
         assert!(!coordinates.is_empty(), "no coordinates over the plan");
-        assert!(at(message) < at(&coordinates), "{line}");
-        assert!(line.ends_with(&coordinates), "{line}");
-    } else {
-        assert!(line.ends_with(message), "{line}");
+        let (_, c) = drawn
+            .iter()
+            .find(|(t, _)| *t == coordinates)
+            .unwrap_or_else(|| panic!("coordinates {coordinates:?} not drawn"));
+        assert!(c.min.x >= rect.max.x, "{c:?} not after {rect:?}");
+        assert!(
+            (c.center().y - rect.center().y).abs() < 3.0,
+            "{c:?} {rect:?}"
+        );
     }
-    line.clone()
+    app.status()
 }
 
 /// Runs a few frames with the pointer at `pointer` and `events` in the

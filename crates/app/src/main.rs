@@ -413,8 +413,9 @@ impl App {
         }
     }
 
-    /// The one status line (Q-81 (a)).
-    fn status(&self) -> String {
+    /// The status row's two texts (T-235): the instruction then the last
+    /// message, and the pointer coordinates.
+    fn status_parts(&self) -> (String, String) {
         let coordinates = if self.session.is_some() && self.view3d {
             self.viewer.readout()
         } else if self.session.is_some() {
@@ -422,7 +423,17 @@ impl App {
         } else {
             String::new()
         };
-        status::line(&self.instruction(), &self.last_message(), &coordinates)
+        (
+            status::line(&self.instruction(), &self.last_message(), ""),
+            coordinates,
+        )
+    }
+
+    /// The whole status line (Q-81 (a)): the two texts of the row, in order.
+    #[cfg(test)]
+    fn status(&self) -> String {
+        let (text, coordinates) = self.status_parts();
+        status::line(&text, "", &coordinates)
     }
 
     /// The whole window: project controls on top, tools and the status line
