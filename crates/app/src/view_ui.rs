@@ -74,29 +74,6 @@ impl App {
     }
 
     pub(crate) fn plan(&mut self, ui: &mut egui::Ui) {
-        // Esc cancels a picked pair as it cancels a first pick; until then
-        // its first reference stays highlighted (T-204c).
-        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-            self.dimension = None;
-            self.fixed = None;
-            self.editing = None;
-            if self.plan.split.is_some() {
-                self.leave_split();
-                self.message = "Split: cancelled.".to_string();
-            }
-            if self.calibration.take().is_some() {
-                self.message = "Underlay: calibration cancelled.".to_string();
-            }
-            if self.opening.take().is_some() {
-                self.message = "Opening: cancelled.".to_string();
-            }
-            if self.equipment.draft.take().is_some() {
-                self.message = "Equipment: cancelled.".to_string();
-            }
-            if self.room.draft.take().is_some() {
-                self.message = "Room: cancelled.".to_string();
-            }
-        }
         self.show_equipment_preview();
         self.plan.held = self
             .dimension

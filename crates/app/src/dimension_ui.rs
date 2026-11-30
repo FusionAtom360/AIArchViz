@@ -331,14 +331,14 @@ mod tests {
         let tool = app.plan.dimensions.as_mut().unwrap_or_else(|| panic!());
         tool.click(Some(center(wall)));
         assert!(first_pick_drawn(&ctx, &mut app, Vec::new()));
-        assert!(!first_pick_drawn(&ctx, &mut app, vec![escape()]));
+        assert!(!first_pick_drawn(&ctx, &mut app, escape_press()));
         assert!(app.plan.first_pick().is_none());
 
         // Esc while the value is typed.
         pick_both(&mut app);
         assert!(first_pick_drawn(&ctx, &mut app, Vec::new()));
         assert_eq!(app.plan.first_pick(), Some(&center(wall)));
-        assert!(!first_pick_drawn(&ctx, &mut app, vec![escape()]));
+        assert!(!first_pick_drawn(&ctx, &mut app, escape_press()));
         assert!(app.dimension.is_none() && app.plan.first_pick().is_none());
 
         // Cancel.

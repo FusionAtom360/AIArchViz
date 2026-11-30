@@ -165,6 +165,19 @@ pub(crate) fn escape() -> egui::Event {
     }
 }
 
+/// An Esc press and release. egui ignores a press of a key it already
+/// holds down, so a test that presses Esc twice releases it between.
+pub(crate) fn escape_press() -> Vec<egui::Event> {
+    let release = egui::Event::Key {
+        key: egui::Key::Escape,
+        physical_key: None,
+        pressed: false,
+        repeat: false,
+        modifiers: egui::Modifiers::default(),
+    };
+    vec![escape(), release]
+}
+
 /// Runs a few frames with the pointer at `pointer` and `events` in the
 /// first; the shapes of the last.
 pub(crate) fn shapes_after(

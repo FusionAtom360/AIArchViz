@@ -87,6 +87,7 @@ mod drag;
 mod draw;
 mod equipment;
 mod equipment_ui;
+mod escape;
 mod gpu;
 mod grab;
 mod info_ui;
@@ -249,6 +250,8 @@ struct App {
     roof: Option<roof::Draft>,
     /// The boxes typed in the Storey panel (T-219).
     settings_panel: settings::Panel,
+    /// A text box held the focus at the end of the last frame (T-234).
+    text_focused: bool,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -294,6 +297,7 @@ impl App {
             room: room::Panel::default(),
             roof: None,
             settings_panel: settings::Panel::default(),
+            text_focused: false,
         }
     }
 
@@ -425,6 +429,7 @@ impl App {
     /// in the bottom bar (bar_ui.rs), the info and review panel at the right, the plan in
     /// the middle.
     fn layout(&mut self, ui: &mut egui::Ui) {
+        self.escape_key(&ui.ctx().clone());
         self.step_keys(&ui.ctx().clone());
         self.frame_keys(&ui.ctx().clone());
         egui::Panel::top("top").show(ui, |ui| self.top_bar(ui));
@@ -442,6 +447,7 @@ impl App {
                 self.plan(ui);
             }
         });
+        self.note_text_focus(&ui.ctx().clone());
     }
 }
 

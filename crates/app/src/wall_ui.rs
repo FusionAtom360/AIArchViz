@@ -518,7 +518,8 @@ mod tests {
     }
 
     /// T-210b Done when: Esc leaves split mode with nothing proposed, before
-    /// and after a click; so does Cancel.
+    /// and after a click; so does Cancel. Since T-234 (Q-97 (1)) Esc after a
+    /// click first drops the point, and leaves the mode on the next press.
     #[test]
     fn esc_leaves_split_mode_with_nothing_proposed() {
         let ctx = context();
@@ -535,13 +536,15 @@ mod tests {
         // Before a click.
         click_on(&ctx, &mut app, "Split");
         assert_eq!(app.plan.split, Some(wall.id));
-        shapes_after(&ctx, &mut app, pointer, vec![escape()]);
+        shapes_after(&ctx, &mut app, pointer, escape_press());
         assert!(app.plan.split.is_none() && app.split.is_none());
 
         // After a click.
         click_on(&ctx, &mut app, "Split");
         click_split_point(&ctx, &mut app, &wall, (1, 3), vec2(0.3, 0.3));
-        shapes_after(&ctx, &mut app, pointer, vec![escape()]);
+        shapes_after(&ctx, &mut app, pointer, escape_press());
+        assert!(app.plan.split.is_some() && app.split.is_none());
+        shapes_after(&ctx, &mut app, pointer, escape_press());
         assert!(app.plan.split.is_none() && app.split.is_none());
         assert!(app.plan.split_hover.is_none());
         assert!(!app.status().starts_with("Split W-008"), "{}", app.status());

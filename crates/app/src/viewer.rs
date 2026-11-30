@@ -51,7 +51,7 @@ pub struct Viewer {
     pub keep_below: bool,
     /// Measure mode: clicks pick vertices.
     pub measuring: bool,
-    first: Option<P3>,
+    pub(crate) first: Option<P3>,
     pub measure: Option<Measure>,
     pub selected: Option<Uuid>,
     pub hovered: Option<Uuid>,
@@ -144,6 +144,24 @@ impl Viewer {
                 }
             },
         }
+    }
+
+    /// A first point is picked or a measurement is shown (T-234).
+    pub fn measure_in_progress(&self) -> bool {
+        self.first.is_some() || self.measure.is_some()
+    }
+
+    /// Drops the first point and the measurement; Measure stays on.
+    pub fn cancel_measure(&mut self) {
+        self.first = None;
+        self.measure = None;
+    }
+
+    /// Turns Measure off.
+    pub fn leave_measure(&mut self) {
+        self.cancel_measure();
+        self.measuring = false;
+        self.snap = None;
     }
 
     /// The measurement, or the element under the pointer, for the status line.
@@ -281,10 +299,6 @@ impl Viewer {
         document: impl FnOnce() -> Document,
     ) -> Event {
         self.refresh(version, document);
-        if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-            self.first = None;
-            self.measure = None;
-        }
         let section = match self.section(unit) {
             Some(Ok(s)) => Some(s),
             _ => None,

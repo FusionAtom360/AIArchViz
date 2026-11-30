@@ -379,7 +379,7 @@ mod tests {
             Some((176 * inch, 48 * inch))
         );
         // Esc drops it.
-        shapes_after(&ctx, &mut app, Pos2::new(1200.0, 600.0), vec![escape()]);
+        shapes_after(&ctx, &mut app, Pos2::new(1200.0, 600.0), escape_press());
         assert!(app.equipment.draft.is_none());
     }
 

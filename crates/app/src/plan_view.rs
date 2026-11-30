@@ -516,19 +516,11 @@ impl PlanView {
                     Click::Ignored(why) => Event::Refused(why),
                 };
             }
-            let (enter, escape) = ui.input(|i| {
-                (
-                    i.key_pressed(egui::Key::Enter),
-                    i.key_pressed(egui::Key::Escape),
-                )
-            });
+            let enter = ui.input(|i| i.key_pressed(egui::Key::Enter));
             if (response.double_clicked_by(PointerButton::Primary) || enter)
                 && let Some(run) = tool.finish()
             {
                 event = Event::Run(run);
-            }
-            if escape {
-                tool.cancel();
             }
             let placed = self.pointer.map(|p| tool.place(scene, p, tolerance, step));
             self.next = placed.map(|(p, _)| p);
@@ -619,9 +611,6 @@ impl PlanView {
                     (true, None) => tool.click(None),
                     (false, _) => tool.click(under(at)),
                 });
-            }
-            if ui.input(|i| i.key_pressed(egui::Key::Escape)) {
-                tool.cancel();
             }
         } else {
             self.next = None;

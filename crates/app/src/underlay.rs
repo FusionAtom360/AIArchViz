@@ -466,6 +466,20 @@ impl Calibration {
         Ok(())
     }
 
+    /// An image point is picked (T-234).
+    pub fn in_progress(&self) -> bool {
+        self.a.is_some()
+    }
+
+    /// Forgets every picked point, keeping what was typed (T-234).
+    pub fn restart(&mut self) {
+        self.a = None;
+        self.b = None;
+        self.origin = None;
+        self.check_a = None;
+        self.check_b = None;
+    }
+
     /// Forgets the check distance.
     pub fn clear_check(&mut self) {
         self.check_a = None;
