@@ -97,6 +97,7 @@ mod model3d;
 mod opening;
 mod opening_ui;
 mod plan_view;
+mod recent;
 mod review;
 mod review_ui;
 mod roof;
@@ -174,6 +175,9 @@ type Built = Option<(u64, Result<Scene, String>)>;
 
 struct App {
     folder: String,
+    /// The last projects opened, and the file they are kept in (None in tests).
+    recent: recent::Recent,
+    recent_file: Option<std::path::PathBuf>,
     name: String,
     building: String,
     copy_to: String,
@@ -253,6 +257,8 @@ impl App {
     fn new() -> App {
         App {
             folder: String::new(),
+            recent: recent::Recent::default(),
+            recent_file: None,
             name: String::new(),
             building: String::new(),
             copy_to: String::new(),
@@ -465,6 +471,10 @@ fn main() -> std::process::ExitCode {
         Box::new(move |cc| {
             cc.egui_ctx.set_fonts(fonts);
             let mut app = App::new();
+            app.recent_file = recent::settings_file();
+            if let Some(file) = &app.recent_file {
+                app.recent = recent::Recent::load(file);
+            }
             app.render = cc.wgpu_render_state.clone();
             Ok(Box::new(app))
         }),

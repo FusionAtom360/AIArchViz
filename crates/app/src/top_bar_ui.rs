@@ -1,6 +1,7 @@
 //! The top bar: project controls (T-204b).
 
 use crate::App;
+use crate::recent;
 use crate::session::Session;
 use crate::settings;
 use archviz_core::ProjectUnit;
@@ -12,10 +13,22 @@ impl App {
         match result {
             Ok(session) => {
                 self.message = format!("Opened {}", session.dir().display());
+                self.remember(session.dir());
                 self.session = Some(session);
                 self.reset();
             }
             Err(e) => self.message = e.message,
+        }
+    }
+
+    /// Puts `dir` at the front of the Recent list and stores the list. A file
+    /// that cannot be written costs only the menu, so it is said, not fatal.
+    pub(crate) fn remember(&mut self, dir: &Path) {
+        self.recent.opened(dir);
+        if let Some(file) = &self.recent_file
+            && let Err(e) = self.recent.save(file)
+        {
+            self.message = format!("Opened, but the Recent list was not saved: {e}");
         }
     }
 
@@ -35,7 +48,34 @@ impl App {
         egui::Grid::new("project").num_columns(3).show(ui, |ui| {
             ui.label("Project folder");
             top_text(ui, TOP_TEXT_BOXES[0], &mut self.folder);
+            let mut open_dir: Option<std::path::PathBuf> = None;
             ui.horizontal(|ui| {
+                if ui.button("Browse…").clicked()
+                    && let Some(dir) = rfd::FileDialog::new().pick_folder()
+                {
+                    self.folder = dir.to_string_lossy().into_owned();
+                }
+                ui.menu_button("Recent", |ui| {
+                    if self.recent.entries().is_empty() {
+                        ui.add_enabled(false, egui::Button::new("No recent projects"));
+                    }
+                    for entry in self.recent.entries() {
+                        let dir = Path::new(entry);
+                        let ok = recent::availability(dir);
+                        let response = ui.add_enabled(ok.is_ok(), egui::Button::new(entry));
+                        let response = match &ok {
+                            Err(reason) => response.on_disabled_hover_text(reason),
+                            Ok(()) => response,
+                        };
+                        if let Err(reason) = &ok {
+                            ui.label(format!("   {reason}"));
+                        }
+                        if response.clicked() {
+                            open_dir = Some(dir.to_path_buf());
+                            ui.close();
+                        }
+                    }
+                });
                 if ui.button("Open").clicked() {
                     self.session = None;
                     let result = Session::open(Path::new(self.folder.trim()), repaint());
@@ -51,6 +91,12 @@ impl App {
                 }
             });
             ui.end_row();
+            if let Some(dir) = open_dir {
+                self.folder = dir.to_string_lossy().into_owned();
+                self.session = None;
+                let result = Session::open(&dir, repaint());
+                self.opened(result);
+            }
 
             ui.label("New project name");
             top_text(ui, TOP_TEXT_BOXES[1], &mut self.name);
@@ -188,5 +234,21 @@ mod tests {
             .unwrap_or_else(|| panic!("top_bar not found"));
         assert_eq!(body.matches("top_text(ui, ").count(), 4);
         assert!(!body.contains("text_edit") && !body.contains("TextEdit"));
+    }
+
+    #[test]
+    fn opening_a_project_stores_it_in_the_recent_file() {
+        let dir =
+            std::env::temp_dir().join(format!("archviz-topbar-recent-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let file = dir.join("recent.json");
+        let mut app = App::new();
+        app.recent_file = Some(file.clone());
+        app.remember(&dir.join("one"));
+        app.remember(&dir.join("two"));
+        let stored = crate::recent::Recent::load(&file);
+        assert_eq!(stored.entries().len(), 2);
+        assert!(stored.entries()[0].ends_with("two"));
+        assert_eq!(std::fs::read(&file).unwrap(), app.recent.to_bytes());
     }
 }
