@@ -35,5 +35,11 @@ jobs:
         if: steps.cache-deny.outputs.cache-hit != 'true'
         run: cargo install cargo-deny --version ${{ env.CARGO_DENY_VERSION }} --locked
 
+      # T-242: restore and save the cargo registry and `target`. The action's
+      # default key hashes Cargo.lock, rust-toolchain.toml and the rustc
+      # version, so a dependency or toolchain change starts a fresh cache.
+      - name: Cache cargo registry and target
+        uses: Swatinem/rust-cache@v2.9.3
+
       - name: cargo xtask check
         run: cargo xtask check

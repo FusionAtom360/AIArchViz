@@ -277,6 +277,67 @@ mod tests {
         Ok(())
     }
 
+    /// T-242: CI restores and saves the cargo registry and `target` with
+    /// `Swatinem/rust-cache` pinned to a release, before `cargo xtask check`.
+    /// The action's default key hashes Cargo.lock and rust-toolchain.toml, so
+    /// the test also forbids settings that would drop either from the key.
+    #[test]
+    fn ci_workflow_caches_builds_before_check() -> Result<(), String> {
+        let path = workspace_root().join(".github/workflows/ci.yml");
+        let yaml =
+            std::fs::read_to_string(&path).map_err(|e| format!("{}: {e}", path.display()))?;
+        let uses: Vec<(usize, &str)> = yaml
+            .lines()
+            .enumerate()
+            .filter_map(|(i, l)| {
+                l.trim()
+                    .trim_start_matches("- ")
+                    .strip_prefix("uses: Swatinem/rust-cache@")
+                    .map(|v| (i, v.trim()))
+            })
+            .collect();
+        assert_eq!(uses.len(), 1, "expected exactly one rust-cache step");
+        let (at, version) = uses[0];
+        let release = version.strip_prefix('v').unwrap_or("");
+        let parts: Vec<&str> = release.split('.').collect();
+        assert!(
+            parts.len() == 3 && parts.iter().all(|p| p.parse::<u32>().is_ok()),
+            "rust-cache must be pinned to a full release tag, got `{version}`"
+        );
+        let check = yaml
+            .lines()
+            .position(|l| l.trim() == "run: cargo xtask check")
+            .ok_or("no `run: cargo xtask check` step")?;
+        assert!(at < check, "the cache must be restored before the check");
+        let toolchain = yaml
+            .lines()
+            .position(|l| l.trim() == "rustup toolchain install")
+            .ok_or("no toolchain install step")?;
+        assert!(
+            toolchain < at,
+            "the toolchain is installed before the cache step, so its version is keyed"
+        );
+        for forbidden in [
+            "cache-all-crates",
+            "key:",
+            "shared-key",
+            "save-if",
+            "workspaces",
+        ] {
+            let block: Vec<&str> = yaml
+                .lines()
+                .skip(at)
+                .take_while(|l| !l.trim_start().starts_with("- name:"))
+                .skip(1)
+                .collect();
+            assert!(
+                !block.iter().any(|l| l.trim().starts_with(forbidden)),
+                "rust-cache option `{forbidden}` would change the default key or scope"
+            );
+        }
+        Ok(())
+    }
+
     /// T-004: CI runs `cargo xtask check` on Windows for every push.
     #[test]
     fn ci_workflow_runs_check_on_windows_for_every_push() -> Result<(), String> {
