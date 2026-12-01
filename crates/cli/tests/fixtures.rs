@@ -259,19 +259,51 @@ fn shop_solves_without_conflicts_and_lists_its_free_items() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-#[test]
-fn fixtures_replay_to_identical_bytes() {
-    for name in ["l-room", "shop"] {
-        let a = replay(name, "b1");
-        let b = replay(name, "b2");
-        for file in ["genesis.json", "log.jsonl"] {
-            let read = |d: &Path| std::fs::read(d.join(file)).unwrap_or_default();
-            assert_eq!(read(&a), read(&b), "{name} {file}");
-            assert!(!read(&a).is_empty());
-        }
-        let _ = std::fs::remove_dir_all(&a);
-        let _ = std::fs::remove_dir_all(&b);
+/// Fixtures whose two replays must agree byte for byte. One test per name,
+/// so the harness runs them in parallel (T-244).
+const REPLAYED: [&str; 2] = ["l-room", "shop"];
+
+/// Replays `name` twice at the same time and compares the files.
+fn replays_agree(name: &str) {
+    let (a, b) = std::thread::scope(|s| {
+        let a = s.spawn(|| replay(name, "b1"));
+        let b = s.spawn(|| replay(name, "b2"));
+        (
+            a.join().unwrap_or_else(|_| panic!("replay b1 panicked")),
+            b.join().unwrap_or_else(|_| panic!("replay b2 panicked")),
+        )
+    });
+    for file in ["genesis.json", "log.jsonl"] {
+        let read = |d: &Path| std::fs::read(d.join(file)).unwrap_or_default();
+        assert_eq!(read(&a), read(&b), "{name} {file}");
+        assert!(!read(&a).is_empty());
     }
+    let _ = std::fs::remove_dir_all(&a);
+    let _ = std::fs::remove_dir_all(&b);
+}
+
+#[test]
+fn l_room_replays_to_identical_bytes() {
+    replays_agree(REPLAYED[0]);
+}
+
+#[test]
+fn shop_replays_to_identical_bytes() {
+    replays_agree(REPLAYED[1]);
+}
+
+/// The two tests above cover every fixture script there is.
+#[test]
+fn every_fixture_has_a_replay_test() {
+    let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");
+    let found: BTreeSet<String> = std::fs::read_dir(&root)
+        .unwrap_or_else(|e| panic!("{}: {e}", root.display()))
+        .filter_map(Result::ok)
+        .filter(|e| e.path().join("commands.txt").is_file())
+        .map(|e| e.file_name().to_string_lossy().into_owned())
+        .collect();
+    let covered: BTreeSet<String> = REPLAYED.iter().map(|s| (*s).to_string()).collect();
+    assert_eq!(found, covered);
 }
 
 /// T-190 (spec 5.3, REVIEW-1 C-1): a user-stated constraint 1 nm off the
