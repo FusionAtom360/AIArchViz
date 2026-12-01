@@ -283,7 +283,10 @@ impl App {
         ui.horizontal_wrapped(|ui| {
             split = ui
                 .add(egui::Button::selectable(splitting, "Split"))
-                .on_hover_text("Click the point on the wall to split it at, then Propose")
+                .on_hover_text(crate::shortcuts::hover(
+                    "Click the point on the wall to split it at, then Propose",
+                    crate::shortcuts::Command::Split,
+                ))
                 .clicked();
             for (other, label) in &merges {
                 if ui.button(format!("Merge with {label}")).clicked() {

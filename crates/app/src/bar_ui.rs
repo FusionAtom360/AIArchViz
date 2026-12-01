@@ -4,6 +4,8 @@
 //! its controls (orbit, walk, measure, section) in their place.
 
 use crate::App;
+use crate::shortcuts::Command;
+use crate::shortcuts::hover;
 use crate::status;
 use eframe::egui;
 
@@ -86,34 +88,32 @@ impl App {
         }
     }
 
-    /// The F key frames the selection, unless a text box has focus.
-    pub(crate) fn frame_keys(&mut self, ctx: &egui::Context) {
-        if ctx.egui_wants_keyboard_input() {
-            return;
-        }
-        if ctx.input(|i| i.key_pressed(egui::Key::F) && i.modifiers.is_none()) {
-            self.frame_selected();
-        }
-    }
-
     /// The buttons of both views: the view switch, Fit, Frame selected, Undo
     /// and Redo.
     fn common_buttons(&mut self, ui: &mut egui::Ui) {
         if ui
             .add(egui::Button::selectable(self.view3d, "3D view"))
+            .on_hover_text(hover(
+                "Switch between the plan and the 3D view",
+                Command::ToggleView,
+            ))
             .clicked()
         {
-            self.toggle_3d();
+            self.run_command(Command::ToggleView);
         }
-        if ui.button("Fit").clicked() {
-            self.fit();
+        if ui
+            .button("Fit")
+            .on_hover_text(hover("Fit the whole model in the view", Command::Fit))
+            .clicked()
+        {
+            self.run_command(Command::Fit);
         }
         if ui
             .button("Frame selected")
-            .on_hover_text("Zoom to the whole selected element (F).")
+            .on_hover_text(hover("Zoom to the whole selected element", Command::Frame))
             .clicked()
         {
-            self.frame_selected();
+            self.run_command(Command::Frame);
         }
         self.step_buttons(ui);
     }
@@ -133,68 +133,58 @@ impl App {
     /// The plan's tools.
     fn plan_buttons(&mut self, ui: &mut egui::Ui) {
         let open = self.session.is_some();
-        let drawing = self.plan.walls.is_some();
-        if ui
-            .add_enabled(open, egui::Button::selectable(drawing, "Draw walls"))
-            .on_hover_text(
-                "Click to place each point; click the first point to close, Enter or                  double-click to finish, Esc to cancel (6.4).",
-            )
-            .clicked()
-        {
-            self.toggle_walls();
-        }
-        let dimensioning = self.plan.dimensions.is_some();
-        if ui
-            .add_enabled(open, egui::Button::selectable(dimensioning, "Dimension"))
-            .on_hover_text(
-                "Pick two references (wall face, wall center or datum), then type the value                  in the panel at the right; Esc to cancel.",
-            )
-            .clicked()
-        {
-            self.toggle_dimensions();
-        }
-        if ui
-            .add_enabled(
-                open,
-                egui::Button::selectable(self.plan.openings.is_some(), "Opening tool"),
-            )
-            .on_hover_text("Place a door, window or opening by clicking on a wall, or on a reference along                  the wall to measure from it; Esc to cancel (6.4).")
-            .clicked()
-        {
-            self.toggle_openings();
-        }
-        if ui
-            .add_enabled(
-                open,
-                egui::Button::selectable(self.plan.equipment, "Equipment tool"),
-            )
-            .on_hover_text("Place equipment by clicking where its center goes (6.3).")
-            .clicked()
-        {
-            self.toggle_equipment();
-        }
-        if ui
-            .add_enabled(open, egui::Button::selectable(self.plan.room, "Room tool"))
-            .on_hover_text("Click inside walls to make a space, floor slab and ceiling (6).")
-            .clicked()
-        {
-            self.toggle_room();
-        }
-        if ui
-            .add_enabled(open, egui::Button::selectable(self.plan.phases, "Phases"))
-            .on_hover_text(
-                "Show existing, new and demolished walls together, with each changed \
-                 existing wall's baseline position.",
-            )
-            .clicked()
-        {
-            self.plan.phases = !self.plan.phases;
+        let tools = [
+            (
+                self.plan.walls.is_some(),
+                "Draw walls",
+                "Click to place each point; click the first point to close, Enter or                  double-click to finish, Esc to cancel",
+                Command::Walls,
+            ),
+            (
+                self.plan.dimensions.is_some(),
+                "Dimension",
+                "Pick two references (wall face, wall center or datum), then type the                  value in the panel at the right; Esc to cancel",
+                Command::Dimension,
+            ),
+            (
+                self.plan.openings.is_some(),
+                "Opening tool",
+                "Place a door, window or opening by clicking on a wall, or on a                  reference along the wall to measure from it; Esc to cancel",
+                Command::Opening,
+            ),
+            (
+                self.plan.equipment,
+                "Equipment tool",
+                "Place equipment by clicking where its center goes",
+                Command::Equipment,
+            ),
+            (
+                self.plan.room,
+                "Room tool",
+                "Click inside walls to make a space, floor slab and ceiling",
+                Command::Room,
+            ),
+            (
+                self.plan.phases,
+                "Phases",
+                "Show existing, new and demolished walls together, with each changed                  existing wall's baseline position",
+                Command::Phases,
+            ),
+        ];
+        for (on, label, tip, command) in tools {
+            if ui
+                .add_enabled(open, egui::Button::selectable(on, label))
+                .on_hover_text(hover(tip, command))
+                .clicked()
+            {
+                self.run_command(command);
+            }
         }
     }
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use crate::App;
     use crate::scene::Entity;
     use crate::scene::tests::shop;
@@ -216,7 +206,7 @@ mod tests {
     ];
     const VIEW_CONTROLS: [&str; 4] = ["Orbit", "Walk", "Measure", "Section"];
 
-    fn open_shop(name: &str) -> (Context, App) {
+    pub(crate) fn open_shop(name: &str) -> (Context, App) {
         let ctx = context();
         let mut app = App::new();
         let (dir, _) = shop(name);
@@ -226,7 +216,7 @@ mod tests {
     }
 
     /// Every text drawn in a window of `size` after a few frames.
-    fn texts_in(ctx: &Context, app: &mut App, size: egui::Vec2) -> Vec<(String, Rect)> {
+    pub(crate) fn texts_in(ctx: &Context, app: &mut App, size: egui::Vec2) -> Vec<(String, Rect)> {
         let mut raw = input(Pos2::new(300.0, 300.0));
         raw.screen_rect = Some(Rect::from_min_size(Pos2::ZERO, size));
         let mut output = None;
@@ -244,7 +234,7 @@ mod tests {
     }
 
     /// A press and release on the text `label` in a window of `size`.
-    fn click_in(ctx: &Context, app: &mut App, size: egui::Vec2, label: &str) {
+    pub(crate) fn click_in(ctx: &Context, app: &mut App, size: egui::Vec2, label: &str) {
         let at = rect_of(&texts_in(ctx, app, size), label).center();
         for pressed in [true, false] {
             let mut raw = input(at);

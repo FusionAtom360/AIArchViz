@@ -19,6 +19,7 @@ use crate::camera::{Camera, Mode, P3, V3, cross, dot};
 use crate::gpu::{Gpu, Vertex};
 use crate::grab::Grab;
 use crate::model3d::{Measure, Model, Section};
+use crate::shortcuts::{Command, hover};
 
 /// Walking speed: 4 ft per second, four times that with Shift.
 const WALK_SPEED: f64 = 4.0 * 304_800_000.0;
@@ -215,6 +216,13 @@ impl Viewer {
         self.cut.as_ref().map(|(_, _, m)| m)
     }
 
+    /// Turns Measure on or off, dropping a first point picked.
+    pub fn toggle_measure(&mut self) {
+        self.measuring = !self.measuring;
+        self.first = None;
+        self.snap = None;
+    }
+
     pub fn fit(&mut self) {
         if let Some((lo, hi)) = self.model().and_then(Model::bounds) {
             self.camera.fit(lo, hi);
@@ -241,9 +249,17 @@ impl Viewer {
     /// The 3D controls, drawn in the app's bottom bar (T-222): orbit and
     /// walk, measure, and the section with its axis, offset and side.
     pub fn controls(&mut self, ui: &mut egui::Ui, unit: ProjectUnit) {
-        for (mode, name) in [(Mode::Orbit, "Orbit"), (Mode::Walk, "Walk")] {
+        for (mode, name, command) in [
+            (Mode::Orbit, "Orbit", Command::Orbit),
+            (Mode::Walk, "Walk", Command::Walk),
+        ] {
+            let tip = match mode {
+                Mode::Orbit => "Drag to turn the model about the point looked at",
+                Mode::Walk => "Look around with the mouse and walk with W, A, S and D",
+            };
             if ui
                 .add(egui::Button::selectable(self.camera.mode == mode, name))
+                .on_hover_text(hover(tip, command))
                 .clicked()
             {
                 self.camera.mode = mode;
@@ -251,14 +267,17 @@ impl Viewer {
         }
         if ui
             .add(egui::Button::selectable(self.measuring, "Measure"))
+            .on_hover_text(hover(
+                "Click two points to measure between",
+                Command::Measure,
+            ))
             .clicked()
         {
-            self.measuring = !self.measuring;
-            self.first = None;
-            self.snap = None;
+            self.toggle_measure();
         }
         ui.separator();
-        ui.checkbox(&mut self.section_on, "Section");
+        ui.checkbox(&mut self.section_on, "Section")
+            .on_hover_text(hover("Cut the model with a plane", Command::Section));
         egui::ComboBox::from_id_salt("section-axis")
             .selected_text(["X", "Y", "Z"][self.section_axis.min(2)])
             .width(40.0)

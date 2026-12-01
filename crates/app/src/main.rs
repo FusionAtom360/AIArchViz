@@ -110,6 +110,7 @@ mod selection_dims;
 mod session;
 mod settings;
 mod settings_ui;
+mod shortcuts;
 mod snap;
 mod split;
 mod status;
@@ -442,7 +443,7 @@ impl App {
     fn layout(&mut self, ui: &mut egui::Ui) {
         self.escape_key(&ui.ctx().clone());
         self.step_keys(&ui.ctx().clone());
-        self.frame_keys(&ui.ctx().clone());
+        self.shortcut_keys(&ui.ctx().clone());
         egui::Panel::top("top").show(ui, |ui| self.top_bar(ui));
         self.bottom_bar(ui);
         let window = ui.ctx().content_rect().width();
