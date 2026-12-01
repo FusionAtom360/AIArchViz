@@ -405,6 +405,9 @@ mod tests {
             "New",
             "Demolished (dashed)",
             "Baseline position (dashed)",
+            "Dimension (dashed)",
+            "Reference dimension (dashed, gray)",
+            "Align (dotted)",
         ] {
             assert!(drawn.iter().any(|(d, _)| d == t), "{t} not drawn");
         }

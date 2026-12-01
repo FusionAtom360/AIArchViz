@@ -47,6 +47,12 @@ const FIT_MARGIN: f64 = 40.0;
 /// A selected element's stroke, and how far a state halo shows beyond it on
 /// each side.
 const SELECTION_WIDTH: f32 = 2.5;
+/// A dimension's dash, in pixels (T-238): Driving and Reference lines.
+const DIMENSION_DASH: f32 = 5.0;
+/// The gap between a dimension's dashes.
+const DIMENSION_GAP_PX: f32 = 3.0;
+/// An Align's dash: short, so the line reads as dotted.
+const ALIGN_DASH: f32 = 1.5;
 const HALO_WIDTH: f32 = 1.5;
 /// Dimension mode: the reference a click would pick, and the first pick.
 pub const HOVER: Color32 = Color32::from_rgb(0, 140, 255);
@@ -711,6 +717,11 @@ impl PlanView {
         } else {
             Color32::from_gray(30)
         };
+        let gray = if dark {
+            Color32::from_gray(140)
+        } else {
+            Color32::from_gray(120)
+        };
         let faint = if dark {
             Color32::from_gray(45)
         } else {
@@ -883,6 +894,9 @@ impl PlanView {
                 ("New", ink),
                 ("Demolished (dashed)", DEMOLISHED),
                 ("Baseline position (dashed)", BASELINE),
+                ("Dimension (dashed)", ink),
+                ("Reference dimension (dashed, gray)", gray),
+                ("Align (dotted)", ink),
             ];
             for (i, (text, color)) in legend.into_iter().enumerate() {
                 painter.text(
@@ -1133,11 +1147,6 @@ impl PlanView {
         if let Some(f) = self.first_pick() {
             highlight(f, PICKED);
         }
-        let gray = if dark {
-            Color32::from_gray(140)
-        } else {
-            Color32::from_gray(120)
-        };
         let hits = self.paint_dimensions(painter, v, scene, rect, (lo, hi), (ink, gray), &font);
         painter.rect_stroke(rect, 0.0, Stroke::new(1.0, faint), StrokeKind::Inside);
         hits
@@ -1145,9 +1154,10 @@ impl PlanView {
 
     /// Draws every dimension of the scene where the layout puts it: rows
     /// outside the plan's bounding box, `DIMENSION_GAP` px out and then
-    /// `DIMENSION_ROW` px apart. A driving dimension is solid in ink with
-    /// its value; a reference one dashed in gray with its measured value in
-    /// parentheses; a selected one blue; a conflicting one red. Returns the
+    /// `DIMENSION_ROW` px apart. Every line is dashed. A driving dimension
+    /// is in ink with its value; a reference one in gray with its measured
+    /// value in parentheses; an Align is dotted; a selected one blue; a
+    /// conflicting one red. Returns the
     /// rectangle each one occupies, for clicks.
     #[allow(clippy::too_many_arguments)]
     fn paint_dimensions(
@@ -1182,18 +1192,25 @@ impl PlanView {
             (selected, color)
         };
         for d in scene.dimensions.iter().filter(|d| d.kind != Kind::Equal) {
-            // A reference dimension and an Align are dashed; a Fixed has a
-            // dot at the origin it is measured from.
-            let reference = d.status == ConstraintStatus::Reference || d.kind == Kind::Align;
+            // Every line of a dimension is dashed so it never reads as a
+            // wall (T-238): dashes for Driving and Reference (gray), dots
+            // for an Align. A Fixed has a dot at the origin it is measured
+            // from.
+            let dash = if d.kind == Kind::Align {
+                ALIGN_DASH
+            } else {
+                DIMENSION_DASH
+            };
             let (selected, color) = colored(d);
             let stroke = Stroke::new(if selected { 2.0 } else { 1.0 }, color);
             let segment = |p: Screen, q: Screen| {
                 if let Some((p, q)) = clip_segment(p, q, lo, hi) {
-                    if reference {
-                        painter.add(Shape::dashed_line(&[pos(p), pos(q)], stroke, 5.0, 3.0));
-                    } else {
-                        painter.line_segment([pos(p), pos(q)], stroke);
-                    }
+                    painter.add(Shape::dashed_line(
+                        &[pos(p), pos(q)],
+                        stroke,
+                        dash,
+                        DIMENSION_GAP_PX,
+                    ));
                 }
             };
             let horizontal = d.axis == Axis::X;
@@ -1613,6 +1630,147 @@ pub(crate) mod tests {
         [(p.0, q.0), (p.1, q.1), (p.2, q.2), (p.3, q.3)]
             .iter()
             .all(|(x, y)| (x - y).abs() < 0.5)
+    }
+
+    /// The leaf shapes of `shapes`, vectors flattened.
+    fn leaves(shapes: &[ClippedShape]) -> Vec<Shape> {
+        fn walk(shape: &Shape, out: &mut Vec<Shape>) {
+            match shape {
+                Shape::Vec(v) => v.iter().for_each(|s| walk(s, out)),
+                other => out.push(other.clone()),
+            }
+        }
+        let mut out = Vec::new();
+        shapes.iter().for_each(|c| walk(&c.shape, &mut out));
+        out
+    }
+
+    /// What one frame of the plan draws for `scene`'s dimensions and
+    /// nothing else: the shapes of the frame less those of the same frame
+    /// with no dimensions.
+    fn dimension_shapes(scene: &Scene) -> Vec<Shape> {
+        let ctx = context();
+        let mut plan = PlanView::new();
+        let mut bare = scene.clone();
+        bare.dimensions.clear();
+        frame(&ctx, &mut plan, &bare, Vec::new());
+        let (_, without) = frame(&ctx, &mut plan, &bare, Vec::new());
+        let (_, with) = frame(&ctx, &mut plan, scene, Vec::new());
+        let mut rest = leaves(&without);
+        let mut out = Vec::new();
+        for shape in leaves(&with) {
+            match rest.iter().position(|r| *r == shape) {
+                Some(i) => {
+                    let _ = rest.swap_remove(i);
+                }
+                None => out.push(shape),
+            }
+        }
+        out
+    }
+
+    fn segment_length([a, b]: [Pos2; 2]) -> f32 {
+        a.distance(b)
+    }
+
+    /// What a dimension looks like: the color of its lines and the longest
+    /// stretch of any of them unbroken.
+    fn look(shapes: &[Shape]) -> (Color32, f32) {
+        let mut color = None;
+        let mut longest = 0.0f32;
+        for s in shapes {
+            if let Shape::LineSegment { points, stroke } = s {
+                color.get_or_insert(stroke.color);
+                longest = longest.max(segment_length(*points));
+            }
+        }
+        (color.unwrap_or(Color32::TRANSPARENT), longest)
+    }
+
+    /// T-238 done when: every dimension and extension line drawn for the
+    /// shop fixture is a dashed shape and no wall outline except a
+    /// demolished one is. A dash is a short separate segment, so a solid
+    /// line would show as a long one or as a path.
+    #[test]
+    fn every_dimension_line_of_the_shop_is_dashed_and_no_wall_is() {
+        let scene = &scenes()[0];
+        assert!(!scene.dimensions.is_empty(), "the shop has dimensions");
+        let shapes = dimension_shapes(scene);
+        let lines: Vec<&Shape> = shapes
+            .iter()
+            .filter(|s| matches!(s, Shape::LineSegment { .. } | Shape::Path(_)))
+            .collect();
+        assert!(
+            lines.len() > scene.dimensions.len(),
+            "dimension lines drawn"
+        );
+        for s in lines {
+            match s {
+                Shape::LineSegment { points, .. } => {
+                    let n = segment_length(*points);
+                    assert!(
+                        n <= DIMENSION_DASH + 0.01,
+                        "a solid stretch {n} px long: {points:?}"
+                    );
+                }
+                other => panic!("a dimension line drawn as a path: {other:?}"),
+            }
+        }
+        // The walls (none demolished in this view) are closed solid outlines.
+        let ctx = context();
+        let mut plan = PlanView::new();
+        frame(&ctx, &mut plan, scene, Vec::new());
+        let (_, drawn) = frame(&ctx, &mut plan, scene, Vec::new());
+        let v = plan.viewport.clone().unwrap_or_else(|| panic!("viewport"));
+        let outlines = outlines(&drawn);
+        for w in &scene.walls {
+            let want: Vec<Pos2> = w.footprint.iter().map(|p| pos(v.to_screen(*p))).collect();
+            assert!(
+                outlines
+                    .iter()
+                    .any(|(points, _, _)| same_box(points, &want)),
+                "{:?} has no solid outline",
+                w.id
+            );
+        }
+    }
+
+    /// T-238 done when: Driving, Reference and Align differ by pattern or
+    /// color.
+    #[test]
+    fn driving_reference_and_align_dimensions_look_different() {
+        let base = &scenes()[0];
+        let first = base
+            .dimensions
+            .iter()
+            .find(|d| d.kind == Kind::Distance && d.status == ConstraintStatus::Driving)
+            .cloned()
+            .unwrap_or_else(|| panic!("a driving distance in the shop"));
+        let looks: Vec<(&str, (Color32, f32))> = ["driving", "reference", "align"]
+            .into_iter()
+            .map(|name| {
+                let mut d = first.clone();
+                match name {
+                    "reference" => d.status = ConstraintStatus::Reference,
+                    "align" => d.kind = Kind::Align,
+                    _ => {}
+                }
+                let mut scene = base.clone();
+                scene.dimensions = vec![d];
+                (name, look(&dimension_shapes(&scene)))
+            })
+            .collect();
+        for (i, (a, la)) in looks.iter().enumerate() {
+            assert!(la.1 > 0.0, "{a} drew nothing");
+            for (b, lb) in &looks[i + 1..] {
+                assert!(
+                    la.0 != lb.0 || (la.1 - lb.1).abs() > 0.5,
+                    "{a} and {b} look alike: {la:?} {lb:?}"
+                );
+            }
+        }
+        // Align is dotted: its dashes are shorter than a driving one's.
+        assert!(looks[2].1.1 < looks[0].1.1);
     }
 
     /// T-223 done when: a selected wall's stroke is the selection color
