@@ -11,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 const USAGE: &str = "usage: cargo xtask <check | golden | slice>
-  check   float lint, fmt, clippy, tests, one release build, release solver timing, release overflow check, wasm32 build of core, cargo deny
+  check   float lint, fmt, cargo deny, clippy, tests, one release build, release solver timing, release overflow check, wasm32 build of core
   golden  regenerate schemas/ (document and cli), fixtures/*/commands.txt and the insta snapshots
   slice   replay fixtures/shop and fixtures/l-room and write their DXF, GLB and Scene Package to target/slice";
 
@@ -39,47 +39,94 @@ fn main() -> ExitCode {
     }
 }
 
-/// Runs every gate in order and stops at the first failure.
+/// One gate of `cargo xtask check`.
+#[derive(Clone, Copy)]
+enum Step {
+    FloatLint,
+    Fmt,
+    Deny,
+    Clippy,
+    Test,
+    ReleaseBuild,
+    Timing,
+    Overflow,
+    Wasm32,
+}
+
+/// The order `cargo xtask check` runs its gates in (T-243). The cheap ones
+/// come first so a failure shows in seconds.
+const STEPS: &[Step] = &[
+    Step::FloatLint,
+    Step::Fmt,
+    Step::Deny,
+    Step::Clippy,
+    Step::Test,
+    Step::ReleaseBuild,
+    Step::Timing,
+    Step::Overflow,
+    Step::Wasm32,
+];
+
+impl Step {
+    fn name(self) -> &'static str {
+        match self {
+            Step::FloatLint => "float lint (crates/core)",
+            Step::Fmt => "fmt",
+            Step::Deny => "cargo deny",
+            Step::Clippy => "clippy",
+            Step::Test => "test",
+            Step::ReleaseBuild => "release test build (timing and overflow)",
+            Step::Timing => "solver timing (release, under 50 ms)",
+            Step::Overflow => "overflow checks (release build of core)",
+            Step::Wasm32 => "wasm32 build (archviz-core)",
+        }
+    }
+
+    fn run(self, root: &Path) -> Result<(), String> {
+        let name = self.name();
+        match self {
+            Step::FloatLint => step(name, || float_lint_step(root)),
+            Step::Fmt => cargo(root, name, &["fmt", "--all", "--", "--check"]),
+            Step::Deny => cargo(root, name, &["deny", "check"]),
+            Step::Clippy => cargo(
+                root,
+                name,
+                &[
+                    "clippy",
+                    "--workspace",
+                    "--all-targets",
+                    "--locked",
+                    "--",
+                    "-D",
+                    "warnings",
+                ],
+            ),
+            Step::Test => cargo(root, name, &["test", "--workspace", "--locked"]),
+            Step::ReleaseBuild => step(name, || release::build(root)),
+            Step::Timing => step(name, || timing::step(root)),
+            Step::Overflow => step(name, || overflow::step(root)),
+            Step::Wasm32 => cargo(
+                root,
+                name,
+                &[
+                    "build",
+                    "-p",
+                    "archviz-core",
+                    "--target",
+                    "wasm32-unknown-unknown",
+                    "--locked",
+                ],
+            ),
+        }
+    }
+}
+
+/// Runs every gate in `STEPS` order and stops at the first failure.
 fn check() -> Result<(), String> {
     let root = workspace_root();
-    step("float lint (crates/core)", || float_lint_step(&root))?;
-    cargo(&root, "fmt", &["fmt", "--all", "--", "--check"])?;
-    cargo(
-        &root,
-        "clippy",
-        &[
-            "clippy",
-            "--workspace",
-            "--all-targets",
-            "--locked",
-            "--",
-            "-D",
-            "warnings",
-        ],
-    )?;
-    cargo(&root, "test", &["test", "--workspace", "--locked"])?;
-    step("release test build (timing and overflow)", || {
-        release::build(&root)
-    })?;
-    step("solver timing (release, under 50 ms)", || {
-        timing::step(&root)
-    })?;
-    step("overflow checks (release build of core)", || {
-        overflow::step(&root)
-    })?;
-    cargo(
-        &root,
-        "wasm32 build (archviz-core)",
-        &[
-            "build",
-            "-p",
-            "archviz-core",
-            "--target",
-            "wasm32-unknown-unknown",
-            "--locked",
-        ],
-    )?;
-    cargo(&root, "cargo deny", &["deny", "check"])?;
+    for s in STEPS {
+        s.run(&root)?;
+    }
     println!("xtask check: all steps passed");
     Ok(())
 }
@@ -275,6 +322,44 @@ mod tests {
         assert_eq!(children[0], children[1]);
         assert_eq!(children[0], in_process[0]);
         Ok(())
+    }
+
+    /// T-243: the cheap checks (float lint, fmt, cargo deny) come before
+    /// clippy and the tests, and every step from before T-243 is still there.
+    #[test]
+    fn cheap_checks_run_before_clippy_and_tests() {
+        let names: Vec<&str> = super::STEPS.iter().map(|s| s.name()).collect();
+        let at = |n: &str| {
+            names
+                .iter()
+                .position(|x| *x == n)
+                .unwrap_or_else(|| panic!("step `{n}` missing from {names:?}"))
+        };
+        for cheap in ["float lint (crates/core)", "fmt", "cargo deny"] {
+            for costly in ["clippy", "test"] {
+                assert!(at(cheap) < at(costly), "{cheap} must come before {costly}");
+            }
+        }
+        assert_eq!(at("fmt") + 1, at("cargo deny"), "deny follows fmt");
+        let before = [
+            "float lint (crates/core)",
+            "fmt",
+            "clippy",
+            "test",
+            "release test build (timing and overflow)",
+            "solver timing (release, under 50 ms)",
+            "overflow checks (release build of core)",
+            "wasm32 build (archviz-core)",
+            "cargo deny",
+        ];
+        for n in before {
+            at(n);
+        }
+        assert_eq!(names.len(), before.len(), "no step added or dropped");
+        let mut unique = names.clone();
+        unique.sort_unstable();
+        unique.dedup();
+        assert_eq!(unique.len(), names.len(), "a step is listed twice");
     }
 
     /// T-242: CI restores and saves the cargo registry and `target` with

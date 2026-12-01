@@ -24,5 +24,5 @@ Priorities, in order: precision, predictability, ease of use, realism.
 - Never write secrets (API keys, tokens) to files, logs, commits or chat.
 
 ## Commands
-- `cargo xtask check`: fmt, clippy with warnings denied, tests, wasm32 build of core, float lint, cargo deny.
+- `cargo xtask check`: float lint, fmt, cargo deny, clippy with warnings denied, tests, wasm32 build of core.
 - `cargo xtask golden`: regenerate golden files. Review every diff by hand before committing.
