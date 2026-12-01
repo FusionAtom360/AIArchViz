@@ -362,7 +362,7 @@ Phase 1 builds the exact core and ends with a vertical slice of the client's sho
 
 ## 7. Phase 2: App
 
-Phase 2 puts the command API behind an egui app so a non-expert can enter measurements, review proposals and verify dimensions without the command line. Exit: T-201 to T-219 and T-220 to T-233 done and gate G-5 passed. T-209 to T-219, then T-220 to T-233, run before T-208 (Q-85 (9), Q-86 (11), Q-94).
+Phase 2 puts the command API behind an egui app so a non-expert can enter measurements, review proposals and verify dimensions without the command line. Exit: T-201 to T-219 and T-220 to T-247 done and gate G-5 passed. T-209 to T-219, then T-220 to T-233, then T-234 to T-247, run before T-208 (Q-85 (9), Q-86 (11), Q-94, Q-97).
 
 **T-201 App shell and host process.** Spec 3.1, D-14. Depends on T-117.
 
@@ -591,7 +591,79 @@ Phase 2 puts the command API behind an egui app so a non-expert can enter measur
 - Build: the top bar's project folder box gets "Browse…" (a native folder dialog) and a "Recent" menu of the last five projects opened, newest first, kept in a small JSON file in the user's app data folder (never inside a project). A recent entry whose folder is gone is shown disabled with the reason. The dialog crate, if one is added, goes in docs/DEPENDENCIES.md and passes `cargo deny check`.
 - Done when: opening three projects lists them newest first after a restart of the app state (tested against a temporary settings file); a missing folder is disabled (tested); the recent-list file is the same bytes for the same list (tested).
 
-**T-208 Usability pass.** Depends on T-202b, T-203 to T-207, T-204b to T-204d, T-209 to T-219 (with T-209b, T-210b, T-213b, T-215b and T-217b), T-220 to T-233 and gate G-5. Runs after T-233, not in ID order (Q-85 (9), Q-86 (11), Q-94).
+**T-234 Esc leaves a tool.** Spec 3.1; Q-97 (1). Depends on T-233.
+
+- Build: Esc steps back one level at a time, the same way in every tool. With a text box focused it only leaves the box. Otherwise, if the active tool holds something in progress (a wall run's points, a first or second pick, a room, opening, equipment or split draft, a calibration, a 3D measurement), Esc cancels that and the tool stays active; if nothing is in progress, Esc leaves the tool for Select (plan) or Orbit (3D) and the status line says which tool was left; with no tool active, Esc clears the selection. Esc never discards a pending proposal: that stays the review panel's Discard. One function decides what Esc does from the app state, so the plan, the 3D view and the side panel cannot disagree.
+- Done when: for each plan tool (Draw walls, Dimension and each kind, Opening, Equipment, Room, Split, underlay calibration) and each 3D control (Walk, Measure, Section), Esc once cancels the work in progress and Esc again leaves the tool (tested through the app); Esc with nothing active clears the selection (tested); Esc with a pending proposal leaves it pending (tested); Esc in a text box changes no tool (tested).
+
+**T-235 A one-line status bar.** Spec 3.1, 5.3; T-204b; Q-97 (2). Depends on T-234.
+
+- Build: the status line is always one row of fixed height, so the bar never grows. The pointer coordinates sit at its right in a fixed-width slot; the mode's instruction and then the last message fill the rest, cut with "…" when they do not fit, the whole text shown on hover. Every mode's instruction is shortened to fit in one row at a window 1280 px wide beside the coordinates; the longer guidance moves to the hover text of the tool's button.
+- Done when: the bottom bar's height is the same in every mode, in both views, and with a 500-character message (tested on the laid-out rects at 1280 px); the coordinates are fully on screen in every case (tested); each mode's instruction alone fits uncut at 1280 px (tested); the T-204b order (instruction, message, coordinates) holds (the T-204b test still passes).
+
+**T-236 Side panel layout.** Spec 3.1, 8.3, 9.4; Q-97 (5), (6), (9). Depends on T-235.
+
+- Build: the side panel opens at one quarter of the window's width (never under 300 px) and stays resizable. A pending proposal's review (T-204) is the first thing in the panel, above the selection, whenever one is pending. The wall tool's options, Existing and Thickness, move from the bottom bar to a "Draw walls" section at the top of the side panel (below a pending review), shown while the tool is active, as the Room, Opening and Equipment tools' forms already are; the bottom bar keeps only buttons. The Thickness hover text loses its run of spaces.
+- Done when: at 1280 and 1920 px the panel opens 320 and 480 px wide (tested); with a proposal pending and a wall selected, the review's echo is drawn above the selection text (tested on text rects); with Draw walls active, Existing and Thickness are in the side panel and not in the bottom bar, and the T-227 drawing test still passes (tested); the bottom bar's buttons are in the same order as before less those two (tested).
+
+**T-237 Keyboard shortcuts.** Spec 3.1; Q-97 (7). Depends on T-236.
+
+- Build: one table of shortcuts, from which both the key handling and the hover texts are built. Plan: W Draw walls, D Dimension, O Opening, E Equipment, R Room, S Split (a wall selected), P Phases. Both views: 3 toggles the plan and 3D view, Home Fit, F Frame selected (as now), Delete, Esc (T-234), Ctrl+Z, Ctrl+Y and Ctrl+Shift+Z (as now). 3D: O Orbit, W Walk, M Measure, X Section. A letter key acts only with no modifier, only in the view whose buttons show it, and never while a text box has focus. Each button's hover text ends with its key in parentheses, for example "Draw walls (W)".
+- Done when: every key in the table activates exactly what its button does in that view (tested through the app, key against click); every button with a shortcut names it on hover, and the names are built from the table (tested); no key acts while a text box has focus or with a modifier held (tested); no two shortcuts in one view share a key (tested).
+
+**T-238 Dashed dimensions.** Spec 5.3, 7.1; T-204d, T-214; Q-97 (3). Depends on T-237.
+
+- Build: dimension lines and extension lines are drawn dashed, so they never read as walls. Driving dimensions are dashed in ink with their value; Reference dimensions keep the gray and the value in parentheses; Align uses a dotted pattern; Fixed keeps its origin dot; conflicting and selected dimensions keep their colors. Walls stay solid; demolished walls keep their dashed red outline (6.7), which differs from dimensions by color and by its filled footprint. The Phases legend shows the patterns.
+- Done when: every dimension and extension line drawn for the shop fixture is a dashed shape and no wall outline except a demolished one is (tested on the drawn shapes); Driving, Reference and Align differ by pattern or color (tested); dimension layout and hit rects are unchanged (the T-204d layout test still passes).
+
+T-239 to T-244 make `cargo xtask check` faster. Measured on 2026-12-01 with a warm cache, it took 13.7 min: running the workspace tests took 873 s, of which archviz-app's unit tests took 779 s, xtask's 55 s and archviz-cli's tests/fixtures.rs 20 s; every other step took under 3 s. After touching crates/core/src/lib.rs, the release build of core's lib tests took another 99 s and the release build of xtask's tests 17 s. Each task records the times before and after in its docs/PROGRESS.md line.
+
+**T-239 Optimized test builds.** Spec 13.2; T-003, T-199b; REVIEW-1 M-5. Depends on T-238.
+
+- Build: the root Cargo.toml's dev profile, which `cargo test` and `cargo clippy` use, builds workspace crates at opt-level 1 and every dependency at opt-level 2 (`[profile.dev.package."*"]`), and states `debug-assertions = true` and `overflow-checks = true` so every test build keeps panicking on overflow. Measured on 2026-12-01 in a separate target directory: archviz-app's tests fell from 779 s to 131 s and all passed; dependencies at opt-level 2 alone gave little, so the gain comes from the workspace crates. Also record the time of `cargo test --workspace --locked --no-run` after touching crates/core/src/lib.rs (56 s before). If that rebuild more than doubles, stop and write docs/QUESTIONS.md with the numbers and the alternative of setting the levels on `[profile.test]` only.
+- Done when: an xtask test fails if the root Cargo.toml's dev profile turns off overflow checks or debug assertions (tested); `cargo xtask check` passes; archviz-app's tests finish in under 180 s on the owner's machine, with the before and after times recorded.
+
+**T-240 No app test over 10 seconds.** Spec 13.2; T-234, T-236, T-237. Depends on T-239.
+
+- Build: app tests that loop over a table and open the shop or a fresh project for every row are split so the test harness runs the rows in parallel, or open the fixture once and reuse a clone of it for every row. The slowest on 2026-12-01, under parallel load: `shortcuts::every_key_does_what_its_button_does` 589 s, `shortcuts::no_key_acts_in_a_text_box_or_with_a_modifier` 312 s, `escape::esc_cancels_the_work_then_leaves_each_plan_tool` 255 s, `bar_ui::the_side_panel_opens_a_quarter_of_the_window_wide` 162 s. Every case each test checked before is still checked; no test is deleted or marked `#[ignore]`.
+- Done when: with T-239's profile, no archviz-app test takes more than 10 s when run alone (measured with `--report-time` and listed in the PROGRESS line); each split table test still visits every row of its table (tested on the row count); archviz-app's test run is faster than after T-239, with both times recorded.
+
+**T-241 One release build for the timing and overflow steps.** Spec 7.3; T-198, T-199b. Depends on T-240.
+
+- Build: `cargo xtask check` builds the release test binaries for the solver timing step (`-p archviz-xtask`) and the overflow step (`-p archviz-core --lib`) in one cargo invocation before running either, so cargo builds them in parallel. The two steps then run their tests with the same package selection, so feature unification matches and nothing rebuilds, and they judge the output exactly as before.
+- Done when: the build and run arguments come from one function, which is tested; the timing and overflow steps still fail when their test is missing, does not run or fails (their existing tests still pass); after touching crates/core/src/lib.rs, the release part of the check takes less than the 116 s it took before, with both times recorded.
+
+**T-242 CI caches builds.** Spec 13.2; T-004. Depends on T-241.
+
+- Build: .github/workflows/ci.yml restores and saves the cargo registry and `target` with `Swatinem/rust-cache` pinned to a release, keyed on Cargo.lock and rust-toolchain.toml, before `cargo xtask check`. Today only cargo-deny is cached, so every push compiles everything from scratch.
+- Done when: a second push with no dependency change restores the cache (shown in the CI log) and its `cargo xtask check` step is faster than the first, with both times recorded; CI is green.
+
+**T-243 Cheap checks first.** T-003. Depends on T-242.
+
+- Build: `cargo xtask check` runs `cargo deny check` right after fmt, before clippy and the tests, so a license or advisory failure shows in seconds. Nothing else changes: the same steps run, and each failure is reported as before.
+- Done when: the step order is one list in xtask that a test reads (tested: float lint, fmt and cargo deny come before clippy and the tests, and every step from before is still in it).
+
+**T-244 The xtask and cli tests under 10 seconds each.** Spec 13.2; T-105, T-122. Depends on T-243.
+
+- Build: with T-239's profile, measure xtask's tests (55 s on 2026-12-01) and archviz-cli's tests/fixtures.rs (20 s). Each test that still takes over 10 s is made faster in the way T-240 does: split into parallel cases or reuse a built fixture. Child processes and release builds that a test needs for what it proves (the determinism child, T-105) stay.
+- Done when: no xtask or archviz-cli test takes more than 10 s when run alone, or the PROGRESS line names each one that must and says why; every case each test checked before is still checked; before and after times recorded.
+
+**T-245 Pending changes shown on the plan.** Spec 3.1, 8.3, 9.4, P2; Q-97 (4). Depends on T-244.
+
+- Build: while a proposal is pending, the plan draws the document the proposal would produce, built by core's `apply` on a copy of the session's document (the app computes no geometry, P2): added and changed elements in a "proposed" color with a light fill, removed elements as dashed ghosts, and the committed position of a moved or changed element faded beneath. The review panel shows a one-line legend. A proposal core cannot apply draws nothing extra, and the review panel says the preview is unavailable and why. Confirm, Discard and Undo return the plan to its normal drawing. The 3D view is unchanged (Q-97 (4)).
+- Done when: drawing the G-5 shed's rectangle shows its four walls in the proposed color before Confirm and none in the normal color (tested on the drawn shapes); a pending Delete of a wall shows it as a dashed ghost (tested); a pending dimension change shows the wall at its new and its old position (tested); Discard leaves the drawn shapes equal to those before the proposal (tested); the preview of a proposal equals, in geometry, the plan drawn after it is confirmed (tested).
+
+**T-246 Slabs under the walls.** Spec 6, 6.1, 6.4, 7.7, 8.2; DEC-5, DEC-19; Q-67; Q-85 (2); Q-97 (10). Depends on T-245.
+
+- Build: the Room tool's floor slab uses `FromSpaces` (DEC-5), so it runs out to the bounding walls' far faces instead of stopping at their inner faces; ceilings keep `FromSpace`. To keep one slab per contiguous floor, as the fixtures have, core gains, drafted as DEC-24 for owner approval: `SetSlab` takes an optional `spaces` (only on a `FromSpaces` slab, at least one space, each on the slab's storey), and DeleteEntity drops a removed space from a `FromSpaces` slab that keeps other spaces, listing the slab as a consequence, and removes the slab with its last space (both were refused before, Q-85 (2)). The Room tool adds the new space to an existing `FromSpaces` slab on the storey when the two share a bounding wall and the new slab's thickness and elevation (typed or catalog) equal that slab's; otherwise it creates a new one. Slabs already made with `FromSpace` are left as they are. Schemas and golden files regenerate and each diff is reviewed by hand. This supersedes T-217's "the slab's outline equals the walls' inner faces".
+- Done when: a room made in the G-5 shed has a slab whose outline is the walls' outer faces (tested in the app and in the GLB); the shed with its interior wall, made into two rooms, has one slab spanning both and the interior wall (tested); deleting one of the two rooms leaves the slab over the other room and its walls only, and deleting the other removes it (tested); undo restores byte-identically (tested); `SetSlab` spaces on a `FromSpace` slab, an empty list and a space on another storey are each refused (tested); the shop and L-room fixtures' geometry and exports are unchanged.
+
+**T-247 Selecting, deleting and refitting a room.** Spec 3.1, 6, 8.3; T-217, T-217b, T-223; Q-97 (8). Depends on T-246.
+
+- Build: a click inside a space selects it even when it has no slab or roof: `pick` returns the slab, then the ceiling, then the space, then the roof under the point, and repeated clicks step through all of them (T-223's cycling, extended to start from any of them). The status line says that another click selects the next. A selected space's panel names what Delete removes (the space, its `FromSpace` ceiling and, by T-246, its share of the slab). The Room tool, clicked inside an existing space, offers that space's missing parts instead of a new space: "Floor slab" and "Ceiling" boxes for whichever it lacks, with no name box and no CreateSpace, and says so when it lacks neither. A disabled Propose always says why beside it, a blank name included.
+- Done when: in the G-5 shed with its slab and ceiling deleted, a click inside selects the space and Delete removes it (tested through the app), after which the Room tool clicked there proposes a new space; with only the slab deleted, the Room tool proposes exactly one CreateSlab naming the existing space and no CreateSpace (tested); every case in which Propose is disabled shows a reason (tested); clicks stepping through slab, ceiling, space and roof on the shop visit each once and return to the first (tested).
+
+**T-208 Usability pass.** Depends on T-202b, T-203 to T-207, T-204b to T-204d, T-209 to T-219 (with T-209b, T-210b, T-213b, T-215b and T-217b), T-220 to T-247 and gate G-5. Runs after T-247, not in ID order (Q-85 (9), Q-86 (11), Q-94, Q-97).
 
 - Build: fix the top issues found at G-5 that T-220 to T-233 do not cover, and add a first-run walkthrough.
 - Done when: a non-expert completes the shop slice without help, confirmed by you.

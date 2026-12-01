@@ -7,7 +7,7 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
 - Context:
 - Options:
 - Recommendation:
-- Answer:
+- Answer: (b), by the owner, 2026-12-01. Set the levels on `[profile.test]` only.
 -->
 
 ## Q-B1: GPLv3 "only" or "or later" (T-001, status: answered)
@@ -930,3 +930,29 @@ Blocking or open ambiguities, each with options and a recommendation. Claude Cod
   (c) Keep (x) in the interview panel as it is, and make (b) apply only to the Thickness box (drawing, and a selected wall), so the two entry points differ.
 - Recommendation: (a). It changes nothing already approved, and the finishes really are catalog guesses the user has not stated; hiding them would make the model look final when `is_provisional` still says it is not. The panel stays honest, and the cost is two short rows per wall group, not per wall, if rows for walls with equal layers are one sentence naming all their labels (that grouping also needs your OK, since "each `required_parameters()` item once" could mean one row per item).
 - Answer: (a), by the owner, 2026-11-29. Keep Q-78 (x): the finishes stay Proposed and stay in the panel. Rows are one per `required_parameters()` item (not grouped); no row remains for the core layer after a typed total.
+
+## Q-97: Owner's app notes after T-233: triage (T-208, plan change, status: answered)
+
+- Context: on 2026-11-30 the owner tried the app at T-233 and listed 10 issues, then asked for each to be analysed against the spec and plan, for tasks to be created for those worth fixing, and for every decision to be reported. All 10 are kept. The tasks are T-234 to T-238 and T-245 to T-247 in docs/PLAN.md (renumbered on 2026-12-01, when T-239 to T-244, a faster `cargo xtask check`, were inserted after T-238), run after T-233 and before T-208; G-5 is best run after them. Items 1 to 9 are app layout and behaviour, which spec 3.1 leaves to the plan. Item 10 needs a core change, drafted as DEC-24 for owner approval in T-246.
+- Items, each with the cause, the decision and its task:
+  1. Esc does not cancel tools. Cause: Esc is handled per tool (plan_view.rs, view_ui.rs) and only cancels the work in progress; nothing leaves the tool, and the Room tool keeps its mode. Decision: Esc steps back one level everywhere: work in progress, then the tool (to Select or Orbit), then the selection; it never discards a pending proposal. T-234.
+  2. Status text wraps to a second line and moves the UI. Cause: the status line is a plain `ui.label` (bar_ui.rs), which wraps. Decision: one fixed-height row, coordinates in a fixed slot at the right, instruction and message cut with "…" and shown whole on hover, and instructions shortened to fit at 1280 px. T-235.
+  3. Dimensions look like walls. Decision: all dimension and extension lines dashed. Reference dimensions are already dashed gray with the value in parentheses; they keep the gray and parentheses, Align becomes dotted. Demolished walls are dashed too but red and filled, so they still differ. T-238.
+  4. Pending operations are not shown. Cause: the plan draws only the committed document; a proposal is only text in the review panel. Decision: while a proposal is pending, the plan draws core's `apply` of it on a copy (no app geometry, P2): added and changed elements in a proposed color, removed ones as dashed ghosts, moved ones faded at their old place. The 3D view is left as is for now: a 3D preview would rebuild meshes for every pending proposal, and the plan is where proposals are made. T-245.
+  5. Pending changes should be at the top of the panel. Cause: the review is drawn after the selection and every tool form (info_ui.rs). Decision: the review is first whenever a proposal is pending. T-236.
+  6. Existing and Thickness sit in the bottom bar between Room tool and Phases. Decision: they move to a "Draw walls" section of the side panel shown while the tool is active, as the other tools' forms are. T-236.
+  7. Hotkeys, shown on hover. Decision: one table drives both keys and hover texts (plan W, D, O, E, R, S, P; both views 3, Home, F; 3D O, W, M, X), letter keys inactive in text boxes and with modifiers. No key for Confirm: a commit stays a deliberate click. T-237.
+  8. No way to delete a room; Propose greyed out when re-adding a slab or ceiling. Causes: `Scene::pick` (scene.rs) never returns a space or a ceiling; they are reached only by cycling from a slab or roof, so a room without a slab cannot be selected, though core's DeleteEntity already removes a space with its `FromSpace` slab and ceiling. The Room tool always makes a new space and disables Propose with no reason while the name is blank. Decision: pick returns slab, ceiling, space, roof in turn; the Room tool inside an existing space offers only its missing slab or ceiling; a disabled Propose always says why. T-247.
+  9. Side panel too narrow. Cause: `default_size(300.0)` (main.rs). Decision: one quarter of the window width, at least 300 px, still resizable. T-236.
+  10. The slab does not go under the walls. History: Q-67 found this before G-4 and DEC-5 answered it with the `FromSpaces` boundary, out to the bounding walls' far faces, one slab per contiguous floor; the fixtures use it. T-217 then had the Room tool make `FromSpace` slabs, and its Done when even tests the inner-face outline, so the app reintroduced the defect. Decision: the Room tool makes `FromSpaces` slabs. Two rooms each with its own `FromSpaces` slab would overlap under their shared wall and at its doors, so a new room joins an adjacent slab of the same thickness and elevation instead; that needs `SetSlab` to take `spaces` and DeleteEntity to drop a space from a multi-space slab rather than refuse (Q-85 (2)). Drafted as DEC-24 for owner approval. Ceilings keep `FromSpace` (DEC-5). T-246, before T-247 because T-247's delete behaviour depends on it.
+- Answer: as above (triage at the owner's request, 2026-11-30). DEC-24 still needs owner approval in T-246.
+
+## Q-98: The optimized dev profile more than doubles the rebuild after touching core (T-239, status: answered)
+
+T-239 says to stop and write this if `cargo test --workspace --locked --no-run`, after touching crates/core/src/lib.rs, takes more than twice its 56 s. With `[profile.dev]` at opt-level 1, `debug-assertions = true`, `overflow-checks = true` and `[profile.dev.package."*"]` at opt-level 2, it took 130 s (2.3x), measured once on 2026-12-01 after the first cold build under the new profile (10.5 min, dependencies rebuilt). The new xtask test (dev profile keeps overflow checks and debug assertions) passes. archviz-app's test time and `cargo xtask check` were not run, because the task says to stop here.
+- Options:
+  (a) Keep the dev profile as built. Every edit to core costs about 75 s more to rebuild, and clippy shares the profile; app tests fall from 779 s to about 131 s (measured earlier in the plan).
+  (b) Set the levels on `[profile.test]` only (same keys, opt-level 1 and `"*"` at 2). `cargo clippy` and `cargo build` keep the fast debug profile; `cargo test` pays the cost. The xtask test then reads `[profile.test]` as well as `[profile.dev]`.
+  (c) Keep (a) but lower workspace crates to opt-level 0 and leave only dependencies at 2. The plan measured that this gains little.
+- Recommendation: (b). The 779 s to 131 s gain is in the tests; clippy and day-to-day builds need none of it. First re-measure (a) once more on a quiet machine, since one run may be noisy; if it is under 112 s, take (a).
+- Answer: (b), by the owner, 2026-12-01. Set the levels on `[profile.test]` only.

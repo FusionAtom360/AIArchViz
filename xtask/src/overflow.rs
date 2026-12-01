@@ -123,4 +123,42 @@ mod tests {
         );
         Ok(())
     }
+
+    /// The test profile, which `cargo test` uses, keeps overflow checks and debug
+    /// assertions on, so optimizing it cannot make tests wrap (T-239). The dev
+    /// profile, if present, must not turn them off either.
+    #[test]
+    fn test_profile_keeps_overflow_checks_and_debug_assertions() -> Result<(), String> {
+        let path = concat!(env!("CARGO_MANIFEST_DIR"), "/../Cargo.toml");
+        let manifest = std::fs::read_to_string(path).map_err(|e| e.to_string())?;
+        let section_of = |header: &str| -> Option<String> {
+            let rest = manifest.split(header).nth(1)?;
+            Some(rest.split("\n[").next().unwrap_or(rest).to_string())
+        };
+        let has = |section: &str, line: &str| {
+            section.lines().any(|l| {
+                l.split('#')
+                    .next()
+                    .unwrap_or("")
+                    .split_whitespace()
+                    .collect::<String>()
+                    == line
+            })
+        };
+        let test =
+            section_of("[profile.test]").ok_or("no [profile.test] in the workspace Cargo.toml")?;
+        for key in ["overflow-checks", "debug-assertions"] {
+            assert!(
+                has(&test, &format!("{key}=true")),
+                "[profile.test] does not set {key} = true"
+            );
+            if let Some(dev) = section_of("[profile.dev]") {
+                assert!(
+                    !has(&dev, &format!("{key}=false")),
+                    "[profile.dev] sets {key} = false"
+                );
+            }
+        }
+        Ok(())
+    }
 }

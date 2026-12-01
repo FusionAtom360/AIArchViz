@@ -24,6 +24,18 @@ warnings = "deny"
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
 
+# T-239 (Q-98 b): `cargo test` uses this profile; dev builds and clippy stay
+# unoptimized. Optimized workspace crates and dependencies make the tests ~6x
+# faster; overflow checks and debug assertions stay on so every test build
+# still panics on overflow.
+[profile.test]
+opt-level = 1
+debug-assertions = true
+overflow-checks = true
+
+[profile.test.package."*"]
+opt-level = 2
+
 # T-199b: release builds panic on overflow instead of wrapping (REVIEW-1 M-5).
 [profile.release]
 overflow-checks = true
