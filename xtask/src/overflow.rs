@@ -14,19 +14,12 @@ pub const TEST: &str = "length::tests::unchecked_arithmetic_panics_on_overflow";
 /// Runs the overflow test in release and judges its output.
 pub fn step(root: &Path) -> Result<(), String> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
-    let args = [
-        "test",
-        "--release",
-        "-p",
-        "archviz-core",
-        "--lib",
-        "--locked",
-        "--",
-        "--exact",
-        TEST,
-    ];
+    let args = crate::release::args(&crate::release::Run::Test {
+        name: TEST,
+        nocapture: false,
+    });
     let out = Command::new(cargo)
-        .args(args)
+        .args(&args)
         .current_dir(root)
         .stderr(Stdio::inherit())
         .output()

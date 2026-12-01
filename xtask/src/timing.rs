@@ -19,19 +19,12 @@ const PREFIX: &str = "solver timing:";
 /// Runs the timing test in release and judges its output.
 pub fn step(root: &Path) -> Result<(), String> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
-    let args = [
-        "test",
-        "--release",
-        "-p",
-        "archviz-xtask",
-        "--locked",
-        "--",
-        "--exact",
-        TEST,
-        "--nocapture",
-    ];
+    let args = crate::release::args(&crate::release::Run::Test {
+        name: TEST,
+        nocapture: true,
+    });
     let out = Command::new(cargo)
-        .args(args)
+        .args(&args)
         .current_dir(root)
         .stderr(Stdio::inherit())
         .output()

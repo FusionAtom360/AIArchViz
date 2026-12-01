@@ -3,6 +3,7 @@
 mod fixtures;
 mod float_lint;
 mod overflow;
+mod release;
 mod slice;
 mod timing;
 
@@ -10,7 +11,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 const USAGE: &str = "usage: cargo xtask <check | golden | slice>
-  check   float lint, fmt, clippy, tests, release solver timing, release overflow check, wasm32 build of core, cargo deny
+  check   float lint, fmt, clippy, tests, one release build, release solver timing, release overflow check, wasm32 build of core, cargo deny
   golden  regenerate schemas/ (document and cli), fixtures/*/commands.txt and the insta snapshots
   slice   replay fixtures/shop and fixtures/l-room and write their DXF, GLB and Scene Package to target/slice";
 
@@ -57,6 +58,9 @@ fn check() -> Result<(), String> {
         ],
     )?;
     cargo(&root, "test", &["test", "--workspace", "--locked"])?;
+    step("release test build (timing and overflow)", || {
+        release::build(&root)
+    })?;
     step("solver timing (release, under 50 ms)", || {
         timing::step(&root)
     })?;
