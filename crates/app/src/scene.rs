@@ -614,7 +614,26 @@ pub(crate) mod tests {
 
     /// The shop slice fixture replayed into a fresh folder, and its document.
     pub(crate) fn shop(tag: &str) -> (std::path::PathBuf, Document) {
-        shop_with(tag, |_| true)
+        // T-240: the script is replayed once per test process; every caller
+        // gets its own copy of the finished project.
+        static BUILT: std::sync::OnceLock<(std::path::PathBuf, Document)> =
+            std::sync::OnceLock::new();
+        static N: std::sync::atomic::AtomicU64 = std::sync::atomic::AtomicU64::new(0);
+        let (template, doc) = BUILT.get_or_init(|| shop_with("template", |_| true));
+        let n = N.fetch_add(1, std::sync::atomic::Ordering::SeqCst);
+        let dir = std::env::temp_dir()
+            .join(format!("archviz-app-{tag}-{}-c{n}", std::process::id()))
+            .join("shop");
+        let _ = std::fs::remove_dir_all(&dir);
+        std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
+        for entry in std::fs::read_dir(template).unwrap_or_else(|e| panic!("{e}")) {
+            let entry = entry.unwrap_or_else(|e| panic!("{e}"));
+            if entry.file_name() != "project.lock" {
+                std::fs::copy(entry.path(), dir.join(entry.file_name()))
+                    .unwrap_or_else(|e| panic!("{e}"));
+            }
+        }
+        (dir, doc.clone())
     }
 
     /// The shop fixture with only the commands `keep` accepts replayed.
@@ -679,6 +698,18 @@ pub(crate) mod tests {
         let project = archviz_cli::store::open(&dir).unwrap_or_else(|e| panic!("{e:?}"));
         let doc = project.history.document().clone();
         (dir, doc)
+    }
+
+    /// T-240: the cached shop is the shop a fresh replay builds.
+    #[test]
+    fn the_cached_shop_equals_a_fresh_replay() {
+        let (dir, doc) = shop("scene-cache");
+        let (fresh_dir, fresh) = shop_with("scene-fresh", |_| true);
+        assert_eq!(doc, fresh);
+        let read = |d: &std::path::Path, f: &str| std::fs::read(d.join(f)).unwrap_or_default();
+        for f in ["genesis.json", "log.jsonl"] {
+            assert_eq!(read(&dir, f), read(&fresh_dir, f), "{f}");
+        }
     }
 
     #[test]

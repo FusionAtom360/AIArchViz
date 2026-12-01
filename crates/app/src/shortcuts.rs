@@ -261,11 +261,13 @@ mod tests {
     /// button does in that view.
     #[test]
     fn every_key_does_what_its_button_does() {
+        let mut visited = 0;
         for (n, s) in TABLE.iter().enumerate() {
             for view3d in [false, true] {
                 if !s.view.applies(!view3d) {
                     continue;
                 }
+                visited += 1;
                 let (ctx, mut by_click) = set_up(&format!("keys-click-{n}-{view3d}"), view3d);
                 let (_, mut by_key) = set_up(&format!("keys-key-{n}-{view3d}"), view3d);
                 click_in(&ctx, &mut by_click, SIZE, label(s.command));
@@ -287,6 +289,15 @@ mod tests {
                 }
             }
         }
+        assert_eq!(visited, rows_in_views(), "every row, in every view it has");
+    }
+
+    /// T-240 done when: the table tests visit every row of the table.
+    fn rows_in_views() -> usize {
+        [false, true]
+            .iter()
+            .map(|&view3d| TABLE.iter().filter(|s| s.view.applies(!view3d)).count())
+            .sum()
     }
 
     /// T-237 done when: every button with a shortcut names it on hover, and
@@ -356,11 +367,13 @@ mod tests {
     /// modifier held.
     #[test]
     fn no_key_acts_in_a_text_box_or_with_a_modifier() {
+        let mut visited = 0;
         for (n, s) in TABLE.iter().enumerate() {
             for view3d in [false, true] {
                 if !s.view.applies(!view3d) {
                     continue;
                 }
+                visited += 1;
                 let (ctx, mut app) = set_up(&format!("keys-mod-{n}-{view3d}"), view3d);
                 let before = state(&app, None);
                 for modifiers in [
@@ -385,6 +398,7 @@ mod tests {
                 assert_eq!(state(&app, None), before, "{:?} in a text box", s.command);
             }
         }
+        assert_eq!(visited, rows_in_views(), "every row, in every view it has");
     }
 
     /// T-237 done when: no two shortcuts in one view share a key.
