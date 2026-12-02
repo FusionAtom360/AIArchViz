@@ -1105,7 +1105,7 @@ pub(crate) mod tests {
 
     /// Two rooms side by side: a 200 x 80 in rectangle on centerlines split
     /// by an interior wall at x = 100 that butts the outer walls (T joins).
-    fn two_rooms() -> Document {
+    pub(crate) fn two_rooms() -> Document {
         let mut doc = room(
             &[(0, 0), (100, 0), (200, 0), (200, 80), (100, 80), (0, 80)],
             (50, 40),

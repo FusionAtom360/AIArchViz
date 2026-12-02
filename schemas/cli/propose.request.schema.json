@@ -3096,6 +3096,16 @@
         "slab": {
           "$ref": "#/$defs/Uuid"
         },
+        "spaces": {
+          "description": "The spaces a slab made from spaces covers (DEC-24): at least one,\neach on the slab's storey, only on a `FromSpaces` slab. Stored sorted\nand without repeats; absent leaves them as they are.",
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
         "thickness": {
           "anyOf": [
             {

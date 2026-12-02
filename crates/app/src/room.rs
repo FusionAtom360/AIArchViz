@@ -1,19 +1,23 @@
 //! The Room tool's logic (T-217, spec 6, 6.4, 7.7; DEC-5; Q-86 (7)(a)).
 //!
 //! A click inside walls is the seed of a Space. One proposal holds
-//! CreateSpace with that seed and a typed name, then CreateSlab and
-//! CreateCeiling with Boundary FromSpace, each when its box is ticked
-//! (both are by default). A blank thickness or elevation is left to core's
+//! CreateSpace with that seed and a typed name, then the floor slab with
+//! Boundary FromSpaces, which runs out to the walls' far faces (DEC-5, Q-97
+//! (10)), and CreateCeiling with Boundary FromSpace, each when its box is
+//! ticked (both are by default). A new room whose walls are shared with a
+//! slab of the same thickness and elevation is added to that slab by SetSlab
+//! instead (DEC-24), so a floor stays one slab. A blank thickness or elevation is left to core's
 //! catalog (6.4), applied with source Proposed; a typed one is UserStated.
 //! The tool computes no geometry: whether the walls enclose the click is
 //! core's answer (`space_boundary`), and the slab and ceiling outlines are
 //! derived by core from the solved walls (Q-24).
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use archviz_core::{
     Action, Boundary, Command, CreateCeiling, CreateSlab, CreateSpace, Document, Length, Point,
-    ProjectUnit, SetCeiling, SetSlab, SetSpace, Source, Sourced, Uuid, apply, space_boundary,
+    ProjectUnit, SetCeiling, SetSlab, SetSpace, Source, Sourced, Uuid, apply, bounding_walls,
+    space_boundary,
 };
 
 use crate::dimension::{parse_signed, parse_value};
@@ -52,10 +56,13 @@ impl Draft {
 
     /// The commands of the proposal, `ids` giving each its (id, key). The
     /// slab and ceiling name the new space by the id core will derive for
-    /// it (`Uuid::derive(key, "command", "0")`). An error names the first
-    /// field that does not parse.
+    /// it (`Uuid::derive(key, "command", "0")`). The floor slab is made from
+    /// spaces (DEC-5), or is the SetSlab that adds the space to an adjacent
+    /// slab of the same thickness and elevation in `doc` (DEC-24). An error
+    /// names the first field that does not parse.
     pub fn commands(
         &self,
+        doc: &Document,
         unit: ProjectUnit,
         storey: Uuid,
         mut ids: impl FnMut() -> (Uuid, Uuid),
@@ -97,7 +104,7 @@ impl Draft {
         } else {
             None
         };
-        let mut actions = vec![Action::CreateSpace(CreateSpace {
+        let make_space = Action::CreateSpace(CreateSpace {
             storey,
             name: name.to_string(),
             seed: Point {
@@ -105,23 +112,30 @@ impl Draft {
                 y: Length::from_nanometers(self.seed.1),
             },
             finishes: None,
-        })];
+        });
+        let mut actions = vec![make_space.clone()];
         let mut commands = Vec::new();
         let (id, idempotency_key) = ids();
         let space = Uuid::derive(idempotency_key, "command", "0");
-        let boundary = Boundary::FromSpace { space };
         if let Some((thickness, elevation)) = slab {
-            actions.push(Action::CreateSlab(CreateSlab {
+            let create = CreateSlab {
                 storey,
-                boundary: boundary.clone(),
+                boundary: Boundary::FromSpaces {
+                    spaces: vec![space],
+                },
                 thickness,
                 elevation,
-            }));
+            };
+            let join = joined_slab(doc, &make_space, idempotency_key, &create, space);
+            actions.push(match join {
+                Some(join) => Action::SetSlab(join),
+                None => Action::CreateSlab(create),
+            });
         }
         if let Some((thickness, elevation)) = ceiling {
             actions.push(Action::CreateCeiling(CreateCeiling {
                 storey,
-                boundary,
+                boundary: Boundary::FromSpace { space },
                 thickness,
                 elevation,
             }));
@@ -137,6 +151,65 @@ impl Draft {
         }
         Ok(commands)
     }
+}
+
+/// The slab a new room joins instead of getting its own (DEC-24, Q-97
+/// (10)): one made from spaces on the same storey, with the thickness and
+/// elevation the new slab would have (typed or catalog, found by applying
+/// `create` to a copy of `doc`, so the catalog is core's), that shares a
+/// bounding wall with the new space (core's `bounding_walls`). None when
+/// there is no such slab; the room then gets its own. The result is the
+/// SetSlab that adds `space` to it.
+fn joined_slab(
+    doc: &Document,
+    make_space: &Action,
+    key: Uuid,
+    create: &CreateSlab,
+    space: Uuid,
+) -> Option<SetSlab> {
+    let trial = |key: Uuid, action: &Action| Command {
+        id: Uuid::derive(key, "app", "room-join"),
+        idempotency_key: key,
+        action: action.clone(),
+    };
+    let with_space = apply(doc, &trial(key, make_space)).ok()?;
+    let slab_key = Uuid::derive(key, "app", "room-join-slab");
+    let with_slab = apply(
+        &with_space,
+        &trial(slab_key, &Action::CreateSlab(create.clone())),
+    )
+    .ok()?;
+    let new = with_slab
+        .slabs
+        .keys()
+        .find(|id| !with_space.slabs.contains_key(id))?;
+    let made = with_slab.slabs.get(new)?;
+    let mine: BTreeSet<Uuid> = bounding_walls(&with_slab, &[space])
+        .ok()?
+        .into_iter()
+        .collect();
+    with_slab.slabs.iter().find_map(|(id, slab)| {
+        let Boundary::FromSpaces { spaces } = &slab.boundary else {
+            return None;
+        };
+        let same = id != new
+            && slab.storey == made.storey
+            && slab.thickness.value == made.thickness.value
+            && slab.elevation.value == made.elevation.value;
+        if !same {
+            return None;
+        }
+        let shares = bounding_walls(&with_slab, spaces)
+            .ok()?
+            .iter()
+            .any(|wall| mine.contains(wall));
+        shares.then(|| SetSlab {
+            slab: *id,
+            thickness: None,
+            elevation: None,
+            spaces: Some(spaces.iter().copied().chain([space]).collect()),
+        })
+    })
 }
 
 fn user_stated(value: Length) -> Sourced<Length> {
@@ -237,6 +310,7 @@ pub fn surface_action(
     }
     match entity {
         Entity::Slab(slab) => Ok(Some(Action::SetSlab(SetSlab {
+            spaces: None,
             slab,
             thickness,
             elevation,
@@ -256,6 +330,20 @@ mod tests {
 
     const IN: i64 = 25_400_000;
 
+    fn empty() -> Document {
+        Document::new(
+            archviz_core::Project {
+                id: Uuid::from_bytes([1; 16]),
+                name: "T".to_string(),
+                default_unit: ProjectUnit::Inches,
+            },
+            archviz_core::Building {
+                id: Uuid::from_bytes([2; 16]),
+                name: "B".to_string(),
+            },
+        )
+    }
+
     fn ids() -> impl FnMut() -> (Uuid, Uuid) {
         let mut n = 0u8;
         move || {
@@ -273,7 +361,7 @@ mod tests {
     #[test]
     fn a_room_is_a_space_a_slab_and_a_ceiling_from_that_space() {
         let storey = Uuid::from_bytes([4; 16]);
-        let Ok(commands) = named().commands(ProjectUnit::Inches, storey, ids()) else {
+        let Ok(commands) = named().commands(&empty(), ProjectUnit::Inches, storey, ids()) else {
             panic!("commands");
         };
         assert_eq!(commands.len(), 3);
@@ -290,7 +378,12 @@ mod tests {
         else {
             panic!("slab then ceiling");
         };
-        assert_eq!(slab.boundary, Boundary::FromSpace { space });
+        assert_eq!(
+            slab.boundary,
+            Boundary::FromSpaces {
+                spaces: vec![space]
+            }
+        );
         assert_eq!(ceiling.boundary, Boundary::FromSpace { space });
         // Blank: core's catalog fills them, Proposed.
         assert!(slab.thickness.is_none() && slab.elevation.is_none());
@@ -354,17 +447,17 @@ mod tests {
         let storey = Uuid::from_bytes([4; 16]);
         let mut d = named();
         d.slab = false;
-        let Ok(commands) = d.commands(ProjectUnit::Inches, storey, ids()) else {
+        let Ok(commands) = d.commands(&empty(), ProjectUnit::Inches, storey, ids()) else {
             panic!("commands");
         };
         assert!(matches!(commands[1].action, Action::CreateCeiling(_)));
         assert_eq!(commands.len(), 2);
         d.ceiling = false;
-        let Ok(commands) = d.commands(ProjectUnit::Inches, storey, ids()) else {
+        let Ok(commands) = d.commands(&empty(), ProjectUnit::Inches, storey, ids()) else {
             panic!("commands");
         };
         assert_eq!(commands.len(), 1);
-        let e = Draft::new((0, 0)).commands(ProjectUnit::Inches, storey, ids());
+        let e = Draft::new((0, 0)).commands(&empty(), ProjectUnit::Inches, storey, ids());
         assert!(e.is_err_and(|e| e.starts_with("name: ")));
     }
 
@@ -376,7 +469,7 @@ mod tests {
         d.slab_elevation = "-2".to_string();
         d.ceiling_thickness = "1/2".to_string();
         d.ceiling_elevation = "96".to_string();
-        let Ok(commands) = d.commands(ProjectUnit::Inches, storey, ids()) else {
+        let Ok(commands) = d.commands(&empty(), ProjectUnit::Inches, storey, ids()) else {
             panic!("commands");
         };
         let (Action::CreateSlab(slab), Action::CreateCeiling(ceiling)) =
@@ -418,15 +511,18 @@ mod tests {
                 "ceiling_thickness" => d.ceiling_thickness = "x".to_string(),
                 _ => d.ceiling_elevation = "x".to_string(),
             }
-            let e = d.commands(ProjectUnit::Inches, storey, ids());
+            let e = d.commands(&empty(), ProjectUnit::Inches, storey, ids());
             assert!(e.as_ref().is_err_and(|e| e.starts_with(prefix)), "{e:?}");
         }
         let mut d = named();
         d.slab_thickness = "0".to_string();
-        let e = d.commands(ProjectUnit::Inches, storey, ids());
+        let e = d.commands(&empty(), ProjectUnit::Inches, storey, ids());
         assert!(e.is_err_and(|e| e.starts_with("slab thickness: ")));
         // A box that is off is not read.
         d.slab = false;
-        assert!(d.commands(ProjectUnit::Inches, storey, ids()).is_ok());
+        assert!(
+            d.commands(&empty(), ProjectUnit::Inches, storey, ids())
+                .is_ok()
+        );
     }
 }

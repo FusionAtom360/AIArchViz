@@ -8,7 +8,9 @@
 //!   underlay and camera bookmark on it;
 //! - a wall takes its nodes that no remaining wall uses, the openings it
 //!   hosts and the occurrences mounted on it;
-//! - a space takes the slabs and ceilings whose boundary is that space;
+//! - a space takes the slabs and ceilings whose boundary is that space; a
+//!   slab made from several spaces (DEC-24) loses it and is kept while it
+//!   has another space, and goes with its last one;
 //! - a constraint goes when it names a removed entity or one of its
 //!   references, and an Equal goes when it names a removed constraint;
 //! - a variant slot goes with its owner;
@@ -131,6 +133,9 @@ pub(crate) struct Deletion {
     pub(crate) removed: BTreeSet<Uuid>,
     /// Features that lose a target and keep at least one.
     pub(crate) retargeted: BTreeSet<Uuid>,
+    /// Slabs made from spaces that lose a removed space and keep at least
+    /// one (DEC-24), with the spaces each loses.
+    pub(crate) shrunk: BTreeMap<Uuid, Vec<Uuid>>,
 }
 
 impl Deletion {
@@ -140,6 +145,7 @@ impl Deletion {
         self.removed
             .difference(requested.ids())
             .chain(&self.retargeted)
+            .chain(self.shrunk.keys())
             .copied()
             .collect()
     }
@@ -342,10 +348,17 @@ fn closure(doc: &Document, requested: &BTreeSet<Uuid>) -> BTreeSet<Uuid> {
                 .map(|(id, _)| *id),
         );
         let from_space = |b: &Boundary| matches!(b, Boundary::FromSpace { space } if gone(space));
+        // A slab made from spaces goes with its last space (DEC-24).
+        let last_space = |b: &Boundary| {
+            matches!(b, Boundary::FromSpaces { spaces }
+                if !spaces.is_empty() && spaces.iter().all(gone))
+        };
         add.extend(
             doc.slabs
                 .iter()
-                .filter(|(_, x)| on_storey(&x.storey) || from_space(&x.boundary))
+                .filter(|(_, x)| {
+                    on_storey(&x.storey) || from_space(&x.boundary) || last_space(&x.boundary)
+                })
                 .map(|(id, _)| *id),
         );
         add.extend(
@@ -450,6 +463,21 @@ pub(crate) fn delete(doc: &Document, args: &DeleteEntity) -> Result<Deletion, Co
     drop_ids(&mut after.roofs, &removed);
     drop_ids(&mut after.underlays, &removed);
     drop_ids(&mut after.camera_bookmarks, &removed);
+    // A slab from several spaces keeps the ones that stay (DEC-24).
+    let mut shrunk = BTreeMap::new();
+    for (id, slab) in &mut after.slabs {
+        if let Boundary::FromSpaces { spaces } = &mut slab.boundary {
+            let lost: Vec<Uuid> = spaces
+                .iter()
+                .filter(|s| removed.contains(s))
+                .copied()
+                .collect();
+            if !lost.is_empty() {
+                spaces.retain(|s| !removed.contains(s));
+                shrunk.insert(*id, lost);
+            }
+        }
+    }
     let mut retargeted = BTreeSet::new();
     for (id, f) in &mut after.features {
         let count = f.targets.len();
@@ -494,6 +522,7 @@ pub(crate) fn delete(doc: &Document, args: &DeleteEntity) -> Result<Deletion, Co
         document: after,
         removed,
         retargeted,
+        shrunk,
     })
 }
 
@@ -970,5 +999,136 @@ mod tests {
         assert!(!after.constraints.contains_key(&c));
         assert!(!after.datums.contains_key(&EAST));
         Ok(())
+    }
+
+    // DEC-24: slabs made from several spaces.
+
+    fn slab_bytes(h: &History) -> String {
+        crate::canonical::to_canonical_json(h.document()).unwrap_or_else(|e| e.to_string())
+    }
+
+    /// Two rooms under one slab (SetSlab `spaces`), committed.
+    fn one_slab_over_both() -> Result<(History, Uuid), String> {
+        use crate::room_edit::tests::{EAST as EAST_ROOM, set_spaces, two_rooms_one_slab};
+        use crate::space::tests::SPACE;
+        let (mut h, slab) = two_rooms_one_slab()?;
+        let p = propose(
+            &h,
+            &ProposedAction::Commands {
+                commands: vec![cmd(1, set_spaces(slab, &[SPACE, EAST_ROOM]))],
+            },
+        )
+        .map_err(|e| e.to_string())?;
+        commit(&mut h, &p, 0, "user").map_err(|e| e.to_string())?;
+        Ok((h, slab))
+    }
+
+    fn delete_rooms(h: &mut History, rooms: &[Uuid], at: i64) -> Result<Vec<Uuid>, String> {
+        let p = propose(
+            h,
+            &ProposedAction::Commands {
+                commands: vec![cmd(
+                    u8::try_from(10 + at).unwrap_or(10),
+                    delete_action(rooms),
+                )],
+            },
+        )
+        .map_err(|e| e.to_string())?;
+        commit(h, &p, at, "user").map_err(|e| e.to_string())?;
+        Ok(p.consequences)
+    }
+
+    /// DEC-24 Done when: deleting one of two rooms leaves the slab over the
+    /// other room and its walls only, listing the slab as a consequence;
+    /// deleting the other removes it; undo restores byte-identically.
+    #[test]
+    fn deleting_rooms_shrinks_then_removes_their_slab() -> Result<(), String> {
+        use crate::room_edit::tests::EAST as EAST_ROOM;
+        use crate::space::{boundary_outline, tests::SPACE};
+        let (mut h, slab) = one_slab_over_both()?;
+        let both = slab_bytes(&h);
+        let consequences = delete_rooms(&mut h, &[EAST_ROOM], 1)?;
+        assert_eq!(consequences, vec![slab], "the slab is listed");
+        assert!(!h.document().spaces.contains_key(&EAST_ROOM));
+        let kept = h.document().slabs.get(&slab).ok_or("the slab stays")?;
+        assert_eq!(
+            kept.boundary,
+            Boundary::FromSpaces {
+                spaces: vec![SPACE]
+            }
+        );
+        let outline = boundary_outline(h.document(), &kept.boundary).map_err(|e| e.to_string())?;
+        let west: Vec<i64> = outline.iter().map(|p| p.x.nanometers() / IN).collect();
+        assert_eq!(west, vec![-2, 102, 102, -2], "the west room's walls only");
+        let shrunk = slab_bytes(&h);
+        let consequences = delete_rooms(&mut h, &[SPACE], 2)?;
+        assert_eq!(consequences, vec![slab], "the slab goes with its last room");
+        assert!(
+            h.document().slabs.is_empty(),
+            "the last room takes the slab"
+        );
+        for (n, want) in [(3, shrunk), (4, both)] {
+            let undo = propose(&h, &ProposedAction::Undo).map_err(|e| e.to_string())?;
+            commit(&mut h, &undo, n, "user").map_err(|e| e.to_string())?;
+            assert_eq!(slab_bytes(&h), want, "undo {n}");
+        }
+        Ok(())
+    }
+
+    /// Both rooms in one delete remove the slab and list nothing it keeps;
+    /// the echo names what the slab loses.
+    #[test]
+    fn deleting_both_rooms_at_once_removes_the_slab_and_echoes_the_loss() -> Result<(), String> {
+        use crate::room_edit::tests::EAST as EAST_ROOM;
+        use crate::space::tests::SPACE;
+        let (mut h, slab) = one_slab_over_both()?;
+        let p = propose(
+            &h,
+            &ProposedAction::Commands {
+                commands: vec![cmd(2, delete_action(&[SPACE, EAST_ROOM]))],
+            },
+        )
+        .map_err(|e| e.to_string())?;
+        assert_eq!(p.consequences, vec![slab]);
+        commit(&mut h, &p, 0, "user").map_err(|e| e.to_string())?;
+        assert!(h.document().slabs.is_empty());
+        let (h, _) = one_slab_over_both()?;
+        let p = propose(
+            &h,
+            &ProposedAction::Commands {
+                commands: vec![cmd(2, delete_action(&[EAST_ROOM]))],
+            },
+        )
+        .map_err(|e| e.to_string())?;
+        let echo = p.echo.join("\n");
+        assert!(echo.contains(" loses "), "{echo}");
+        Ok(())
+    }
+
+    proptest! {
+        /// Whichever rooms are deleted, the slab stays exactly while a room
+        /// it covers does, and covers exactly those.
+        #[test]
+        fn a_slab_covers_the_rooms_that_remain(west in any::<bool>(), east in any::<bool>()) {
+            use crate::room_edit::tests::EAST as EAST_ROOM;
+            use crate::space::tests::SPACE;
+            prop_assume!(west || east);
+            let fail = |e: String| TestCaseError::fail(e);
+            let (mut h, slab) = one_slab_over_both().map_err(fail)?;
+            let doomed: Vec<Uuid> = [(west, SPACE), (east, EAST_ROOM)]
+                .into_iter()
+                .filter_map(|(gone, id)| gone.then_some(id))
+                .collect();
+            delete_rooms(&mut h, &doomed, 1).map_err(fail)?;
+            let mut left: Vec<Uuid> = [SPACE, EAST_ROOM]
+                .into_iter()
+                .filter(|id| !doomed.contains(id))
+                .collect();
+            left.sort();
+            match h.document().slabs.get(&slab) {
+                Some(s) => prop_assert_eq!(&s.boundary, &Boundary::FromSpaces { spaces: left }),
+                None => prop_assert!(left.is_empty()),
+            }
+        }
     }
 }

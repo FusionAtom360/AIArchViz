@@ -837,49 +837,7 @@ pub(crate) mod dimension_tests {
     fn a_distance_from_the_west_wall_moves_an_interior_wall_end_by_the_retyped_difference() {
         let (dir, _) = empty_project("dimension-g5-wall-end");
         let session = Session::open(&dir, Box::new(|| {})).unwrap_or_else(|e| panic!("{e:?}"));
-        let setup = commands(&session, setup_actions(&session.document()));
-        let pending = session
-            .propose_commands(setup)
-            .unwrap_or_else(|e| panic!("{e}"));
-        confirm(&session, &pending);
-        let storey = storey_for(&session.document()).unwrap_or_else(|| panic!("a storey"));
-        let rectangle = Run {
-            points: vec![(0, 0), (16 * FT, 0), (16 * FT, 12 * FT), (0, 12 * FT)],
-            nodes: Vec::new(),
-            closed: true,
-        };
-        let walls = run_commands(&rectangle, storey, || session.ids()).unwrap_or_else(|| panic!());
-        let pending = session
-            .propose_commands(walls)
-            .unwrap_or_else(|e| panic!("{e}"));
-        confirm(&session, &pending);
-        // The outside: origin to the west and south outer faces, then the
-        // overall 16'-0" and 12'-0".
-        let typed = [
-            (None, Direction::NegY, "0\"", "0'-0\""),
-            (None, Direction::PosX, "0 in", "0'-0\""),
-            (Some(Direction::NegY), Direction::PosY, "16'", "16'-0\""),
-            (Some(Direction::PosX), Direction::NegX, "12'", "12'-0\""),
-        ];
-        for (from, to, text, echo) in typed {
-            let now = Scene::build(&session.document()).unwrap_or_else(|e| panic!("{e}"));
-            let a = from.map_or((3, -2), |d| on_right_face(&wall(&now, d)));
-            let b = on_right_face(&wall(&now, to));
-            let pending = dimension(&session, a, b, text, echo);
-            confirm(&session, &pending);
-        }
-        let doc = session.document();
-        let group = wall_groups(&doc)
-            .into_iter()
-            .next()
-            .unwrap_or_else(|| panic!());
-        let six = parse_value("6\"", doc.project.default_unit).unwrap_or_else(|e| panic!("{e}"));
-        let layers = with_total(&group.layers, six).unwrap_or_else(|e| panic!("{e}"));
-        let actions = set_layers(&group, &layers).unwrap_or_else(|e| panic!("{e}"));
-        let pending = session
-            .propose_commands(commands(&session, actions))
-            .unwrap_or_else(|e| panic!("{e}"));
-        confirm(&session, &pending);
+        let storey = g5_shed_walls(&session);
 
         // The interior wall: east-west, from (4', 6') to a free end at (10', 6').
         let interior = Run {
@@ -892,7 +850,151 @@ pub(crate) mod dimension_tests {
             .propose_commands(walls)
             .unwrap_or_else(|e| panic!("{e}"));
         confirm(&session, &pending);
+        distance_from_the_west_wall(&session);
+    }
 
+    /// The G-5 shed's four walls in `session`: setup, a drawn rectangle, the
+    /// overall 16'-0" by 12'-0" outside and 6" walls, each confirmed (T-225).
+    /// Returns the storey.
+    pub(crate) fn g5_shed_walls(session: &Session) -> archviz_core::Uuid {
+        let setup = commands(session, setup_actions(&session.document()));
+        let pending = session
+            .propose_commands(setup)
+            .unwrap_or_else(|e| panic!("{e}"));
+        confirm(session, &pending);
+        let storey = storey_for(&session.document()).unwrap_or_else(|| panic!("a storey"));
+        let rectangle = Run {
+            points: vec![(0, 0), (16 * FT, 0), (16 * FT, 12 * FT), (0, 12 * FT)],
+            nodes: Vec::new(),
+            closed: true,
+        };
+        let walls = run_commands(&rectangle, storey, || session.ids()).unwrap_or_else(|| panic!());
+        let pending = session
+            .propose_commands(walls)
+            .unwrap_or_else(|e| panic!("{e}"));
+        confirm(session, &pending);
+        // The outside: origin to the west and south outer faces, then the
+        // overall 16'-0" and 12'-0".
+        let typed = [
+            (None, Direction::NegY, "0\"", "0'-0\""),
+            (None, Direction::PosX, "0 in", "0'-0\""),
+            (Some(Direction::NegY), Direction::PosY, "16'", "16'-0\""),
+            (Some(Direction::PosX), Direction::NegX, "12'", "12'-0\""),
+        ];
+        for (from, to, text, echo) in typed {
+            let now = Scene::build(&session.document()).unwrap_or_else(|e| panic!("{e}"));
+            let a = from.map_or((3, -2), |d| on_right_face(&wall(&now, d)));
+            let b = on_right_face(&wall(&now, to));
+            let pending = dimension(session, a, b, text, echo);
+            confirm(session, &pending);
+        }
+        let doc = session.document();
+        let group = wall_groups(&doc)
+            .into_iter()
+            .next()
+            .unwrap_or_else(|| panic!());
+        let six = parse_value("6\"", doc.project.default_unit).unwrap_or_else(|e| panic!("{e}"));
+        let layers = with_total(&group.layers, six).unwrap_or_else(|e| panic!("{e}"));
+        let actions = set_layers(&group, &layers).unwrap_or_else(|e| panic!("{e}"));
+        let pending = session
+            .propose_commands(commands(session, actions))
+            .unwrap_or_else(|e| panic!("{e}"));
+        confirm(session, &pending);
+        storey
+    }
+
+    /// The G-5 shed's four walls alone, as a project folder and document.
+    pub(crate) fn g5_shed(tag: &str) -> (std::path::PathBuf, Document) {
+        let (dir, _) = empty_project(tag);
+        let session = Session::open(&dir, Box::new(|| {})).unwrap_or_else(|e| panic!("{e:?}"));
+        g5_shed_walls(&session);
+        let doc = session.document();
+        drop(session);
+        (dir, doc)
+    }
+
+    /// The G-5 shed and a separate hut of four walls 14' to its east, sharing
+    /// no wall with it (DEC-24). The project folder and the finished document.
+    pub(crate) fn g5_shed_and_hut(tag: &str) -> (std::path::PathBuf, Document) {
+        let (dir, _) = empty_project(tag);
+        let session = Session::open(&dir, Box::new(|| {})).unwrap_or_else(|e| panic!("{e:?}"));
+        let storey = g5_shed_walls(&session);
+        let hut = Run {
+            points: vec![
+                (30 * FT, 0),
+                (40 * FT, 0),
+                (40 * FT, 10 * FT),
+                (30 * FT, 10 * FT),
+            ],
+            nodes: Vec::new(),
+            closed: true,
+        };
+        let walls = run_commands(&hut, storey, || session.ids()).unwrap_or_else(|| panic!());
+        let pending = session
+            .propose_commands(walls)
+            .unwrap_or_else(|e| panic!("{e}"));
+        confirm(&session, &pending);
+        let doc = session.document();
+        drop(session);
+        (dir, doc)
+    }
+
+    /// The G-5 shed with its interior wall running north to south, its center
+    /// 6'-0" from the west wall's inside face (DEC-24): the north and south
+    /// walls are split there and the interior wall joins the split nodes, so
+    /// the shed holds two rooms' worth of walls and no space yet. The project
+    /// folder and the finished document.
+    pub(crate) fn g5_shed_divided(tag: &str) -> (std::path::PathBuf, Document) {
+        let (dir, _) = empty_project(tag);
+        let session = Session::open(&dir, Box::new(|| {})).unwrap_or_else(|e| panic!("{e:?}"));
+        let storey = g5_shed_walls(&session);
+        let doc = session.document();
+        let scene = Scene::build(&doc).unwrap_or_else(|e| panic!("{e}"));
+        let west = wall(&scene, Direction::NegY);
+        let inside = west.left.max(west.right);
+        let center = inside + 6 * FT;
+        // Each of the north and south walls is split where the interior
+        // wall's center line meets it, measured from the end it starts at.
+        let mut splits = Vec::new();
+        for direction in [Direction::PosX, Direction::NegX] {
+            let shape = wall(&scene, direction);
+            let node = shape.nodes[0];
+            let from_end = (doc.nodes[&node].x.nanometers() - center).abs();
+            splits.push(Action::SplitWall(archviz_core::SplitWall {
+                wall: shape.id,
+                from: archviz_core::WallEnd::NodeA,
+                offset: Length::from_nanometers(from_end),
+            }));
+        }
+        let pending = session
+            .propose_commands(commands(&session, splits))
+            .unwrap_or_else(|e| panic!("{e}"));
+        confirm(&session, &pending);
+        let doc = session.document();
+        let joined: Vec<_> = doc
+            .nodes
+            .iter()
+            .filter(|(_, n)| n.x.nanometers() == center)
+            .map(|(id, n)| (n.y.nanometers(), *id))
+            .collect();
+        assert_eq!(joined.len(), 2, "one split node on each wall");
+        let interior = Run {
+            points: joined.iter().map(|(y, _)| (center, *y)).collect(),
+            nodes: joined.iter().map(|(_, id)| Some(*id)).collect(),
+            closed: false,
+        };
+        let walls = run_commands(&interior, storey, || session.ids()).unwrap_or_else(|| panic!());
+        let pending = session
+            .propose_commands(walls)
+            .unwrap_or_else(|e| panic!("{e}"));
+        confirm(&session, &pending);
+        let doc = session.document();
+        drop(session);
+        (dir, doc)
+    }
+
+    /// The T-225 check, on a shed with an interior wall ending at (10', 6').
+    fn distance_from_the_west_wall(session: &Session) {
         let doc = session.document();
         let scene = Scene::build(&doc).unwrap_or_else(|e| panic!("{e}"));
         let free = scene
@@ -929,7 +1031,7 @@ pub(crate) mod dimension_tests {
         let pending = session
             .propose(action)
             .unwrap_or_else(|e| panic!("distance: {e}"));
-        confirm(&session, &pending);
+        confirm(session, &pending);
 
         let after_doc = session.document();
         let after = after_doc.nodes[&free.nodes[1]].x.nanometers();

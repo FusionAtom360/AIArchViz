@@ -932,3 +932,45 @@ pub(crate) fn open_roof_form(
     assert!(faces.iter().any(|(f, _)| *f == (wall, side)), "{faces:?}");
     (wall, side)
 }
+
+/// The project in `dir` open in the app with the Room tool on.
+pub(crate) fn app_with_room_tool(dir: &std::path::Path) -> (Context, App) {
+    let ctx = context();
+    let mut app = App::new();
+    app.opened(Session::open(dir, Box::new(|| {})));
+    let _ = texts(&ctx, &mut app);
+    click_on(&ctx, &mut app, "Room tool");
+    assert!(app.plan.room);
+    (ctx, app)
+}
+
+/// The bounding box of every wall's footprint: the walls' outer faces.
+pub(crate) fn wall_box(doc: &archviz_core::Document) -> [i64; 4] {
+    let scene = Scene::build(doc).unwrap_or_else(|e| panic!("{e}"));
+    let points: Vec<_> = scene
+        .walls
+        .iter()
+        .flat_map(|w| w.footprint.iter().copied())
+        .collect();
+    outline_box(&points)
+}
+
+/// Names the room at `at` and proposes it with the Room tool, then
+/// confirms.
+pub(crate) fn make_room(
+    ctx: &Context,
+    app: &mut App,
+    at: viewport::World,
+    name: &str,
+    slab_thickness: &str,
+) {
+    app.room_click(at);
+    let Some(draft) = &mut app.room.draft else {
+        panic!("a draft: {}", app.message);
+    };
+    draft.name = name.to_string();
+    draft.slab_thickness = slab_thickness.to_string();
+    click_on(ctx, app, "Propose");
+    accept_all(app);
+    confirm_offscreen(app);
+}

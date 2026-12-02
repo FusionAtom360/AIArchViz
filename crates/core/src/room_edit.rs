@@ -14,7 +14,7 @@
 use serde::{Deserialize, Serialize};
 
 use crate::command::CommandError;
-use crate::document::{Document, Point, Source, Sourced};
+use crate::document::{Boundary, Document, Point, Source, Sourced};
 use crate::identity::Uuid;
 use crate::length::Length;
 
@@ -38,6 +38,10 @@ pub struct SetSlab {
     pub thickness: Option<Length>,
     /// The new elevation, user-stated; absent leaves it as is.
     pub elevation: Option<Length>,
+    /// The spaces a slab made from spaces covers (DEC-24): at least one,
+    /// each on the slab's storey, only on a `FromSpaces` slab. Stored sorted
+    /// and without repeats; absent leaves them as they are.
+    pub spaces: Option<Vec<Uuid>>,
 }
 
 /// Sets a ceiling's thickness and elevation (Q-89).
@@ -97,16 +101,56 @@ pub(crate) fn set_space(doc: &mut Document, args: &SetSpace) -> Result<(), Comma
     Ok(())
 }
 
+/// The sorted, deduplicated `spaces` for slab `id`, or why they are refused
+/// (DEC-24): the slab must be one made from spaces, the list must not be
+/// empty, and every space must exist and be on the slab's storey.
+fn slab_spaces(doc: &Document, id: Uuid, spaces: &[Uuid]) -> Result<Vec<Uuid>, CommandError> {
+    let slab = doc.slabs.get(&id).ok_or(CommandError::UnknownEntity(id))?;
+    if !matches!(slab.boundary, Boundary::FromSpaces { .. }) {
+        return Err(CommandError::InvalidArguments(
+            "spaces can only be set on a slab made from spaces".into(),
+        ));
+    }
+    if spaces.is_empty() {
+        return Err(CommandError::InvalidArguments(
+            "a slab needs at least one space".into(),
+        ));
+    }
+    let mut sorted = spaces.to_vec();
+    sorted.sort();
+    sorted.dedup();
+    for space in &sorted {
+        let found = doc
+            .spaces
+            .get(space)
+            .ok_or(CommandError::UnknownEntity(*space))?;
+        if found.storey != slab.storey {
+            return Err(CommandError::InvalidArguments(format!(
+                "space {space} is not on the slab's storey"
+            )));
+        }
+    }
+    Ok(sorted)
+}
+
 pub(crate) fn set_slab(doc: &mut Document, args: &SetSlab) -> Result<(), CommandError> {
     some_given(
-        args.thickness.is_some() || args.elevation.is_some(),
-        "thickness and elevation",
+        args.thickness.is_some() || args.elevation.is_some() || args.spaces.is_some(),
+        "thickness, elevation and spaces",
     )?;
     thickness_ok(args.thickness)?;
+    let spaces = args
+        .spaces
+        .as_ref()
+        .map(|spaces| slab_spaces(doc, args.slab, spaces))
+        .transpose()?;
     let slab = doc
         .slabs
         .get_mut(&args.slab)
         .ok_or(CommandError::UnknownEntity(args.slab))?;
+    if let Some(spaces) = spaces {
+        slab.boundary = Boundary::FromSpaces { spaces };
+    }
     if let Some(v) = args.thickness {
         slab.thickness = stated(v);
     }
@@ -136,7 +180,7 @@ pub(crate) fn set_ceiling(doc: &mut Document, args: &SetCeiling) -> Result<(), C
 }
 
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::canonical::to_canonical_json;
     use crate::command::tests::{cmd, uid};
@@ -228,6 +272,7 @@ mod tests {
             let (t, e) = if which % 2 == 0 { (v, None) } else { (None, v) };
             let action = if which < 2 {
                 Action::SetSlab(SetSlab {
+                    spaces: None,
                     slab,
                     thickness: t,
                     elevation: e,
@@ -285,6 +330,7 @@ mod tests {
                     cmd(
                         2,
                         Action::SetSlab(SetSlab {
+                            spaces: None,
                             slab,
                             thickness: Some(inches(6)),
                             elevation: Some(inches(-2)),
@@ -337,6 +383,7 @@ mod tests {
         for t in [0, -3] {
             for action in [
                 Action::SetSlab(SetSlab {
+                    spaces: None,
                     slab,
                     thickness: Some(inches(t)),
                     elevation: None,
@@ -366,6 +413,7 @@ mod tests {
         for action in [
             space_edit(None, None),
             Action::SetSlab(SetSlab {
+                spaces: None,
                 slab,
                 thickness: None,
                 elevation: None,
@@ -387,6 +435,7 @@ mod tests {
         }
         assert!(matches!(
             refused(Action::SetSlab(SetSlab {
+                spaces: None,
                 slab: uid(99),
                 thickness: Some(inches(4)),
                 elevation: None,
@@ -425,6 +474,134 @@ mod tests {
         Ok(())
     }
 
+    pub(crate) const EAST: Uuid = Uuid::from_bytes([12; 16]);
+
+    /// Two rooms split by an interior wall, each with a space, and one
+    /// `FromSpaces` slab over the west room (DEC-24). Returns the history
+    /// and the slab.
+    pub(crate) fn two_rooms_one_slab() -> Result<(History, Uuid), String> {
+        let mut doc = crate::space::tests::two_rooms();
+        let mut east = doc.spaces.get(&SPACE).cloned().ok_or("space")?;
+        east.name = "East".to_string();
+        east.seed = at(150, 40);
+        doc.spaces.insert(EAST, east);
+        let doc = apply(
+            &doc,
+            &cmd(
+                60,
+                Action::CreateSlab(CreateSlab {
+                    storey: STOREY,
+                    boundary: Boundary::FromSpaces {
+                        spaces: vec![SPACE],
+                    },
+                    thickness: None,
+                    elevation: None,
+                }),
+            ),
+        )
+        .map_err(|e| format!("{e:?}"))?;
+        let doc = derive(doc).map_err(|e| format!("{e:?}"))?.document;
+        let slab = doc.slabs.keys().next().copied().ok_or("no slab")?;
+        Ok((History::new(doc), slab))
+    }
+
+    pub(crate) fn set_spaces(slab: Uuid, spaces: &[Uuid]) -> Action {
+        Action::SetSlab(SetSlab {
+            slab,
+            thickness: None,
+            elevation: None,
+            spaces: Some(spaces.to_vec()),
+        })
+    }
+
+    /// DEC-24 Done when: one slab spans both rooms and the interior wall,
+    /// and undo restores the document byte-identically.
+    #[test]
+    fn one_slab_spans_two_rooms_and_the_wall_between_them() -> Result<(), String> {
+        let (mut h, slab) = two_rooms_one_slab()?;
+        let before = bytes(h.document());
+        let west_only = crate::space::boundary_outline(
+            h.document(),
+            &h.document().slabs.get(&slab).ok_or("slab")?.boundary,
+        )
+        .map_err(|e| e.to_string())?;
+        assert_eq!(west_only[1].x, inches(102), "the west room stops at 102");
+        committed(&mut h, set_spaces(slab, &[EAST, SPACE]))?;
+        let after = h.document().slabs.get(&slab).ok_or("slab")?.clone();
+        // Sorted, so the order typed never reaches the bytes.
+        let mut want = vec![SPACE, EAST];
+        want.sort();
+        assert_eq!(after.boundary, Boundary::FromSpaces { spaces: want });
+        let outline = crate::space::boundary_outline(h.document(), &after.boundary)
+            .map_err(|e| e.to_string())?;
+        assert_eq!(
+            outline,
+            vec![at(-2, -2), at(202, -2), at(202, 82), at(-2, 82)]
+        );
+        let undo = propose(&h, &ProposedAction::Undo).map_err(|e| e.to_string())?;
+        commit(&mut h, &undo, 1, "user").map_err(|e| e.to_string())?;
+        assert_eq!(bytes(h.document()), before);
+        Ok(())
+    }
+
+    /// DEC-24 Done when: `spaces` on a `FromSpace` slab, an empty list, an
+    /// unknown space and a space on another storey are each refused, and
+    /// nothing else is touched by `spaces` alone.
+    #[test]
+    fn spaces_are_refused_where_they_make_no_sense() -> Result<(), String> {
+        let (h, slab, _) = built()?;
+        assert!(matches!(
+            propose(&h, &one(set_spaces(slab, &[SPACE]))),
+            Err(ProposeError::Command {
+                error: CommandError::InvalidArguments(_),
+                ..
+            })
+        ));
+        let (h, slab) = two_rooms_one_slab()?;
+        let refused = |h: &History, spaces: &[Uuid]| propose(h, &one(set_spaces(slab, spaces)));
+        assert!(matches!(
+            refused(&h, &[]),
+            Err(ProposeError::Command {
+                error: CommandError::InvalidArguments(_),
+                ..
+            })
+        ));
+        assert!(matches!(
+            refused(&h, &[SPACE, uid(77)]),
+            Err(ProposeError::Command {
+                error: CommandError::UnknownEntity(_),
+                ..
+            })
+        ));
+        // A space on a second storey.
+        let mut doc = h.document().clone();
+        let upstairs = uid(88);
+        let storey = doc.storeys.get(&STOREY).cloned().ok_or("storey")?;
+        doc.storeys.insert(upstairs, storey);
+        let mut space = doc.spaces.get(&EAST).cloned().ok_or("space")?;
+        space.storey = upstairs;
+        doc.spaces.insert(uid(89), space);
+        let h = History::new(doc);
+        assert!(matches!(
+            refused(&h, &[SPACE, uid(89)]),
+            Err(ProposeError::Command {
+                error: CommandError::InvalidArguments(_),
+                ..
+            })
+        ));
+        // `spaces` alone is enough to be a command, and changes only the
+        // slab's boundary.
+        let (mut h, slab) = two_rooms_one_slab()?;
+        let before = h.document().clone();
+        committed(&mut h, set_spaces(slab, &[SPACE, EAST]))?;
+        let mut expect = before;
+        let mut spaces = vec![SPACE, EAST];
+        spaces.sort();
+        expect.slabs.get_mut(&slab).ok_or("slab")?.boundary = Boundary::FromSpaces { spaces };
+        assert_eq!(bytes(h.document()), bytes(&expect));
+        Ok(())
+    }
+
     proptest! {
         /// Any thickness and elevation on the grid either commit or are
         /// refused by name; fields not named and the other surfaces are
@@ -438,6 +615,7 @@ mod tests {
             let (h, slab, _) = built().map_err(TestCaseError::fail)?;
             let before = h.document().clone();
             let action = one(Action::SetSlab(SetSlab {
+                spaces: None,
                 slab,
                 thickness: t.map(inches),
                 elevation: e.map(inches),

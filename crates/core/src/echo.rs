@@ -738,8 +738,10 @@ impl<'a> Names<'a> {
             Action::AcknowledgeViolations(a) => self.acknowledge(a),
             Action::SetOpeningSize(a) => self.opening_size(a),
             Action::SetSpace(a) => self.set_space(a),
-            Action::SetSlab(a) => self.set_surface(a.slab, a.thickness, a.elevation),
-            Action::SetCeiling(a) => self.set_surface(a.ceiling, a.thickness, a.elevation),
+            Action::SetSlab(a) => {
+                self.set_surface(a.slab, a.thickness, a.elevation, a.spaces.as_deref())
+            }
+            Action::SetCeiling(a) => self.set_surface(a.ceiling, a.thickness, a.elevation, None),
             Action::SetRoof(a) => self.set_roof(a),
             Action::SetWallTop(a) => {
                 let was = self
@@ -1063,6 +1065,7 @@ impl<'a> Names<'a> {
         id: Uuid,
         thickness: Option<Length>,
         elevation: Option<Length>,
+        spaces: Option<&[Uuid]>,
     ) -> String {
         let (was_t, was_e) = match (self.before.slabs.get(&id), self.before.ceilings.get(&id)) {
             (Some(s), _) => (Some(s.thickness.clone()), Some(s.elevation.clone())),
@@ -1081,8 +1084,26 @@ impl<'a> Names<'a> {
         ]
         .into_iter()
         .flatten()
+        .chain(spaces.map(|new| self.slab_spaces(id, new)))
         .collect();
         format!("Edit {}: {}", self.entity(id, 0), parts.join(", "))
+    }
+
+    /// `covers space "Den", space "Shop" (was space "Shop")`: a slab's spaces, as named by the
+    /// command and as they were (DEC-24).
+    fn slab_spaces(&self, id: Uuid, new: &[Uuid]) -> String {
+        let names = |ids: &[Uuid]| {
+            let mut names: Vec<String> = ids.iter().map(|s| self.entity(*s, 0)).collect();
+            names.sort();
+            names.dedup();
+            names.join(", ")
+        };
+        match self.before.slabs.get(&id).map(|s| &s.boundary) {
+            Some(Boundary::FromSpaces { spaces }) => {
+                format!("covers {} (was {})", names(new), names(spaces))
+            }
+            _ => format!("covers {}", names(new)),
+        }
     }
 
     /// `Accept overlap of EQ-004 and W-002` (Q-86 (1)(a)); a withdrawal
@@ -1346,6 +1367,18 @@ impl<'a> Names<'a> {
         if !changed.is_empty() {
             parts.push(format!("{} loses targets", changed.join(", ")));
         }
+        // A slab over several rooms keeps the rest of them (DEC-24).
+        let mut shrunk: Vec<String> = d
+            .shrunk
+            .iter()
+            .map(|(slab, spaces)| {
+                let mut lost: Vec<String> = spaces.iter().map(|s| self.entity(*s, 0)).collect();
+                lost.sort();
+                format!("{} loses {}", self.entity(*slab, 0), lost.join(", "))
+            })
+            .collect();
+        shrunk.sort();
+        parts.extend(shrunk);
         if parts.is_empty() {
             head
         } else {
@@ -2173,11 +2206,21 @@ pub(crate) mod tests {
             ),
             (
                 Action::SetSlab(SetSlab {
+                    spaces: None,
                     slab: FLOOR,
                     thickness: Some(l(6 * IN)),
                     elevation: None,
                 }),
                 r#"Edit the slab on storey "Ground": thickness 0'-6" (was 0'-4" (Proposed))"#,
+            ),
+            (
+                Action::SetSlab(SetSlab {
+                    spaces: Some(vec![SHOP]),
+                    slab: FLOOR,
+                    thickness: None,
+                    elevation: None,
+                }),
+                r#"Edit the slab on storey "Ground": covers space "Shop""#,
             ),
             (
                 Action::SetCeiling(SetCeiling {
