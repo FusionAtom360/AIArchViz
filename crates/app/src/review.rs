@@ -731,6 +731,18 @@ impl Review {
             .then(|| Confirmed(self.pending.clone()))
     }
 
+    /// The proposal under review, to draw on the plan (T-245). It cannot be
+    /// committed from here: only `confirm` and `auto` make a `Confirmed`.
+    pub fn proposal(&self) -> &Pending {
+        &self.pending
+    }
+
+    /// Drops the resolved commands, so the proposal cannot be drawn.
+    #[cfg(test)]
+    pub fn break_resolved_for_test(&mut self) {
+        self.pending.result["resolved"] = Value::Null;
+    }
+
     /// The proposal as the command API returned it.
     #[cfg(test)]
     pub fn result(&self) -> &Value {

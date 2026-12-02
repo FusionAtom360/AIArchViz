@@ -31,6 +31,7 @@ use crate::drag::{Drag, Preview};
 use crate::draw::{Click, Run, WallTool};
 use crate::equipment;
 use crate::opening::{self, Site};
+use crate::preview::Proposed;
 use crate::scene::{Entity, Scene};
 use crate::snap::{SnapKind, snap, to_grid, visible_step};
 use crate::split::{SplitPoint, split_point};
@@ -186,6 +187,23 @@ pub struct PlanView {
     pub room: bool,
     /// Frame the selection on the next frame (T-223).
     framing: bool,
+    /// The proposal under review as core would apply it (T-245): the plan is
+    /// drawn as that document, with what the proposal adds or changes in
+    /// [`PROPOSED`], what it removes dashed, and where a changed element is
+    /// now faded. The scene given to `show` stays the committed one, which
+    /// clicks and drags act on.
+    pub proposal: Option<Proposed>,
+}
+
+/// What a pending proposal adds or changes (T-245).
+pub const PROPOSED: Color32 = Color32::from_rgb(0, 160, 170);
+/// What a pending proposal removes, drawn dashed (T-245).
+pub const GHOST: Color32 = Color32::from_rgb(220, 60, 60);
+
+/// The committed position of an element a pending proposal changes: the
+/// proposed color, faded (T-245).
+pub fn faded() -> Color32 {
+    PROPOSED.gamma_multiply(0.35)
 }
 
 /// Phase colors (6.7). New walls use the plan's ink.
@@ -247,6 +265,7 @@ impl PlanView {
             equipment_preview: None,
             room: false,
             framing: false,
+            proposal: None,
         }
     }
 
@@ -704,6 +723,12 @@ impl PlanView {
         dark: bool,
         bg: Color32,
     ) -> Vec<(Uuid, egui::Rect)> {
+        // While a proposal is under review the plan is the document it
+        // would produce (T-245).
+        let proposal = self.proposal.as_ref();
+        let scene = proposal.map_or(scene, |p| &p.after);
+        let marked =
+            |id: Uuid| proposal.is_some_and(|p| p.added.contains(&id) || p.changed.contains(&id));
         let lo = Screen {
             x: f64::from(rect.min.x) - PAD,
             y: f64::from(rect.min.y) - PAD,
@@ -796,11 +821,12 @@ impl PlanView {
         };
 
         for s in &scene.slabs {
-            outline(
-                &s.outline,
-                stroke(Entity::Slab(s.id), Color32::from_rgb(150, 150, 110)),
-                None,
-            );
+            let (color, fill) = if marked(s.id) {
+                (PROPOSED, Some(PROPOSED.gamma_multiply(0.15)))
+            } else {
+                (Color32::from_rgb(150, 150, 110), None)
+            };
+            outline(&s.outline, stroke(Entity::Slab(s.id), color), fill);
         }
         // A shed roof: its outline with the overhangs, and an arrow along
         // the slope from the high edge toward the low side (T-218).
@@ -849,6 +875,16 @@ impl PlanView {
                 dashed(ghost, Stroke::new(1.0, BASELINE));
             }
         }
+        // A pending proposal: what it removes as dashed ghosts, and where
+        // each element it changes is now, faded, under the new drawing.
+        if let Some(p) = proposal {
+            for gone in &p.removed {
+                dashed(gone, Stroke::new(1.5, GHOST));
+            }
+            for old in p.before.values() {
+                outline(old, Stroke::new(1.0, faded()), None);
+            }
+        }
         for w in &scene.walls {
             let color = match w.function {
                 Function::Existing => EXISTING,
@@ -868,7 +904,8 @@ impl PlanView {
             };
             let chosen = selected(Entity::Wall(w.id));
             let plain = state.is_none() && !chosen;
-            if self.phases && plain && w.function == Function::Demolished {
+            let proposed = marked(w.id);
+            if self.phases && plain && w.function == Function::Demolished && !proposed {
                 dashed(&w.footprint, Stroke::new(1.5, DEMOLISHED));
             } else if chosen {
                 if let Some(state) = state {
@@ -878,7 +915,37 @@ impl PlanView {
                         None,
                     );
                 }
-                outline(&w.footprint, Stroke::new(SELECTION_WIDTH, accent), None);
+                if proposed {
+                    // Selected and proposed: the proposed outline over a
+                    // selection one that shows at its edges (T-245).
+                    outline(
+                        &w.footprint,
+                        Stroke::new(SELECTION_WIDTH + HALO_WIDTH, accent),
+                        None,
+                    );
+                    outline(
+                        &w.footprint,
+                        Stroke::new(2.0, PROPOSED),
+                        Some(PROPOSED.gamma_multiply(0.15)),
+                    );
+                } else {
+                    outline(&w.footprint, Stroke::new(SELECTION_WIDTH, accent), None);
+                }
+            } else if proposed {
+                // What a proposal adds or changes: in its own color with a
+                // light fill, over the state halo if it has one (T-245).
+                if let Some(state) = state {
+                    outline(
+                        &w.footprint,
+                        Stroke::new(2.0 + 2.0 * HALO_WIDTH, state.color),
+                        None,
+                    );
+                }
+                outline(
+                    &w.footprint,
+                    Stroke::new(2.0, PROPOSED),
+                    Some(PROPOSED.gamma_multiply(0.15)),
+                );
             } else {
                 let s = match state {
                     Some(state) => state,
@@ -909,17 +976,23 @@ impl PlanView {
             }
         }
         for o in &scene.openings {
+            let color = if marked(o.id) { PROPOSED } else { ink };
             outline(
                 &rect_of(&o.rect),
-                stroke(Entity::Opening(o.id), ink),
+                stroke(Entity::Opening(o.id), color),
                 Some(bg),
             );
         }
         for o in &scene.occurrences {
+            let (color, fill) = if marked(o.id) {
+                (PROPOSED, Some(PROPOSED.gamma_multiply(0.15)))
+            } else {
+                (Color32::from_rgb(40, 150, 90), None)
+            };
             outline(
                 &rect_of(&o.rect),
-                stroke(Entity::Occurrence(o.id), Color32::from_rgb(40, 150, 90)),
-                None,
+                stroke(Entity::Occurrence(o.id), color),
+                fill,
             );
             // The clearance zone, where it reaches past the footprint
             // (Q-32, T-216).
@@ -1149,7 +1222,8 @@ impl PlanView {
         }
         let hits = self.paint_dimensions(painter, v, scene, rect, (lo, hi), (ink, gray), &font);
         painter.rect_stroke(rect, 0.0, Stroke::new(1.0, faint), StrokeKind::Inside);
-        hits
+        // A dimension of the proposed plan is not one a click can pick.
+        if proposal.is_some() { Vec::new() } else { hits }
     }
 
     /// Draws every dimension of the scene where the layout puts it: rows
@@ -1377,7 +1451,7 @@ pub(crate) mod tests {
 
     /// The lines and circles in `shapes` stroked in `color`: segments as
     /// their two ends, circles as their center twice.
-    fn strokes(shapes: &[ClippedShape], color: Color32) -> Vec<[Pos2; 2]> {
+    pub(crate) fn strokes(shapes: &[ClippedShape], color: Color32) -> Vec<[Pos2; 2]> {
         fn walk(shape: &Shape, color: Color32, out: &mut Vec<[Pos2; 2]>) {
             match shape {
                 Shape::LineSegment { points, stroke } if stroke.color == color => {

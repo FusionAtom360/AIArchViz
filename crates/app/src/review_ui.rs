@@ -112,6 +112,21 @@ impl App {
         for line in &review.echo {
             ui.label(egui::RichText::new(line).strong());
         }
+        // How the plan shows it (T-245).
+        match &self.previewed {
+            Some((_, _, Some(why))) => {
+                ui.label(format!("The plan cannot show this proposal: {why}."));
+            }
+            Some((_, _, None)) => {
+                ui.horizontal_wrapped(|ui| {
+                    ui.label("On the plan:");
+                    ui.colored_label(crate::plan_view::PROPOSED, "proposed");
+                    ui.colored_label(crate::plan_view::GHOST, "removed (dashed)");
+                    ui.colored_label(crate::plan_view::faded(), "old position (faded)");
+                });
+            }
+            None => {}
+        }
         let section = |ui: &mut egui::Ui, title: &str, lines: &[String], warn: bool| {
             if lines.is_empty() {
                 return;

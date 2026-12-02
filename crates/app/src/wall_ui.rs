@@ -904,6 +904,66 @@ mod tests {
         assert!(!drawn.iter().any(|(t, _)| t.contains("(core)")));
     }
 
+    /// T-245 done when: drawing the G-5 shed's rectangle (existing walls,
+    /// 6" thick) shows its four walls in the proposed color before Confirm
+    /// and none in the normal color. Tested on the drawn shapes.
+    #[test]
+    fn the_shed_drawn_shows_its_four_walls_proposed_before_confirm() {
+        use crate::plan_view::tests::{outlines, same_box};
+        use crate::plan_view::{DEMOLISHED, EXISTING, PROPOSED};
+        let (ctx, mut app) = walls_app("shed-proposed");
+        app.draw_existing = true;
+        app.wall_thickness = "6\"".to_string();
+        let _ = texts(&ctx, &mut app);
+        for p in shed() {
+            let at = app.plan.screen_of(p).unwrap_or_else(|| panic!("not drawn"));
+            click_at(&ctx, &mut app, at);
+        }
+        let at = app
+            .plan
+            .screen_of(shed()[4])
+            .unwrap_or_else(|| panic!("not drawn"));
+        shapes_after(&ctx, &mut app, at, vec![key(eframe::egui::Key::Enter)]);
+        assert!(app.pending.is_some(), "{}", app.status());
+        assert!(document(&app).walls.is_empty(), "not confirmed yet");
+        let shapes = shapes_after(&ctx, &mut app, at, Vec::new());
+
+        let proposal = app
+            .plan
+            .proposal
+            .as_ref()
+            .unwrap_or_else(|| panic!("no preview"));
+        assert_eq!(proposal.after.walls.len(), 4);
+        assert_eq!(proposal.added.len(), 4);
+        let all = outlines(&shapes);
+        let proposed: Vec<_> = all.iter().filter(|(_, _, c)| *c == PROPOSED).collect();
+        assert_eq!(proposed.len(), 4, "{all:?}");
+        for w in &proposal.after.walls {
+            let corners: Vec<Pos2> = w
+                .footprint
+                .iter()
+                .map(|p| app.plan.screen_of(*p).unwrap_or_else(|| panic!("off")))
+                .collect();
+            assert!(
+                proposed.iter().any(|(p, _, _)| same_box(p, &corners)),
+                "{} is drawn proposed",
+                w.label
+            );
+        }
+        // None in the normal color: existing, new (either theme), demolished.
+        for normal in [
+            EXISTING,
+            DEMOLISHED,
+            eframe::egui::Color32::from_gray(30),
+            eframe::egui::Color32::from_gray(220),
+        ] {
+            assert!(
+                !all.iter().any(|(_, _, c)| *c == normal),
+                "an outline in {normal:?}"
+            );
+        }
+    }
+
     #[test]
     fn a_thickness_that_does_not_read_draws_nothing() {
         let (ctx, mut app) = walls_app("thickness-bad");

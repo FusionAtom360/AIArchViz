@@ -98,6 +98,7 @@ mod model3d;
 mod opening;
 mod opening_ui;
 mod plan_view;
+mod preview;
 mod recent;
 mod review;
 mod review_ui;
@@ -228,6 +229,9 @@ struct App {
     /// What Delete would remove for the selection, and the version and
     /// selection that was worked out for (T-209b).
     delete_preview: Option<(u64, Entity, String)>,
+    /// The proposal the plan draws (T-245): its id and the version it was
+    /// worked out at, and why it is not drawn when it is not.
+    previewed: Option<(String, u64, Option<String>)>,
     /// Split mode: the clicked split point and the offset typed for it
     /// (T-210b).
     split: Option<(split::SplitPoint, String)>,
@@ -289,6 +293,7 @@ impl App {
             draw_existing: false,
             wall_thickness: String::new(),
             delete_preview: None,
+            previewed: None,
             split: None,
             merge_preview: None,
             opening: None,
@@ -318,6 +323,7 @@ impl App {
         self.textures.clear();
         self.transcribed = false;
         self.delete_preview = None;
+        self.previewed = None;
         self.split = None;
         self.merge_preview = None;
         self.opening = None;
@@ -441,6 +447,7 @@ impl App {
     /// in the bottom bar (bar_ui.rs), the info and review panel at the right, the plan in
     /// the middle.
     fn layout(&mut self, ui: &mut egui::Ui) {
+        self.refresh_preview();
         self.escape_key(&ui.ctx().clone());
         self.step_keys(&ui.ctx().clone());
         self.shortcut_keys(&ui.ctx().clone());

@@ -73,15 +73,8 @@ impl App {
         }
     }
 
-    pub(crate) fn plan(&mut self, ui: &mut egui::Ui) {
-        self.show_equipment_preview();
-        self.plan.held = self
-            .dimension
-            .as_ref()
-            .map(|(pair, _)| pair.a.clone())
-            .or_else(|| self.opening.as_ref().map(|d| d.reference.clone()));
-        self.plan.opening_along = self.opening.as_ref().map(|d| d.site.along);
-        self.show_underlays(ui.ctx());
+    /// Builds the committed plan again when the version has moved.
+    pub(crate) fn build_scene(&mut self) {
         let Some(session) = &self.session else {
             return;
         };
@@ -91,6 +84,63 @@ impl App {
                 .map(|scene| scene.with_baseline(&session.baseline()));
             self.scene = Some((version, scene));
         }
+    }
+
+    /// Gives the plan the proposal under review, as core would apply it, or
+    /// takes it away when nothing is under review (T-245). Worked out once
+    /// per proposal and version; the review panel says why when it cannot be.
+    pub(crate) fn refresh_preview(&mut self) {
+        let key = match (&self.session, &self.pending) {
+            (Some(session), Some((_, review))) => Some((
+                review.proposal().result["proposal_id"].to_string(),
+                session.version(),
+            )),
+            _ => None,
+        };
+        let Some((id, version)) = key else {
+            self.previewed = None;
+            self.plan.proposal = None;
+            return;
+        };
+        if self
+            .previewed
+            .as_ref()
+            .is_some_and(|(shown, v, _)| *shown == id && *v == version)
+        {
+            return;
+        }
+        self.build_scene();
+        let made = match (&self.session, &self.pending, &self.scene) {
+            (Some(session), Some((_, review)), Some((_, Ok(before)))) => crate::preview::build(
+                &session.document(),
+                &session.baseline(),
+                before,
+                review.proposal(),
+            ),
+            (_, _, Some((_, Err(e)))) => Err(e.clone()),
+            _ => Err("the plan is not built".to_string()),
+        };
+        let note = made.as_ref().err().cloned();
+        self.plan.proposal = made.ok();
+        self.previewed = Some((id, version, note));
+    }
+
+    pub(crate) fn plan(&mut self, ui: &mut egui::Ui) {
+        self.show_equipment_preview();
+        self.plan.held = self
+            .dimension
+            .as_ref()
+            .map(|(pair, _)| pair.a.clone())
+            .or_else(|| self.opening.as_ref().map(|d| d.reference.clone()));
+        self.plan.opening_along = self.opening.as_ref().map(|d| d.site.along);
+        self.show_underlays(ui.ctx());
+        if self.session.is_none() {
+            return;
+        }
+        self.build_scene();
+        let Some(session) = &self.session else {
+            return;
+        };
         let scene = match &self.scene {
             Some((_, Ok(scene))) => scene,
             Some((_, Err(_))) | None => return,
