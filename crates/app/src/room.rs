@@ -12,6 +12,7 @@
 //! core's answer (`space_boundary`), and the slab and ceiling outlines are
 //! derived by core from the solved walls (Q-24).
 
+use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use archviz_core::{
@@ -29,6 +30,9 @@ use crate::viewport::World;
 pub struct Draft {
     /// The click, which is the space's seed.
     pub seed: World,
+    /// The existing space clicked in, whose missing floor slab and ceiling
+    /// are proposed instead of a new space (T-247); `name` is then unused.
+    pub space: Option<Uuid>,
     pub name: String,
     pub slab: bool,
     pub ceiling: bool,
@@ -44,6 +48,7 @@ impl Draft {
     pub fn new(seed: World) -> Draft {
         Draft {
             seed,
+            space: None,
             name: String::new(),
             slab: true,
             ceiling: true,
@@ -58,8 +63,10 @@ impl Draft {
     /// slab and ceiling name the new space by the id core will derive for
     /// it (`Uuid::derive(key, "command", "0")`). The floor slab is made from
     /// spaces (DEC-5), or is the SetSlab that adds the space to an adjacent
-    /// slab of the same thickness and elevation in `doc` (DEC-24). An error
-    /// names the first field that does not parse.
+    /// slab of the same thickness and elevation in `doc` (DEC-24). For an
+    /// existing space there is no CreateSpace, and only the parts it lacks
+    /// are made (T-247). An error says why nothing can be proposed, naming
+    /// the first field that does not parse.
     pub fn commands(
         &self,
         doc: &Document,
@@ -68,9 +75,29 @@ impl Draft {
         mut ids: impl FnMut() -> (Uuid, Uuid),
     ) -> Result<Vec<Command>, String> {
         let name = self.name.trim();
-        if name.is_empty() {
-            return Err("name: type a name".to_string());
-        }
+        let (want_slab, want_ceiling) = match self.space {
+            None if name.is_empty() => return Err("name: type a name".to_string()),
+            None => (self.slab, self.ceiling),
+            Some(space) => {
+                if !doc.spaces.contains_key(&space) {
+                    return Err("the space is gone".to_string());
+                }
+                let (slab, ceiling) = missing(doc, space);
+                if !slab && !ceiling {
+                    return Err("it has its floor slab and ceiling already".to_string());
+                }
+                let wanted = (self.slab && slab, self.ceiling && ceiling);
+                if wanted == (false, false) {
+                    let boxes = match (slab, ceiling) {
+                        (true, true) => "Floor slab or Ceiling",
+                        (true, false) => "Floor slab",
+                        _ => "Ceiling",
+                    };
+                    return Err(format!("tick {boxes}"));
+                }
+                wanted
+            }
+        };
         let thickness = |label: &str, text: &str| -> Result<Option<Sourced<Length>>, String> {
             if text.trim().is_empty() {
                 return Ok(None);
@@ -88,7 +115,7 @@ impl Draft {
             let v = parse_signed(text, unit).map_err(|e| format!("{label}: {e}"))?;
             Ok(Some(user_stated(v)))
         };
-        let slab = if self.slab {
+        let slab = if want_slab {
             Some((
                 thickness("slab thickness", &self.slab_thickness)?,
                 elevation("slab elevation", &self.slab_elevation)?,
@@ -96,7 +123,7 @@ impl Draft {
         } else {
             None
         };
-        let ceiling = if self.ceiling {
+        let ceiling = if want_ceiling {
             Some((
                 thickness("ceiling thickness", &self.ceiling_thickness)?,
                 elevation("ceiling elevation", &self.ceiling_elevation)?,
@@ -104,19 +131,32 @@ impl Draft {
         } else {
             None
         };
-        let make_space = Action::CreateSpace(CreateSpace {
-            storey,
-            name: name.to_string(),
-            seed: Point {
-                x: Length::from_nanometers(self.seed.0),
-                y: Length::from_nanometers(self.seed.1),
-            },
-            finishes: None,
-        });
-        let mut actions = vec![make_space.clone()];
+        let mut actions = Vec::new();
         let mut commands = Vec::new();
         let (id, idempotency_key) = ids();
-        let space = Uuid::derive(idempotency_key, "command", "0");
+        // The document the slab joins in, with the space in it.
+        let mut with_space = Cow::Borrowed(doc);
+        let space = match self.space {
+            Some(space) => space,
+            None => {
+                let make_space = Action::CreateSpace(CreateSpace {
+                    storey,
+                    name: name.to_string(),
+                    seed: Point {
+                        x: Length::from_nanometers(self.seed.0),
+                        y: Length::from_nanometers(self.seed.1),
+                    },
+                    finishes: None,
+                });
+                // Tried with the proposal's key, so the space has the id it
+                // will have.
+                if let Ok(made) = apply(doc, &trial(idempotency_key, &make_space)) {
+                    with_space = Cow::Owned(made);
+                }
+                actions.push(make_space);
+                Uuid::derive(idempotency_key, "command", "0")
+            }
+        };
         if let Some((thickness, elevation)) = slab {
             let create = CreateSlab {
                 storey,
@@ -126,7 +166,7 @@ impl Draft {
                 thickness,
                 elevation,
             };
-            let join = joined_slab(doc, &make_space, idempotency_key, &create, space);
+            let join = joined_slab(&with_space, idempotency_key, &create, space);
             actions.push(match join {
                 Some(join) => Action::SetSlab(join),
                 None => Action::CreateSlab(create),
@@ -153,36 +193,44 @@ impl Draft {
     }
 }
 
-/// The slab a new room joins instead of getting its own (DEC-24, Q-97
-/// (10)): one made from spaces on the same storey, with the thickness and
-/// elevation the new slab would have (typed or catalog, found by applying
-/// `create` to a copy of `doc`, so the catalog is core's), that shares a
-/// bounding wall with the new space (core's `bounding_walls`). None when
-/// there is no such slab; the room then gets its own. The result is the
-/// SetSlab that adds `space` to it.
-fn joined_slab(
-    doc: &Document,
-    make_space: &Action,
-    key: Uuid,
-    create: &CreateSlab,
-    space: Uuid,
-) -> Option<SetSlab> {
-    let trial = |key: Uuid, action: &Action| Command {
+/// Whether `space` lacks a floor slab and whether it lacks a ceiling: no
+/// slab's, or ceiling's, boundary names it (T-247).
+pub fn missing(doc: &Document, space: Uuid) -> (bool, bool) {
+    let names = |boundary: &Boundary| match boundary {
+        Boundary::Explicit { .. } => false,
+        Boundary::FromSpace { space: s } => *s == space,
+        Boundary::FromSpaces { spaces } => spaces.contains(&space),
+    };
+    (
+        !doc.slabs.values().any(|s| names(&s.boundary)),
+        !doc.ceilings.values().any(|c| names(&c.boundary)),
+    )
+}
+
+/// A command tried on a copy of the document, never proposed.
+fn trial(key: Uuid, action: &Action) -> Command {
+    Command {
         id: Uuid::derive(key, "app", "room-join"),
         idempotency_key: key,
         action: action.clone(),
-    };
-    let with_space = apply(doc, &trial(key, make_space)).ok()?;
+    }
+}
+
+/// The slab a room joins instead of getting its own (DEC-24, Q-97 (10)):
+/// one made from spaces on the same storey, with the thickness and elevation
+/// the new slab would have (typed or catalog, found by applying `create` to
+/// a copy of `doc`, which holds `space`, so the catalog is core's), that
+/// shares a bounding wall with that space (core's `bounding_walls`). None
+/// when there is no such slab; the room then gets its own. The result is the
+/// SetSlab that adds `space` to it.
+fn joined_slab(doc: &Document, key: Uuid, create: &CreateSlab, space: Uuid) -> Option<SetSlab> {
     let slab_key = Uuid::derive(key, "app", "room-join-slab");
-    let with_slab = apply(
-        &with_space,
-        &trial(slab_key, &Action::CreateSlab(create.clone())),
-    )
-    .ok()?;
+    let command = trial(slab_key, &Action::CreateSlab(create.clone()));
+    let with_slab = apply(doc, &command).ok()?;
     let new = with_slab
         .slabs
         .keys()
-        .find(|id| !with_space.slabs.contains_key(id))?;
+        .find(|id| !doc.slabs.contains_key(id))?;
     let made = with_slab.slabs.get(new)?;
     let mine: BTreeSet<Uuid> = bounding_walls(&with_slab, &[space])
         .ok()?
@@ -459,6 +507,52 @@ mod tests {
         assert_eq!(commands.len(), 1);
         let e = Draft::new((0, 0)).commands(&empty(), ProjectUnit::Inches, storey, ids());
         assert!(e.is_err_and(|e| e.starts_with("name: ")));
+    }
+
+    /// T-247: a draft for an existing space makes only what it lacks, with no
+    /// CreateSpace and no name, and says why when it can make nothing.
+    #[test]
+    fn a_draft_for_an_existing_space_makes_only_its_missing_parts() {
+        let storey = Uuid::from_bytes([4; 16]);
+        let space = Uuid::from_bytes([9; 16]);
+        let mut doc = empty();
+        doc.spaces.insert(
+            space,
+            archviz_core::Space {
+                storey,
+                name: "Shop".to_string(),
+                seed: Point {
+                    x: Length::from_nanometers(0),
+                    y: Length::from_nanometers(0),
+                },
+                boundary: Vec::new(),
+                finishes: archviz_core::Finishes {
+                    floor: None,
+                    walls: None,
+                    ceiling: None,
+                },
+            },
+        );
+        let mut d = Draft::new((0, 0));
+        d.space = Some(space);
+        assert_eq!(missing(&doc, space), (true, true));
+        let Ok(commands) = d.commands(&doc, ProjectUnit::Inches, storey, ids()) else {
+            panic!("commands");
+        };
+        let [slab, ceiling] = commands.as_slice() else {
+            panic!("two commands: {commands:?}");
+        };
+        assert!(matches!(&slab.action, Action::CreateSlab(s)
+            if s.boundary == Boundary::FromSpaces { spaces: vec![space] }));
+        assert!(matches!(&ceiling.action, Action::CreateCeiling(c)
+            if c.boundary == Boundary::FromSpace { space }));
+        d.slab = false;
+        d.ceiling = false;
+        let e = d.commands(&doc, ProjectUnit::Inches, storey, ids());
+        assert_eq!(e, Err("tick Floor slab or Ceiling".to_string()));
+        d.space = Some(Uuid::from_bytes([8; 16]));
+        let e = d.commands(&doc, ProjectUnit::Inches, storey, ids());
+        assert_eq!(e, Err("the space is gone".to_string()));
     }
 
     #[test]

@@ -429,7 +429,8 @@ impl Scene {
     }
 
     /// The entity under `p`, within `tolerance` nanometers: occurrences
-    /// first, then openings, walls and slabs, as they are drawn top down.
+    /// first, then openings and walls, then what lies on the floor there
+    /// (`stack`), as they are drawn top down.
     pub fn pick(&self, p: World, tolerance: i64) -> Option<Entity> {
         let in_rect = |r: &(World, World)| {
             near_range(p.0, r.0.0, r.1.0, tolerance) && near_range(p.1, r.0.1, r.1.1, tolerance)
@@ -443,23 +444,30 @@ impl Scene {
         if let Some(w) = self.wall_at(p, tolerance) {
             return Some(Entity::Wall(w.id));
         }
-        if let Some(s) = self
-            .slabs
-            .iter()
-            .find(|s| inside(&s.outline, p) || near_outline(&s.outline, p, tolerance))
-        {
-            return Some(Entity::Slab(s.id));
-        }
-        self.roofs
-            .iter()
-            .find(|r| inside(&r.outline, p) || near_outline(&r.outline, p, tolerance))
-            .map(|r| Entity::Roof(r.id))
+        self.stack(p, tolerance).first().copied()
+    }
+
+    /// What lies on the floor at `p` or over it, in the order clicks step
+    /// through it (T-217b, T-223, T-247): the slab, the ceilings, the
+    /// spaces, then the roofs.
+    pub fn stack(&self, p: World, tolerance: i64) -> Vec<Entity> {
+        let at = |outline: &[World]| inside(outline, p) || near_outline(outline, p, tolerance);
+        let slab = self.slabs.iter().find(|s| at(&s.outline));
+        let ceilings = self.ceilings.iter().filter(|s| at(&s.outline));
+        let spaces = self.spaces.iter().filter(|s| at(&s.outline));
+        let roofs = self.roofs.iter().filter(|r| at(&r.outline));
+        slab.map(|s| Entity::Slab(s.id))
+            .into_iter()
+            .chain(ceilings.map(|s| Entity::Ceiling(s.id)))
+            .chain(spaces.map(|s| Entity::Space(s.id)))
+            .chain(roofs.map(|r| Entity::Roof(r.id)))
+            .collect()
     }
 
     /// `pick`, except that a click on a room's floor or under a roof steps
-    /// through what lies there: the slab, then its ceiling, then its space,
-    /// then the roof, each click taking the one after the current selection
-    /// (T-217b, T-223).
+    /// through what lies there (`stack`), each click taking the one after
+    /// the current selection, whichever of them that is (T-217b, T-223,
+    /// T-247).
     pub fn pick_cycling(
         &self,
         p: World,
@@ -467,32 +475,11 @@ impl Scene {
         current: Option<Entity>,
     ) -> Option<Entity> {
         let first = self.pick(p, tolerance)?;
-        if !matches!(first, Entity::Slab(_) | Entity::Roof(_)) {
+        let stack = self.stack(p, tolerance);
+        if !stack.contains(&first) {
             return Some(first);
         }
-        let over = |s: &&SlabShape| inside(&s.outline, p) || near_outline(&s.outline, p, tolerance);
-        let stack: Vec<Entity> = self
-            .slabs
-            .iter()
-            .filter(over)
-            .map(|s| Entity::Slab(s.id))
-            .take(1)
-            .chain(
-                self.ceilings
-                    .iter()
-                    .filter(over)
-                    .map(|s| Entity::Ceiling(s.id)),
-            )
-            .chain(self.spaces.iter().filter(over).map(|s| Entity::Space(s.id)))
-            .chain(
-                self.roofs
-                    .iter()
-                    .filter(|r| inside(&r.outline, p) || near_outline(&r.outline, p, tolerance))
-                    .map(|r| Entity::Roof(r.id)),
-            )
-            .collect();
-        let at = current.and_then(|c| stack.iter().position(|e| *e == c));
-        match at {
+        match current.and_then(|c| stack.iter().position(|e| *e == c)) {
             Some(i) => stack.get((i + 1) % stack.len()).copied(),
             None => Some(first),
         }
@@ -570,7 +557,7 @@ fn near_range(v: i64, lo: i64, hi: i64, tolerance: i64) -> bool {
 }
 
 /// Even-odd point in polygon, exact in i128.
-fn inside(poly: &[World], p: World) -> bool {
+pub(crate) fn inside(poly: &[World], p: World) -> bool {
     let (px, py) = (i128::from(p.0), i128::from(p.1));
     let mut odd = false;
     let n = poly.len();
@@ -909,6 +896,43 @@ pub(crate) mod tests {
             Entity::Slab(id(1)),
         ];
         assert_eq!(seen, want.map(Some));
+    }
+
+    /// T-247: a click inside a space finds it without a slab or a roof, and
+    /// the order is slab, ceiling, space, roof, from whichever is first.
+    #[test]
+    fn a_space_or_ceiling_is_picked_without_a_slab() {
+        let id = |n: u8| Uuid::from_bytes([n; 16]);
+        let shape = |n: u8| SlabShape {
+            id: id(n),
+            outline: square(100),
+        };
+        let mut scene = Scene::default();
+        scene.roofs.push(RoofShape {
+            id: id(4),
+            outline: square(100),
+            slope: Direction::PosY,
+            high_edge: 100,
+            ledger: false,
+        });
+        scene.spaces.push(shape(3));
+        let at = (50, 50);
+        let space = Some(Entity::Space(id(3)));
+        let roof = Some(Entity::Roof(id(4)));
+        assert_eq!(scene.pick(at, 0), space);
+        assert_eq!(scene.pick_cycling(at, 0, None), space);
+        assert_eq!(scene.pick_cycling(at, 0, space), roof);
+        assert_eq!(scene.pick_cycling(at, 0, roof), space);
+        assert_eq!(scene.stack(at, 0).len(), 2);
+        scene.ceilings.push(shape(2));
+        let ceiling = Some(Entity::Ceiling(id(2)));
+        assert_eq!(scene.pick(at, 0), ceiling);
+        assert_eq!(scene.pick_cycling(at, 0, ceiling), space);
+        assert_eq!(scene.pick_cycling(at, 0, roof), ceiling);
+        scene.roofs.clear();
+        scene.ceilings.clear();
+        assert_eq!(scene.pick_cycling(at, 0, space), space, "alone it stays");
+        assert_eq!(scene.pick((150, 50), 0), None);
     }
 
     /// The extent of what is selected, for "frame selected" (T-223): each

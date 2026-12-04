@@ -6,6 +6,7 @@ use crate::draw;
 use crate::info_ui::entity_id;
 use crate::room;
 use crate::scene::Entity;
+use crate::scene::inside;
 use crate::viewport;
 use crate::widgets::length_text;
 use crate::widgets::length_text_signed;
@@ -37,9 +38,10 @@ impl App {
         self.room.draft = None;
     }
 
-    /// A click on the plan in room mode: core says whether the walls
-    /// enclose it; if not the click is refused with the reason, else it
-    /// seeds a room to name (T-217).
+    /// A click on the plan in room mode. Inside an existing space it offers
+    /// that space's missing parts (T-247). Elsewhere core says whether the
+    /// walls enclose it; if not the click is refused with the reason, else
+    /// it seeds a room to name (T-217).
     pub(crate) fn room_click(&mut self, seed: viewport::World) {
         let Some(session) = &self.session else {
             return;
@@ -49,12 +51,28 @@ impl App {
             self.message = "Room: the project has no storey.".to_string();
             return;
         };
-        match room::check(&doc, storey, seed) {
-            Ok(()) => match &mut self.room.draft {
-                Some(draft) => draft.seed = seed,
-                None => self.room.draft = Some(room::Draft::new(seed)),
-            },
-            Err(why) => self.message = format!("Room not made: {why}."),
+        let space = doc.spaces.iter().find_map(|(id, space)| {
+            let outline: Vec<viewport::World> = space
+                .boundary
+                .iter()
+                .map(|p| (p.x.nanometers(), p.y.nanometers()))
+                .collect();
+            (space.storey == storey && inside(&outline, seed)).then_some(*id)
+        });
+        if space.is_none()
+            && let Err(why) = room::check(&doc, storey, seed)
+        {
+            self.message = format!("Room not made: {why}.");
+            return;
+        }
+        match &mut self.room.draft {
+            Some(draft) if draft.space == space => draft.seed = seed,
+            draft => {
+                *draft = Some(room::Draft {
+                    space,
+                    ..room::Draft::new(seed)
+                });
+            }
         }
     }
 
@@ -74,18 +92,42 @@ impl App {
         ui.strong("Room");
         let mut propose = None;
         let mut cancel = false;
+        // A draft for a space that is gone (deleted, or undone) is dropped.
+        let gone = |space: &Uuid| !doc.spaces.contains_key(space);
+        if self
+            .room
+            .draft
+            .as_ref()
+            .is_some_and(|d| d.space.as_ref().is_some_and(gone))
+        {
+            self.room.draft = None;
+        }
         if let Some(draft) = &mut self.room.draft {
-            ui.label(format!(
-                "Seed at ({}, {})",
-                format_length(Length::from_nanometers(draft.seed.0)),
-                format_length(Length::from_nanometers(draft.seed.1))
-            ));
-            ui.horizontal(|ui| {
-                ui.label("Name");
-                ui.add(egui::TextEdit::singleline(&mut draft.name).desired_width(140.0));
-            });
-            ui.checkbox(&mut draft.slab, "Floor slab");
-            if draft.slab {
+            let existing = draft
+                .space
+                .and_then(|id| doc.spaces.get(&id).map(|s| (id, s)));
+            let (lacks_slab, lacks_ceiling) = match existing {
+                Some((id, space)) => {
+                    ui.label(format!("Space {}: add what it lacks", space.name));
+                    room::missing(&doc, id)
+                }
+                None => {
+                    ui.label(format!(
+                        "Seed at ({}, {})",
+                        format_length(Length::from_nanometers(draft.seed.0)),
+                        format_length(Length::from_nanometers(draft.seed.1))
+                    ));
+                    ui.horizontal(|ui| {
+                        ui.label("Name");
+                        ui.add(egui::TextEdit::singleline(&mut draft.name).desired_width(140.0));
+                    });
+                    (true, true)
+                }
+            };
+            if lacks_slab {
+                ui.checkbox(&mut draft.slab, "Floor slab");
+            }
+            if lacks_slab && draft.slab {
                 for (name, text) in [
                     ("Slab thickness", &mut draft.slab_thickness),
                     ("Slab elevation", &mut draft.slab_elevation),
@@ -94,8 +136,10 @@ impl App {
                     length_text(ui, text, unit);
                 }
             }
-            ui.checkbox(&mut draft.ceiling, "Ceiling");
-            if draft.ceiling {
+            if lacks_ceiling {
+                ui.checkbox(&mut draft.ceiling, "Ceiling");
+            }
+            if lacks_ceiling && draft.ceiling {
                 for (name, text) in [
                     ("Ceiling thickness", &mut draft.ceiling_thickness),
                     ("Ceiling elevation", &mut draft.ceiling_elevation),
@@ -108,13 +152,10 @@ impl App {
                 Some(storey) => draft.commands(&doc, unit, storey, || session.ids()),
                 None => Err("the project has no storey".to_string()),
             };
-            if let Err(e) = &built
-                && !draft.name.trim().is_empty()
-            {
-                ui.colored_label(WARN, e);
-            }
-            let name = draft.name.trim().to_string();
-            ui.horizontal(|ui| {
+            let name = existing.map_or_else(|| draft.name.trim(), |(_, s)| &s.name);
+            let name = name.to_string();
+            let why = built.as_ref().err().cloned();
+            ui.horizontal_wrapped(|ui| {
                 if ui
                     .add_enabled(built.is_ok(), egui::Button::new("Propose"))
                     .clicked()
@@ -123,6 +164,10 @@ impl App {
                     propose = Some((name, commands));
                 }
                 cancel = ui.button("Cancel").clicked();
+                // Why Propose is disabled, beside it.
+                if let Some(why) = why {
+                    ui.colored_label(WARN, why);
+                }
             });
         } else {
             ui.label("Click inside walls to make a room.");
@@ -170,6 +215,13 @@ impl App {
         }
         let doc = session.document();
         ui.separator();
+        // What Delete removes with a space (T-247), as the status line says.
+        if let (Entity::Space(_), Some((version, of, text))) = (entity, &self.delete_preview)
+            && *version == session.version()
+            && *of == entity
+        {
+            ui.label(text);
+        }
         if let Some((what, id, action)) = room_edit_row(ui, &doc, entity, &mut self.room.edits) {
             self.room.edits.remove(&id);
             self.propose_actions(&what, vec![action]);
@@ -273,6 +325,7 @@ mod tests {
     use archviz_core::Source;
     use archviz_core::Uuid;
     use archviz_core::format_length;
+    use eframe::egui;
 
     /// T-217 Done when: the T-203 room gets a space, slab and ceiling in one
     /// proposal, and (T-246, DEC-5) the slab's outline equals the walls' outer
@@ -677,6 +730,277 @@ mod tests {
             review.violations
         );
         assert_eq!(canonical(&app), before, "nothing committed");
+    }
+
+    /// Deletes `ids` in one proposal and confirms it.
+    fn remove(app: &mut crate::App, ids: &[Uuid]) {
+        let entities =
+            archviz_core::EntitySet::new(ids.iter().copied()).unwrap_or_else(|| panic!("a set"));
+        app.propose_actions(
+            "Delete",
+            vec![Action::DeleteEntity(archviz_core::DeleteEntity {
+                entities,
+            })],
+        );
+        commit_review(app);
+    }
+
+    /// The G-5 shed with one room named Shed, open with the Room tool off.
+    /// Returns the context, the app, the space, the slab and the ceiling.
+    fn shed_with_room(tag: &str) -> (egui::Context, crate::App, [Uuid; 3]) {
+        let (dir, _) = g5_shed(tag);
+        let (ctx, mut app) = app_with_room_tool(&dir);
+        make_room(&ctx, &mut app, (8 * FT, 6 * FT), "Shed", "");
+        click_on(&ctx, &mut app, "Room tool");
+        assert!(!app.plan.room);
+        let doc = doc_of(&app);
+        let ids = [
+            *doc.spaces.keys().next().unwrap_or_else(|| panic!("space")),
+            *doc.slabs.keys().next().unwrap_or_else(|| panic!("slab")),
+            *doc.ceilings.keys().next().unwrap_or_else(|| panic!("c")),
+        ];
+        (ctx, app, ids)
+    }
+
+    /// Clicks the plan where it draws the world point `at`.
+    fn click_world(ctx: &egui::Context, app: &mut crate::App, at: (i64, i64)) {
+        let _ = texts(ctx, app);
+        let at = app.plan.screen_of(at).unwrap_or_else(|| panic!("no view"));
+        click_at(ctx, app, at);
+    }
+
+    /// The commands of the proposal under review, as JSON.
+    fn pending_commands(app: &crate::App) -> Vec<serde_json::Value> {
+        let (_, review) = app.pending.as_ref().unwrap_or_else(|| panic!("no review"));
+        let confirmed = review.clone().confirm();
+        confirmed.pending().action["commands"]
+            .as_array()
+            .cloned()
+            .unwrap_or_else(|| panic!("commands"))
+    }
+
+    /// T-247 Done when: with its slab and ceiling deleted, a click inside the
+    /// G-5 shed selects the space and Delete removes it, after which the Room
+    /// tool clicked there proposes a new space.
+    #[test]
+    fn a_space_without_slab_or_ceiling_is_selected_deleted_and_made_again() {
+        let (ctx, mut app, [space, slab, ceiling]) = shed_with_room("room-delete-space");
+        remove(&mut app, &[slab, ceiling]);
+        let middle = (8 * FT, 6 * FT);
+        click_world(&ctx, &mut app, middle);
+        assert_eq!(app.plan.selected, Some(Entity::Space(space)));
+        // The panel names what Delete removes.
+        let drawn = texts(&ctx, &mut app);
+        assert!(
+            drawn
+                .iter()
+                .any(|(t, _)| t == "Delete removes space \"Shed\""),
+            "{drawn:?}"
+        );
+        let at = app
+            .plan
+            .screen_of(middle)
+            .unwrap_or_else(|| panic!("no view"));
+        shapes_after(&ctx, &mut app, at, vec![key(egui::Key::Delete)]);
+        let commands = pending_commands(&app);
+        assert_eq!(commands.len(), 1);
+        assert_eq!(commands[0]["kind"], "delete_entity");
+        assert_eq!(
+            commands[0]["args"]["entities"],
+            serde_json::json!([space.to_string()])
+        );
+        click_on(&ctx, &mut app, "Confirm");
+        assert!(doc_of(&app).spaces.is_empty(), "{}", app.message);
+
+        click_on(&ctx, &mut app, "Room tool");
+        app.room_click(middle);
+        let Some(draft) = &mut app.room.draft else {
+            panic!("a draft: {}", app.message);
+        };
+        assert_eq!(draft.space, None);
+        draft.name = "Again".to_string();
+        click_on(&ctx, &mut app, "Propose");
+        assert_eq!(pending_commands(&app)[0]["kind"], "create_space");
+    }
+
+    /// T-247: the panel of a selected space names its ceiling and its slab
+    /// with it.
+    #[test]
+    fn a_selected_space_names_its_ceiling_and_slab_in_the_panel() {
+        let (ctx, mut app, [space, ..]) = shed_with_room("room-delete-names");
+        app.plan.selected = Some(Entity::Space(space));
+        let drawn = texts(&ctx, &mut app);
+        let line = drawn
+            .iter()
+            .map(|(t, _)| t)
+            .find(|t| t.starts_with("Delete removes space \"Shed\""))
+            .unwrap_or_else(|| panic!("{drawn:?}"));
+        assert!(line.contains("ceiling") && line.contains("slab"), "{line}");
+    }
+
+    /// T-247 Done when: with only the slab deleted, the Room tool proposes
+    /// exactly one CreateSlab naming the existing space and no CreateSpace.
+    #[test]
+    fn the_room_tool_offers_only_the_missing_slab() {
+        let (ctx, mut app, [space, slab, _]) = shed_with_room("room-refit-slab");
+        remove(&mut app, &[slab]);
+        click_on(&ctx, &mut app, "Room tool");
+        app.room_click((8 * FT, 6 * FT));
+        let drawn = texts(&ctx, &mut app);
+        let has = |label: &str| drawn.iter().any(|(t, _)| t == label);
+        assert!(has("Space Shed: add what it lacks"), "{drawn:?}");
+        assert!(has("Floor slab"));
+        assert!(!has("Ceiling"), "it has its ceiling");
+        assert!(!has("Name"), "no name box");
+        click_on(&ctx, &mut app, "Propose");
+        let commands = pending_commands(&app);
+        assert_eq!(commands.len(), 1, "{commands:?}");
+        assert_eq!(commands[0]["kind"], "create_slab");
+        assert_eq!(
+            commands[0]["args"]["boundary"]["spaces"],
+            serde_json::json!([space.to_string()])
+        );
+        commit_review(&mut app);
+        let doc = doc_of(&app);
+        assert_eq!(
+            (doc.spaces.len(), doc.slabs.len(), doc.ceilings.len()),
+            (1, 1, 1)
+        );
+    }
+
+    /// T-247 Done when: every case in which the Room tool's Propose is
+    /// disabled shows a reason beside it.
+    #[test]
+    fn every_disabled_propose_says_why() {
+        let (ctx, mut app, [_, slab, _]) = shed_with_room("room-reasons");
+        let check = |ctx: &egui::Context, app: &mut crate::App, reason: &str| {
+            let drawn = texts(ctx, app);
+            let rect = |label: &str| {
+                drawn
+                    .iter()
+                    .find(|(t, _)| t.starts_with(label))
+                    .map(|(_, r)| *r)
+                    .unwrap_or_else(|| panic!("{label}: {drawn:?}"))
+            };
+            let (button, why) = (rect("Propose"), rect(reason));
+            assert!(
+                (why.min.y - button.min.y).abs() < 20.0,
+                "{reason} is not beside Propose: {why:?} {button:?}"
+            );
+            click_on(ctx, app, "Propose");
+            assert!(app.pending.is_none(), "{reason}: Propose was enabled");
+        };
+        // The space lacks neither part.
+        click_on(&ctx, &mut app, "Room tool");
+        app.room_click((8 * FT, 6 * FT));
+        check(&ctx, &mut app, "it has its floor slab and ceiling already");
+
+        // The space lacks its slab, and nothing is ticked.
+        remove(&mut app, &[slab]);
+        app.room_click((8 * FT, 6 * FT));
+        if let Some(d) = &mut app.room.draft {
+            d.slab = false;
+        }
+        check(&ctx, &mut app, "tick Floor slab");
+        for (thickness, elevation, reason) in [
+            ("x", "", "slab thickness: "),
+            ("0", "", "slab thickness: "),
+            ("", "x", "slab elevation: "),
+        ] {
+            if let Some(d) = &mut app.room.draft {
+                d.slab = true;
+                d.slab_thickness = thickness.to_string();
+                d.slab_elevation = elevation.to_string();
+            }
+            check(&ctx, &mut app, reason);
+        }
+
+        // A new space: a blank name, and each bad value.
+        let (dir, _) = g5_shed("room-reasons-new");
+        let (ctx, mut app) = app_with_room_tool(&dir);
+        app.room_click((8 * FT, 6 * FT));
+        check(&ctx, &mut app, "name: type a name");
+        type Set = fn(&mut crate::room::Draft);
+        let cases: [(Set, &str); 4] = [
+            (|d| d.slab_thickness = "x".to_string(), "slab thickness: "),
+            (|d| d.slab_elevation = "x".to_string(), "slab elevation: "),
+            (
+                |d| d.ceiling_thickness = "x".to_string(),
+                "ceiling thickness: ",
+            ),
+            (
+                |d| d.ceiling_elevation = "x".to_string(),
+                "ceiling elevation: ",
+            ),
+        ];
+        for (set, reason) in cases {
+            if let Some(d) = &mut app.room.draft {
+                *d = crate::room::Draft::new(d.seed);
+                d.name = "Shed".to_string();
+                set(d);
+            }
+            check(&ctx, &mut app, reason);
+        }
+    }
+
+    /// T-247 Done when: clicks stepping through slab, ceiling, space and roof
+    /// on the shop visit each once and return to the first, and the status
+    /// line says another click selects the next. The fixture has no ceiling,
+    /// so the Room tool adds the Extension's first.
+    #[test]
+    fn clicks_on_the_shop_step_through_slab_ceiling_space_and_roof() {
+        let (dir, doc) = crate::scene::tests::shop("room-cycle-shop");
+        let extension = doc
+            .spaces
+            .iter()
+            .find(|(_, s)| s.name == "Extension")
+            .map(|(id, _)| *id)
+            .unwrap_or_else(|| panic!("the Extension"));
+        let (ctx, mut app) = app_with_room_tool(&dir);
+        let seed = doc.spaces[&extension].seed;
+        app.room_click((seed.x.nanometers(), seed.y.nanometers()));
+        click_on(&ctx, &mut app, "Propose");
+        commit_review(&mut app);
+        click_on(&ctx, &mut app, "Room tool");
+        let doc = doc_of(&app);
+        assert_eq!(doc.ceilings.len(), 1, "{}", app.message);
+        assert_eq!((doc.spaces.len(), doc.slabs.len()), (4, 1));
+
+        let scene = Scene::build(&doc).unwrap_or_else(|e| panic!("{e}"));
+        let ((x0, y0), (x1, y1)) = scene
+            .extent(Entity::Space(extension))
+            .unwrap_or_else(|| panic!("extent"));
+        let tolerance = 6 * INCH;
+        let point = (1..20)
+            .flat_map(|i| (1..20).map(move |j| (i, j)))
+            .map(|(i, j)| (x0 + (x1 - x0) * i / 20, y0 + (y1 - y0) * j / 20))
+            .find(|p| {
+                matches!(scene.pick(*p, tolerance), Some(Entity::Slab(_)))
+                    && scene.stack(*p, tolerance).len() == 4
+            })
+            .unwrap_or_else(|| panic!("no point under all four"));
+        let mut seen = Vec::new();
+        for _ in 0..5 {
+            click_world(&ctx, &mut app, point);
+            seen.push(app.plan.selected.unwrap_or_else(|| panic!("selected")));
+            let status = app.status();
+            assert!(status.contains("click again for the next"), "{status}");
+        }
+        assert!(
+            matches!(
+                seen[..],
+                [
+                    Entity::Slab(_),
+                    Entity::Ceiling(_),
+                    Entity::Space(_),
+                    Entity::Roof(_),
+                    Entity::Slab(_)
+                ]
+            ),
+            "{seen:?}"
+        );
+        assert_eq!(seen[2], Entity::Space(extension));
+        assert_eq!(seen[0], seen[4]);
     }
 
     /// T-217b: spaces and ceilings are selectable on the plan: clicks on a

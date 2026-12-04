@@ -544,6 +544,12 @@ pub(crate) mod tests {
         app.plan.selected_dimension = Some(archviz_core::Uuid::from_bytes([2; 16]));
         all.push(app.instruction());
         app.plan.selected_dimension = None;
+        app.plan.selected = Some(Entity::Space(archviz_core::Uuid::from_bytes([4; 16])));
+        app.plan.stacked = app.plan.selected;
+        let stacked = app.instruction();
+        assert!(stacked.contains("click again for the next"), "{stacked}");
+        all.push(stacked);
+        app.plan.selected = None;
         app.toggle_walls();
         all.push(app.instruction());
         app.plan.walls = None;

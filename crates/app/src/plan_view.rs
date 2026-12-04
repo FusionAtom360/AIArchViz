@@ -149,6 +149,9 @@ pub struct PlanView {
     /// Constraints named by a pending proposal's conflicts; their
     /// dimensions are drawn red.
     pub conflicting_dimensions: BTreeSet<Uuid>,
+    /// The entity the last click selected where another click would select
+    /// something else (T-247).
+    pub stacked: Option<Entity>,
     /// The selected dimension (its constraint), in select mode.
     pub selected_dimension: Option<Uuid>,
     /// Where each dimension was drawn last frame, for clicks.
@@ -248,6 +251,7 @@ impl PlanView {
             free: BTreeSet::new(),
             conflicting: BTreeSet::new(),
             conflicting_dimensions: BTreeSet::new(),
+            stacked: None,
             selected_dimension: None,
             dimension_hits: Vec::new(),
             underlays: Vec::new(),
@@ -337,8 +341,13 @@ impl PlanView {
             }
             return s;
         }
-        let mut s =
-            "Select: click to select, drag to move; scroll zooms, right drag pans".to_string();
+        let more = self.stacked.is_some() && self.stacked == self.selected;
+        let mut s = if more {
+            "Select: click again for the next; drag to move; scroll zooms, right drag pans"
+        } else {
+            "Select: click to select, drag to move; scroll zooms, right drag pans"
+        }
+        .to_string();
         if self.selected_dimension.is_some() {
             s.push_str("; double-click retypes, Delete removes");
         }
@@ -672,6 +681,13 @@ impl PlanView {
                 Some(_) => None,
                 None => at.and_then(|w| scene.pick_cycling(w, viewport.nm(PICK_PX), self.selected)),
             };
+            // Whether another click here would select something else.
+            self.stacked = self.selected.filter(|e| {
+                at.is_some_and(|w| {
+                    let stack = scene.stack(w, viewport.nm(PICK_PX));
+                    stack.len() > 1 && stack.contains(e)
+                })
+            });
         }
         if response.double_clicked_by(PointerButton::Primary)
             && let Some(id) = self.selected_dimension
