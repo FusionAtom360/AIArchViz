@@ -677,10 +677,10 @@ Phase 3 builds the tool surface first, proves it through an existing harness ove
 - Build: get\_scene\_summary (counts and a region index), get\_entity, find\_entities (region, type, label, nearest to selection), measure, list\_violations and required\_parameters. Every result is bounded to 8 KB with pagination, and strings that came from outside the project are marked untrusted.
 - Done when: a 500-element fixture stays within the bound, pagination is tested, and untrusted strings carry the marker.
 
-**T-302 Reference and direction resolution.** Spec 9.2, 9.3. Depends on T-206, T-301.
+**T-302 Reference and direction resolution.** Spec 9.1, 9.2, 9.3. Depends on T-206, T-301.
 
-- Build: resolve\_reference (candidates with confidence) and resolve\_direction as written in 9.3: the camera right vector snapped to the nearest world axis, ambiguous when the minor to major component ratio exceeds 0.7, compass terms only when the user uses them, along-the-wall without a target ambiguous, toward X relative to the named entity.
-- Done when: tests cover mirrored views, diagonal views and each ambiguity kind.
+- Build: get\_view\_context (9.1); resolve\_reference (candidates with confidence) and resolve\_direction as written in 9.3: the camera right vector snapped to the nearest world axis, ambiguous when the minor to major component ratio exceeds 0.7, compass terms only when the user uses them, along-the-wall without a target ambiguous, toward X relative to the named entity.
+- Done when: get\_view\_context returns the view context it is given (tested), and tests cover mirrored views, diagonal views and each ambiguity kind.
 
 **T-303 Edit tools and echo.** Spec 8.3, 9.4. Depends on T-112, T-302.
 
