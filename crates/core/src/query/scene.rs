@@ -244,7 +244,7 @@ pub fn get_scene_summary(doc: &Document, cursor: Option<u32>) -> Result<SummaryR
 }
 
 /// The members of the region a query names.
-fn members(doc: &Document, query: &RegionQuery) -> Result<BTreeSet<Uuid>, QueryError> {
+pub(super) fn members(doc: &Document, query: &RegionQuery) -> Result<BTreeSet<Uuid>, QueryError> {
     let regions = Regions::new(doc);
     match (query.space, query.storey, query.outside) {
         (Some(space), None, false) => {
@@ -269,7 +269,7 @@ fn members(doc: &Document, query: &RegionQuery) -> Result<BTreeSet<Uuid>, QueryE
 }
 
 /// An entity's storey and bounding rectangle in plan, if it has both.
-fn plan_rect(
+pub(super) fn plan_rect(
     doc: &Document,
     walls: &BTreeMap<Uuid, WallGeometry>,
     id: Uuid,

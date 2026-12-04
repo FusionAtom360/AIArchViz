@@ -112,5 +112,5 @@ pub use units::{
 pub use validity::{
     Detail, Violation, WallTopProblem, blocks_commit, prune_acknowledged, validate,
 };
-pub use view::{CameraPitch, CameraPose, ViewContext};
+pub use view::{CameraPitch, CameraPose, ViewContext, ViewFrame};
 pub use wall_top::SetWallTop;

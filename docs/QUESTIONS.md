@@ -987,3 +987,36 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 
 - Note, no answer needed to start: 9.1 lists get_view_context as a T0 tool, but no task from T-301 to T-304 names it, although T-304 exposes "every tool". Suggest adding it to T-302, which depends on T-206.
 - Answer: (a) for all four, by the owner, 2026-12-04.
+
+## Q-100: Five points view context and resolution leave open (T-302, status: answered)
+
+- Context: T-302's dependencies (T-206, T-301) are done. Spec 9.1 to 9.3 fix the frame, the 0.7 ratio and the compass rule, but not the points below. Each changes a tool's input or output, which T-304 publishes as JSON Schema and T-305 writes evaluation cases against. No code is written yet.
+
+- 1. The frame. 9.3 uses the 3D camera "when a 3D view is active, otherwise the 2D screen axes", and 9.1 says get_view_context returns a "viewport frame". The T-206 `ViewContext` is {camera, selection, hovered}: it cannot say which view is active, and the app shows it only for the 3D view.
+  (a) Add a required `view: "plan" | "three_d"` to `ViewContext`; `camera` stays required and is ignored when the view is "plan". The 2D screen axes are right = +X, forward (screen up) = +Y. The app sets the field and its selection in both views.
+  (b) Replace `camera` with a tagged `frame: {plan} | {three_d: CameraPose}`, so a plan context carries no meaningless camera.
+  (c) Leave `ViewContext` alone and have resolve_direction take the active view as a separate argument. The agent would then have to know it from somewhere else.
+  - Recommendation: (b). It cannot be misread, and nothing is stored in this shape yet, so there is nothing to migrate.
+
+- 2. What resolve_reference accepts. "Candidates with confidence for a phrase" does not say who parses the phrase, or whether a reference is an entity or a 6.2 reference (a face or center).
+  (a) The input is structured; the language model does the language: {label?, kind?, name?, pointed? ("this"/"that"), selected? ("the selected ..."), region? (Q-99 1), nearest_to?: entity id, context}. Core matches it deterministically. `name` matches stored space, element type, material and datum names, ignoring case; no synonyms. It resolves entities only (Referent); faces and centers stay with propose (ReferenceSemantics, 8.7).
+  (b) The input is the raw phrase, and core parses a fixed English vocabulary (labels, kind words, "this", "that", names).
+  (c) As (a), and it also resolves 6.2 references ("the north face of W-001").
+  - Recommendation: (a). It is predictable and testable, and a word list in core would be a second, weaker language model. (c) can be added when an evaluation case needs it.
+
+- 3. What "confidence" is, and when a result is ambiguous. No scale or rule is stated, and core has no floats.
+  (a) No scores: each candidate carries the `basis` it matched on (label, pointed, selected, name, kind) and `confidence: "certain" | "possible"`. Exactly one match is certain. Two or more are all possible and the result carries a Referent ambiguity with no default; ties are never broken by distance. With `nearest_to`, candidates are ordered nearest first and stay possible unless one is strictly nearest. A label match beats everything else; "this"/"that" takes the hovered entity, then the selection, among those matching `kind`.
+  (b) An integer percentage per candidate from a weighted score, with a threshold for ambiguity. The weights would be invented here and tuned against T-305.
+  - Recommendation: (a). P4: the System never silently picks.
+
+- 4. What resolve_direction takes and returns. 9.3 names the cases but not the shapes, and does not say what happens when "toward X" is diagonal.
+  (a) Input: {term, context, subject?: entity id, target?: entity id, wall?: entity id}, with term one of left, right, forward, back, north, south, east, west, along_wall, toward. Output: {resolved?: {axis, sign}, ambiguity?, frame: "camera" | "plan" | "compass" | "target"}. Relative terms use the frame of point 1; in 3D, forward is the snapped right vector turned 90 degrees counterclockwise. A compass term is passed only when the user used it, and ignores the view. toward: from the subject's footprint to the target's, using the gaps on X and Y; one nonzero gap gives that direction, two give it only if minor/major is at most 0.7 (the 9.3 ratio), else Direction ambiguity; touching or overlapping on both is ambiguous with all four. along_wall: the two senses of the wall's axis; with a target, the sense toward it.
+  (b) As (a), but any diagonal "toward" is ambiguous, however slight.
+  - Recommendation: (a). One threshold everywhere.
+
+- 5. "Each ambiguity kind" in the Done when. 9.2 has five kinds. These two tools can only produce Referent and Direction: Magnitude comes from approximate quantities, and ReferenceSemantics and PolicyChoice already come from propose (T-112), whose `Ambiguity` candidates are move-specific {choice, edits, moved}.
+  (a) "Each kind" means every ambiguity these tools produce: Referent (several matches), Direction by diagonal view, by diagonal "toward", by touching target, and by along-the-wall without a target. The tools return their own {kind, candidates, default} shape, using the existing `AmbiguityKind`; `Proposal`'s `Ambiguity` is unchanged. "Mirrored views" means a camera facing back toward -Y or -X, where screen right is a negative world axis.
+  (b) All five kinds of 9.2 need a producer in this task, including a Magnitude input for approximate quantities.
+  - Recommendation: (a). (b) overlaps T-303.
+
+- Answer: the recommendation for all five (1b, 2a, 3a, 4a, 5a), by the owner, 2026-12-04.

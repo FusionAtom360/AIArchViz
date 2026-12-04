@@ -8,7 +8,7 @@
 //! produces a coordinate that is committed: picks resolve to exact vertices
 //! (model3d.rs), and the view context rounds the pose to integers.
 
-use archviz_core::{CameraPitch, CameraPose, Length, Millidegrees, Uuid, ViewContext};
+use archviz_core::{CameraPitch, CameraPose, Length, Millidegrees, Uuid, ViewContext, ViewFrame};
 
 /// An exact world point in nanometers.
 pub type P3 = [i128; 3];
@@ -323,7 +323,7 @@ impl Camera {
         selection.sort();
         selection.dedup();
         ViewContext {
-            camera: self.pose(),
+            frame: ViewFrame::ThreeD(self.pose()),
             selection,
             hovered,
         }
@@ -397,7 +397,7 @@ mod tests {
         let ctx = c.context(&[a, b, a], Some(b));
         assert_eq!(ctx.selection, vec![b, a]);
         assert_eq!(ctx.hovered, Some(b));
-        assert_eq!(ctx.camera, c.pose());
+        assert_eq!(ctx.frame, ViewFrame::ThreeD(c.pose()));
     }
 
     #[test]

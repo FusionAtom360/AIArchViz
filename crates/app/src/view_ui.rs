@@ -8,41 +8,66 @@ use crate::scene::Scene;
 use crate::viewer;
 use archviz_core::Action;
 use archviz_core::RemoveConstraint;
+use archviz_core::ViewContext;
+use archviz_core::ViewFrame;
 use archviz_core::format_length;
 use eframe::egui;
+
+fn entity_id(entity: Entity) -> archviz_core::Uuid {
+    match entity {
+        Entity::Wall(id)
+        | Entity::Opening(id)
+        | Entity::Occurrence(id)
+        | Entity::Slab(id)
+        | Entity::Space(id)
+        | Entity::Ceiling(id)
+        | Entity::Roof(id) => id,
+    }
+}
 
 impl App {
     /// Swaps the plan and the 3D view; the plan's selection carries over.
     pub(crate) fn toggle_3d(&mut self) {
         self.view3d = !self.view3d;
         if self.view3d {
-            self.viewer.selected = self.plan.selected.map(|e| match e {
-                Entity::Wall(id)
-                | Entity::Opening(id)
-                | Entity::Occurrence(id)
-                | Entity::Slab(id)
-                | Entity::Space(id)
-                | Entity::Ceiling(id)
-                | Entity::Roof(id) => id,
-            });
+            self.viewer.selected = self.plan.selected.map(entity_id);
+        }
+    }
+
+    /// The view context (9.1) of the view the user is in: the 3D viewer's,
+    /// or the plan's frame with its selection. The plan tracks no hovered
+    /// entity.
+    pub(crate) fn current_view_context(&self) -> ViewContext {
+        if self.view3d {
+            return self.viewer.context();
+        }
+        let selected = self.plan.selected.map(entity_id);
+        ViewContext {
+            frame: ViewFrame::Plan,
+            selection: selected
+                .or(self.plan.selected_dimension)
+                .into_iter()
+                .collect(),
+            hovered: None,
         }
     }
 
     /// The view context as get_view_context returns it (9.1).
     pub(crate) fn view_context(&self, ui: &mut egui::Ui) {
-        let context = self.viewer.context();
-        let c = &context.camera;
-        ui.label(format!(
-            "View: eye ({}, {}, {}), heading {}.{:03} deg, pitch {}{}.{:03} deg",
-            format_length(c.x),
-            format_length(c.y),
-            format_length(c.z),
-            c.heading.value() / 1000,
-            c.heading.value() % 1000,
-            if c.pitch.value() < 0 { "-" } else { "" },
-            c.pitch.value().unsigned_abs() / 1000,
-            c.pitch.value().unsigned_abs() % 1000,
-        ));
+        let context = self.current_view_context();
+        if let ViewFrame::ThreeD(c) = context.frame {
+            ui.label(format!(
+                "View: eye ({}, {}, {}), heading {}.{:03} deg, pitch {}{}.{:03} deg",
+                format_length(c.x),
+                format_length(c.y),
+                format_length(c.z),
+                c.heading.value() / 1000,
+                c.heading.value() % 1000,
+                if c.pitch.value() < 0 { "-" } else { "" },
+                c.pitch.value().unsigned_abs() / 1000,
+                c.pitch.value().unsigned_abs() % 1000,
+            ));
+        }
         egui::CollapsingHeader::new("View context").show(ui, |ui| {
             let json = archviz_core::to_canonical_json(&context).unwrap_or_else(|e| e.to_string());
             ui.monospace(json);
@@ -193,6 +218,7 @@ mod tests {
     use crate::scene::tests::shop;
     use crate::session::Session;
     use crate::test_support::*;
+    use archviz_core::ViewFrame;
     use archviz_core::format_length;
     use eframe::egui;
     use eframe::egui::Pos2;
@@ -464,6 +490,13 @@ mod tests {
         );
     }
 
+    fn heading(frame: ViewFrame) -> u32 {
+        match frame {
+            ViewFrame::ThreeD(pose) => pose.heading.value(),
+            ViewFrame::Plan => panic!("not the 3D view"),
+        }
+    }
+
     /// T-206 done when: the view context matches the camera. The info panel
     /// shows the context get_view_context returns, and its selection is
     /// what a click in the 3D view selected.
@@ -492,7 +525,8 @@ mod tests {
             .unwrap_or_else(|| panic!("nothing picked"));
         assert_eq!(context.selection, vec![selected]);
         assert_eq!(context.hovered, Some(selected));
-        assert_eq!(context.camera, app.viewer.camera.pose());
+        assert_eq!(context.frame, ViewFrame::ThreeD(app.viewer.camera.pose()));
+        assert_eq!(app.current_view_context(), context);
         assert!(
             doc.walls.contains_key(&selected)
                 || doc.slabs.contains_key(&selected)
@@ -502,7 +536,7 @@ mod tests {
                 || doc.roofs.contains_key(&selected)
         );
         // Dragging turns the camera; the context follows.
-        let before = app.viewer.context().camera;
+        let before = app.viewer.context().frame;
         let drag = vec![
             egui::Event::PointerButton {
                 pos: at,
@@ -513,11 +547,20 @@ mod tests {
             egui::Event::PointerMoved(at + vec2(120.0, 0.0)),
         ];
         shapes_after(&ctx, &mut app, at, drag);
-        let after = app.viewer.context().camera;
-        assert_ne!(before.heading, after.heading);
-        assert_eq!(after, app.viewer.camera.pose());
+        let after = app.viewer.context().frame;
+        assert_ne!(heading(before), heading(after));
+        assert_eq!(after, ViewFrame::ThreeD(app.viewer.camera.pose()));
         let json = archviz_core::to_canonical_json(&app.viewer.context())
             .unwrap_or_else(|e| panic!("{e:?}"));
-        assert!(json.starts_with("{\"camera\":{\"heading\":"), "{json}");
+        assert!(
+            json.starts_with("{\"frame\":{\"three_d\":{\"heading\":"),
+            "{json}"
+        );
+        // Back on the plan: its frame, with the same selection and no camera.
+        app.toggle_3d();
+        let plan = app.current_view_context();
+        assert_eq!(plan.frame, ViewFrame::Plan);
+        assert_eq!(plan.selection, context.selection);
+        assert_eq!(plan.hovered, None);
     }
 }

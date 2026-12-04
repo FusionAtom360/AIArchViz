@@ -1,6 +1,7 @@
 //! The T0 query tools (spec 9.1, 9.8): get_scene_summary, get_entity,
-//! find_entities, measure, list_violations and required_parameters. They are
-//! pure functions of the document, for the MCP server, the built-in agent and
+//! find_entities, measure, list_violations, required_parameters,
+//! get_view_context, resolve_reference and resolve_direction. They are
+//! pure functions of the document and the view context, for the MCP server, the built-in agent and
 //! later the CLI (DEC-9; Q-99).
 //!
 //! Every result is at most [`MAX_RESULT_BYTES`] of canonical JSON; lists are
@@ -25,6 +26,9 @@ use crate::units::format_length;
 
 mod entity;
 mod report;
+mod resolve;
+#[cfg(test)]
+mod resolve_tests;
 mod scene;
 #[cfg(test)]
 mod tests;
@@ -33,6 +37,12 @@ pub use entity::{EntityRequest, EntityResult, get_entity};
 pub use report::{
     MeasureRequest, MeasureResult, ParameterItem, ParametersResult, ViolationItem,
     ViolationsResult, list_violations, measure, required_parameters,
+};
+pub use resolve::{
+    AxisSign, Basis, Confidence, DirectionAmbiguity, DirectionFrame, DirectionRequest,
+    DirectionResult, DirectionTerm, ReferenceCandidate, ReferenceRequest, ReferenceResult,
+    ReferentAmbiguity, Sign, ViewContextResult, get_view_context, resolve_direction,
+    resolve_reference,
 };
 pub use scene::{
     FindRequest, FindResult, RegionEntry, RegionQuery, SummaryItem, SummaryResult, find_entities,
