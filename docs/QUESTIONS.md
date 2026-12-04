@@ -956,3 +956,34 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (c) Keep (a) but lower workspace crates to opt-level 0 and leave only dependencies at 2. The plan measured that this gains little.
 - Recommendation: (b). The 779 s to 131 s gain is in the tests; clippy and day-to-day builds need none of it. First re-measure (a) once more on a quiet machine, since one run may be noisy; if it is under 112 s, take (a).
 - Answer: (b), by the owner, 2026-12-01. Set the levels on `[profile.test]` only.
+
+## Q-99: Four points the query tools leave open (T-301, status: answered)
+
+- Context: T-301 depends only on T-117, which is done; T-208 is not a dependency. Spec 9.1 and 9.8 name the six tools but leave the following undefined, and each changes what a tool returns and what T-302 to T-308 build on.
+
+- 1. What a "region" is. 9.8 wants a "region index" from get_scene_summary and "region" queries from find_entities. No entity or section defines one.
+  (a) A region is a Space: the index lists each space (id, name, storey, counts by type), plus one "outside any space" entry per storey. A wall bounding two spaces counts in both; an opening goes with its host wall; an occurrence goes with the space holding its center. A region query is `{space}` or `{storey, outside: true}`.
+  (b) A region is a cell of a fixed grid (for example 20' x 20') on each storey; a query names a cell or a rectangle.
+  (c) A region is a storey. With v1's one storey the index would have one entry.
+  - Recommendation: (a). Users and the agent speak in rooms, and it needs no coordinates (9.8).
+
+- 2. Which strings are "from outside the project". 9.6 lists asset and material names and descriptions, source page titles and imported notes, but the document records no origin for any string, so a typed name and a downloaded one look the same.
+  (a) Mark every free-text string stored in the document (project, building, storey, datum, layer set, space, material, element type, underlay and camera bookmark names; element type source and license; asset URL, license and converter log; string property values; roof material slot names). A marked string is `{"untrusted": "..."}` in every tool result. Labels, enum words, ids and lengths are never marked.
+  (b) Mark only the strings of materials, element types and assets; room, storey and project names stay plain.
+  (c) Record origin per string in the document and mark only outside ones. This changes the schema, so DEC-8 requires a migration first.
+  - Recommendation: (a). It cannot miss an injected string, and it needs no schema change.
+
+- 3. What measure and list_violations cover. 9.1 says only "Distances, constraint and clearance status".
+  (a) measure takes two References (6.2) and an axis and returns the signed distance between them, as a Distance constraint would; or two walls or occurrences and returns the gap between their footprints on X and on Y, as MinClearance measures it. No diagonal distance. list_violations returns the validity violations (7.7, including clearance zones and MinClearance, with their acknowledged flag) and the solver's conflicts. Underconstrained classes are not listed; they are missing inputs.
+  (b) As (a), plus a straight-line distance between two items (a rounded integer square root).
+  (c) As (a), and list_violations also lists the underconstrained classes.
+  - Recommendation: (a). A diagonal can be added when an evaluation case needs it.
+
+- 4. Whether the CLI changes in T-301. DEC-9 says the bounds are built with the tool surface "which the CLI then shares", but T-301 does not mention the CLI, and `query` currently returns the whole document.
+  (a) T-301 builds the six tools as pure functions in crates/core (for mcp, agent and the CLI to call) and leaves the CLI as it is; a later task moves the CLI to them.
+  (b) T-301 also adds one CLI subcommand per tool, with schemas, and leaves `query`, `validate` and `required-parameters` unbounded.
+  (c) T-301 replaces `query`, `validate` and `required-parameters` with the bounded tools.
+  - Recommendation: (a). It keeps T-301 to its Done when and breaks no fixture or script.
+
+- Note, no answer needed to start: 9.1 lists get_view_context as a T0 tool, but no task from T-301 to T-304 names it, although T-304 exposes "every tool". Suggest adding it to T-302, which depends on T-206.
+- Answer: (a) for all four, by the owner, 2026-12-04.

@@ -34,7 +34,7 @@ use crate::geometry::{
     GeometryError, OpeningProblem, opening_violations, ring, wall_geometry, wall_profiles,
 };
 use crate::identity::Uuid;
-use crate::items::{Rect, clearance_zone, footprint, height_range};
+use crate::items::{Rect, bounding_rect, clearance_zone, footprint, gaps, height_range};
 use crate::length::Length;
 use crate::space::SpaceError;
 use crate::space::{boundary_outline, space_boundary};
@@ -367,19 +367,7 @@ fn occurrence_checks(
         let g = geometry
             .get(&id)
             .ok_or(GeometryError::UnknownEntity { id })?;
-        let (xs, ys): (Vec<Length>, Vec<Length>) = g.footprint.iter().map(|p| (p.x, p.y)).unzip();
-        match (
-            xs.iter().min(),
-            xs.iter().max(),
-            ys.iter().min(),
-            ys.iter().max(),
-        ) {
-            (Some(&x0), Some(&x1), Some(&y0), Some(&y1)) => Ok(Rect {
-                min: Point { x: x0, y: y0 },
-                max: Point { x: x1, y: y1 },
-            }),
-            _ => Err(GeometryError::UnknownEntity { id }),
-        }
+        bounding_rect(&g.footprint).ok_or(GeometryError::UnknownEntity { id })
     };
     for (id, c) in &document.constraints {
         let ConstraintKind::MinClearance {
@@ -398,11 +386,7 @@ fn occurrence_checks(
         }
         let (a, b) = (rect_of(object)?, rect_of(other)?);
         let n = |l: Length| i128::from(l.nanometers());
-        let gap = |a0: Length, a1: Length, b0: Length, b1: Length| {
-            0.max(n(b0) - n(a1)).max(n(a0) - n(b1))
-        };
-        let dx = gap(a.min.x, a.max.x, b.min.x, b.max.x);
-        let dy = gap(a.min.y, a.max.y, b.min.y, b.max.y);
+        let (dx, dy) = gaps(a, b);
         let v = n(value);
         if dx * dx + dy * dy < v * v {
             let len = |v: i128| {

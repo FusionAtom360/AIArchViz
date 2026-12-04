@@ -32,6 +32,7 @@ mod log;
 mod opening_size;
 mod params;
 mod proposal;
+pub mod query;
 mod roof;
 mod roof_edit;
 mod room_edit;

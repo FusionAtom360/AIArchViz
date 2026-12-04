@@ -27,6 +27,32 @@ pub struct Rect {
     pub max: Point,
 }
 
+/// The bounding rectangle of `points`, if there are any.
+pub(crate) fn bounding_rect(points: &[Point]) -> Option<Rect> {
+    Some(Rect {
+        min: Point {
+            x: points.iter().map(|p| p.x).min()?,
+            y: points.iter().map(|p| p.y).min()?,
+        },
+        max: Point {
+            x: points.iter().map(|p| p.x).max()?,
+            y: points.iter().map(|p| p.y).max()?,
+        },
+    })
+}
+
+/// How far apart two rectangles are along X and along Y: 0 where their
+/// extents overlap or touch.
+pub(crate) fn gaps(a: Rect, b: Rect) -> (i128, i128) {
+    let n = |l: Length| i128::from(l.nanometers());
+    let gap =
+        |a0: Length, a1: Length, b0: Length, b1: Length| 0.max(n(b0) - n(a1)).max(n(a0) - n(b1));
+    (
+        gap(a.min.x, a.max.x, b.min.x, b.max.x),
+        gap(a.min.y, a.max.y, b.min.y, b.max.y),
+    )
+}
+
 /// `n / 2` rounded half to even.
 pub(crate) fn half(n: i128) -> i128 {
     let q = n / 2;
