@@ -129,17 +129,30 @@ impl App {
 
             ui.label("Save a copy as");
             top_text(ui, TOP_TEXT_BOXES[3], &mut self.copy_to);
-            if let Some(session) = &self.session {
-                if ui.button("Save copy").clicked() {
-                    let dest = Path::new(self.copy_to.trim());
-                    self.message = match session.save_copy_as(dest) {
-                        Ok(()) => format!("Saved a copy in {}", dest.display()),
-                        Err(e) => e.message,
-                    };
+            ui.horizontal(|ui| {
+                if let Some(session) = &self.session {
+                    if ui.button("Save copy").clicked() {
+                        let dest = Path::new(self.copy_to.trim());
+                        self.message = match session.save_copy_as(dest) {
+                            Ok(()) => format!("Saved a copy in {}", dest.display()),
+                            Err(e) => e.message,
+                        };
+                    }
+                } else {
+                    ui.add_enabled(false, egui::Button::new("Save copy"));
                 }
-            } else {
-                ui.add_enabled(false, egui::Button::new("Save copy"));
-            }
+                ui.separator();
+                if ui
+                    .add(egui::Button::selectable(
+                        self.walkthrough.open,
+                        "Walkthrough",
+                    ))
+                    .on_hover_text("Step by step: how ArchViz works, with a small shed")
+                    .clicked()
+                {
+                    self.toggle_walkthrough();
+                }
+            });
             ui.end_row();
         });
         if let (Some(now), Some(next)) = (unit, chosen)

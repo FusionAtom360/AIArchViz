@@ -77,6 +77,9 @@
 //! then changes nothing and puts the reason in the status line. A proposal
 //! under review is discarded first, with a message. The status line names
 //! the commit undone or redone by its echo text.
+//!
+//! T-208 (Q-101 (5)): a first-run walkthrough (walkthrough.rs) at the left
+//! takes a new user through a small shed; the top bar opens it again.
 
 mod bar_ui;
 mod camera;
@@ -127,6 +130,7 @@ mod underlay_ui;
 mod view_ui;
 mod viewer;
 mod viewport;
+mod walkthrough;
 mod wall_ui;
 mod widgets;
 
@@ -267,6 +271,8 @@ struct App {
     settings_panel: settings::Panel,
     /// A text box held the focus at the end of the last frame (T-234).
     text_focused: bool,
+    /// The first-run walkthrough; it outlives the project (T-208).
+    walkthrough: walkthrough::Walkthrough,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -317,6 +323,7 @@ impl App {
             roof: None,
             settings_panel: settings::Panel::default(),
             text_focused: false,
+            walkthrough: walkthrough::Walkthrough::default(),
         }
     }
 
@@ -477,6 +484,7 @@ impl App {
         self.shortcut_keys(&ui.ctx().clone());
         egui::Panel::top("top").show(ui, |ui| self.top_bar(ui));
         self.bottom_bar(ui);
+        self.walkthrough_panel(ui);
         let window = ui.ctx().content_rect().width();
         egui::Panel::right("info")
             .resizable(true)
@@ -531,6 +539,7 @@ fn main() -> std::process::ExitCode {
             if let Some(file) = &app.recent_file {
                 app.recent = recent::Recent::load(file);
             }
+            app.walkthrough = walkthrough::Walkthrough::at_start(walkthrough::seen_file());
             app.render = cc.wgpu_render_state.clone();
             Ok(Box::new(app))
         }),
@@ -671,6 +680,7 @@ mod tests {
             include_str!("top_bar_ui.rs"),
             include_str!("underlay_ui.rs"),
             include_str!("view_ui.rs"),
+            include_str!("walkthrough.rs"),
             include_str!("wall_ui.rs"),
             include_str!("widgets.rs"),
         ];
