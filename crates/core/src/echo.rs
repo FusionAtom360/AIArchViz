@@ -1279,7 +1279,39 @@ impl<'a> Names<'a> {
         if !moved.is_empty() {
             text.push_str(&format!("; moves {} to {}", join(moved), new.label));
         }
+        // A drawn split keeps a dimension only to hold these (T-253).
+        let held = self.measured_from_new_node();
+        if !a.keep_length && !held.is_empty() {
+            text.push_str(&format!(
+                "; keeps the {} dimension to the new node so that {}, now measured from it, cannot move",
+                len(a.offset),
+                join(held)
+            ));
+        }
         text
+    }
+
+    /// Openings and wall-mounted occurrences measured from a node this
+    /// command made, by name.
+    fn measured_from_new_node(&self) -> Vec<String> {
+        let new = |r: &Reference| matches!(r, Reference::Node { node } if !self.before.nodes.contains_key(node));
+        let openings = self.before.openings.keys().filter(|id| {
+            self.after
+                .openings
+                .get(id)
+                .is_some_and(|o| new(&o.reference))
+        });
+        let occurrences = self.before.occurrences.keys().filter(|id| {
+            self.after.occurrences.get(id).is_some_and(|o| {
+                matches!(&o.placement, Placement::WallMounted { reference, .. } if new(reference))
+            })
+        });
+        let mut names: Vec<String> = openings
+            .chain(occurrences)
+            .map(|id| self.entity(*id, 0))
+            .collect();
+        names.sort();
+        names
     }
 
     /// `Merge W-003 and W-004 into W-003: also removes node at (...), the
@@ -1870,6 +1902,7 @@ pub(crate) mod tests {
                     wall: c,
                     from: WallEnd::NodeA,
                     offset: l(12 * IN),
+                    keep_length: true,
                 }),
                 r#"Split W-003 at 1'-0" from node at (24'-0", 0'-0"); new wall W-004 from node at (24'-0", 1'-0") to node at (24'-0", 8'-0"); moves the window in W-003 at 2'-0" from node at (24'-0", 0'-0") to W-004"#,
             ),

@@ -4653,6 +4653,10 @@
         "from": {
           "$ref": "#/$defs/WallEnd"
         },
+        "keep_length": {
+          "description": "Whether the offset becomes a driving dimension of the cut (T-253).\nFalse still adds it when an element is re-pointed to the new node.",
+          "type": "boolean"
+        },
         "offset": {
           "$ref": "#/$defs/Length",
           "description": "User-stated, on the 1/16 in grid, strictly between the ends."

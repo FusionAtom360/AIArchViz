@@ -6,10 +6,12 @@
 //! field copied, runs from the new node to the far end. A UserStated
 //! Distance from the chosen end to the new node, with value `offset`, drives
 //! the new node, with `a` at the lower coordinate so the value is positive
-//! (as the app's dimensions are). Openings and wall-mounted occurrences on
-//! the far half move to the new wall and keep their world position; an
-//! opening across the cut is refused. Constraints naming the wall's faces or
-//! center stay on it: both halves are coplanar.
+//! (as the app's dimensions are). With `keep_length` false (a drawn run,
+//! T-253) that Distance is added only when an element is re-pointed from the
+//! chosen end to the new node, so the element cannot move. Openings and
+//! wall-mounted occurrences on the far half move to the new wall and keep
+//! their world position; an opening across the cut is refused. Constraints
+//! naming the wall's faces or center stay on it: both halves are coplanar.
 //!
 //! MergeWalls `{walls: [a, b]}` undoes a split (Q-85 (5)(a)). The walls must
 //! share one node that no other wall uses, run end to end the same way, and
@@ -57,6 +59,19 @@ pub struct SplitWall {
     pub from: WallEnd,
     /// User-stated, on the 1/16 in grid, strictly between the ends.
     pub offset: Length,
+    /// Whether the offset becomes a driving dimension of the cut (T-253).
+    /// False still adds it when an element is re-pointed to the new node.
+    #[serde(default = "kept", skip_serializing_if = "is_kept")]
+    pub keep_length: bool,
+}
+
+fn kept() -> bool {
+    true
+}
+
+#[allow(clippy::trivially_copy_pass_by_ref)] // serde passes a reference
+fn is_kept(keep: &bool) -> bool {
+    *keep
 }
 
 /// Merges two walls that meet end to end (Q-85 (5)(a)).
@@ -278,10 +293,12 @@ pub(crate) fn split(
     );
     // Node positions, read while the hosted elements change.
     let positions = after.clone();
+    // Whether an element is now measured from the new node.
+    let mut repointed = false;
     for oid in &rehosted {
         if let Some(o) = after.openings.get_mut(oid) {
             o.host = id;
-            repoint(
+            repointed |= repoint(
                 &positions,
                 &mut o.reference,
                 &mut o.offset,
@@ -298,7 +315,7 @@ pub(crate) fn split(
             } = &mut o.placement
         {
             *wall = id;
-            repoint(&positions, reference, offset, (end, node), (axis, dir))?;
+            repointed |= repoint(&positions, reference, offset, (end, node), (axis, dir))?;
         }
     }
 
@@ -323,22 +340,24 @@ pub(crate) fn split(
             ..wall
         },
     );
-    let (a, b) = if e < cut { (end, node) } else { (node, end) };
-    after.constraints.insert(
-        dimension,
-        Constraint {
-            kind: ConstraintKind::Distance {
-                a: Reference::Node { node: a },
-                b: Reference::Node { node: b },
-                axis,
-                value: args.offset,
-                tolerance: None,
+    if args.keep_length || repointed {
+        let (a, b) = if e < cut { (end, node) } else { (node, end) };
+        after.constraints.insert(
+            dimension,
+            Constraint {
+                kind: ConstraintKind::Distance {
+                    a: Reference::Node { node: a },
+                    b: Reference::Node { node: b },
+                    axis,
+                    value: args.offset,
+                    tolerance: None,
+                },
+                status: ConstraintStatus::Driving,
+                source: Source::UserStated,
+                provenance: None,
             },
-            status: ConstraintStatus::Driving,
-            source: Source::UserStated,
-            provenance: None,
-        },
-    );
+        );
+    }
     Ok(Change {
         document: after,
         removed: BTreeSet::new(),
@@ -551,7 +570,7 @@ mod tests {
     use crate::document::{Feature, Function, Point, WallSide, WallTop};
     use crate::echo::tests::labeled_chain;
     use crate::edit::tests::{IN, center, dist, len, uid};
-    use crate::log::History;
+    use crate::log::{Event, History, LogEntry};
     use crate::proposal::{ProposeError, ProposedAction, commit, derive, propose};
     use proptest::prelude::*;
 
@@ -584,6 +603,7 @@ mod tests {
             wall,
             from,
             offset: len(sixteenths * IN / 16),
+            keep_length: true,
         })
     }
 
@@ -836,6 +856,7 @@ mod tests {
             wall: w3,
             from: WallEnd::NodeA,
             offset: len(12 * IN + 1),
+            keep_length: true,
         });
         let r = propose(&History::new(doc), &commands(1, off));
         assert!(
@@ -1069,6 +1090,120 @@ mod tests {
         Ok(())
     }
 
+    /// `split_action` as a drawn run sends it (T-253).
+    fn drawn(wall: Uuid, from: WallEnd, sixteenths: i64) -> Action {
+        Action::SplitWall(SplitWall {
+            wall,
+            from,
+            offset: len(sixteenths * IN / 16),
+            keep_length: false,
+        })
+    }
+
+    /// T-253: an omitted or true `keep_length` is not written; false is.
+    #[test]
+    fn keep_length_defaults_to_true_and_only_false_is_written() -> Result<(), String> {
+        let w = uid(2, 3);
+        let omitted = serde_json::json!({ "wall": w, "from": "node_a", "offset": 12 });
+        let parse = |v: &serde_json::Value| {
+            serde_json::from_value::<SplitWall>(v.clone()).map_err(|e| e.to_string())
+        };
+        let write = |s: &SplitWall| serde_json::to_value(s).map_err(|e| e.to_string());
+        let mut said = omitted.clone();
+        said["keep_length"] = true.into();
+        for v in [&omitted, &said] {
+            let s = parse(v)?;
+            assert!(s.keep_length);
+            assert_eq!(write(&s)?, omitted);
+        }
+        said["keep_length"] = false.into();
+        let s = parse(&said)?;
+        assert!(!s.keep_length);
+        assert_eq!(write(&s)?, said);
+        Ok(())
+    }
+
+    /// `chain`, without the window or the saw as asked.
+    fn chain_with(window_stays: bool, saw_stays: bool) -> (Document, Uuid) {
+        let (mut doc, [_, _, w3], window) = chain();
+        if !window_stays {
+            doc.openings.remove(&window);
+        }
+        if !saw_stays {
+            doc.occurrences.remove(&SAW);
+        }
+        (solved(doc), w3)
+    }
+
+    /// T-253: with `keep_length` false the split is the same but for the
+    /// dimension, which is left out unless an element is re-pointed from the
+    /// split-off end to the new node.
+    #[test]
+    fn a_drawn_split_dimensions_the_cut_only_when_it_repoints() -> Result<(), CommandError> {
+        // (window, saw, from, cut in inches, keeps the dimension)
+        let cases = [
+            (false, false, WallEnd::NodeA, 12, false),
+            // Each alone, past a cut measured from its own reference node.
+            (true, false, WallEnd::NodeA, 12, true),
+            (false, true, WallEnd::NodeA, 12, true),
+            // They stay on the near half.
+            (true, true, WallEnd::NodeA, 80, false),
+            // Re-hosted, but measured from the far node, which they keep.
+            (true, true, WallEnd::NodeB, 12, false),
+        ];
+        for (window, saw, from, at, keeps) in cases {
+            let (doc, w3) = chain_with(window, saw);
+            let dim = new_id(1, 2);
+            let mut expected = run(&doc, 1, split_action(w3, from, at * 16))?;
+            if !keeps {
+                expected.constraints.remove(&dim);
+                expected = solved(expected);
+            }
+            let after = run(&doc, 1, drawn(w3, from, at * 16))?;
+            assert_eq!(after, expected, "{window} {saw} {from:?} {at}");
+            let added = after.constraints.len() - doc.constraints.len();
+            assert_eq!(added, usize::from(keeps), "{window} {saw} {from:?} {at}");
+            // Every element stays exactly where it was.
+            for (id, o) in &doc.openings {
+                assert_eq!(after.openings.get(id).map(|x| x.start), Some(o.start));
+            }
+            for (id, o) in &doc.occurrences {
+                assert_eq!(after.occurrences.get(id).map(|x| x.center), Some(o.center));
+            }
+        }
+        Ok(())
+    }
+
+    /// T-253: the echo of a drawn split says why it keeps a dimension, and
+    /// says nothing more when it keeps none; undo gives the document back
+    /// byte for byte.
+    #[test]
+    fn a_drawn_split_says_why_it_keeps_a_dimension_and_undoes() -> Result<(), String> {
+        let bytes = |d: &Document| serde_json::to_string(d).map_err(|e| e.to_string());
+        let split = r#"Split W-003 at 1'-0" from node at (24'-0", 0'-0"); new wall W-004 from node at (24'-0", 1'-0") to node at (24'-0", 8'-0")"#;
+        let why = r#"; moves EQ-001, the window in W-003 at 2'-0" from node at (24'-0", 0'-0") to W-004; keeps the 1'-0" dimension to the new node so that EQ-001, the window in W-003 at 2'-0" from node at (24'-0", 0'-0"), now measured from it, cannot move"#;
+        for (elements, echo) in [(true, format!("{split}{why}")), (false, split.to_string())] {
+            let (doc, w3) = chain_with(elements, elements);
+            let before = bytes(&doc)?;
+            let mut history = History::new(doc);
+            let p = propose(&history, &commands(1, drawn(w3, WallEnd::NodeA, 12 * 16)))
+                .map_err(|e| format!("{e:?}"))?;
+            assert_eq!(p.echo, vec![echo]);
+            commit(&mut history, &p, 0, "test").map_err(|e| format!("{e:?}"))?;
+            assert_ne!(bytes(history.document())?, before);
+            history
+                .apply_entry(&LogEntry {
+                    sequence: 2,
+                    timestamp_ms: 1,
+                    actor: "test".into(),
+                    event: Event::Undo,
+                })
+                .map_err(|e| format!("{e:?}"))?;
+            assert_eq!(bytes(history.document())?, before);
+        }
+        Ok(())
+    }
+
     /// The shop fixture (T-121), replayed from its script, read at compile time.
     fn shop() -> History {
         let script = include_str!("../../../fixtures/shop/commands.txt");
@@ -1262,6 +1397,32 @@ mod tests {
                     prop_assert_eq!(positions(&back), positions(&doc));
                     prop_assert_eq!(with_labels(back, &doc), doc);
                 }
+            }
+        }
+
+        /// T-253: a drawn split also keeps every hosted element where it was,
+        /// and adds a dimension exactly when it re-points one of them.
+        #[test]
+        fn a_drawn_split_dimensions_exactly_what_it_repoints(
+            sixteenths in 1i64..312 * 16,
+            from_b in any::<bool>(),
+        ) {
+            let (doc, w8) = mounted_shop();
+            let from = if from_b { WallEnd::NodeB } else { WallEnd::NodeA };
+            if let Ok(after) = run(&doc, 1, drawn(w8, from, sixteenths)) {
+                prop_assert_eq!(positions(&after), positions(&doc));
+                let node = new_id(1, 1);
+                let measured_from_cut = Reference::Node { node };
+                let repointed = after.openings.values().any(|o| o.reference == measured_from_cut)
+                    || after.occurrences.values().any(|o| matches!(
+                        &o.placement,
+                        Placement::WallMounted { reference, .. } if *reference == measured_from_cut
+                    ));
+                prop_assert_eq!(after.constraints.contains_key(&new_id(1, 2)), repointed);
+                prop_assert_eq!(
+                    after.constraints.len(),
+                    doc.constraints.len() + usize::from(repointed)
+                );
             }
         }
     }

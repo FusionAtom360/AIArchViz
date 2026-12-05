@@ -216,6 +216,8 @@ pub fn join_run(
                     wall: w.id,
                     from,
                     offset: Length::from_nanometers(offset),
+                    // The clicked point is no dimension (T-253).
+                    keep_length: false,
                 }),
             });
         }
@@ -332,6 +334,59 @@ mod tests {
         let key = commands[0].idempotency_key;
         assert_eq!(out.nodes, [Some(Uuid::derive(key, "command", "1")), None]);
         assert_eq!(out.points, r.points);
+        // T-253: the clicked point does not become a dimension.
+        assert!(!s.keep_length);
+    }
+
+    /// T-253: a drawn split that re-points an opening from the split-off end
+    /// keeps the dimension, says why, and leaves the opening where it was.
+    #[test]
+    fn a_drawn_split_keeps_the_dimension_that_holds_an_opening() {
+        let (mut doc, storey) = doc_with(&[((0, 0), (16 * FT, 0))]);
+        let (host, wall) = doc.walls.iter().next().unwrap_or_else(|| panic!("a wall"));
+        let (host, from) = (*host, wall.node_a);
+        let stated = |nm| archviz_core::Sourced {
+            value: Length::from_nanometers(nm),
+            source: archviz_core::Source::UserStated,
+        };
+        let (id, idempotency_key) = (Uuid::from_bytes([90; 16]), Uuid::from_bytes([91; 16]));
+        let door = Command {
+            id,
+            idempotency_key,
+            action: Action::CreateOpening(archviz_core::CreateOpening {
+                kind: archviz_core::OpeningKind::Door,
+                host,
+                reference: archviz_core::Reference::Node { node: from },
+                anchor: archviz_core::OpeningEdge::Start,
+                offset: stated(10 * FT),
+                width: Some(stated(3 * FT)),
+                height: Some(stated(6 * FT)),
+                sill: None,
+            }),
+        };
+        doc = archviz_core::apply(&doc, &door).unwrap_or_else(|e| panic!("{e:?}"));
+        let at = |d: &Document| d.openings.values().map(|o| o.start).collect::<Vec<_>>();
+        let r = run(&[(6 * FT, 0), (6 * FT, 12 * FT)]);
+        let (_, commands) = join_run(&doc, storey, &r, ids()).unwrap_or_else(|e| panic!("{e}"));
+        let p = archviz_core::propose(
+            &archviz_core::History::new(doc.clone()),
+            &archviz_core::ProposedAction::Commands { commands },
+        )
+        .unwrap_or_else(|e| panic!("{e:?}"));
+        assert!(
+            p.echo[0].contains(r#"keeps the 6'-0" dimension to the new node"#),
+            "{:?}",
+            p.echo
+        );
+        let mut after = doc.clone();
+        let archviz_core::ProposedAction::Commands { commands } = &p.resolved else {
+            panic!("{:?}", p.resolved)
+        };
+        for c in commands {
+            after = archviz_core::apply(&after, c).unwrap_or_else(|e| panic!("{e:?}"));
+        }
+        assert_eq!(after.constraints.len(), doc.constraints.len() + 1);
+        assert_eq!(at(&after), at(&doc));
     }
 
     #[test]

@@ -164,6 +164,7 @@ impl App {
                     wall: point.wall,
                     from: point.from,
                     offset,
+                    keep_length: true,
                 })],
             );
         }
@@ -613,6 +614,7 @@ mod tests {
                 wall: wall.id,
                 from: archviz_core::WallEnd::NodeA,
                 offset: Length::from_nanometers(104 * 25_400_000),
+                keep_length: true,
             })],
         );
         confirm_offscreen(&mut app);

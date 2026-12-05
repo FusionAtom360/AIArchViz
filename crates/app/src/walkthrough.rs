@@ -77,10 +77,7 @@ pub(crate) const PAGES: &[Page] = &[
              the new wall goes, then the north wall, and press Enter. Confirm. The south \
              and north walls are each split in two, so that the walls join.",
             "Press Dimension. Click the inside face of the west wall, then the center of \
-             the inside wall, type 6'-0\" and Propose.",
-            "The review lists Conflicts, because the split kept the length of each piece. \
-             Press Make reference on each of the two buttons that name the distance from \
-             node. Then Confirm.",
+             the inside wall, type 6'-0\" and Propose, then Confirm.",
         ],
     },
     Page {
@@ -274,7 +271,6 @@ mod tests {
     use crate::dimension;
     use crate::info_ui::wall_label;
     use crate::opening;
-    use crate::review::Choice;
     use crate::session::Session;
     use crate::test_support::*;
     use archviz_core::{OpeningKind, ProjectUnit, format_length, reference_coordinate};
@@ -551,12 +547,12 @@ mod tests {
         s.plan(6 * FT, 3 * IN);
         s.plan(6 * FT, 12 * FT - 3 * IN);
         s.enter();
+        let before = doc_of(&s.app).constraints.len();
         s.confirm("inside wall");
         assert_eq!(doc_of(&s.app).walls.len(), 7);
+        assert_eq!(doc_of(&s.app).constraints.len(), before, "T-253");
         s.click("Dimension");
         let drawn_at = s.wall_at((6 * FT, 6 * FT));
-        // The split kept each piece's length: the review offers to make those
-        // dimensions references.
         s.plan(6 * IN, 6 * FT);
         s.plan(6 * FT, 6 * FT);
         let Some((_, text)) = &mut s.app.dimension else {
@@ -564,22 +560,6 @@ mod tests {
         };
         *text = "6'-0\"".to_string();
         s.click("Propose");
-        let mut pressed = 0;
-        for _ in 0..4 {
-            let r = review_of(&s.app);
-            let offered: Vec<_> = r
-                .settle
-                .iter()
-                .map(|x| (x.name.clone(), x.constraint))
-                .collect();
-            let Some((_, c)) = offered.iter().find(|(n, _)| n.contains("from node")) else {
-                break;
-            };
-            let c = *c;
-            s.app.choose(&Choice::MakeReference { constraint: c });
-            pressed += 1;
-        }
-        assert_eq!(pressed, 2, "the page says two buttons");
         s.confirm("6'-0\"");
         let _ = texts(&s.ctx, &mut s.app);
         let inside = 6 * FT + 6 * IN;

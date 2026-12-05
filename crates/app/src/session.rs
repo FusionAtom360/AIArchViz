@@ -964,6 +964,7 @@ pub(crate) mod dimension_tests {
                 wall: shape.id,
                 from: archviz_core::WallEnd::NodeA,
                 offset: Length::from_nanometers(from_end),
+                keep_length: true,
             }));
         }
         let pending = session
