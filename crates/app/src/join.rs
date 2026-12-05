@@ -60,8 +60,12 @@ fn point(axis: Axis, along_axis: i64, across: i64) -> World {
     }
 }
 
+/// The storey's walls, ordered by their coordinates and never by id, so that
+/// the same drawing is split the same way (T-294). Walls in the very same
+/// place are taken by label.
 fn lines(doc: &Document, storey: Uuid) -> Vec<Line> {
-    doc.walls
+    let mut walls: Vec<Line> = doc
+        .walls
         .iter()
         .filter(|(_, w)| w.storey == storey)
         .filter_map(|(id, w)| {
@@ -80,7 +84,12 @@ fn lines(doc: &Document, storey: Uuid) -> Vec<Line> {
                 ends: [pa, pb],
             })
         })
-        .collect()
+        .collect();
+    walls.sort_by(|a, b| {
+        let place = |w: &Line| (w.fixed, w.lo(), w.hi(), w.axis == Axis::Y, w.ends);
+        place(a).cmp(&place(b)).then_with(|| a.label.cmp(&b.label))
+    });
+    walls
 }
 
 /// A cut of `wall` at `at` (a coordinate on its along axis), for the run
@@ -186,6 +195,10 @@ pub fn join_run(
     for c in &cuts {
         by_wall.entry(c.wall).or_default().push(c);
     }
+    // Walls are split, and so the new halves labelled, in the order the run
+    // first meets them (T-294).
+    let mut by_wall: Vec<(usize, Vec<&Cut>)> = by_wall.into_iter().collect();
+    by_wall.sort_by_key(|(k, list)| (list.iter().map(|c| c.index).min(), *k));
     let mut commands = Vec::new();
     for (k, list) in by_wall {
         let w = &walls[k];
@@ -237,6 +250,7 @@ mod tests {
     use super::*;
     use crate::draw::{Run, run_commands_as};
     use archviz_core::Function;
+    use proptest::prelude::*;
 
     const FT: i64 = 304_800_000;
     const IN: i64 = 25_400_000;
@@ -434,6 +448,177 @@ mod tests {
             .map(|s| s.offset.nanometers())
             .collect();
         assert_eq!(offsets, [10 * FT, 4 * FT]);
+    }
+
+    /// `doc_with`, but the wall commands' keys, and so the wall and node ids,
+    /// come from `seed`. Labels follow the order of `walls` alone.
+    fn doc_seeded(walls: &[(World, World)], seed: u8) -> (Document, Uuid) {
+        let (mut doc, storey) = doc_with(&[]);
+        let mut n = 0_u32;
+        let mut fresh = || {
+            n += 1;
+            let base = Uuid::from_bytes([seed; 16]);
+            (
+                Uuid::derive(base, "command id", &n.to_string()),
+                Uuid::derive(base, "command key", &n.to_string()),
+            )
+        };
+        for &(a, b) in walls {
+            let commands =
+                run_commands_as(&run(&[a, b]), storey, Function::Existing, None, &mut fresh)
+                    .unwrap_or_else(|| panic!("an axis-aligned wall"));
+            for c in &commands {
+                doc = archviz_core::apply(&doc, c).unwrap_or_else(|e| panic!("{e:?}"));
+            }
+        }
+        (doc, storey)
+    }
+
+    fn label_of(doc: &Document, wall: Uuid) -> String {
+        doc.walls
+            .get(&wall)
+            .unwrap_or_else(|| panic!("a wall"))
+            .label
+            .to_string()
+    }
+
+    /// Everything a drawn run proposes, with no id of the room in it: the
+    /// splits by wall label, the run's points, which split made each node,
+    /// and every wall by label after the commands are applied.
+    fn drawn(walls: &[(World, World)], r: &Run, seed: u8) -> Result<String, String> {
+        let (mut doc, storey) = doc_seeded(walls, seed);
+        let (out, commands) = join_run(&doc, storey, r, ids())?;
+        let split_list: Vec<_> = splits(&commands)
+            .iter()
+            .map(|s| (label_of(&doc, s.wall), s.from, s.offset.nanometers()))
+            .collect();
+        let made: Vec<Option<usize>> = out
+            .nodes
+            .iter()
+            .map(|n| {
+                commands
+                    .iter()
+                    .position(|c| *n == Some(Uuid::derive(c.idempotency_key, "command", "1")))
+            })
+            .collect();
+        // Crossings of two overlapping walls make two points in one place,
+        // which no wall can join: then only the splits apply.
+        let mut n = 100_u8;
+        let new_walls = run_commands_as(&out, storey, Function::New, None, || {
+            n += 1;
+            (Uuid::from_bytes([n; 16]), Uuid::from_bytes([n | 0x80; 16]))
+        });
+        for c in commands.iter().chain(new_walls.iter().flatten()) {
+            // A refusal names walls by id: put their labels back.
+            doc = archviz_core::apply(&doc, c).map_err(|e| {
+                doc.walls.iter().fold(format!("{e:?}"), |text, (id, w)| {
+                    text.replace(&id.to_string(), &w.label.to_string())
+                })
+            })?;
+        }
+        let at = |id| {
+            doc.nodes
+                .get(&id)
+                .map(|n| (n.x.nanometers(), n.y.nanometers()))
+        };
+        let after: BTreeMap<String, _> = doc
+            .walls
+            .values()
+            .map(|w| (w.label.to_string(), (at(w.node_a), at(w.node_b))))
+            .collect();
+        Ok(format!(
+            "{split_list:?} {:?} {made:?} {after:?}",
+            out.points
+        ))
+    }
+
+    /// T-294: walls are split in the order the run meets them.
+    #[test]
+    fn splits_are_ordered_by_position_along_the_run() {
+        let walls = [((0, 0), (16 * FT, 0)), ((0, 4 * FT), (16 * FT, 4 * FT))];
+        // Meets the second wall first.
+        let r = run(&[(2 * FT, 6 * FT), (2 * FT, -2 * FT)]);
+        for seed in 0..16 {
+            let (doc, storey) = doc_seeded(&walls, seed);
+            let (_, commands) = join_run(&doc, storey, &r, ids()).unwrap_or_else(|e| panic!("{e}"));
+            let order: Vec<String> = splits(&commands)
+                .iter()
+                .map(|s| label_of(&doc, s.wall))
+                .collect();
+            assert_eq!(order, ["W-002", "W-001"], "seed {seed}");
+        }
+    }
+
+    /// T-294: two walls crossed at the same distance (they overlap, as only
+    /// an acknowledged violation lets them) are taken by their coordinates.
+    #[test]
+    fn crossings_at_equal_distance_are_ordered_by_wall_coordinates() {
+        let walls = [((4 * FT, 0), (16 * FT, 0)), ((0, 0), (12 * FT, 0))];
+        let r = run(&[(6 * FT, 4 * FT), (6 * FT, -4 * FT)]);
+        for seed in 0..16 {
+            let (doc, storey) = doc_seeded(&walls, seed);
+            let (_, commands) = join_run(&doc, storey, &r, ids()).unwrap_or_else(|e| panic!("{e}"));
+            let order: Vec<String> = splits(&commands)
+                .iter()
+                .map(|s| label_of(&doc, s.wall))
+                .collect();
+            assert_eq!(order, ["W-002", "W-001"], "seed {seed}");
+        }
+    }
+
+    /// Walls on a coarse lattice, so runs often meet several, some of them
+    /// overlapping.
+    fn lattice_wall() -> impl Strategy<Value = (World, World)> {
+        (any::<bool>(), 0..6_i64, 0..5_i64, 1..6_i64, any::<bool>()).prop_map(
+            |(horizontal, fixed, lo, len, reversed)| {
+                let axis = if horizontal { Axis::X } else { Axis::Y };
+                let a = point(axis, 2 * lo * FT, 2 * fixed * FT);
+                let b = point(axis, 2 * (lo + len) * FT, 2 * fixed * FT);
+                if reversed { (b, a) } else { (a, b) }
+            },
+        )
+    }
+
+    /// A rectilinear run on the odd and even feet of the same lattice.
+    fn lattice_run() -> impl Strategy<Value = Run> {
+        (any::<bool>(), proptest::collection::vec(-1..13_i64, 3..7))
+            .prop_map(|(mut horizontal, v)| {
+                let mut p = (v[0] * FT, v[1] * FT);
+                let mut points = vec![p];
+                for &c in &v[2..] {
+                    let q = if horizontal {
+                        (c * FT, p.1)
+                    } else {
+                        (p.0, c * FT)
+                    };
+                    horizontal = !horizontal;
+                    if q != p {
+                        points.push(q);
+                        p = q;
+                    }
+                }
+                run(&points)
+            })
+            // As the wall tool takes them: two or more, none twice.
+            .prop_filter("distinct points", |r| {
+                let distinct: std::collections::BTreeSet<_> = r.points.iter().collect();
+                r.points.len() > 1 && distinct.len() == r.points.len()
+            })
+    }
+
+    proptest! {
+        #![proptest_config(ProptestConfig::with_cases(256))]
+
+        /// T-294 Done when: the same run on the same room built with other
+        /// ids gives the same commands and the same labels.
+        #[test]
+        fn the_same_drawing_gives_the_same_commands_and_labels(
+            walls in proptest::collection::vec(lattice_wall(), 2..7),
+            r in lattice_run(),
+            seeds in (any::<u8>(), any::<u8>()),
+        ) {
+            prop_assert_eq!(drawn(&walls, &r, seeds.0), drawn(&walls, &r, seeds.1));
+        }
     }
 
     #[test]
