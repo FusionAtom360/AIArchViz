@@ -27,7 +27,7 @@ use crate::geometry::{GeometryError, update_joins};
 use crate::grid::check_user_grid;
 use crate::identity::{PROJECT_NAMESPACE, Uuid};
 use crate::length::Length;
-use crate::log::{Event, History, LogEntry, LogError};
+use crate::log::{Event, History, LogEntry, LogError, Staged};
 use crate::solver::{Conflict, ConstraintReport, LayerA, Solution, SolveError, Solver};
 use crate::space::space_boundary;
 use crate::units::format_length;
@@ -511,6 +511,19 @@ pub fn commit(
     timestamp_ms: i64,
     actor: &str,
 ) -> Result<LogEntry, CommitError> {
+    let (entry, staged) = prepare(history, proposal, timestamp_ms, actor)?;
+    history.accept(staged).map_err(CommitError::Log)?;
+    Ok(entry)
+}
+
+/// Everything [`commit`] does except changing `history`: the event to record
+/// and its staged effect, for a caller that must record it first (T-280).
+pub fn prepare(
+    history: &History,
+    proposal: &Proposal,
+    timestamp_ms: i64,
+    actor: &str,
+) -> Result<(LogEntry, Staged), CommitError> {
     if proposal.base_version != history.version() {
         return Err(CommitError::Stale {
             base_version: proposal.base_version,
@@ -539,8 +552,8 @@ pub fn commit(
         actor: actor.to_string(),
         event,
     };
-    history.apply_entry(&entry).map_err(CommitError::Log)?;
-    Ok(entry)
+    let staged = history.stage(&entry).map_err(CommitError::Log)?;
+    Ok((entry, staged))
 }
 
 fn json(doc: &Document) -> Result<Value, ProposeError> {

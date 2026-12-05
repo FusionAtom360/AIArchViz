@@ -78,7 +78,7 @@ pub use identity::{Label, LabelAllocator, LabelError, PROJECT_NAMESPACE, Uuid};
 pub use inverse::{InverseError, inverse};
 pub use items::{Rect, clearance_zone, footprint, height_range, proxy_box};
 pub use length::{Length, LengthError};
-pub use log::{Event, History, LogEntry, LogError, Snapshot, log_from_jsonl, log_to_jsonl};
+pub use log::{Event, History, LogEntry, LogError, Snapshot, Staged, log_from_jsonl, log_to_jsonl};
 pub use opening_size::SetOpeningSize;
 pub use params::{
     DEPENDENCY_ORDER, Reason, RequiredParameter, Unit, is_provisional, proposed_items,
@@ -86,7 +86,7 @@ pub use params::{
 };
 pub use proposal::{
     Ambiguity, AmbiguityKind, BaselineValue, Change, CommitError, DeriveError, Derived, DiffEntry,
-    Flag, Proposal, ProposeError, ProposedAction, commit, derive, propose,
+    Flag, Proposal, ProposeError, ProposedAction, commit, derive, prepare, propose,
 };
 pub use roof::{RoofGeometry, RoofProblem, derive_roofs, roof_geometry, roof_outline};
 pub use roof_edit::SetRoof;

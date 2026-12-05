@@ -121,6 +121,26 @@ impl fmt::Display for LogError {
 
 impl std::error::Error for LogError {}
 
+/// An entry [`History::stage`] has checked and applied aside, waiting for
+/// [`History::accept`]. A caller that records the entry first, such as in a
+/// log file, drops this if it cannot, and the history was never touched
+/// (T-280).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Staged {
+    sequence: u64,
+    change: Change,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Change {
+    Commit {
+        next: Box<State>,
+        keys: BTreeMap<Uuid, u64>,
+    },
+    Undo,
+    Redo,
+}
+
 /// A document and the baseline that goes with it.
 #[derive(Debug, Clone, PartialEq, Eq)]
 struct State {
@@ -270,6 +290,12 @@ impl History {
 
     /// Applies one log entry. On error nothing changes.
     pub fn apply_entry(&mut self, entry: &LogEntry) -> Result<(), LogError> {
+        let staged = self.stage(entry)?;
+        self.accept(staged)
+    }
+
+    /// Does everything about `entry` that can fail, changing nothing.
+    pub fn stage(&self, entry: &LogEntry) -> Result<Staged, LogError> {
         let expected = self.version.saturating_add(1);
         if entry.sequence != expected {
             return Err(LogError::OutOfSequence {
@@ -277,7 +303,7 @@ impl History {
                 found: entry.sequence,
             });
         }
-        match &entry.event {
+        let change = match &entry.event {
             Event::Commit { commands } => {
                 let mut seen = BTreeMap::new();
                 for c in commands {
@@ -301,31 +327,61 @@ impl History {
                 let next = derive(next).map_err(LogError::Derive)?.document;
                 let mut baseline = self.baseline.clone();
                 extend_baseline(&mut baseline, &next);
-                let prior = self.replace(State {
-                    document: next,
-                    baseline,
-                });
-                self.undo.push(prior);
-                self.redo.clear();
-                self.undo_commits.push(entry.sequence);
-                self.redo_commits.clear();
-                self.keys.append(&mut seen);
+                Change::Commit {
+                    next: Box::new(State {
+                        document: next,
+                        baseline,
+                    }),
+                    keys: seen,
+                }
             }
-            Event::Undo => {
-                let prior = self.undo.pop().ok_or(if self.base_version > 0 {
+            Event::Undo if self.undo.is_empty() => {
+                return Err(if self.base_version > 0 {
                     LogError::UndoBeyondSnapshot {
                         snapshot_version: self.base_version,
                     }
                 } else {
                     LogError::NothingToUndo
-                })?;
+                });
+            }
+            Event::Undo => Change::Undo,
+            Event::Redo if self.redo.is_empty() => return Err(LogError::NothingToRedo),
+            Event::Redo => Change::Redo,
+        };
+        Ok(Staged {
+            sequence: entry.sequence,
+            change,
+        })
+    }
+
+    /// Makes a staged entry take effect. It fails, changing nothing, only if
+    /// the history has moved on since the entry was staged.
+    pub fn accept(&mut self, staged: Staged) -> Result<(), LogError> {
+        let expected = self.version.saturating_add(1);
+        if staged.sequence != expected {
+            return Err(LogError::OutOfSequence {
+                expected,
+                found: staged.sequence,
+            });
+        }
+        match staged.change {
+            Change::Commit { next, mut keys } => {
+                let prior = self.replace(*next);
+                self.undo.push(prior);
+                self.redo.clear();
+                self.undo_commits.push(staged.sequence);
+                self.redo_commits.clear();
+                self.keys.append(&mut keys);
+            }
+            Change::Undo => {
+                let prior = self.undo.pop().ok_or(LogError::NothingToUndo)?;
                 let current = self.replace(prior);
                 self.redo.push(current);
                 if let Some(c) = self.undo_commits.pop() {
                     self.redo_commits.push(c);
                 }
             }
-            Event::Redo => {
+            Change::Redo => {
                 let next = self.redo.pop().ok_or(LogError::NothingToRedo)?;
                 let current = self.replace(next);
                 self.undo.push(current);
@@ -334,7 +390,7 @@ impl History {
                 }
             }
         }
-        self.version = entry.sequence;
+        self.version = staged.sequence;
         Ok(())
     }
 
@@ -628,6 +684,25 @@ mod tests {
         ]
     }
 
+    /// T-280: an entry staged before the history moved on is refused.
+    #[test]
+    fn a_stale_staged_entry_is_refused_and_changes_nothing() -> Result<(), String> {
+        let mut h = History::new(genesis());
+        let e = entry(1, commit(vec![cmd(1, create_node(0, 0))]));
+        let staged = h.stage(&e).map_err(|e| e.to_string())?;
+        h.apply_entry(&e).map_err(|e| e.to_string())?;
+        let before = h.clone();
+        assert_eq!(
+            h.accept(staged),
+            Err(LogError::OutOfSequence {
+                expected: 2,
+                found: 1
+            })
+        );
+        assert!(h == before);
+        Ok(())
+    }
+
     proptest! {
         /// For any session: replay equals the live history byte for byte,
         /// and every undo lands exactly on the state before its commit.
@@ -646,7 +721,17 @@ mod tests {
                     Op::Redo => Event::Redo,
                 };
                 let e = entry(live.version() + 1, event.clone());
-                if live.apply_entry(&e).is_ok() {
+                // T-280: staging changes nothing, and accepting what was
+                // staged is applying the entry.
+                let before = live.clone();
+                let staged = live.stage(&e);
+                prop_assert!(live == before);
+                let mut accepted = live.clone();
+                let accepted_ok = staged.and_then(|s| accepted.accept(s));
+                let applied = live.apply_entry(&e);
+                prop_assert_eq!(&accepted_ok, &applied);
+                prop_assert!(accepted == live);
+                if applied.is_ok() {
                     match event {
                         Event::Commit { .. } => {
                             model.truncate(cursor + 1);

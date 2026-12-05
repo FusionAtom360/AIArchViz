@@ -15,7 +15,7 @@ use std::path::Path;
 use archviz_core::{
     Building, CommitError, Document, LayerA, LogEntry, MIN_JAMB_DISTANCE, Project as ProjectInfo,
     ProjectUnit, Proposal, ProposeError, ProposedAction, RequiredParameter, Solution, Solver, Uuid,
-    Violation, blocks_commit, commit, propose, required_parameters, to_canonical_json,
+    Violation, blocks_commit, prepare, propose, required_parameters, to_canonical_json,
     to_pretty_json, validate,
 };
 use schemars::JsonSchema;
@@ -302,6 +302,15 @@ fn commit_error(e: CommitError) -> CliError {
     }
 }
 
+/// An append that failed, said so that the user knows the change is gone.
+fn not_saved(mut e: CliError) -> CliError {
+    e.message = format!(
+        "nothing was saved: log.jsonl could not be written: {}",
+        e.message
+    );
+    e
+}
+
 /// Commits `proposal` to an open project and appends it to the log.
 fn commit_to(
     project: &mut store::Project,
@@ -320,9 +329,14 @@ fn commit_to(
     }
     let timestamp_ms = timestamp_ms.unwrap_or_else(|| host.now_ms());
     let actor = actor.unwrap_or_else(|| "cli".to_string());
-    let entry =
-        commit(&mut project.history, &proposal, timestamp_ms, &actor).map_err(commit_error)?;
-    project.append(&entry)?;
+    // The history changes only once the entry is in the log (T-280).
+    let (entry, staged) =
+        prepare(&project.history, &proposal, timestamp_ms, &actor).map_err(commit_error)?;
+    project.append(&entry).map_err(not_saved)?;
+    project
+        .history
+        .accept(staged)
+        .map_err(|e| commit_error(CommitError::Log(e)))?;
     value(&CommitResult {
         entry,
         version: project.history.version(),

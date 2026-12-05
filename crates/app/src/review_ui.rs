@@ -608,6 +608,105 @@ mod tests {
         );
     }
 
+    /// T-280 Done when: through the app, a change whose log write fails is
+    /// not drawn. Confirm, auto-commit, Ctrl+Z and Ctrl+Y each say that
+    /// nothing was saved and leave the version, the document and the plan as
+    /// they were.
+    #[test]
+    fn a_change_the_log_cannot_take_is_not_drawn() {
+        let (ctx, mut app, doc) = shop_app("log-unwritable");
+        let log = app
+            .session
+            .as_ref()
+            .map(|s| s.dir().join("log.jsonl"))
+            .unwrap_or_else(|| panic!("open"));
+        let writable = std::fs::metadata(&log)
+            .unwrap_or_else(|e| panic!("{e}"))
+            .permissions();
+        let mut read_only = writable.clone();
+        read_only.set_readonly(true);
+        let set = |p: &std::fs::Permissions| {
+            std::fs::set_permissions(&log, p.clone()).unwrap_or_else(|e| panic!("{e}"));
+        };
+        // What is committed and what the plan draws of the wall that moves.
+        let shown = |ctx: &eframe::egui::Context, app: &mut App| {
+            texts(ctx, app);
+            (
+                version(app),
+                canonical(app),
+                wall_shape(app, "W-015").footprint,
+            )
+        };
+        let pointer = Pos2::new(1200.0, 600.0);
+        let start = shown(&ctx, &mut app);
+
+        set(&read_only);
+        app.propose_actions("Move", vec![move_right_face(&doc, "W-015", 1)]);
+        assert!(!click_on(&ctx, &mut app, "Confirm"));
+        let said = "Move: not committed: nothing was saved";
+        assert!(app.status().contains(said), "{}", app.status());
+        assert!(app.pending.is_none());
+        assert_eq!(shown(&ctx, &mut app), start, "confirm");
+
+        app.settings.auto_commit_unambiguous = true;
+        app.propose_actions("Node", vec![node_at(100)]);
+        let said = "Node: not committed: nothing was saved";
+        assert!(app.status().contains(said), "{}", app.status());
+        assert_eq!(shown(&ctx, &mut app), start, "auto-commit");
+        app.settings.auto_commit_unambiguous = false;
+
+        // The same move once the log takes it: the plan does draw it.
+        set(&writable);
+        app.propose_actions("Move", vec![move_right_face(&doc, "W-015", 1)]);
+        assert!(!click_on(&ctx, &mut app, "Confirm"));
+        let moved = shown(&ctx, &mut app);
+        assert_eq!(moved.0, start.0 + 1, "{}", app.status());
+        assert_ne!(moved.2, start.2);
+
+        set(&read_only);
+        shapes_after(
+            &ctx,
+            &mut app,
+            pointer,
+            vec![ctrl(eframe::egui::Key::Z, false)],
+        );
+        let said = "Could not undo: nothing was saved";
+        assert!(app.status().contains(said), "{}", app.status());
+        assert_eq!(shown(&ctx, &mut app), moved, "undo");
+
+        set(&writable);
+        shapes_after(
+            &ctx,
+            &mut app,
+            pointer,
+            vec![ctrl(eframe::egui::Key::Z, false)],
+        );
+        let undone = shown(&ctx, &mut app);
+        assert_eq!(undone.2, start.2, "{}", app.status());
+
+        set(&read_only);
+        shapes_after(
+            &ctx,
+            &mut app,
+            pointer,
+            vec![ctrl(eframe::egui::Key::Y, false)],
+        );
+        let said = "Could not redo: nothing was saved";
+        assert!(app.status().contains(said), "{}", app.status());
+        assert_eq!(shown(&ctx, &mut app), undone, "redo");
+
+        set(&writable);
+        shapes_after(
+            &ctx,
+            &mut app,
+            pointer,
+            vec![ctrl(eframe::egui::Key::Y, false)],
+        );
+        let redone = shown(&ctx, &mut app);
+        assert_eq!(redone.0, undone.0 + 1, "{}", app.status());
+        assert_eq!((redone.1, redone.2), (moved.1, moved.2));
+    }
+
     /// T-213b: a PolicyChoice is a checkbox. Taking one re-proposes the move
     /// with it in `absorb`, so the diff and moves change; it stays listed
     /// once taken, so it can be dropped, and dropping it gives back the first
