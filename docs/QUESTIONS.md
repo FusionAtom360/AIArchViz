@@ -1020,3 +1020,16 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Recommendation: (a). (b) overlaps T-303.
 
 - Answer: the recommendation for all five (1b, 2a, 3a, 4a, 5a), by the owner, 2026-12-04.
+
+## Q-101: Gate G-5 report: triage (T-208, plan change, status: answered)
+
+- Context: on 2026-12-04 the owner reported gate G-5: finished without help in 27:37, with 12 points of confusion (the card's step numbers are inaccurate; tester field, differences and closing questions blank). The owner asked for tasks for the relevant issues, aimed at actual bugs, not one fix per note, with the walkthrough left to T-208. Causes below were read from the code, not reproduced in the running app.
+- Decisions:
+  1. Sill shown on a door (17:40). Cause: opening_ui.rs shows Sill for every kind. T-248.
+  2. Shed roof not editable or deletable (27:37). Delete cause: walls that follow the roof (checked by default, DEC-22) make DeleteEntity refuse with InUse, shown as raw ids. Editing exists (T-230: size, pitch, overhang, thickness, fascia; footprint, slope direction and ledger by delete and redraw, DEC-23), but the roof is fourth in the click cycle. T-249, app only.
+  3. Confirming (06:08, 08:49, 16:46) and units that would not set in a tool (02:29). Cause of the first three: the review is easy to miss. Likely cause of the fourth: a unit click is itself a proposal, so nothing visibly changes, and it silently replaces any pending proposal. T-250 (frame, buttons by the echo, refuse a second proposal); the idea of confirming is also walkthrough material.
+  4. Room labels and equipment names (24:50, 27:37). Cause: the plan draws wall and equipment labels only. Read as: show names on the plan. T-251.
+  5. No task, walkthrough (T-208): selecting while in a tool (12:54), dimensioning to the origin (14:49), the first storey confirmation (06:08), required parameters feeling like too much (07:25; T-227 already cut the list).
+  6. Placing a door or window (18:53). The owner chose two clicks, one per side, rather than drag, and a preview of the opening while the panel is edited (today nothing is drawn). T-252. Choices made here: one click then Propose still gives the catalog width; the width from two clicks is UserStated, as the clicked offset already is.
+  7. Owner, 2026-12-04, after the triage: with "Commit unambiguous proposals without review" on, some changes still ask. Added to T-250 as a review; no change may be needed. The rule in the code (review.rs `unambiguous`, matching spec 9.4) asks when there is any ambiguity (an optional PolicyChoice alternative counts), any Proposed value that is added or changed (so most new elements with blank fields), any consequence (another element moved, removed or re-hosted), or anything blocking (conflict, unaccepted violation). Editing an existing element does not by itself ask.
+- Answer: as above (triage at the owner's request, 2026-12-04). The refusal of a second proposal in T-250 and the name-only equipment label in T-251 are choices made here; change them before those tasks run if wanted.
