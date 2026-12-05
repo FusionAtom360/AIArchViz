@@ -160,6 +160,18 @@ pub(crate) fn ring<T: Copy>(points: &[T]) -> impl Iterator<Item = (T, T)> + '_ {
         .zip(points.iter().copied().cycle().skip(1))
 }
 
+/// Twice the signed area of a closed polygon, positive when
+/// counterclockwise, or Overflow: far outside the coordinate limit the sum
+/// does not fit i128 (T-283).
+pub(crate) fn twice_area(points: &[(i128, i128)]) -> Result<i128, GeometryError> {
+    ring(points)
+        .try_fold(0_i128, |sum, (a, b)| {
+            let term = a.0.checked_mul(b.1)?.checked_sub(b.0.checked_mul(a.1)?)?;
+            sum.checked_add(term)
+        })
+        .ok_or(GeometryError::Overflow)
+}
+
 /// `n / d` rounded half to even; `d` must not be zero.
 fn round_div(n: i128, d: i128) -> i128 {
     let (n, d) = if d < 0 { (-n, -d) } else { (n, d) };
@@ -175,18 +187,21 @@ fn round_div(n: i128, d: i128) -> i128 {
 
 impl Cut {
     /// The along coordinate of the cut at across coordinate `v`.
-    fn at(self, v: i128) -> i128 {
-        match self {
+    fn at(self, v: i128) -> Result<i128, GeometryError> {
+        Ok(match self {
             Cut::Square(u) => u,
             Cut::Miter { inner, outer } => {
                 let dv = outer.1 - inner.1;
                 if dv == 0 {
                     inner.0
                 } else {
-                    inner.0 + round_div((v - inner.1) * (outer.0 - inner.0), dv)
+                    let rise = (v - inner.1)
+                        .checked_mul(outer.0 - inner.0)
+                        .ok_or(GeometryError::Overflow)?;
+                    inner.0 + round_div(rise, dv)
                 }
             }
-        }
+        })
     }
 }
 
@@ -368,9 +383,9 @@ fn joins(
 
 /// Orders a polygon counterclockwise from its lowest-x, then lowest-y vertex.
 fn normalize(points: Vec<(i128, i128)>) -> Result<Vec<Point>, GeometryError> {
-    let twice_area: i128 = ring(&points).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum();
+    let twice = twice_area(&points)?;
     let mut points = points;
-    if twice_area < 0 {
+    if twice < 0 {
         points.reverse();
     }
     if let Some((start, _)) = points.iter().enumerate().min_by_key(|(_, p)| **p) {
@@ -417,10 +432,10 @@ pub fn wall_geometry(document: &Document) -> Result<BTreeMap<Uuid, WallGeometry>
         let (ca, cb) = (cut(0, ua), cut(1, ub));
         let quad = |v1: i128, v2: i128| {
             let uv = [
-                (ca.at(v1), v1),
-                (cb.at(v1), v1),
-                (cb.at(v2), v2),
-                (ca.at(v2), v2),
+                (ca.at(v1)?, v1),
+                (cb.at(v1)?, v1),
+                (cb.at(v2)?, v2),
+                (ca.at(v2)?, v2),
             ];
             let xy = uv
                 .iter()
@@ -546,12 +561,12 @@ pub fn wall_profiles(document: &Document) -> Result<BTreeMap<Uuid, WallProfile>,
         let dir = w.frame.dir;
         // Outermost and innermost of the two faces' cuts, seen along the direction.
         let span = |c: Cut, toward: i128| {
-            let (p, q) = (c.at(w.left_face), c.at(w.right_face));
+            let (p, q) = (c.at(w.left_face)?, c.at(w.right_face)?);
             let (lo, hi) = (p.min(q), p.max(q));
-            if toward > 0 { (hi, lo) } else { (lo, hi) }
+            Ok::<_, GeometryError>(if toward > 0 { (hi, lo) } else { (lo, hi) })
         };
-        let (start, full_start) = span(cut(0, ua), -dir);
-        let (end, full_end) = span(cut(1, ub), dir);
+        let (start, full_start) = span(cut(0, ua), -dir)?;
+        let (end, full_end) = span(cut(1, ub), dir)?;
         let mut voids: Vec<(i128, Void)> = Vec::new();
         for (id, o) in document.openings.iter().filter(|(_, o)| o.host == w.id) {
             let s0 = i128::from(o.start.nanometers());

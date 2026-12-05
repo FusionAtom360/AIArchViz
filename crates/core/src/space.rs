@@ -23,7 +23,7 @@
 use std::fmt;
 
 use crate::document::{Boundary, Direction, Document, Point};
-use crate::geometry::{GeometryError, ring, wall_geometry};
+use crate::geometry::{GeometryError, ring, twice_area, wall_geometry};
 use crate::identity::Uuid;
 use crate::length::Length;
 
@@ -141,18 +141,15 @@ impl From<PolygonError> for SpaceError {
 }
 
 /// Twice the signed area, positive when counterclockwise.
-fn twice_signed_area(points: &[Point]) -> i128 {
-    ring(points)
-        .map(|(a, b)| {
-            i128::from(a.x.nanometers()) * i128::from(b.y.nanometers())
-                - i128::from(b.x.nanometers()) * i128::from(a.y.nanometers())
-        })
-        .sum()
+fn twice_signed_area(points: &[Point]) -> Result<i128, GeometryError> {
+    twice_area(&points.iter().map(xy).collect::<Vec<_>>())
 }
 
 /// The exact area enclosed, in square nanometers (orientation ignored).
-pub fn polygon_area(points: &[Point]) -> i128 {
-    twice_signed_area(points).abs() / 2
+pub fn polygon_area(points: &[Point]) -> Result<i128, GeometryError> {
+    // unsigned_abs: i128::MIN has no positive counterpart, but half does.
+    let half = twice_signed_area(points)?.unsigned_abs() / 2;
+    i128::try_from(half).map_err(|_| GeometryError::Overflow)
 }
 
 type Xy = (i128, i128);
@@ -175,7 +172,7 @@ fn point(v: Xy) -> Result<Point, GeometryError> {
 
 /// Removes collinear vertices, orients counterclockwise and starts at the
 /// lowest x, then lowest y.
-fn canonical(mut v: Vec<Xy>) -> Vec<Xy> {
+fn canonical(mut v: Vec<Xy>) -> Result<Vec<Xy>, GeometryError> {
     let mut changed = true;
     while changed && v.len() > 2 {
         changed = false;
@@ -189,14 +186,13 @@ fn canonical(mut v: Vec<Xy>) -> Vec<Xy> {
             changed = true;
         }
     }
-    let twice: i128 = ring(&v).map(|(a, b)| a.0 * b.1 - b.0 * a.1).sum();
-    if twice < 0 {
+    if twice_area(&v)? < 0 {
         v.reverse();
     }
     if let Some((start, _)) = v.iter().enumerate().min_by_key(|(_, p)| **p) {
         v.rotate_left(start);
     }
-    v
+    Ok(v)
 }
 
 /// Whether two closed axis-aligned segments share any point.
@@ -209,28 +205,31 @@ fn touch(a: (Xy, Xy), b: (Xy, Xy)) -> bool {
 }
 
 /// Checks a simple rectilinear polygon and returns it in canonical form.
-pub fn check_polygon(points: &[Point]) -> Result<Vec<Point>, PolygonError> {
+pub fn check_polygon(points: &[Point]) -> Result<Vec<Point>, SpaceError> {
     let v: Vec<Xy> = points.iter().map(xy).collect();
     let n = v.len();
     if n < 4 {
-        return Err(PolygonError::TooFewVertices);
+        return Err(PolygonError::TooFewVertices.into());
     }
     let edges: Vec<(Xy, Xy)> = ring(&v).collect();
     for (i, &(a, b)) in edges.iter().enumerate() {
         if a == b || (a.0 != b.0 && a.1 != b.1) {
-            return Err(PolygonError::NotRectilinear { edge: i });
+            return Err(PolygonError::NotRectilinear { edge: i }.into());
         }
     }
     for (i, ((a, b), (_, c))) in ring(&edges).enumerate() {
         let j = (i + 1) % n;
         // Consecutive edges along one line in opposite directions overlap.
         let same_line = (a.0 == b.0 && b.0 == c.0) || (a.1 == b.1 && b.1 == c.1);
-        let backward = (b.0 - a.0) * (c.0 - b.0) + (b.1 - a.1) * (c.1 - b.1) < 0;
+        // Signs only: along one line, only the directions matter.
+        let along = |p: i128, q: i128, r: i128| (q - p).signum() * (r - q).signum();
+        let backward = along(a.0, b.0, c.0) + along(a.1, b.1, c.1) < 0;
         if same_line && backward {
             return Err(PolygonError::SelfIntersecting {
                 first: i,
                 second: j,
-            });
+            }
+            .into());
         }
     }
     for (i, &first) in edges.iter().enumerate() {
@@ -242,16 +241,17 @@ pub fn check_polygon(points: &[Point]) -> Result<Vec<Point>, PolygonError> {
                 return Err(PolygonError::SelfIntersecting {
                     first: i,
                     second: j,
-                });
+                }
+                .into());
             }
         }
     }
-    if twice_signed_area(points) == 0 {
-        return Err(PolygonError::NonPositiveArea);
+    if twice_signed_area(points)? == 0 {
+        return Err(PolygonError::NonPositiveArea.into());
     }
-    canonical(v)
+    canonical(v)?
         .into_iter()
-        .map(|p| point(p).map_err(|_| PolygonError::NonPositiveArea))
+        .map(|p| point(p).map_err(SpaceError::Geometry))
         .collect()
 }
 
@@ -580,7 +580,7 @@ impl Grid {
         if outline.len() != next.len() {
             return Err(SpaceError::NotSimple { space: id });
         }
-        canonical(outline)
+        canonical(outline)?
             .into_iter()
             .map(|p| point(p).map_err(SpaceError::Geometry))
             .collect()
@@ -886,7 +886,7 @@ pub(crate) mod tests {
         let doc = room(&[(0, 0), (240, 0), (240, 144), (0, 144)], (120, 72));
         let b = space_boundary(&doc, SPACE)?;
         assert_eq!(b, vec![p(2, 2), p(238, 2), p(238, 142), p(2, 142)]);
-        assert_eq!(polygon_area(&b), 236 * 140 * SQIN);
+        assert_eq!(polygon_area(&b), Ok(236 * 140 * SQIN));
         // The same room traced clockwise (walls reversed) gives the same space.
         let cw = room(&[(0, 0), (0, 144), (240, 144), (240, 0)], (120, 72));
         assert_eq!(space_boundary(&cw, SPACE)?, b);
@@ -912,7 +912,7 @@ pub(crate) mod tests {
             ]
         );
         // 236 x 92 below the step, plus 116 x 96 above it.
-        assert_eq!(polygon_area(&b), (236 * 92 + 116 * 96) * SQIN);
+        assert_eq!(polygon_area(&b), Ok((236 * 92 + 116 * 96) * SQIN));
         Ok(())
     }
 
@@ -1013,12 +1013,33 @@ pub(crate) mod tests {
         );
         let l = pts(&[(0, 0), (6, 0), (6, 2), (2, 2), (2, 6), (0, 6)]);
         assert_eq!(check_polygon(&l), Ok(l.clone()));
-        assert_eq!(polygon_area(&l), (6 * 2 + 2 * 4) * SQIN);
+        assert_eq!(polygon_area(&l), Ok((6 * 2 + 2 * 4) * SQIN));
+    }
+
+    /// T-283 (REVIEW-2 H-3): the area sum of a huge rectangle is an error,
+    /// not an overflow panic.
+    #[test]
+    fn a_huge_polygon_is_an_error_not_a_panic() {
+        let (lo, hi) = (i64::MIN, i64::MAX);
+        let huge: Vec<Point> = [(lo, lo), (hi, lo), (hi, hi), (lo, hi)]
+            .map(|(x, y)| Point {
+                x: Length::from_nanometers(x),
+                y: Length::from_nanometers(y),
+            })
+            .to_vec();
+        let overflow = SpaceError::Geometry(GeometryError::Overflow);
+        assert_eq!(check_polygon(&huge), Err(overflow));
+        assert_eq!(polygon_area(&huge), Err(GeometryError::Overflow));
     }
 
     #[test]
     fn self_intersecting_input_is_rejected() {
-        let bad = |v: &[(i64, i64)]| check_polygon(&pts(v));
+        let bad = |v: &[(i64, i64)]| {
+            check_polygon(&pts(v)).map_err(|e| match e {
+                SpaceError::Polygon(p) => p,
+                other => panic!("{other}"),
+            })
+        };
         // A figure eight: two squares crossing at one point.
         assert!(matches!(
             bad(&[
@@ -1214,7 +1235,7 @@ pub(crate) mod tests {
             v.rotate_left(start);
             let got = check_polygon(&pts(&v));
             prop_assert_eq!(got.clone(), Ok(pts(&[(x, y), (x + w, y), (x + w, y + h), (x, y + h)])));
-            prop_assert_eq!(got.map(|g| polygon_area(&g)), Ok(i128::from(w) * i128::from(h) * SQIN));
+            prop_assert_eq!(got.map(|g| polygon_area(&g)), Ok(Ok(i128::from(w) * i128::from(h) * SQIN)));
         }
 
         /// A room built from four walls has exactly the interior area.
@@ -1222,7 +1243,7 @@ pub(crate) mod tests {
         fn rectangular_rooms_have_exact_area(w in 10i64..600, h in 10i64..600) {
             let doc = room(&[(0, 0), (w, 0), (w, h), (0, h)], (w / 2, h / 2));
             let b = space_boundary(&doc, SPACE);
-            prop_assert_eq!(b.map(|b| polygon_area(&b)), Ok(i128::from(w - 4) * i128::from(h - 4) * SQIN));
+            prop_assert_eq!(b.map(|b| polygon_area(&b)), Ok(Ok(i128::from(w - 4) * i128::from(h - 4) * SQIN)));
         }
     }
 }

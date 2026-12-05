@@ -37,8 +37,9 @@ use std::fmt;
 
 use archviz_core::{
     Axis, CanonicalError, DatumGeometry, Direction, Document, Function, GeometryError, Length,
-    OpeningKind, Point, RoofProblem, SpaceError, Uuid, boundary_outline, footprint, height_range,
-    proposed_items, roof_geometry, roof_outline, wall_geometry, wall_profiles,
+    LimitError, OpeningKind, Point, RoofProblem, SpaceError, Uuid, boundary_outline,
+    check_document_limit, footprint, height_range, proposed_items, roof_geometry, roof_outline,
+    wall_geometry, wall_profiles,
 };
 use serde_json::{Map, Value, json};
 
@@ -51,6 +52,8 @@ const NM_PER_M: f64 = 1e9;
 /// Why a document cannot be exported.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum GltfError {
+    /// The document holds a length beyond the limit (T-283).
+    Limit(LimitError),
     Geometry(GeometryError),
     Space(SpaceError),
     Roof(Uuid, RoofProblem),
@@ -66,6 +69,7 @@ pub enum GltfError {
 impl fmt::Display for GltfError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            GltfError::Limit(e) => write!(f, "{e}"),
             GltfError::Geometry(e) => write!(f, "{e}"),
             GltfError::Space(e) => write!(f, "{e}"),
             GltfError::Roof(id, e) => write!(f, "roof {id}: {e}"),
@@ -554,8 +558,8 @@ fn walls_and_openings(doc: &Document) -> Result<(Vec<Element>, Vec<Element>), Gl
         let mut from = None;
         for &(a, b, sill, head, opening) in &voids {
             let z_top = highest(Some(a), Some(b));
-            let sill = sill.clamp(base, z_top);
-            let head = head.clamp(base, z_top);
+            let sill = sill.max(base).min(z_top);
+            let head = head.max(base).min(z_top);
             piece(&mut e, from, Some(a), base, highest(from, Some(a)));
             piece(&mut e, Some(a), Some(b), base, sill);
             piece(&mut e, Some(a), Some(b), head, z_top);
@@ -760,6 +764,7 @@ pub fn solids(document: &Document) -> Result<Vec<Solid>, GltfError> {
 }
 
 pub(crate) fn elements(document: &Document) -> Result<Vec<Element>, GltfError> {
+    check_document_limit(document).map_err(GltfError::Limit)?;
     let mut elements = fiducials(document);
     let (walls, openings) = walls_and_openings(document)?;
     elements.extend(walls);

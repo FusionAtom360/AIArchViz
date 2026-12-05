@@ -28,6 +28,7 @@ mod identity;
 mod inverse;
 mod items;
 mod length;
+mod limit;
 mod log;
 mod opening_size;
 mod params;
@@ -78,6 +79,7 @@ pub use identity::{Label, LabelAllocator, LabelError, PROJECT_NAMESPACE, Uuid};
 pub use inverse::{InverseError, inverse};
 pub use items::{Rect, clearance_zone, footprint, height_range, proxy_box};
 pub use length::{Length, LengthError};
+pub use limit::{COORDINATE_LIMIT, LimitError, check_document_limit};
 pub use log::{Event, History, LogEntry, LogError, Snapshot, Staged, log_from_jsonl, log_to_jsonl};
 pub use opening_size::SetOpeningSize;
 pub use params::{

@@ -31,7 +31,8 @@ use crate::document::{
     ViolationKey, ViolationKind, Wall, WallTop,
 };
 use crate::geometry::{
-    GeometryError, OpeningProblem, opening_violations, ring, wall_geometry, wall_profiles,
+    GeometryError, OpeningProblem, opening_violations, ring, twice_area, wall_geometry,
+    wall_profiles,
 };
 use crate::identity::Uuid;
 use crate::items::{Rect, bounding_rect, clearance_zone, footprint, gaps, height_range};
@@ -157,7 +158,7 @@ pub fn validate(document: &Document, min_jamb: Length) -> Result<Vec<Violation>,
             let joined = [wa.node_a, wa.node_b]
                 .iter()
                 .any(|n| *n == wb.node_a || *n == wb.node_b);
-            if wa.storey == wb.storey && !joined && interiors_overlap(pa, pb) {
+            if wa.storey == wb.storey && !joined && interiors_overlap(pa, pb)? {
                 found.push((
                     key(ViolationKind::WallOverlap, vec![**ia, **ib]),
                     Detail::Overlap,
@@ -223,7 +224,7 @@ pub fn validate(document: &Document, min_jamb: Length) -> Result<Vec<Violation>,
         else {
             continue;
         };
-        if !inside(&g.footprint, &outline) {
+        if !inside(&g.footprint, &outline)? {
             found.push((
                 key(ViolationKind::WallTop, vec![*id]),
                 Detail::WallTop(WallTopProblem::OutsideRoof),
@@ -321,7 +322,7 @@ fn occurrence_checks(
                 continue;
             }
             if heights_overlap(a.heights, *wh)
-                && interiors_overlap(&rect_points(&a.footprint), poly)
+                && interiors_overlap(&rect_points(&a.footprint), poly)?
             {
                 found.push((
                     key(ViolationKind::OccurrenceOverlap, vec![a.id, *wid]),
@@ -330,7 +331,7 @@ fn occurrence_checks(
             }
             if zone_used(a)
                 && heights_overlap(a.heights, *wh)
-                && interiors_overlap(&rect_points(&a.zone), poly)
+                && interiors_overlap(&rect_points(&a.zone), poly)?
             {
                 found.push((
                     key(ViolationKind::ClearanceZone, vec![a.id, *wid]),
@@ -388,7 +389,10 @@ fn occurrence_checks(
         let n = |l: Length| i128::from(l.nanometers());
         let (dx, dy) = gaps(a, b);
         let v = n(value);
-        if dx * dx + dy * dy < v * v {
+        // A gap as long as the clearance meets it, and squaring only
+        // shorter ones cannot overflow.
+        let short = |gap: i128| gap < v.abs();
+        if short(dx) && short(dy) && dx * dx + dy * dy < v * v {
             let len = |v: i128| {
                 i64::try_from(v)
                     .map(Length::from_nanometers)
@@ -410,46 +414,57 @@ fn occurrence_checks(
 /// Whether convex polygon `a` lies inside simple polygon `b`, touching
 /// allowed: every vertex of `a` is inside or on `b`, and no vertex of `b`
 /// is strictly inside `a` (exact).
-fn inside(a: &[Point], b: &[Point]) -> bool {
+fn inside(a: &[Point], b: &[Point]) -> Result<bool, GeometryError> {
     let xy = |p: &Point| (i128::from(p.x.nanometers()), i128::from(p.y.nanometers()));
     let (a, b): (Vec<_>, Vec<_>) = (a.iter().map(xy).collect(), b.iter().map(xy).collect());
+    // None when a product does not fit i128 (T-283).
     let cross = |o: (i128, i128), p: (i128, i128), q: (i128, i128)| {
-        (p.0 - o.0) * (q.1 - o.1) - (p.1 - o.1) * (q.0 - o.0)
+        let left = (p.0 - o.0).checked_mul(q.1 - o.1)?;
+        left.checked_sub((p.1 - o.1).checked_mul(q.0 - o.0)?)
     };
     let in_or_on = |p: (i128, i128)| {
         let mut crossings = false;
         for (s, t) in ring(&b) {
-            let on_line = cross(s, t, p) == 0;
+            let on_line = cross(s, t, p)? == 0;
             let within = p.0 >= s.0.min(t.0)
                 && p.0 <= s.0.max(t.0)
                 && p.1 >= s.1.min(t.1)
                 && p.1 <= s.1.max(t.1);
             if on_line && within {
-                return true;
+                return Some(true);
             }
             // Ray to +x: count edges straddling p's y, half-open.
             if (s.1 > p.1) != (t.1 > p.1) {
-                let side = cross(s, t, p);
+                let side = cross(s, t, p)?;
                 if (t.1 > s.1) == (side > 0) {
                     crossings = !crossings;
                 }
             }
         }
-        crossings
+        Some(crossings)
     };
+    let orient = twice_area(&a)?.signum();
     let strictly_in_a = |p: (i128, i128)| {
-        let orient: i128 = ring(&a)
-            .map(|(s, t)| s.0 * t.1 - t.0 * s.1)
-            .sum::<i128>()
-            .signum();
-        ring(&a).all(|(s, t)| cross(s, t, p) * orient > 0)
+        ring(&a).try_fold(true, |all, (s, t)| {
+            Some(all && cross(s, t, p)?.signum() * orient > 0)
+        })
     };
-    a.iter().all(|&p| in_or_on(p)) && !b.iter().any(|&p| strictly_in_a(p))
+    for &p in &a {
+        if !in_or_on(p).ok_or(GeometryError::Overflow)? {
+            return Ok(false);
+        }
+    }
+    for &p in &b {
+        if strictly_in_a(p).ok_or(GeometryError::Overflow)? {
+            return Ok(false);
+        }
+    }
+    Ok(true)
 }
 
 /// Whether two convex polygons share area (separating axis test, exact).
 /// Polygons that only touch along an edge or at a point do not.
-fn interiors_overlap(a: &[Point], b: &[Point]) -> bool {
+fn interiors_overlap(a: &[Point], b: &[Point]) -> Result<bool, GeometryError> {
     let xy = |p: &Point| (i128::from(p.x.nanometers()), i128::from(p.y.nanometers()));
     let (a, b): (Vec<_>, Vec<_>) = (a.iter().map(xy).collect(), b.iter().map(xy).collect());
     for poly in [&a, &b] {
@@ -459,18 +474,25 @@ fn interiors_overlap(a: &[Point], b: &[Point]) -> bool {
                 continue;
             }
             let project = |pts: &[(i128, i128)]| {
-                let it = pts.iter().map(|v| v.0 * axis.0 + v.1 * axis.1);
-                (it.clone().min(), it.max())
+                let it: Option<Vec<i128>> = pts
+                    .iter()
+                    .map(|v| {
+                        let x = v.0.checked_mul(axis.0)?;
+                        x.checked_add(v.1.checked_mul(axis.1)?)
+                    })
+                    .collect();
+                let it = it.ok_or(GeometryError::Overflow)?;
+                Ok::<_, GeometryError>((it.iter().copied().min(), it.iter().copied().max()))
             };
-            let ((Some(a0), Some(a1)), (Some(b0), Some(b1))) = (project(&a), project(&b)) else {
-                return false;
+            let ((Some(a0), Some(a1)), (Some(b0), Some(b1))) = (project(&a)?, project(&b)?) else {
+                return Ok(false);
             };
             if a1 <= b0 || b1 <= a0 {
-                return false;
+                return Ok(false);
             }
         }
     }
-    true
+    Ok(true)
 }
 
 /// Whether any violation is unacknowledged and so blocks commit (7.7).

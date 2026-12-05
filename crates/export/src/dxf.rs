@@ -30,14 +30,16 @@ use std::fmt;
 
 use archviz_core::{
     Axis, CanonicalError, ConstraintKind, ConstraintStatus, DatumGeometry, Direction, Document,
-    Function, GeometryError, Length, Point, RequiredParameter, SolveError, SpaceError,
-    boundary_outline, footprint, format_length, proposed_items, reference_coordinate,
-    wall_geometry, wall_profiles,
+    Function, GeometryError, Length, LimitError, Point, RequiredParameter, SolveError, SpaceError,
+    boundary_outline, check_document_limit, footprint, format_length, proposed_items,
+    reference_coordinate, wall_geometry, wall_profiles,
 };
 
 /// Why a document cannot be exported.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum DxfError {
+    /// The document holds a length beyond the limit (T-283).
+    Limit(LimitError),
     Geometry(GeometryError),
     Space(SpaceError),
     Solve(SolveError),
@@ -47,6 +49,7 @@ pub enum DxfError {
 impl fmt::Display for DxfError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
+            DxfError::Limit(e) => write!(f, "{e}"),
             DxfError::Geometry(e) => write!(f, "{e}"),
             DxfError::Space(e) => write!(f, "{e}"),
             DxfError::Solve(e) => write!(f, "{e}"),
@@ -477,6 +480,7 @@ fn layout(out: &mut Out, handle: &str, name: &str, flags: &str, tab: &str, block
 
 /// The DXF text of `document`, which should be derived (solved).
 pub fn write_dxf(document: &Document) -> Result<String, DxfError> {
+    check_document_limit(document).map_err(DxfError::Limit)?;
     let proposed = proposed_items(document).map_err(DxfError::Canonical)?;
     let mut items = items(document)?;
     let notes = notes(&items, &proposed);
@@ -548,8 +552,10 @@ pub fn write_dxf(document: &Document) -> Result<String, DxfError> {
         "AcDbViewportTableRecord",
         "*Active",
     );
-    let width = (max.0 - min.0).max(IN);
-    let height = (max.1 - min.1).max(IN);
+    let overflow = || DxfError::Geometry(GeometryError::Overflow);
+    let width = max.0.checked_sub(min.0).ok_or_else(overflow)?.max(IN);
+    let height = max.1.checked_sub(min.1).ok_or_else(overflow)?.max(IN);
+    let view_height = height.checked_add(height / 5).ok_or_else(overflow)?;
     let centre = (min.0 / 2 + max.0 / 2, min.1 / 2 + max.1 / 2);
     out.pairs(&[(10, "0.0"), (20, "0.0"), (11, "1.0"), (21, "1.0")]);
     out.xy(12, centre);
@@ -567,7 +573,7 @@ pub fn write_dxf(document: &Document) -> Result<String, DxfError> {
         (27, "0.0"),
         (37, "0.0"),
     ]);
-    out.pair(40, &inches(height + height / 5));
+    out.pair(40, &inches(view_height));
     out.pair(41, &format!("{}", width / height.max(1) + 1));
     out.pairs(&[
         (42, "50.0"),

@@ -29,6 +29,7 @@ use crate::geometry::{GeometryError, update_joins};
 use crate::grid::check_user_grid;
 use crate::identity::{PROJECT_NAMESPACE, Uuid};
 use crate::length::Length;
+use crate::limit::check_command_limit;
 use crate::log::{Event, History, LogEntry, LogError, Staged};
 use crate::solver::{
     Conflict, ConstraintReport, LayerA, Outcome, Solution, SolveError, Solver, spread_equals,
@@ -406,6 +407,8 @@ pub fn propose(history: &History, action: &ProposedAction) -> Result<Proposal, P
             for (index, c) in commands.iter().enumerate() {
                 // Only submitted commands: what defaults and move resolution
                 // generate below is not user-stated (5.3, T-190).
+                check_command_limit(&c.action)
+                    .map_err(|error| ProposeError::Command { index, error })?;
                 check_user_grid(&c.action)
                     .map_err(|error| ProposeError::Command { index, error })?;
                 // A Fixed occurrence never moves: rotating it is a Conflict
@@ -864,12 +867,17 @@ const COLLECTIONS: &[&str] = &[
 ];
 
 /// JSON pointers of every value that differs between `a` and `b`.
+/// `key` as one token of a JSON pointer.
+fn pointer_token(key: &str) -> String {
+    key.replace('~', "~0").replace('/', "~1")
+}
+
 fn changed_paths(a: &Value, b: &Value, at: &str, out: &mut Vec<String>) {
     match (a, b) {
         (Value::Object(x), Value::Object(y)) => {
             let keys: BTreeSet<&String> = x.keys().chain(y.keys()).collect();
             for k in keys {
-                let path = format!("{at}/{}", k.replace('~', "~0").replace('/', "~1"));
+                let path = format!("{at}/{}", pointer_token(k));
                 match (x.get(k), y.get(k)) {
                     (Some(p), Some(q)) => changed_paths(p, q, &path, out),
                     _ => out.push(path),
@@ -888,6 +896,20 @@ fn changed_paths(a: &Value, b: &Value, at: &str, out: &mut Vec<String>) {
 
 /// `value` with every Length (found through `schema`) shown in feet and inches.
 fn display(value: &Value, schema: &Value, root: &Value) -> Value {
+    map_lengths(value, schema, root, "", &mut |_, nm| {
+        Value::String(format_length(Length::from_nanometers(nm)))
+    })
+}
+
+/// `value` with every Length (found through `schema`) replaced by what
+/// `f` gives for its JSON pointer and nanometers. `at` points to `value`.
+pub(crate) fn map_lengths(
+    value: &Value,
+    schema: &Value,
+    root: &Value,
+    at: &str,
+    f: &mut dyn FnMut(&str, i64) -> Value,
+) -> Value {
     if let Some(name) = schema
         .get("$ref")
         .and_then(Value::as_str)
@@ -896,17 +918,17 @@ fn display(value: &Value, schema: &Value, root: &Value) -> Value {
         if name == "Length"
             && let Some(n) = value.as_i64()
         {
-            return Value::String(format_length(Length::from_nanometers(n)));
+            return f(at, n);
         }
         if let Some(def) = root.get("$defs").and_then(|d| d.get(name)) {
-            return display(value, def, root);
+            return map_lengths(value, def, root, at, f);
         }
         return value.clone();
     }
     for key in ["anyOf", "oneOf"] {
         if let Some(branches) = schema.get(key).and_then(Value::as_array) {
             let pick = branches.iter().find(|b| matches_branch(value, b, root));
-            return pick.map_or_else(|| value.clone(), |b| display(value, b, root));
+            return pick.map_or_else(|| value.clone(), |b| map_lengths(value, b, root, at, f));
         }
     }
     match value {
@@ -917,9 +939,10 @@ fn display(value: &Value, schema: &Value, root: &Value) -> Value {
                 map.iter()
                     .map(|(k, v)| {
                         let sub = props.and_then(|p| p.get(k)).or(extra);
+                        let path = format!("{at}/{}", pointer_token(k));
                         (
                             k.clone(),
-                            sub.map_or_else(|| v.clone(), |s| display(v, s, root)),
+                            sub.map_or_else(|| v.clone(), |s| map_lengths(v, s, root, &path, f)),
                         )
                     })
                     .collect(),
@@ -930,7 +953,11 @@ fn display(value: &Value, schema: &Value, root: &Value) -> Value {
             Value::Array(
                 items
                     .iter()
-                    .map(|v| sub.map_or_else(|| v.clone(), |s| display(v, s, root)))
+                    .enumerate()
+                    .map(|(i, v)| {
+                        let path = format!("{at}/{i}");
+                        sub.map_or_else(|| v.clone(), |s| map_lengths(v, s, root, &path, f))
+                    })
                     .collect(),
             )
         }

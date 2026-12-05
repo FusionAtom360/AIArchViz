@@ -215,7 +215,8 @@ impl RoofGeometry {
         if run <= 0 {
             return Err(RoofProblem::NoRun);
         }
-        to_length(i128::from(self.high_height.nanometers()) - round_half_even(down * rise, run))
+        let fall = down.checked_mul(rise).ok_or(RoofProblem::Overflow)?;
+        to_length(i128::from(self.high_height.nanometers()) - round_half_even(fall, run))
     }
 
     /// The axis the roof slopes along.
@@ -319,7 +320,7 @@ pub fn roof_outline(document: &Document, id: Uuid) -> Result<Vec<Point>, RoofPro
             })
         })
         .collect::<Result<_, RoofProblem>>()?;
-    crate::space::check_polygon(&grown).map_err(|e| RoofProblem::Footprint(SpaceError::Polygon(e)))
+    crate::space::check_polygon(&grown).map_err(RoofProblem::Footprint)
 }
 
 fn opposite(d: Direction) -> Direction {

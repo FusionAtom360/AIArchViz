@@ -10,3 +10,6 @@ pub use scene::{
     Scene, SceneError, scene, scene_schema_json, sha256_hex, write_scene_package,
     write_scene_package_dir,
 };
+
+#[cfg(test)]
+mod limit_tests;

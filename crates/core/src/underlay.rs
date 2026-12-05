@@ -633,13 +633,19 @@ mod tests {
         }
 
         fn known_distance() -> impl Strategy<Value = KnownDistance> {
-            (pixel_point(), pixel_point(), 1_i64..=(1_i64 << 50))
+            (
+                pixel_point(),
+                pixel_point(),
+                1_i64..=COORDINATE_LIMIT.nanometers(),
+            )
                 .prop_filter("distinct", |(a, b, _)| a != b)
                 .prop_map(|(a, b, d)| known(a, b, d))
         }
 
+        use crate::limit::COORDINATE_LIMIT;
+
         fn coordinate() -> impl Strategy<Value = i64> {
-            -(1_i64 << 50)..(1_i64 << 50)
+            -COORDINATE_LIMIT.nanometers()..=COORDINATE_LIMIT.nanometers()
         }
 
         proptest! {
