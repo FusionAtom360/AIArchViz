@@ -44,7 +44,11 @@ impl App {
             Some(id) => describe_dimension(&self.scene, id),
             None => describe(&self.scene, self.plan.selected),
         };
-        ui.label(format!("Selection: {selection}"));
+        let items = crate::names::items_of(&self.scene);
+        ui.label(format!(
+            "Selection: {}",
+            crate::names::name_items(items, &selection)
+        ));
         self.wall_state(ui);
         self.wall_function(ui);
         self.selection_dimensions(ui);
@@ -281,7 +285,7 @@ pub(crate) fn describe(scene: &Built, selected: Option<Entity>) -> String {
             .occurrences
             .iter()
             .find(|o| o.id == id)
-            .map(|o| format!("item {}", o.label)),
+            .map(crate::names::title),
         Some(Entity::Slab(_)) => Some("slab".to_string()),
         Some(Entity::Ceiling(_)) => Some("ceiling".to_string()),
         Some(Entity::Roof(id)) => s
@@ -490,6 +494,8 @@ mod tests {
                 first_echo
                     .trim_start_matches("Delete ")
                     .replacen(": also removes ", " and ", 1);
+            // An item goes by name and label there (T-251).
+            let named = crate::names::name_items(crate::names::items_of(&app.scene), &named);
             assert!(
                 status.contains(&format!("; Delete removes {named}")),
                 "the status line names what the review lists: {status} / {first_echo}"

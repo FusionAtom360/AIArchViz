@@ -1076,8 +1076,12 @@ impl PlanView {
             let mid = |a: i64, b: i64| a / 2 + b / 2;
             label((mid(min.0, max.0), mid(min.1, max.1)), &w.label, ink);
         }
+        // Rooms by name, and equipment by its type's name (T-251).
+        for (name, at) in &scene.room_names {
+            label(*at, name, ink);
+        }
         for o in &scene.occurrences {
-            label(o.center, &o.label, Color32::from_rgb(40, 150, 90));
+            label(o.center, &o.name, Color32::from_rgb(40, 150, 90));
         }
 
         // The drag preview: the grabbed reference at its snapped target.

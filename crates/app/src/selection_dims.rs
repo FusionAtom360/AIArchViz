@@ -238,7 +238,7 @@ impl App {
         for row in &rows {
             ui.horizontal_wrapped(|ui| {
                 if ui
-                    .button(row.text())
+                    .button(crate::names::name_items(&scene.occurrences, &row.text()))
                     .on_hover_text("Select this dimension on the plan")
                     .clicked()
                 {

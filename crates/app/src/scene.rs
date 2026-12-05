@@ -57,6 +57,8 @@ pub struct OpeningShape {
 pub struct OccurrenceShape {
     pub id: Uuid,
     pub label: String,
+    /// Its element type's name, what the plan labels it with (T-251).
+    pub name: String,
     pub rect: (World, World),
     pub center: World,
     /// For a wall-mounted item, the host's along axis, the only one it moves on.
@@ -133,6 +135,8 @@ pub struct Scene {
     pub slabs: Vec<SlabShape>,
     /// Spaces and ceilings, selectable beneath the slab (T-217b).
     pub spaces: Vec<SlabShape>,
+    /// Each space's name and where it is drawn, inside its outline (T-251).
+    pub room_names: Vec<(String, World)>,
     pub ceilings: Vec<SlabShape>,
     /// Roofs whose geometry core can derive (T-218).
     pub roofs: Vec<RoofShape>,
@@ -281,10 +285,11 @@ impl Scene {
         // outline core cannot derive is left out rather than failing the plan.
         for (id, space) in &doc.spaces {
             if space.boundary.len() >= 3 {
-                scene.spaces.push(SlabShape {
-                    id: *id,
-                    outline: space.boundary.iter().map(xy).collect(),
-                });
+                let outline: Vec<World> = space.boundary.iter().map(xy).collect();
+                if let Some(at) = crate::names::label_point(&outline) {
+                    scene.room_names.push((space.name.clone(), at));
+                }
+                scene.spaces.push(SlabShape { id: *id, outline });
             }
         }
         for (id, ceiling) in &doc.ceilings {
@@ -334,6 +339,10 @@ impl Scene {
             scene.occurrences.push(OccurrenceShape {
                 id: *id,
                 label: o.label.to_string(),
+                name: doc
+                    .element_types
+                    .get(&o.element_type)
+                    .map_or_else(|| o.label.to_string(), |t| t.name.clone()),
                 rect: (xy(&r.min), xy(&r.max)),
                 center: xy(&o.center),
                 along,

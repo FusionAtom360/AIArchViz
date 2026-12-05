@@ -96,6 +96,7 @@ mod interview;
 mod interview_ui;
 mod join;
 mod model3d;
+mod names;
 mod opening;
 mod opening_ui;
 mod plan_view;
@@ -435,9 +436,14 @@ impl App {
         } else {
             String::new()
         };
+        // Items go by name and label wherever the line names them (T-251).
+        let items = names::items_of(&self.scene);
         (
-            status::line(&self.instruction(), &self.last_message(), ""),
-            coordinates,
+            names::name_items(
+                items,
+                &status::line(&self.instruction(), &self.last_message(), ""),
+            ),
+            names::name_items(items, &coordinates),
         )
     }
 
