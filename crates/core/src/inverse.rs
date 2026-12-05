@@ -275,6 +275,7 @@ mod tests {
             actor: "user".into(),
             event: Event::Commit {
                 commands: commands.clone(),
+                demoted: Vec::new(),
             },
         };
         h.apply_entry(&entry).map_err(|e| e.to_string())

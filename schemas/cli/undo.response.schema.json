@@ -2444,6 +2444,13 @@
               },
               "type": "array"
             },
+            "demoted": {
+              "description": "The constraints the proposal demoted to Reference (7.5, Q-106),\nsorted. Which of two that disagree is demoted is decided when\nproposing, from what the commit adds, so replay reads it here\nrather than choosing again.",
+              "items": {
+                "$ref": "#/$defs/Uuid"
+              },
+              "type": "array"
+            },
             "kind": {
               "const": "commit",
               "type": "string"
@@ -3507,7 +3514,7 @@
           "type": "array"
         },
         "consequences": {
-          "description": "Entities that move as a consequence of a move command (8.7), and\nthose a deletion removes or changes beyond its set (Q-85 (2)(a)).",
+          "description": "Entities that move as a consequence of a move command (8.7), those a\ndeletion removes or changes beyond its set (Q-85 (2)(a)), and those\nthat move because a committed measurement is demoted (Q-106).",
           "items": {
             "$ref": "#/$defs/Uuid"
           },

@@ -3403,7 +3403,7 @@
           "type": "array"
         },
         "consequences": {
-          "description": "Entities that move as a consequence of a move command (8.7), and\nthose a deletion removes or changes beyond its set (Q-85 (2)(a)).",
+          "description": "Entities that move as a consequence of a move command (8.7), those a\ndeletion removes or changes beyond its set (Q-85 (2)(a)), and those\nthat move because a committed measurement is demoted (Q-106).",
           "items": {
             "$ref": "#/$defs/Uuid"
           },

@@ -19,16 +19,20 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::canonical::{CanonicalError, to_canonical_json};
-use crate::command::{Action, Command, CommandError, CreateOpening, apply};
+use crate::command::{Action, Command, CommandError, CreateOpening, DimensionTarget, apply};
 use crate::defaults::{MIN_JAMB_DISTANCE, opening_size};
-use crate::document::{Document, Function, Placement, Source, Sourced};
-use crate::edit::{Candidate, MoveError, MoveOutcome, request_for, resolve_move};
+use crate::document::{
+    Constraint, ConstraintKind, ConstraintStatus, Document, Function, Placement, Source, Sourced,
+};
+use crate::edit::{Candidate, MoveError, MoveOutcome, request_for, resolve_move, shifted};
 use crate::geometry::{GeometryError, update_joins};
 use crate::grid::check_user_grid;
 use crate::identity::{PROJECT_NAMESPACE, Uuid};
 use crate::length::Length;
 use crate::log::{Event, History, LogEntry, LogError, Staged};
-use crate::solver::{Conflict, ConstraintReport, LayerA, Solution, SolveError, Solver};
+use crate::solver::{
+    Conflict, ConstraintReport, LayerA, Outcome, Solution, SolveError, Solver, spread_equals,
+};
 use crate::space::space_boundary;
 use crate::units::format_length;
 use crate::validity::{Violation, prune_acknowledged, validate};
@@ -63,8 +67,25 @@ pub struct Derived {
 /// be derived keeps its previous one and appears as a violation), then
 /// validates and prunes acknowledgments of violations that are gone (Q-35).
 pub fn derive(document: Document) -> Result<Derived, DeriveError> {
+    let solution = LayerA::default()
+        .solve(&document)
+        .map_err(DeriveError::Solve)?;
+    derive_from(document, solution)
+}
+
+/// [`derive`] for a document being proposed, in which the commands add or
+/// retype the constraints `added` (Q-106).
+fn derive_proposed(document: Document, added: &[Uuid]) -> Result<Derived, DeriveError> {
+    let mut added = added.to_vec();
+    spread_equals(&document, &mut added);
+    let solution = LayerA::default()
+        .solve_after(&document, &added)
+        .map_err(DeriveError::Solve)?;
+    derive_from(document, solution)
+}
+
+fn derive_from(document: Document, solution: Solution) -> Result<Derived, DeriveError> {
     let mut doc = document;
-    let solution = LayerA::default().solve(&doc).map_err(DeriveError::Solve)?;
     solution.apply_to(&mut doc);
     // Bad walls make join types underivable; validation reports them.
     let _ = update_joins(&mut doc);
@@ -84,6 +105,38 @@ pub fn derive(document: Document) -> Result<Derived, DeriveError> {
         solution,
         violations,
     })
+}
+
+/// The value a constraint states, if it states one.
+fn stated_value(c: &Constraint) -> Option<Length> {
+    match c.kind {
+        ConstraintKind::Distance { value, .. } | ConstraintKind::Fixed { value, .. } => Some(value),
+        _ => None,
+    }
+}
+
+/// Appends to `added` the constraints `command`, taking `before` to `after`,
+/// adds or retypes (Q-106): new ones, ones it sets a value of or makes
+/// Driving. Re-pointing a reference, as a split does, is not retyping.
+fn note_added(before: &Document, after: &Document, command: &Command, added: &mut Vec<Uuid>) {
+    let set = match &command.action {
+        Action::SetConstraintValue(args) => match args.target {
+            DimensionTarget::Constraint { constraint } => Some(constraint),
+            _ => None,
+        },
+        _ => None,
+    };
+    for (id, c) in &after.constraints {
+        let touched = set == Some(*id)
+            || before.constraints.get(id).is_none_or(|old| {
+                stated_value(old) != stated_value(c)
+                    || (old.status != ConstraintStatus::Driving
+                        && c.status == ConstraintStatus::Driving)
+            });
+        if touched && !added.contains(id) {
+            added.push(*id);
+        }
+    }
 }
 
 /// What a proposal would do.
@@ -196,8 +249,9 @@ pub struct Proposal {
     /// submitted command; a move reads as the move, the dimensions it sets
     /// and what moves with it (9.4, Q-76). The user confirms this text.
     pub echo: Vec<String>,
-    /// Entities that move as a consequence of a move command (8.7), and
-    /// those a deletion removes or changes beyond its set (Q-85 (2)(a)).
+    /// Entities that move as a consequence of a move command (8.7), those a
+    /// deletion removes or changes beyond its set (Q-85 (2)(a)), and those
+    /// that move because a committed measurement is demoted (Q-106).
     pub consequences: Vec<Uuid>,
     /// The resulting model rests on Proposed values (7.4, Q-41).
     pub provisional: bool,
@@ -348,6 +402,7 @@ pub fn propose(history: &History, action: &ProposedAction) -> Result<Proposal, P
         ProposedAction::Commands { commands } => {
             let mut resolved = Vec::new();
             let mut next = base.clone();
+            let mut added = Vec::new();
             for (index, c) in commands.iter().enumerate() {
                 // Only submitted commands: what defaults and move resolution
                 // generate below is not user-stated (5.3, T-190).
@@ -392,13 +447,16 @@ pub fn propose(history: &History, action: &ProposedAction) -> Result<Proposal, P
                         consequences.extend(change.consequences());
                     }
                     echo.push(crate::echo::render(&next, &applied, &r));
+                    note_added(&next, &applied, &r, &mut added);
                     next = applied;
                     resolved.push(r);
                     continue;
                 };
                 let request = request.map_err(|error| ProposeError::Move { index, error })?;
                 // Resolve against the solved state so far (8.7).
-                let current = derive(next.clone()).map_err(ProposeError::Derive)?.document;
+                let current = derive_proposed(next.clone(), &added)
+                    .map_err(ProposeError::Derive)?
+                    .document;
                 let outcome = resolve_move(&current, &request)
                     .map_err(|error| ProposeError::Move { index, error })?;
                 echo.push(crate::echo::move_entry(&current, c, &outcome));
@@ -442,12 +500,28 @@ pub fn propose(history: &History, action: &ProposedAction) -> Result<Proposal, P
                         idempotency_key: Uuid::derive(c.idempotency_key, "edit", &i.to_string()),
                         action: Action::SetConstraintValue(e),
                     };
-                    next = apply(&next, &edit)
+                    let applied = apply(&next, &edit)
                         .map_err(|error| ProposeError::Command { index, error })?;
+                    note_added(&next, &applied, &edit, &mut added);
+                    next = applied;
                     resolved.push(edit);
                 }
             }
-            let d = derive(next).map_err(ProposeError::Derive)?;
+            spread_equals(&next, &mut added);
+            let d = derive_proposed(next, &added).map_err(ProposeError::Derive)?;
+            // A demoted committed measurement no longer holds what it held:
+            // list what moves, so the user is asked (Q-106).
+            let displaced = d
+                .solution
+                .constraints
+                .iter()
+                .any(|(id, r)| r.outcome == Outcome::Demoted && !added.contains(id));
+            if displaced {
+                let before = LayerA::default()
+                    .solve(base)
+                    .map_err(|e| ProposeError::Derive(DeriveError::Solve(e)))?;
+                consequences.extend(shifted(base, &before, &d.solution));
+            }
             // A mark covers only a violation present once every command
             // has run (DEC-17).
             for (index, c) in commands.iter().enumerate() {
@@ -542,6 +616,12 @@ pub fn prepare(
     let event = match &fresh.resolved {
         ProposedAction::Commands { commands } => Event::Commit {
             commands: commands.clone(),
+            demoted: fresh
+                .constraint_status
+                .iter()
+                .filter(|(_, r)| r.outcome == Outcome::Demoted)
+                .map(|(id, _)| *id)
+                .collect(),
         },
         ProposedAction::Undo => Event::Undo,
         ProposedAction::Redo => Event::Redo,
@@ -899,9 +979,7 @@ fn matches_branch(value: &Value, b: &Value, root: &Value) -> bool {
 mod tests {
     use super::*;
     use crate::command::tests::{cmd, create_node, genesis, set_storey, with_wall};
-    use crate::command::{
-        DimensionTarget, SetConstraintValue, SetProjectUnits, SetVariantSelection,
-    };
+    use crate::command::{SetConstraintValue, SetProjectUnits, SetVariantSelection};
     use crate::document::*;
     use crate::units::ProjectUnit;
 
@@ -1031,7 +1109,7 @@ mod tests {
         );
         assert!(!p.blocked());
         let entry = commit(&mut history, &p, 1_000, "user")?;
-        let Event::Commit { commands } = &entry.event else {
+        let Event::Commit { commands, .. } = &entry.event else {
             return Err(CommitError::Altered);
         };
         assert_eq!(commands.len(), 1);
@@ -1604,10 +1682,416 @@ mod tests {
         replayed.replay(&log).map_err(CommitError::Log)?;
         assert_eq!(bytes(replayed.document()), bytes(history.document()));
         // The log holds the resolved commands: the defaults are explicit.
-        let Event::Commit { commands } = &log[0].event else {
+        let Event::Commit { commands, .. } = &log[0].event else {
             return Err(CommitError::Altered);
         };
         assert!(matches!(&commands[0].action, Action::CreateOpening(o) if o.width.is_some()));
         Ok(())
+    }
+}
+
+/// T-281, Q-106: which of two disagreeing measurements is demoted.
+#[cfg(test)]
+mod demotion_tests {
+    use super::*;
+    use crate::canonical::to_canonical_json;
+    use crate::command::tests::{create_node, genesis, set_storey};
+    use crate::command::{DimensionTarget, SetConstraintValue};
+    use crate::create::{AddConstraint, CreateDatum, CreateWall};
+    use crate::document::{
+        Axis, ConstraintKind, ConstraintStatus, DatumGeometry, Direction, Function, Reference,
+    };
+    use crate::log::{log_from_jsonl, log_to_jsonl};
+    use proptest::prelude::*;
+
+    const IN: i64 = 25_400_000;
+    /// 20 ft, and one grid step of 1/16 in.
+    const W: i64 = 240 * IN;
+    const STEP: i64 = IN / 16;
+
+    /// A history whose command and entity ids all follow from `seed`.
+    struct Room {
+        history: History,
+        log: Vec<LogEntry>,
+        genesis: Document,
+        seed: u64,
+        next: u32,
+    }
+
+    impl Room {
+        fn command(&mut self, action: Action) -> Command {
+            self.next += 1;
+            let name = format!("{}-{}", self.seed, self.next);
+            Command {
+                id: Uuid::derive(PROJECT_NAMESPACE, "id", &name),
+                idempotency_key: Uuid::derive(PROJECT_NAMESPACE, "key", &name),
+                action,
+            }
+        }
+
+        /// The command and the id of the first entity it makes.
+        fn made(&mut self, action: Action) -> (Command, Uuid) {
+            let c = self.command(action);
+            let id = Uuid::derive(c.idempotency_key, "command", "0");
+            (c, id)
+        }
+
+        fn propose(&self, commands: Vec<Command>) -> Proposal {
+            propose(&self.history, &ProposedAction::Commands { commands })
+                .unwrap_or_else(|e| panic!("{e}"))
+        }
+
+        fn commit(&mut self, proposal: &Proposal) {
+            let entry =
+                commit(&mut self.history, proposal, 0, "user").unwrap_or_else(|e| panic!("{e}"));
+            self.log.push(entry);
+        }
+
+        fn commit_all(&mut self, commands: Vec<Command>) {
+            let p = self.propose(commands);
+            self.commit(&p);
+        }
+
+        /// The log written, read and replayed gives the same bytes.
+        fn replays(&self) {
+            let text = log_to_jsonl(&self.log).unwrap_or_else(|e| panic!("{e}"));
+            let entries = log_from_jsonl(&text).unwrap_or_else(|e| panic!("{e}"));
+            let mut again = History::new(self.genesis.clone());
+            again.replay(&entries).unwrap_or_else(|e| panic!("{e}"));
+            assert_eq!(
+                to_canonical_json(again.document()).ok(),
+                to_canonical_json(self.history.document()).ok()
+            );
+        }
+
+        /// Every node position, sorted: the geometry without its ids.
+        fn geometry(doc: &Document) -> Vec<(i64, i64)> {
+            let mut out: Vec<(i64, i64)> = doc
+                .nodes
+                .values()
+                .map(|n| (n.x.nanometers(), n.y.nanometers()))
+                .collect();
+            out.sort_unstable();
+            out
+        }
+
+        fn status(&self, id: Uuid) -> Option<ConstraintStatus> {
+            self.history
+                .document()
+                .constraints
+                .get(&id)
+                .map(|c| c.status)
+        }
+
+        fn wall(&self) -> Uuid {
+            let walls: Vec<Uuid> = self.history.document().walls.keys().copied().collect();
+            assert_eq!(walls.len(), 1);
+            walls[0]
+        }
+    }
+
+    fn dimension(a: Reference, b: Reference, value: i64, source: Source) -> Action {
+        Action::AddConstraint(AddConstraint {
+            kind: ConstraintKind::Distance {
+                a,
+                b,
+                axis: Axis::X,
+                value: Length::from_nanometers(value),
+                tolerance: None,
+            },
+            status: None,
+            source,
+            provenance: None,
+        })
+    }
+
+    fn retype(constraint: Uuid, value: i64) -> Action {
+        Action::SetConstraintValue(SetConstraintValue {
+            target: DimensionTarget::Constraint { constraint },
+            value: Length::from_nanometers(value),
+            status: None,
+        })
+    }
+
+    /// A committed +X wall from a node tied to the origin datum to a node
+    /// that no X dimension holds yet.
+    fn room(seed: u64) -> (Room, Reference, Reference) {
+        let mut r = Room {
+            history: History::new(genesis()),
+            log: Vec::new(),
+            genesis: genesis(),
+            seed,
+            next: 0,
+        };
+        let (storey, storey_id) = r.made(set_storey(None, "Ground"));
+        let (datum, datum_id) = r.made(Action::CreateDatum(CreateDatum {
+            name: "SW".into(),
+            geometry: DatumGeometry::Point {
+                x: Length::from_nanometers(0),
+                y: Length::from_nanometers(0),
+            },
+        }));
+        let (a, a_id) = r.made(create_node(0, 0));
+        let (b, b_id) = r.made(create_node(W, 0));
+        let (wall, _) = r.made(Action::CreateWall(CreateWall {
+            storey: storey_id,
+            node_a: a_id,
+            node_b: b_id,
+            direction: Direction::PosX,
+            function: Function::New,
+            layers: None,
+            left_extent: None,
+            base_offset: None,
+            top: None,
+            join_priority: None,
+        }));
+        let at = |node| Reference::Node { node };
+        let (tie, _) = r.made(dimension(
+            Reference::Datum { datum: datum_id },
+            at(a_id),
+            0,
+            Source::UserStated,
+        ));
+        r.commit_all(vec![storey, datum, a, b, wall, tie]);
+        (r, at(a_id), at(b_id))
+    }
+
+    fn width(r: &Room) -> i64 {
+        let g = Room::geometry(r.history.document());
+        g[1].0 - g[0].0
+    }
+
+    #[test]
+    fn a_new_check_measurement_is_the_one_demoted() {
+        for seed in 0..16 {
+            let (mut r, a, b) = room(seed);
+            let (first, first_id) = r.made(dimension(a, b, W, Source::Measured));
+            r.commit_all(vec![first]);
+            let (check, check_id) = r.made(dimension(a, b, W + 2 * STEP, Source::Measured));
+            let p = r.propose(vec![check]);
+            assert!(!p.blocked(), "{:?}", p.conflicts);
+            assert!(
+                p.consequences.is_empty(),
+                "nothing moves: {:?}",
+                p.consequences
+            );
+            assert_eq!(
+                p.constraint_status.get(&check_id).map(|c| c.outcome),
+                Some(crate::solver::Outcome::Demoted)
+            );
+            r.commit(&p);
+            assert_eq!(
+                r.status(first_id),
+                Some(ConstraintStatus::Driving),
+                "seed {seed}"
+            );
+            assert_eq!(
+                r.status(check_id),
+                Some(ConstraintStatus::Reference),
+                "seed {seed}"
+            );
+            assert_eq!(width(&r), W, "seed {seed}");
+            r.replays();
+        }
+    }
+
+    #[test]
+    fn a_smaller_check_measurement_does_not_displace_the_committed_one() {
+        for seed in 0..16 {
+            let (mut r, a, b) = room(seed);
+            let (first, first_id) = r.made(dimension(a, b, W, Source::Measured));
+            r.commit_all(vec![first]);
+            let (check, check_id) = r.made(dimension(a, b, W - 2 * STEP, Source::Measured));
+            r.commit_all(vec![check]);
+            assert_eq!(
+                r.status(first_id),
+                Some(ConstraintStatus::Driving),
+                "seed {seed}"
+            );
+            assert_eq!(
+                r.status(check_id),
+                Some(ConstraintStatus::Reference),
+                "seed {seed}"
+            );
+            assert_eq!(width(&r), W, "seed {seed}");
+        }
+    }
+
+    #[test]
+    fn a_retyped_measurement_is_the_one_demoted() {
+        for seed in 0..16 {
+            for which in 0..2 {
+                let (mut r, a, b) = room(seed);
+                let (one, one_id) = r.made(dimension(a, b, W, Source::Measured));
+                let (two, two_id) = r.made(dimension(a, b, W, Source::Measured));
+                r.commit_all(vec![one, two]);
+                let (typed, kept) = if which == 0 {
+                    (one_id, two_id)
+                } else {
+                    (two_id, one_id)
+                };
+                // Smaller than the other, so content alone would keep it.
+                let (edit, _) = r.made(retype(typed, W - STEP));
+                let p = r.propose(vec![edit]);
+                assert!(p.consequences.is_empty(), "{:?}", p.consequences);
+                r.commit(&p);
+                assert_eq!(
+                    r.status(typed),
+                    Some(ConstraintStatus::Reference),
+                    "seed {seed}"
+                );
+                assert_eq!(
+                    r.status(kept),
+                    Some(ConstraintStatus::Driving),
+                    "seed {seed}"
+                );
+                assert_eq!(width(&r), W);
+                r.replays();
+            }
+        }
+    }
+
+    #[test]
+    fn a_value_copied_by_a_new_equal_counts_as_retyped() {
+        for seed in 0..16 {
+            let (mut r, a, b) = room(seed);
+            let (one, one_id) = r.made(dimension(a, b, W, Source::Measured));
+            let (two, two_id) = r.made(dimension(a, b, W, Source::Measured));
+            let (c, c_id) = r.made(create_node(0, 100 * IN));
+            let (d, d_id) = r.made(create_node(W, 100 * IN));
+            let (other, other_id) = r.made(dimension(
+                Reference::Node { node: c_id },
+                Reference::Node { node: d_id },
+                W - STEP,
+                Source::UserStated,
+            ));
+            r.commit_all(vec![one, two, c, d, other]);
+            let (equal, _) = r.made(Action::AddConstraint(AddConstraint {
+                kind: ConstraintKind::Equal {
+                    first: other_id,
+                    second: two_id,
+                },
+                status: None,
+                source: Source::UserStated,
+                provenance: None,
+            }));
+            r.commit_all(vec![equal]);
+            assert_eq!(
+                r.status(one_id),
+                Some(ConstraintStatus::Driving),
+                "seed {seed}"
+            );
+            assert_eq!(
+                r.status(two_id),
+                Some(ConstraintStatus::Reference),
+                "seed {seed}"
+            );
+            r.replays();
+        }
+    }
+
+    #[test]
+    fn between_two_added_together_the_later_by_content_is_demoted() {
+        for seed in 0..16 {
+            for larger_first in [false, true] {
+                let (mut r, a, b) = room(seed);
+                let (small, small_id) = r.made(dimension(a, b, W, Source::Measured));
+                // Stated from the other end: the same content, reversed.
+                let (large, large_id) = r.made(dimension(b, a, -(W + STEP), Source::Measured));
+                let commands = if larger_first {
+                    vec![large, small]
+                } else {
+                    vec![small, large]
+                };
+                r.commit_all(commands);
+                assert_eq!(
+                    r.status(small_id),
+                    Some(ConstraintStatus::Driving),
+                    "seed {seed}"
+                );
+                assert_eq!(
+                    r.status(large_id),
+                    Some(ConstraintStatus::Reference),
+                    "seed {seed}"
+                );
+                assert_eq!(width(&r), W);
+                r.replays();
+            }
+        }
+    }
+
+    #[test]
+    fn a_demoted_committed_measurement_lists_what_moves() {
+        for seed in 0..16 {
+            let (mut r, a, b) = room(seed);
+            let (measured, measured_id) = r.made(dimension(a, b, W, Source::Measured));
+            r.commit_all(vec![measured]);
+            let (stated, stated_id) = r.made(dimension(a, b, W + 2 * STEP, Source::UserStated));
+            let p = r.propose(vec![stated]);
+            assert_eq!(p.consequences, vec![r.wall()], "seed {seed}");
+            r.commit(&p);
+            assert_eq!(r.status(stated_id), Some(ConstraintStatus::Driving));
+            assert_eq!(r.status(measured_id), Some(ConstraintStatus::Reference));
+            assert_eq!(width(&r), W + 2 * STEP);
+            r.replays();
+        }
+    }
+
+    /// A log written before T-281 has no `demoted` and replays as it did.
+    #[test]
+    fn a_log_without_demotions_reads_and_writes_unchanged() {
+        let (r, ..) = room(1);
+        let text = log_to_jsonl(&r.log).unwrap_or_else(|e| panic!("{e}"));
+        assert!(!text.contains("demoted"), "{text}");
+        let (mut r, a, b) = room(2);
+        let (one, _) = r.made(dimension(a, b, W, Source::Measured));
+        let (two, two_id) = r.made(dimension(a, b, W + STEP, Source::Measured));
+        r.commit_all(vec![one, two]);
+        let text = log_to_jsonl(&r.log).unwrap_or_else(|e| panic!("{e}"));
+        let shown = to_canonical_json(&two_id).unwrap_or_else(|e| panic!("{e}"));
+        assert!(text.contains(&format!("\"demoted\":[{shown}]")), "{text}");
+    }
+
+    proptest! {
+        /// The same commands with different ids give the same geometry and
+        /// demote the same dimension, committed or added together.
+        #[test]
+        fn ids_never_choose_the_demoted_dimension(
+            seeds in (any::<u64>(), any::<u64>()),
+            first in -2i64..=2,
+            second in -2i64..=2,
+            together in any::<bool>(),
+        ) {
+            let run = |seed: u64| {
+                let (mut r, a, b) = room(seed);
+                let (one, _) = r.made(dimension(a, b, W + first * STEP, Source::Measured));
+                let (two, _) = r.made(dimension(a, b, W + second * STEP, Source::Measured));
+                if together {
+                    r.commit_all(vec![one, two]);
+                } else {
+                    r.commit_all(vec![one]);
+                    r.commit_all(vec![two]);
+                }
+                r.replays();
+                let doc = r.history.document();
+                let mut dimensions: Vec<(i64, bool)> = doc
+                    .constraints
+                    .values()
+                    .filter_map(|c| match c.kind {
+                        ConstraintKind::Distance { value, .. } => Some((
+                            value.nanometers(),
+                            c.status == ConstraintStatus::Driving,
+                        )),
+                        _ => None,
+                    })
+                    .collect();
+                dimensions.sort_unstable();
+                (Room::geometry(doc), dimensions, width(&r))
+            };
+            let (x, y) = (run(seeds.0), run(seeds.1));
+            prop_assert_eq!(&x, &y);
+            let kept = if together { first.min(second) } else { first };
+            prop_assert_eq!(x.2, W + kept * STEP);
+        }
     }
 }

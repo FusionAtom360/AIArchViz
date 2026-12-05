@@ -120,7 +120,8 @@ impl Proposed {
 }
 
 /// The document `pending` would produce on top of `document`, made by core:
-/// the proposal's resolved commands, applied as a commit applies them.
+/// the proposal's resolved commands and demotions, applied as a commit
+/// applies them.
 pub fn document_after(document: &Document, pending: &Pending) -> Result<Document, String> {
     let resolved = pending
         .result
@@ -132,12 +133,22 @@ pub fn document_after(document: &Document, pending: &Pending) -> Result<Document
     let ProposedAction::Commands { commands } = action else {
         return Err("an undo or redo is not drawn".to_string());
     };
+    let demoted = pending
+        .result
+        .get("constraint_status")
+        .and_then(serde_json::Value::as_object)
+        .into_iter()
+        .flatten()
+        .filter(|(_, report)| report["outcome"] == "demoted")
+        .map(|(id, _)| serde_json::from_value(serde_json::Value::String(id.clone())))
+        .collect::<Result<_, _>>()
+        .map_err(|e| e.to_string())?;
     let mut history = History::new(document.clone());
     let entry = LogEntry {
         sequence: history.version().saturating_add(1),
         timestamp_ms: 0,
         actor: "preview".to_string(),
-        event: Event::Commit { commands },
+        event: Event::Commit { commands, demoted },
     };
     history.apply_entry(&entry).map_err(|e| e.to_string())?;
     Ok(history.document().clone())

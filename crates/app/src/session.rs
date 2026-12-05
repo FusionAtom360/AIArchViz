@@ -306,7 +306,7 @@ impl Session {
     /// so proposing them again gives it back exactly.
     fn echo_of(&self, sequence: u64, before: Document) -> Option<Vec<String>> {
         let entry = self.lock().project.entry(sequence).ok()?;
-        let Event::Commit { commands } = entry.event else {
+        let Event::Commit { commands, .. } = entry.event else {
             return None;
         };
         let action = ProposedAction::Commands { commands };
@@ -1230,10 +1230,12 @@ mod review_tests {
     use super::Session;
     use crate::draw::tests::empty_project;
     use crate::draw::{Run, run_commands, setup_actions, storey_for};
+    use crate::preview::document_after;
     use crate::review::{Review, Settings};
     use crate::scene::tests::shop;
     use archviz_core::{
-        Action, Command, CreateNode, Length, Motion, MoveWall, Reference, WallSide,
+        Action, AddConstraint, Axis, Command, ConstraintKind, ConstraintStatus, CreateNode,
+        Document, Length, Motion, MoveWall, Reference, Source, WallSide,
     };
 
     const FT: i64 = 304_800_000;
@@ -1360,6 +1362,130 @@ mod review_tests {
         assert!(review.auto(&ON).is_none(), "consequence moves need review");
         assert_eq!(session.version(), version);
         assert_eq!(session.commit(&review.confirm()), Ok(version + 1));
+    }
+
+    /// T-281, REVIEW-2 H-1, Q-106: with auto-commit on and the app's random
+    /// ids, a check measurement that disagrees within tolerance never moves
+    /// the dimensioned wall, and a user-stated value that demotes a
+    /// committed measurement waits for Confirm, listing what moves. The
+    /// preview draws what the commit makes.
+    #[test]
+    fn a_check_measurement_never_moves_a_committed_one() {
+        const STEP: i64 = 25_400_000 / 16;
+        for round in 0..6 {
+            let (dir, _) = empty_project(&format!("review-demotion-{round}"));
+            let session = Session::open(&dir, Box::new(|| {})).unwrap_or_else(|e| panic!("{e:?}"));
+            let confirm = |actions: Vec<Action>| {
+                let pending = session
+                    .propose_commands(commands(&session, actions))
+                    .unwrap_or_else(|e| panic!("{e}"));
+                let review = Review::new(&session.document(), pending);
+                session
+                    .commit(&review.confirm())
+                    .unwrap_or_else(|e| panic!("{e}"));
+            };
+            confirm(setup_actions(&session.document()));
+            let storey = storey_for(&session.document()).unwrap_or_else(|| panic!("a storey"));
+            let run = Run {
+                points: vec![(0, 0), (20 * FT, 0)],
+                nodes: Vec::new(),
+                closed: false,
+            };
+            let walls =
+                run_commands(&run, storey, || session.ids()).unwrap_or_else(|| panic!("a run"));
+            let pending = session
+                .propose_commands(walls)
+                .unwrap_or_else(|e| panic!("{e}"));
+            session
+                .commit(&Review::new(&session.document(), pending).confirm())
+                .unwrap_or_else(|e| panic!("{e}"));
+
+            let doc = session.document();
+            let wall = doc
+                .walls
+                .values()
+                .next()
+                .unwrap_or_else(|| panic!("a wall"));
+            let (a, b) = (wall.node_a, wall.node_b);
+            let datum = *doc
+                .datums
+                .keys()
+                .next()
+                .unwrap_or_else(|| panic!("a datum"));
+            let node = |node| Reference::Node { node };
+            let distance = |from, to, value: i64, source| {
+                Action::AddConstraint(AddConstraint {
+                    kind: ConstraintKind::Distance {
+                        a: from,
+                        b: to,
+                        axis: Axis::X,
+                        value: Length::from_nanometers(value),
+                        tolerance: None,
+                    },
+                    status: None,
+                    source,
+                    provenance: None,
+                })
+            };
+            confirm(vec![
+                distance(Reference::Datum { datum }, node(a), 0, Source::UserStated),
+                distance(node(a), node(b), 20 * FT, Source::Measured),
+            ]);
+            let width =
+                |doc: &Document| doc.nodes[&b].x.nanometers() - doc.nodes[&a].x.nanometers();
+            let referenced = |doc: &Document| -> Vec<i64> {
+                let mut out: Vec<i64> = doc
+                    .constraints
+                    .values()
+                    .filter(|c| c.status == ConstraintStatus::Reference)
+                    .filter_map(|c| match c.kind {
+                        ConstraintKind::Distance { value, .. } => Some(value.nanometers()),
+                        _ => None,
+                    })
+                    .collect();
+                out.sort_unstable();
+                out
+            };
+            assert_eq!(width(&session.document()), 20 * FT);
+
+            // The check measurement: commits on its own and moves nothing.
+            let check = distance(node(a), node(b), 20 * FT + 2 * STEP, Source::Measured);
+            let pending = session.propose(check).unwrap_or_else(|e| panic!("{e}"));
+            let previewed =
+                document_after(&session.document(), &pending).unwrap_or_else(|e| panic!("{e}"));
+            let review = Review::new(&session.document(), pending);
+            assert!(review.consequences.is_empty(), "{:?}", review.consequences);
+            let auto = review
+                .auto(&ON)
+                .unwrap_or_else(|| panic!("{:?}", review.asks()));
+            session.commit(&auto).unwrap_or_else(|e| panic!("{e}"));
+            let doc = session.document();
+            assert_eq!(width(&doc), 20 * FT, "round {round}");
+            assert_eq!(referenced(&doc), [20 * FT + 2 * STEP], "round {round}");
+            assert_eq!(previewed.nodes, doc.nodes);
+            assert_eq!(previewed.constraints, doc.constraints);
+
+            // A user-stated width demotes the measurement and moves the wall.
+            let stated = distance(node(a), node(b), 20 * FT + STEP, Source::UserStated);
+            let pending = session.propose(stated).unwrap_or_else(|e| panic!("{e}"));
+            let previewed =
+                document_after(&session.document(), &pending).unwrap_or_else(|e| panic!("{e}"));
+            let review = Review::new(&session.document(), pending);
+            assert_eq!(review.consequences, [format!("wall {}", wall.label)]);
+            assert!(review.auto(&ON).is_none(), "a demotion that moves asks");
+            session
+                .commit(&review.confirm())
+                .unwrap_or_else(|e| panic!("{e}"));
+            let doc = session.document();
+            assert_eq!(width(&doc), 20 * FT + STEP);
+            assert_eq!(previewed.nodes, doc.nodes);
+            assert_eq!(previewed.constraints, doc.constraints);
+
+            // Reopened, the log gives the same document.
+            drop(session);
+            let again = Session::open(&dir, Box::new(|| {})).unwrap_or_else(|e| panic!("{e:?}"));
+            assert_eq!(again.document(), doc);
+        }
     }
 
     /// The panel names a move's alternatives (8.7 (b)) and its violations

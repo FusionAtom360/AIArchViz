@@ -31,7 +31,8 @@ use crate::document::{Axis, Direction, Document, OpeningEdge, Placement, Referen
 use crate::identity::Uuid;
 use crate::length::Length;
 use crate::solver::{
-    AxisGraph, EdgeKind, LayerA, Owner, SolveError, Solver, axis_graph, resolve_reference,
+    AxisGraph, EdgeKind, LayerA, Owner, Solution, SolveError, Solver, axis_graph,
+    resolve_reference, spread_equals,
 };
 
 /// Which rule of 8.7 applied.
@@ -433,11 +434,30 @@ fn moved(
         };
         after = apply(&after, &cmd).map_err(MoveError::Command)?;
     }
+    // The edited dimensions are the redundant ones if they disagree (Q-106).
+    let mut retyped: Vec<Uuid> = edits
+        .iter()
+        .filter_map(|e| match e.target {
+            DimensionTarget::Constraint { constraint } => Some(constraint),
+            _ => None,
+        })
+        .collect();
+    spread_equals(&after, &mut retyped);
     let solver = LayerA::default();
     let (s0, s1) = (
         solver.solve(doc).map_err(MoveError::Solve)?,
-        solver.solve(&after).map_err(MoveError::Solve)?,
+        solver
+            .solve_after(&after, &retyped)
+            .map_err(MoveError::Solve)?,
     );
+    let mut out = shifted(doc, &s0, &s1);
+    out.remove(&entity);
+    Ok(out.into_iter().collect())
+}
+
+/// The walls, openings and occurrences of `doc` whose solved position differs
+/// between `s0` and `s1`.
+pub(crate) fn shifted(doc: &Document, s0: &Solution, s1: &Solution) -> BTreeSet<Uuid> {
     let mut out = BTreeSet::new();
     let changed_nodes: BTreeSet<Uuid> = s0
         .nodes
@@ -462,8 +482,7 @@ fn moved(
             out.insert(*id);
         }
     }
-    out.remove(&entity);
-    Ok(out.into_iter().collect())
+    out
 }
 
 fn choice_edges(g: &AxisGraph, ids: &[Uuid]) -> Result<BTreeSet<usize>, MoveError> {

@@ -28,7 +28,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::canonical::{CanonicalError, to_canonical_json};
 use crate::command::{Command, CommandError, apply};
-use crate::document::Document;
+use crate::document::{ConstraintStatus, Document};
 use crate::identity::Uuid;
 use crate::proposal::{DeriveError, derive};
 
@@ -39,6 +39,12 @@ pub enum Event {
     /// Commands applied atomically, in order (8.4).
     Commit {
         commands: Vec<Command>,
+        /// The constraints the proposal demoted to Reference (7.5, Q-106),
+        /// sorted. Which of two that disagree is demoted is decided when
+        /// proposing, from what the commit adds, so replay reads it here
+        /// rather than choosing again.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        demoted: Vec<Uuid>,
     },
     Undo,
     Redo,
@@ -304,7 +310,7 @@ impl History {
             });
         }
         let change = match &entry.event {
-            Event::Commit { commands } => {
+            Event::Commit { commands, demoted } => {
                 let mut seen = BTreeMap::new();
                 for c in commands {
                     let first = self
@@ -322,6 +328,13 @@ impl History {
                 let mut next = self.document.clone();
                 for (index, c) in commands.iter().enumerate() {
                     next = apply(&next, c).map_err(|error| LogError::Command { index, error })?;
+                }
+                for id in demoted {
+                    let c = next.constraints.get_mut(id).ok_or(LogError::Command {
+                        index: commands.len(),
+                        error: CommandError::UnknownEntity(*id),
+                    })?;
+                    c.status = ConstraintStatus::Reference;
                 }
                 // Derive positions, joins, boundaries and acknowledgments (Q-35).
                 let next = derive(next).map_err(LogError::Derive)?.document;
@@ -448,7 +461,10 @@ mod tests {
     }
 
     fn commit(commands: Vec<Command>) -> Event {
-        Event::Commit { commands }
+        Event::Commit {
+            commands,
+            demoted: Vec::new(),
+        }
     }
 
     fn units(n: u8, unit: ProjectUnit) -> Command {
