@@ -362,7 +362,7 @@ Phase 1 builds the exact core and ends with a vertical slice of the client's sho
 
 ## 7. Phase 2: App
 
-Phase 2 puts the command API behind an egui app so a non-expert can enter measurements, review proposals and verify dimensions without the command line. Exit: T-201 to T-219 and T-220 to T-253 done and gate G-5 passed. T-209 to T-219, then T-220 to T-233, then T-234 to T-252, run before T-208 (Q-85 (9), Q-86 (11), Q-94, Q-97, Q-101).
+Phase 2 puts the command API behind an egui app so a non-expert can enter measurements, review proposals and verify dimensions without the command line. Exit: T-201 to T-219 and T-220 to T-253 done and gate G-5 passed. T-209 to T-219, then T-220 to T-233, then T-234 to T-252, run before T-208 (Q-85 (9), Q-86 (11), Q-94, Q-97, Q-101). T-280 to T-295 close the findings of docs/REVIEW-2.md and must be done before the phase-2 tag (section 11).
 
 **T-201 App shell and host process.** Spec 3.1, D-14. Depends on T-117.
 
@@ -697,6 +697,86 @@ T-239 to T-244 make `cargo xtask check` faster. Measured on 2026-12-01 with a wa
 
 - Build: fix the top issues found at G-5 that T-220 to T-252 do not cover, and add a first-run walkthrough. The walkthrough covers at least what G-5 found unclear (Q-101 (5)): nothing changes until Confirm, including the first storey and origin datum and the default unit; where the review appears; Esc leaves a tool so things can be selected; walls stay orange until dimensions tie them to each other and to the origin datum; which required parameters can be left Proposed.
 - Done when: a non-expert completes the shop slice without help, confirmed by you.
+
+**T-280 A failed log write changes nothing.** Spec 3.1, 8.4; REVIEW-2 C-1. Depends on T-253.
+
+- Build: a commit, undo or redo whose log append fails leaves the in-memory project exactly as it was: the version, document, baseline and undo and redo stacks. The next successful append continues the sequence. This holds in the CLI, the host and the app, which say that nothing was saved. If the write reached the disk but could not be synced, the next append overwrites it, as a torn line is overwritten now.
+- Done when: with log.jsonl made unwritable, a commit, an undo and a redo each return IO and leave the history unchanged (tested); after the file is writable again, further commits succeed and the project reopens at the expected version and document, byte for byte (tested); through the app, the failed change is not drawn (tested).
+
+**T-281 Measured demotion does not depend on ids.** Spec 7.3, 7.5, P2; REVIEW-2 H-1; Q-106. Depends on T-280 and the answer to Q-106.
+
+- Build: the rule Q-106 settles for which of two disagreeing Measured constraints is demoted, recorded in docs/DECISIONS.md where it adds to 7.5. No outcome of the rule depends on constraint ids. A proposal that moves geometry because of a demotion lists what moves as consequences, so auto_commit_unambiguous asks. Documents already committed solve as before.
+- Done when: the same commands with different ids give the same geometry and the same demoted dimension (proptest over ids and values within tolerance); under the answered rule the case in REVIEW-2 H-1 behaves as stated (tested in core and through the app with auto-commit on); shuffled insertion still gives identical solver results; golden file changes, if any, are reviewed by hand.
+
+**T-282 The residual of a demoted measurement is shown.** Spec 7.2, 7.5; REVIEW-2 H-2. Depends on T-281.
+
+- Build: a proposal that demotes a Measured constraint says so in the review: both dimensions as the echo names them, the typed value, the computed value and the residual, from core's constraint report. auto_commit_unambiguous does not commit such a proposal. A Reference Distance keeps its typed value and shows value, computed and residual when selected on the plan and in the selection panel's Dimensions row; on the plan it stays in parentheses. The residual is computed in core, not in the app.
+- Done when: the review of a disagreeing Measured dimension shows the residual in feet-inches (tested through the app); the committed Reference dimension shows its typed value and residual when selected (tested); with auto-commit on the proposal waits and says why (tested); a zero residual says so rather than nothing (tested).
+
+**T-283 No panic on large input.** Spec 5.5; CLAUDE.md (no panics on bad input); REVIEW-2 H-3. Depends on T-280.
+
+- Build: every coordinate and length a command gives is limited to a magnitude of 10^15 nm (about 621 miles), refused as InvalidArguments beyond it. The area sums (space.rs, geometry.rs) and the export arithmetic (dxf.rs and any other found by the proptest) use checked operations and return errors, so a document committed before the limit still cannot panic anything.
+- Done when: a proptest over the whole i64 range of every command's coordinate and length arguments finds no panic in propose or in any export; the two REVIEW-2 H-3 cases each have a test; a hand-built document outside the limit makes each export return an error (tested); golden files are unchanged.
+
+**T-284 Export from the app and the CLI.** Spec 5.4, 7.4, 11.1, 11.3, 13.1, P7; REVIEW-2 H-4. Depends on T-283.
+
+- Build: a CLI `export` subcommand taking a format (dxf, glb or scene_package) and a destination, with request and response schemas, and an Export button in the app that offers the same three through the folder picker (T-233). Both go through the command API and the existing pure writers. An existing file or a used folder is not overwritten. A provisional model's export says it is provisional and how many Proposed items it lists. Exporting changes nothing in the project.
+- Done when: a project built in the app exports byte-identical files from the app, the CLI and the writers called directly (tested); the shop built through the CLI gives the fixture's golden DXF, GLB and Scene Package hashes (tested); each refusal has a test; the log and document are unchanged by an export (tested).
+
+**T-285 A half turn never states an off-grid value.** Spec 5.3, 6.4, 8.2; REVIEW-2 M-1; T-211. Depends on T-284.
+
+- Build: when a command rewrites a user-stated constraint value and the result is off the 1/16 in grid, the value's source becomes Derived and the echo names the dimension and shows it with ~. A result on the grid keeps its source. Check every command that rewrites a value (rotate, split, merge) and apply the same rule.
+- Done when: the REVIEW-2 M-1 case commits with source Derived and the echo says so (tested); after any rotation, split or merge, every user-stated value is on the grid (proptest over off-grid declared sizes); four quarter turns still give back the original document, sources included (tested).
+
+**T-286 Refuse nonsensical values.** Spec 5.3, 6.5, 7.4, 7.7, 8.2; REVIEW-2 M-2. Depends on T-283.
+
+- Build: refuse as InvalidArguments, in the command that gives them: a negative constraint tolerance; a roof high edge height of zero or less; a stated low edge height not below the high edge; an off-grid CreateSpace seed (as SetSpace does now). A roof, ceiling or slab size that a command accepts must export: a command whose result the GLB or Scene Package writer would refuse is refused. Documents already committed still open.
+- Done when: each row of the REVIEW-2 M-2 table has a test of its refusal, with a message naming the argument; every document a proptest of set_roof, set_ceiling and set_slab can commit exports (tested); the shop and L-room fixtures are unchanged.
+
+**T-287 Bounded input and messages.** Spec 3.1, 9.6, 9.8; REVIEW-2 M-3; DEC-9. Depends on T-286.
+
+- Build: the host reads at most 16 MiB for a request line and gives up on a client that has not sent one within 10 s, before parsing or checking the token. Names and other free text given by commands are limited to 200 characters. An error message quotes at most 200 characters of input and is at most 8 KB. CLI query paging stays deferred (DEC-9). A project holding a longer name still opens.
+- Done when: an oversized line and a silent client are each refused or dropped while another client is served (tested); a 201-character name is refused and 200 accepted for every command with free text (table test); the 200,000-character cases of REVIEW-2 M-3 give responses under 8 KB (tested).
+
+**T-288 Measure on the plan.** Spec 5.3, 6.2, 13.1; REVIEW-2 M-4. Depends on T-287.
+
+- Build: a Measure tool in the plan view: two picks, each a reference or a snapped point as the other tools pick them, show the distance in X, in Y and straight, in feet-inches, with ~ when off the grid. Straight-line distance is computed in core with integer arithmetic. Nothing is proposed or stored. Esc and a shortcut as for the other tools.
+- Done when: measuring a known wall length and a known diagonal of the T-203 room reads exactly (tested through the app); the project is unchanged (tested); the Esc and shortcut table tests include the tool.
+
+**T-289 A numeric report after every commit.** Spec 5.3, 8.4, 13.1; REVIEW-2 M-4. Depends on T-288.
+
+- Build: after every commit, auto-commit, undo and redo, the side panel shows what changed: each entity by label or name, each changed length before and after with the difference, in feet-inches, from core's diff. The report of the last change stays until the next one or until closed. Changes made through the CLI while the app is open are reported the same way.
+- Done when: retyping a dimension reports the moved wall's old and new positions and the difference (tested through the app); an auto-committed edit, an undo and a CLI commit each report (tested); no UUID appears in a report (tested).
+
+**T-290 User assertions.** Spec 7.1, 7.7, 13.1; REVIEW-2 M-4. Depends on T-289.
+
+- Build: in the app, add a minimum clearance between two items, or an item and a wall, as a MinClearance constraint through the normal review (for example aisle width at least 36 in). A list shows every assertion with its required and actual clearance, met or not, after each commit. Assertions are selected and removed like dimensions. Other kinds of assertion are not part of this task.
+- Done when: a 36 in aisle in the shop can be added, is reported met, and is reported unmet with the actual clearance after an item is moved into it (tested through the app); the unmet one blocks commit unless accepted, as any violation (tested); Delete removes it (tested).
+
+**T-291 Diagonal checks and out-of-square, core.** Spec 7.1, 7.2, 7.8; REVIEW-2 M-5; Q-108. Depends on T-290 and the answer to Q-108.
+
+- Build: as Q-108 settles: a diagonal measurement between two references, always Reference, with a tolerance; its computed length and residual from integer arithmetic; a warning when a residual exceeds the tolerance, stating the amount and that v1 idealizes the building as orthogonal; the question of which wall faces are true, and storage of the answer; the flag on new work tying into an out-of-square wall. Record the new constraint kind in docs/DECISIONS.md.
+- Done when: a rectangle with a diagonal 1 in long warns with that residual and one within tolerance does not (tested); the diagonal never moves geometry (proptest); computed lengths are exact to the nanometer rounding rule of 5.1 (tested); serialization round-trips and existing golden files are unchanged.
+
+**T-292 Diagonal checks and out-of-square, app.** Spec 6.2, 7.8; REVIEW-2 M-5; Q-108. Depends on T-291.
+
+- Build: enter a diagonal in the Dimension tool by two picks and a typed length; draw it on the plan with its residual; show the out-of-square warning and ask which wall faces are true; show the flag with its gap or overlap on affected new walls.
+- Done when: a diagonal entered in the app appears with its residual (tested); the warning, the choice of true faces and the flag on a tied-in new wall each have a test through the app; every message uses feet-inches.
+
+**T-293 Transcribed dimensions are confirmed.** Spec 6.6, 9.4; REVIEW-2 M-6; Q-107. Depends on T-282 and the answer to Q-107.
+
+- Build: as Q-107 settles. Under its recommendation: auto_commit_unambiguous never commits a proposal that adds or changes a constraint with provenance Transcribed, and the review says why.
+- Done when: with auto-commit on, a transcribed dimension waits for Confirm and says why, and the same dimension not transcribed commits as before (tested through the app); the T-250 table test includes both.
+
+**T-294 Drawn splits are ordered by position.** Spec P2, 6.1, 8.2; REVIEW-2 M-8; T-231. Depends on T-253.
+
+- Build: the splits and new walls a drawn run proposes are ordered by geometry (position along the run, then wall coordinates), never by wall id, so new labels are the same for the same drawing.
+- Done when: a run that splits several walls, including crossings at equal distance, gives the same commands and the same labels on rooms built with different ids (proptest); the T-224 and T-231 tests pass unchanged.
+
+**T-295 genesis.json is synced.** Spec 8.4; REVIEW-2 M-9. Depends on T-280.
+
+- Build: creating a project syncs genesis.json to disk before the log is created, through the same helper that writes and syncs the log.
+- Done when: a test of the helper shows that creating a project syncs both files, genesis first; creating over an existing project is still refused; the cli tests pass unchanged.
 
 ## 8. Phase 3: Agent
 

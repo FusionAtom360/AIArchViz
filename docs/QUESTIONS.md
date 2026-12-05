@@ -1086,3 +1086,32 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Consequence of 1, 2 and 3: SplitWall re-points an element on the far half that was measured from the split-off end node to the new node. Without a driving dimension that node can move, and the element would move with it. A task for 1 to 3 should say what a drawn split does then (for example, keep the dimension only when something is re-pointed, and say so in the review) and test it. References to wall faces and datums are not re-pointed and are unaffected.
 - Recommendation: 1. It treats a drawn split point like every other drawn point (P2: the user's numbers drive, clicks do not), and the review stays about what the user did. With it, walkthrough page 2 loses its Conflicts paragraph and the shed test its two "Make reference" presses. Projects already drawn keep their split dimensions, which can be selected and deleted.
 - Answer: 1 (owner, 2026-12-04). It is T-253 in docs/PLAN.md. Choices made in writing that task, to change before it runs if wanted: when a drawn split would re-point an element to the new node, core keeps the dimension and the echo says why; T-253 runs before the T-208 non-expert test (superseded: the owner confirmed that test on 2026-12-05, before T-253).
+
+## Q-106: Which of two disagreeing measurements is demoted (T-281, status: open)
+
+- Context: REVIEW-2 H-1. 7.5 says a redundant Measured constraint within tolerance becomes Reference, but not which of two Measured constraints is the redundant one. Today the solver takes them in id order, ids are random in the app, so the same input gives different geometry, and a new measurement can displace a committed one and move walls. 7.3 requires results not to depend on constraint insertion order.
+- Options:
+  1. The constraint a proposal adds or retypes is the one demoted; committed Driving constraints stay. The demotion is stored, so solving a stored document does not depend on order. Between two added in the same proposal, the one later by content (references, axis, value) is demoted. A new check measurement never moves anything. Entering the same two in the other order across two commits keeps the other value, which needs a DEC entry reading 7.3 as being about solving a given set of statuses.
+  2. Order all Measured constraints by content (references, axis, value), never by id or history. Fully independent of insertion order, but a new measurement can still displace a committed one and move walls; the review must list that as a consequence.
+  3. Do not choose: raise a Conflict for every disagreement, within tolerance or not, and ask. Departs from 7.5.
+- Recommendation: 1. It matches what a check measurement is for and keeps committed geometry still (predictability).
+- Answer:
+
+## Q-107: Is typing a transcribed dimension its confirmation (T-293, status: open)
+
+- Context: REVIEW-2 M-6. 6.6 says dimensions read from an underlay MUST be confirmed by the user. With auto_commit_unambiguous on, one typed with "Transcribed from the underlay" checked commits with no review.
+- Options:
+  1. A proposal adding or changing a Transcribed constraint is never auto-committed.
+  2. Typing the value and pressing Propose is the confirmation; record that in docs/DECISIONS.md and drop T-293.
+- Recommendation: 1. A misread number from a scan is the risk 6.6 names, and the review is where it is caught.
+- Answer:
+
+## Q-108: How diagonal checks and out-of-square work (T-291, T-292, status: open)
+
+- Context: REVIEW-2 M-5. 7.8 says diagonal measurements are Reference constraints, but 7.1's Distance has an axis and no kind measures a straight line. 7.8 also does not say what "which wall faces are treated as true" changes in the model, or how the gap or overlap of new work is computed.
+- Options:
+  1. A new kind Diagonal(refA, refB, value, tolerance), always Reference. The chosen true faces are stored and named in the warning; geometry is not changed by the choice, since the user's dimensions already drive it. The flag on a new wall that ties into a wall named by an exceeded diagonal reports that diagonal's residual as the possible gap or overlap.
+  2. As 1, but compute a skewed as-built position of each face from the diagonals and report the exact gap per tie-in. Much larger, and close to Layer B (v2).
+  3. Defer 7.8 to v2 with a DEC entry; drop T-291 and T-292.
+- Recommendation: 1. It meets 7.8's warning and question without non-orthogonal geometry in v1.
+- Answer:
