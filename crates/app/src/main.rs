@@ -193,6 +193,9 @@ struct App {
     plan: PlanView,
     /// A proposal in the review panel, and what it is.
     pending: Option<(String, Review)>,
+    /// The pending proposal is new: the side panel scrolls to it once
+    /// (T-250).
+    review_unseen: bool,
     /// Review settings; auto-commit is off until the user turns it on.
     settings: review::Settings,
     /// Two picked references and the value being typed for them.
@@ -277,6 +280,7 @@ impl App {
             scene: None,
             plan: PlanView::new(),
             pending: None,
+            review_unseen: false,
             settings: review::Settings::default(),
             dimension: None,
             fixed: None,

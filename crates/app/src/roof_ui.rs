@@ -108,7 +108,9 @@ impl App {
                 egui::Button::new("Change roof"),
             )
             .clicked();
-        if let (true, Ok(Some(action))) = (clicked, built) {
+        if let (true, Ok(Some(action))) = (clicked, built)
+            && !self.refused_by_pending("Edit roof")
+        {
             for name in roof::EDIT_BOXES {
                 self.typed.remove(&format!("{id}/roof-{name}"));
             }
@@ -260,11 +262,16 @@ impl App {
         if cancel {
             self.roof = None;
             self.message = "Shed roof: cancelled.".to_string();
-        } else if let Some(command) = propose {
+        } else if let Some(command) = propose
+            && !self.refused_by_pending(&format!("Shed roof over {space}"))
+        {
             let Some(draft) = self.roof.take() else {
                 return;
             };
             let follow = roof::follow_actions(&doc, &draft, &command);
+            let Some(session) = &self.session else {
+                return;
+            };
             let mut commands = vec![command];
             match follow {
                 Ok(actions) => {

@@ -78,7 +78,11 @@ impl App {
             self.split_box(ui);
         }
         if !pending {
-            self.review(ui);
+            self.auto_commit_box(ui);
+            // A proposal made above is drawn first, in the next frame.
+            if self.pending.is_some() {
+                ui.ctx().request_repaint();
+            }
         }
         self.storey_panel(ui);
         self.underlay_panel(ui);

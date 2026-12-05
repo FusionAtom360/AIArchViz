@@ -1045,3 +1045,12 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   3. Change core so that an omitted door sill is not Proposed (source Derived). This needs a plan change (T-248 says core is unchanged and asks for Proposed) and a docs/DECISIONS.md entry, since 6.4 applies every default as Proposed.
 - Recommendation: 1. It removes the dead-end row without changing the contract or claiming that the user stated a value.
 - Answer: 1 (owner, 2026-12-04).
+
+## Q-103: How strict "unambiguous" is for auto-commit (T-250, status: open, not blocking)
+
+- Context: Q-101 (7): with "Commit unambiguous proposals without review" on, some changes still ask. T-250 ran the common edits (table in docs/PROGRESS.md) and found no behaviour that departs from spec 9.4, so nothing about the rule changed. Everything that asks does so because it adds Proposed values (draw walls, a door with blank sizes, place equipment, make a room), moves another element (move a wall) or removes one (delete a wall, delete a room), or leaves a violation. Drawing and placing ask most often, because catalog defaults are Proposed (6.4); typing every size avoids it for openings but not for walls, which keep Proposed finishes and heights. The other way round, retyping a dimension commits without review although walls move: core lists consequences only for the move commands (8.7), and this is a direct edit of the dimension.
+- Options:
+  1. Keep the rule. The "Asks because" line now says why a review asks.
+  2. Let Proposed values on newly created elements not count; a Proposed value changed on an existing element still does. Walls, openings, equipment and rooms would then commit at once, and their values stay listed as Proposed in Required parameters. Looser than 9.4, so it needs a docs/DECISIONS.md entry.
+  3. A second checkbox, off by default, for (2). Same DECISIONS entry, plus one more setting.
+- Recommendation: 1 until the walkthrough (T-208) has been tried with the new line; take 2 if drawing still asks too often. It is not a change the app should make on its own, since 9.4 names Proposed values explicitly.

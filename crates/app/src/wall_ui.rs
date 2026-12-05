@@ -56,6 +56,12 @@ impl App {
 
     /// Proposes a drawn run of walls.
     pub(crate) fn propose_run(&mut self, run: &draw::Run) {
+        if self.refused_by_pending("Walls") {
+            if let Some(tool) = &mut self.plan.walls {
+                tool.restore(run);
+            }
+            return;
+        }
         let Some(session) = &self.session else {
             return;
         };
@@ -148,7 +154,9 @@ impl App {
         if cancel {
             self.leave_split();
             self.message = "Split: cancelled.".to_string();
-        } else if let Some(offset) = offset {
+        } else if let Some(offset) = offset
+            && !self.refused_by_pending(&format!("Split {label}"))
+        {
             self.leave_split();
             self.propose_actions(
                 &format!("Split {label}"),
@@ -298,12 +306,15 @@ impl App {
             self.toggle_split(id);
         }
         if let Some(other) = merge {
-            self.leave_split();
             let what = format!(
                 "Merge {} with {}",
                 wall_label(&self.scene, id),
                 wall_label(&self.scene, other)
             );
+            if self.refused_by_pending(&what) {
+                return;
+            }
+            self.leave_split();
             self.propose_actions(
                 &what,
                 vec![Action::MergeWalls(MergeWalls { walls: [id, other] })],

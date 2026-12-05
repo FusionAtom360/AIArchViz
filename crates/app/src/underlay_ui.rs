@@ -249,8 +249,10 @@ impl App {
         }
         match propose {
             Some(Ok(action)) => {
-                self.calibration = None;
-                self.propose_actions("Underlay calibration", vec![action]);
+                if !self.refused_by_pending("Underlay calibration") {
+                    self.calibration = None;
+                    self.propose_actions("Underlay calibration", vec![action]);
+                }
             }
             Some(Err(e)) => self.message = format!("Underlay: {e}"),
             None => {}

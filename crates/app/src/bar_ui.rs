@@ -256,7 +256,7 @@ pub(crate) mod tests {
         }
     }
 
-    fn rect_of(drawn: &[(String, Rect)], label: &str) -> Rect {
+    pub(crate) fn rect_of(drawn: &[(String, Rect)], label: &str) -> Rect {
         drawn
             .iter()
             .find(|(t, _)| t == label)

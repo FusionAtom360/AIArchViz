@@ -8,10 +8,17 @@ use crate::session::Pending;
 use archviz_core::Action;
 use eframe::egui;
 
+/// The most of the window's height the echo takes before it scrolls.
+const ECHO_SHARE: f32 = 0.35;
+
 impl App {
     /// Puts `pending` in the review panel and highlights its conflicts. With
     /// auto_commit_unambiguous on, an unambiguous proposal commits at once.
+    /// A proposal already waiting is never replaced (T-250).
     pub(crate) fn hold(&mut self, what: &str, pending: Pending) {
+        if self.refused_by_pending(what) {
+            return;
+        }
         let Some(session) = &self.session else {
             return;
         };
@@ -27,6 +34,18 @@ impl App {
         self.plan.conflicting = review.conflicts.walls.clone();
         self.plan.conflicting_dimensions = review.conflicts.constraints.clone();
         self.pending = Some((what.to_string(), review));
+        self.review_unseen = true;
+    }
+
+    /// Whether a proposal is waiting for Confirm or Discard, so `what`
+    /// cannot be proposed; if so, the message says which (T-250). Anything
+    /// that drops a draft when it proposes asks this first, to keep it.
+    pub(crate) fn refused_by_pending(&mut self, what: &str) -> bool {
+        let Some((waiting, _)) = &self.pending else {
+            return false;
+        };
+        self.message = format!("{what}: not proposed. Confirm or Discard {waiting} first.");
+        true
     }
 
     /// Makes `choice` in the review panel: the same commands with the choice
@@ -63,6 +82,9 @@ impl App {
 
     /// Proposes `commands`; on success it waits for confirmation.
     pub(crate) fn propose(&mut self, what: &str, commands: Vec<archviz_core::Command>) {
+        if self.refused_by_pending(what) {
+            return;
+        }
         let Some(session) = &self.session else {
             return;
         };
@@ -91,10 +113,8 @@ impl App {
         self.propose(what, commands);
     }
 
-    /// The review panel (8.3, 9.4): the echo the user confirms, then every
-    /// part of the proposal, then Confirm or Discard. Confirm is the only
-    /// way to commit unless auto_commit_unambiguous is on.
-    pub(crate) fn review(&mut self, ui: &mut egui::Ui) {
+    /// The auto-commit setting (9.4).
+    pub(crate) fn auto_commit_box(&mut self, ui: &mut egui::Ui) -> egui::Response {
         ui.separator();
         ui.checkbox(
             &mut self.settings.auto_commit_unambiguous,
@@ -103,14 +123,88 @@ impl App {
         .on_hover_text(
             "Off by default. When on, a proposal with no ambiguities, no Proposed \
              values and no consequence moves commits without this panel.",
-        );
+        )
+    }
+
+    /// The review panel (8.3, 9.4): in a frame of the plan's proposed color,
+    /// the echo the user confirms, Confirm and Discard directly under it,
+    /// then every part of the proposal (T-250). Confirm is the only way to
+    /// commit unless auto_commit_unambiguous is on.
+    pub(crate) fn review(&mut self, ui: &mut egui::Ui) {
+        let top = self.auto_commit_box(ui);
+        if self.pending.is_none() {
+            return;
+        }
+        if std::mem::take(&mut self.review_unseen) {
+            top.scroll_to_me_animation(
+                Some(egui::Align::TOP),
+                egui::style::ScrollAnimation::none(),
+            );
+        }
+        let mut chosen = None;
+        let mut done = None;
+        egui::Frame::group(ui.style())
+            .stroke(egui::Stroke::new(2.0, crate::plan_view::PROPOSED))
+            .show(ui, |ui| self.review_body(ui, &mut chosen, &mut done));
+        if let Some(choice) = chosen {
+            self.choose(&choice);
+            return;
+        }
+        let Some(confirm) = done else {
+            return;
+        };
+        let Some((what, review)) = self.pending.take() else {
+            return;
+        };
+        self.message = match (&self.session, confirm) {
+            (Some(session), true) => match session.commit(&review.confirm()) {
+                Ok(version) => format!("{what}: committed as version {version}."),
+                Err(e) => format!("{what}: not committed: {e}"),
+            },
+            _ => format!("{what}: discarded."),
+        };
+        self.release();
+    }
+
+    /// What is inside the review's frame: `chosen` and `done` (true for
+    /// Confirm) are what the user clicked.
+    fn review_body(&self, ui: &mut egui::Ui, chosen: &mut Option<Choice>, done: &mut Option<bool>) {
         let Some((what, review)) = &self.pending else {
             return;
         };
+        ui.set_width(ui.available_width());
         ui.strong(format!("Review: {what} (proposed, not yet committed)"));
         ui.label("You confirm this text:");
-        for line in &review.echo {
-            ui.label(egui::RichText::new(line).strong());
+        // A long echo scrolls on its own, so the buttons stay on screen.
+        egui::ScrollArea::vertical()
+            .id_salt("review-echo")
+            .max_height(ui.ctx().content_rect().height() * ECHO_SHARE)
+            .show(ui, |ui| {
+                for line in &review.echo {
+                    ui.label(egui::RichText::new(line).strong());
+                }
+            });
+        let blocked = !review.blocked.is_empty();
+        ui.horizontal(|ui| {
+            if ui
+                .add_enabled(!blocked, egui::Button::new("Confirm"))
+                .clicked()
+            {
+                *done = Some(true);
+            }
+            if ui.button("Discard").clicked() {
+                *done = Some(false);
+            }
+        });
+        if blocked {
+            ui.colored_label(
+                WARN,
+                format!("Cannot be committed: {}.", review.blocked.join("; ")),
+            );
+        }
+        let asks = review.asks();
+        if self.settings.auto_commit_unambiguous && !asks.is_empty() {
+            ui.label(format!("Asks because: {}", asks.join(", ")));
         }
         // How the plan shows it (T-245).
         match &self.previewed {
@@ -143,7 +237,6 @@ impl App {
                     }
                 });
         };
-        let mut chosen = None;
         section(ui, "Conflicts", &review.conflicts.lines, true);
         for s in &review.settle {
             if ui
@@ -154,7 +247,7 @@ impl App {
                 )
                 .clicked()
             {
-                chosen = Some(Choice::MakeReference {
+                *chosen = Some(Choice::MakeReference {
                     constraint: s.constraint,
                 });
             }
@@ -174,7 +267,7 @@ impl App {
                                 )
                                 .changed()
                             {
-                                chosen = Some(Choice::Accept {
+                                *chosen = Some(Choice::Accept {
                                     key: m.key.clone(),
                                     on,
                                 });
@@ -191,7 +284,7 @@ impl App {
                 .show(ui, |ui| {
                     for c in &review.candidates {
                         if ui.radio(c.chosen, &c.label).clicked() && !c.chosen {
-                            chosen = Some(Choice::Pick { edit: c.choice });
+                            *chosen = Some(Choice::Pick { edit: c.choice });
                         }
                     }
                 });
@@ -205,7 +298,7 @@ impl App {
                     for p in &review.policies {
                         let mut on = p.chosen;
                         if ui.checkbox(&mut on, &p.label).changed() {
-                            chosen = Some(Choice::Absorb {
+                            *chosen = Some(Choice::Absorb {
                                 choice: p.choice,
                                 on,
                             });
@@ -219,49 +312,14 @@ impl App {
         if review.provisional {
             ui.label("The result rests on Proposed values.");
         }
-        let blocked = !review.blocked.is_empty();
-        if blocked {
-            ui.colored_label(
-                WARN,
-                format!("Cannot be committed: {}.", review.blocked.join("; ")),
-            );
-        }
-        let mut done = None;
-        ui.horizontal(|ui| {
-            if ui
-                .add_enabled(!blocked, egui::Button::new("Confirm"))
-                .clicked()
-            {
-                done = Some(true);
-            }
-            if ui.button("Discard").clicked() {
-                done = Some(false);
-            }
-        });
-        if let Some(choice) = chosen {
-            self.choose(&choice);
-            return;
-        }
-        let Some(confirm) = done else {
-            return;
-        };
-        let Some((what, review)) = self.pending.take() else {
-            return;
-        };
-        self.message = match (&self.session, confirm) {
-            (Some(session), true) => match session.commit(&review.confirm()) {
-                Ok(version) => format!("{what}: committed as version {version}."),
-                Err(e) => format!("{what}: not committed: {e}"),
-            },
-            _ => format!("{what}: discarded."),
-        };
-        self.release();
     }
 }
 
 #[cfg(test)]
 mod tests {
     use crate::App;
+    use crate::bar_ui::tests::{open_shop, rect_of, texts_in};
+    use crate::dimension;
     use crate::review::Choice;
     use crate::scene::Entity;
     use crate::scene::tests::shop;
@@ -784,5 +842,634 @@ mod tests {
                 .count();
             assert_eq!(others, 0, "only the chosen one became a reference");
         }
+    }
+
+    /// Thirty frames of a window of `size` with the pointer over the side
+    /// panel and `event` in the first; the shapes of the last.
+    fn frames(
+        ctx: &eframe::egui::Context,
+        app: &mut App,
+        size: eframe::egui::Vec2,
+        event: Option<eframe::egui::Event>,
+    ) -> Vec<eframe::egui::epaint::ClippedShape> {
+        let mut raw = input(Pos2::new(size.x - 100.0, 300.0));
+        raw.screen_rect = Some(eframe::egui::Rect::from_min_size(Pos2::ZERO, size));
+        raw.events.extend(event);
+        let mut shapes = Vec::new();
+        for _ in 0..30 {
+            let mut o = ctx.run_ui(raw.clone(), |ui| app.layout(ui));
+            o.textures_delta.clear();
+            raw.events.clear();
+            shapes = o.shapes;
+        }
+        shapes
+    }
+
+    /// The texts of `shapes` that their clip leaves on screen.
+    fn visible(shapes: &[eframe::egui::epaint::ClippedShape]) -> Vec<(String, eframe::egui::Rect)> {
+        let mut out = Vec::new();
+        for clipped in shapes {
+            let mut here = Vec::new();
+            collect(&clipped.shape, &mut here);
+            out.extend(
+                here.into_iter()
+                    .filter(|(_, r)| clipped.clip_rect.intersects(*r)),
+            );
+        }
+        out
+    }
+
+    /// Whether `shape` holds a rectangle outlined in `color` around `inner`.
+    fn framed(
+        shape: &eframe::egui::Shape,
+        color: eframe::egui::Color32,
+        inner: eframe::egui::Rect,
+    ) -> bool {
+        match shape {
+            eframe::egui::Shape::Rect(r) => {
+                r.stroke.color == color && r.stroke.width > 0.0 && r.rect.contains_rect(inner)
+            }
+            eframe::egui::Shape::Vec(all) => all.iter().any(|s| framed(s, color, inner)),
+            _ => false,
+        }
+    }
+
+    /// Where the first review section's header is drawn, if it is.
+    fn first_section(drawn: &[(String, eframe::egui::Rect)]) -> Option<eframe::egui::Rect> {
+        drawn
+            .iter()
+            .filter(|(t, _)| t.starts_with("Proposed values (") || t.starts_with("Changes ("))
+            .map(|(_, r)| *r)
+            .min_by(|a, b| a.min.y.total_cmp(&b.min.y))
+    }
+
+    /// T-250 Done when: with a long proposal pending at 1280 x 720, Confirm
+    /// and Discard are on screen, under the echo and above the first review
+    /// section, in a frame of the proposed color, even when the panel had
+    /// been scrolled to its bottom.
+    #[test]
+    fn a_long_pending_proposal_shows_confirm_and_discard_without_scrolling() {
+        let (ctx, mut app) = open_shop("pending-long");
+        let size = eframe::egui::vec2(1280.0, 720.0);
+        let screen = eframe::egui::Rect::from_min_size(Pos2::ZERO, size);
+        texts_in(&ctx, &mut app, size);
+        let down = eframe::egui::Event::MouseWheel {
+            unit: eframe::egui::MouseWheelUnit::Point,
+            delta: eframe::egui::vec2(0.0, -4000.0),
+            phase: eframe::egui::TouchPhase::Move,
+            source: eframe::egui::MouseWheelSource::Wheel,
+            modifiers: eframe::egui::Modifiers::default(),
+        };
+        frames(&ctx, &mut app, size, Some(down));
+        app.propose_actions("Nodes", (40..80).map(node_at).collect());
+        let echo = review_of(&app).echo.clone();
+        assert_eq!(echo.len(), 40);
+
+        let shapes = frames(&ctx, &mut app, size, None);
+        let drawn = visible(&shapes);
+        let confirm = rect_of(&drawn, "Confirm");
+        let discard = rect_of(&drawn, "Discard");
+        assert!(screen.contains_rect(confirm), "{confirm:?}");
+        assert!(screen.contains_rect(discard), "{discard:?}");
+        let first = rect_of(&drawn, &echo[0]);
+        assert!(first.max.y <= confirm.min.y, "{first:?} {confirm:?}");
+        if let Some(section) = first_section(&drawn) {
+            assert!(confirm.max.y <= section.min.y, "{confirm:?} {section:?}");
+        }
+        assert!(
+            shapes
+                .iter()
+                .any(|c| framed(&c.shape, crate::plan_view::PROPOSED, confirm)),
+            "no frame in the proposed color around Confirm"
+        );
+
+        // A short review shows its first section too, below the buttons.
+        app.release();
+        app.propose_actions("Node", vec![node_at(40)]);
+        let drawn = visible(&frames(&ctx, &mut app, size, None));
+        let confirm = rect_of(&drawn, "Confirm");
+        let section = first_section(&drawn).unwrap_or_else(|| panic!("no section: {drawn:?}"));
+        assert!(confirm.max.y <= section.min.y, "{confirm:?} {section:?}");
+    }
+
+    /// The proposal under review: what it is, and its echo.
+    fn held(app: &App) -> (String, Vec<String>) {
+        let (what, review) = app
+            .pending
+            .as_ref()
+            .unwrap_or_else(|| panic!("no review: {}", app.message));
+        (what.clone(), review.echo.clone())
+    }
+
+    /// Checks that the proposal `before` is still the one under review and
+    /// that the message says to Confirm or Discard it.
+    fn refused(app: &App, before: &(String, Vec<String>)) {
+        assert_eq!(&held(app), before, "{}", app.message);
+        let want = format!("not proposed. Confirm or Discard {} first.", before.0);
+        assert!(app.message.ends_with(&want), "{}", app.message);
+    }
+
+    /// A proposal that waits, and what it is.
+    fn waiting(app: &mut App) -> (String, Vec<String>) {
+        app.propose_actions("Node", vec![node_at(40)]);
+        app.message.clear();
+        held(app)
+    }
+
+    /// T-250 Done when: with a proposal pending, the Default unit buttons
+    /// and Delete leave it unchanged and say why; after Discard the same
+    /// action proposes.
+    #[test]
+    fn a_pending_proposal_is_not_replaced_by_the_unit_buttons_or_delete() {
+        let (ctx, mut app, doc) = shop_app("pending-unit");
+        let before = waiting(&mut app);
+        click_on(&ctx, &mut app, "Feet");
+        refused(&app, &before);
+        assert!(
+            app.message.starts_with("Default unit feet: "),
+            "{}",
+            app.message
+        );
+
+        let opening = *doc
+            .openings
+            .keys()
+            .next()
+            .unwrap_or_else(|| panic!("an opening"));
+        app.plan.selected = Some(Entity::Opening(opening));
+        app.message.clear();
+        shapes_after(
+            &ctx,
+            &mut app,
+            Pos2::new(1200.0, 600.0),
+            vec![key(eframe::egui::Key::Delete)],
+        );
+        refused(&app, &before);
+        assert_eq!(app.plan.selected, Some(Entity::Opening(opening)));
+
+        app.release();
+        app.delete(opening);
+        assert_eq!(held(&app).0, "Delete");
+        app.release();
+        click_on(&ctx, &mut app, "Feet");
+        assert_eq!(held(&app).0, "Default unit feet");
+    }
+
+    /// T-250 Done when: a wall run drawn while a proposal waits leaves it
+    /// unchanged and keeps the run's points; after Discard, Enter proposes
+    /// the same run.
+    #[test]
+    fn a_wall_run_is_kept_while_a_proposal_waits() {
+        let (ctx, mut app, _) = shop_app("pending-run");
+        app.toggle_walls();
+        let before = waiting(&mut app);
+        let enter = |ctx: &eframe::egui::Context, app: &mut App| {
+            let at = Pos2::new(1200.0, 600.0);
+            shapes_after(ctx, app, at, vec![key(eframe::egui::Key::Enter)]);
+            let release = eframe::egui::Event::Key {
+                key: eframe::egui::Key::Enter,
+                physical_key: None,
+                pressed: false,
+                repeat: false,
+                modifiers: eframe::egui::Modifiers::default(),
+            };
+            shapes_after(ctx, app, at, vec![release]);
+        };
+        texts(&ctx, &mut app);
+        // A run well clear of the shop's walls.
+        let tool = app.plan.walls.as_mut().unwrap_or_else(|| panic!("walls"));
+        let Some((_, Ok(scene))) = &app.scene else {
+            panic!("no scene");
+        };
+        for at in [
+            (100 * FT, 100 * FT),
+            (110 * FT, 100 * FT),
+            (110 * FT, 108 * FT),
+        ] {
+            tool.click(scene, at, INCH, INCH);
+        }
+        let points = |app: &App| {
+            app.plan
+                .walls
+                .as_ref()
+                .map(|t| t.points().to_vec())
+                .unwrap_or_default()
+        };
+        let drawn = points(&app);
+        assert_eq!(drawn.len(), 3, "{}", app.message);
+        enter(&ctx, &mut app);
+        refused(&app, &before);
+        assert_eq!(points(&app), drawn, "the run is kept");
+
+        app.release();
+        enter(&ctx, &mut app);
+        assert_eq!(held(&app).0, "Walls", "{}", app.message);
+        assert!(points(&app).is_empty());
+    }
+
+    /// T-250 Done when: a tool's Propose leaves a waiting proposal
+    /// unchanged and keeps the draft; after Discard it proposes.
+    #[test]
+    fn the_opening_form_and_thickness_box_keep_their_text_while_a_proposal_waits() {
+        let (ctx, mut app, doc) = shop_app("pending-opening");
+        click_on(&ctx, &mut app, "Opening tool");
+        let host = wall_id(&doc, "W-003");
+        let shape = wall_shape(&app, "W-003");
+        let along = crate::scene::along(shape.direction);
+        let ends = shape.ends.map(|p| match along {
+            archviz_core::Axis::X => p.0,
+            archviz_core::Axis::Y => p.1,
+        });
+        let pointer = centerline(&doc, host, (ends[0] + ends[1]) / 2);
+        let site = crate::opening::site(scene_of(&app), pointer, 1000, INCH / 16)
+            .unwrap_or_else(|| panic!("no wall"));
+        app.opening_site(site);
+        let draft = app.opening.as_mut().unwrap_or_else(|| panic!("a draft"));
+        draft.width = "2'".to_string();
+        let before = waiting(&mut app);
+        click_on(&ctx, &mut app, "Propose");
+        refused(&app, &before);
+        assert_eq!(app.opening.as_ref().map(|d| d.width.as_str()), Some("2'"));
+        app.release();
+        click_on(&ctx, &mut app, "Propose");
+        assert!(held(&app).0.contains(" in W-003"), "{}", app.message);
+        assert!(app.opening.is_none());
+
+        let (ctx, mut app, doc) = shop_app("pending-thickness");
+        let wall = wall_id(&doc, "W-003");
+        app.plan.selected = Some(Entity::Wall(wall));
+        let text = format!("{wall}/thickness");
+        app.typed.insert(text.clone(), "8\"".to_string());
+        let before = waiting(&mut app);
+        click_on(&ctx, &mut app, "Set thickness");
+        refused(&app, &before);
+        assert_eq!(app.typed.get(&text).map(String::as_str), Some("8\""));
+        app.release();
+        click_on(&ctx, &mut app, "Set thickness");
+        assert_eq!(held(&app).0, "Thickness of W-003", "{}", app.message);
+    }
+
+    /// T-250 Done when: a typed dimension, and Align (which proposes on its
+    /// second pick), keep what was picked while a proposal waits.
+    #[test]
+    fn the_dimension_tool_keeps_its_picks_while_a_proposal_waits() {
+        let (ctx, mut app, doc) = shop_app("pending-dimension");
+        let wall = wall_shape(&app, "W-002");
+        let center = dimension::Picked {
+            reference: archviz_core::Reference::WallCenter { wall: wall.id },
+            axis: Some(wall.across),
+            name: "W-002 center".to_string(),
+        };
+        let datum = dimension::Picked {
+            reference: archviz_core::Reference::Datum {
+                datum: *doc.datums.keys().next().unwrap_or_else(|| panic!("datum")),
+            },
+            axis: None,
+            name: "the origin".to_string(),
+        };
+        app.toggle_dimensions();
+        app.dimension = Some((
+            dimension::Pair {
+                a: datum.clone(),
+                b: center.clone(),
+                axis: wall.across,
+            },
+            "10'".to_string(),
+        ));
+        let before = waiting(&mut app);
+        click_on(&ctx, &mut app, "Propose");
+        refused(&app, &before);
+        assert_eq!(app.dimension.as_ref().map(|(_, t)| t.as_str()), Some("10'"));
+        app.release();
+        click_on(&ctx, &mut app, "Propose");
+        assert!(held(&app).0.starts_with("Dimension "), "{}", app.message);
+        assert!(app.dimension.is_none());
+        app.release();
+
+        click_on(&ctx, &mut app, "Align");
+        let before = waiting(&mut app);
+        let tool = app
+            .plan
+            .dimensions
+            .as_mut()
+            .unwrap_or_else(|| panic!("tool"));
+        assert!(matches!(
+            tool.click(Some(datum.clone())),
+            dimension::Pick::First
+        ));
+        let second = tool.click(Some(center));
+        assert!(matches!(second, dimension::Pick::Align(_)), "{second:?}");
+        app.picked(second);
+        refused(&app, &before);
+        assert_eq!(
+            app.plan.dimensions.as_ref().and_then(|t| t.first()),
+            Some(&datum),
+            "the first pick is kept"
+        );
+    }
+
+    /// T-250 Done when: the Room and Split forms keep their drafts too.
+    #[test]
+    fn the_room_and_split_forms_keep_their_drafts_while_a_proposal_waits() {
+        let (ctx, mut app, center) = t203_room_with_room_tool("pending-room");
+        app.room_click(center);
+        let draft = app.room.draft.as_mut().unwrap_or_else(|| panic!("a draft"));
+        draft.name = "Office".to_string();
+        let before = waiting(&mut app);
+        click_on(&ctx, &mut app, "Propose");
+        refused(&app, &before);
+        assert_eq!(
+            app.room.draft.as_ref().map(|d| d.name.as_str()),
+            Some("Office")
+        );
+        app.release();
+        click_on(&ctx, &mut app, "Propose");
+        assert_eq!(held(&app).0, "Room Office", "{}", app.message);
+        assert!(app.room.draft.is_none());
+
+        let (ctx, mut app, _) = shop_app("pending-split");
+        let wall = wall_shape(&app, "W-008");
+        app.plan.selected = Some(Entity::Wall(wall.id));
+        click_on(&ctx, &mut app, "Split");
+        click_split_point(&ctx, &mut app, &wall, (3, 10), eframe::egui::vec2(0.2, 0.2));
+        let typed = app.split.clone();
+        let before = waiting(&mut app);
+        click_on(&ctx, &mut app, "Propose");
+        refused(&app, &before);
+        assert_eq!(app.split, typed);
+        assert_eq!(app.plan.split, Some(wall.id));
+        app.release();
+        click_on(&ctx, &mut app, "Propose");
+        assert_eq!(held(&app).0, "Split W-008", "{}", app.message);
+    }
+
+    /// What `act` does with auto-commit on: "commits", or the line the
+    /// review draws saying why it asks.
+    fn with_the_box_on(
+        ctx: &eframe::egui::Context,
+        app: &mut App,
+        act: impl FnOnce(&eframe::egui::Context, &mut App),
+    ) -> String {
+        app.release();
+        app.settings.auto_commit_unambiguous = true;
+        let before = version(app);
+        act(ctx, app);
+        let drawn = texts(ctx, app);
+        let asks = drawn
+            .iter()
+            .find(|(t, _)| t.starts_with("Asks because: "))
+            .map(|(t, _)| t.clone());
+        match (&app.pending, version(app) - before) {
+            (None, 1) => "commits".to_string(),
+            (Some(_), 0) => asks.unwrap_or_else(|| "asks without saying why".to_string()),
+            (_, n) => format!("{n} commits: {}", app.message),
+        }
+    }
+
+    /// Draws a closed room well clear of the shop with the wall tool.
+    fn draw_room(app: &mut App) {
+        app.toggle_walls();
+        let tool = app.plan.walls.as_mut().unwrap_or_else(|| panic!("walls"));
+        let Some((_, Ok(scene))) = &app.scene else {
+            panic!("no scene");
+        };
+        let corners = [(100, 100), (110, 100), (110, 108), (100, 108), (100, 100)];
+        let mut run = None;
+        for (x, y) in corners {
+            if let crate::draw::Click::Closed(closed) =
+                tool.click(scene, (x * FT, y * FT), INCH, INCH)
+            {
+                run = Some(closed);
+            }
+        }
+        let run = run.unwrap_or_else(|| panic!("a closed run"));
+        app.propose_run(&run);
+    }
+
+    /// The T-203 room (four dimensioned walls) with no tool on.
+    fn plain_room(tag: &str) -> (eframe::egui::Context, App) {
+        let (ctx, mut app, _) = t203_room_with_room_tool(tag);
+        click_on(&ctx, &mut app, "Room tool");
+        (ctx, app)
+    }
+
+    /// An opening of `kind` placed in the middle of W-001, with `sizes`
+    /// typed as width, height and sill, then Propose.
+    fn place_opening(ctx: &eframe::egui::Context, app: &mut App, kind: &str, sizes: [&str; 3]) {
+        click_on(ctx, app, "Opening tool");
+        click_on(ctx, app, kind);
+        let doc = document(app);
+        let host = wall_id(&doc, "W-001");
+        let shape = wall_shape(app, "W-001");
+        let along = crate::scene::along(shape.direction);
+        let ends = shape.ends.map(|p| match along {
+            archviz_core::Axis::X => p.0,
+            archviz_core::Axis::Y => p.1,
+        });
+        let pointer = centerline(&doc, host, (ends[0] + ends[1]) / 2);
+        let site = crate::opening::site(scene_of(app), pointer, 1000, INCH / 16)
+            .unwrap_or_else(|| panic!("no wall"));
+        app.opening_site(site);
+        let draft = app.opening.as_mut().unwrap_or_else(|| panic!("a draft"));
+        [draft.width, draft.height, draft.sill] = sizes.map(str::to_string);
+        click_on(ctx, app, "Propose");
+    }
+
+    /// T-250: which of the common edits commit with "Commit unambiguous
+    /// proposals without review" on, and the reasons shown for those that
+    /// ask (spec 9.4; recorded in docs/PROGRESS.md).
+    #[test]
+    fn with_auto_commit_on_each_common_edit_commits_or_says_why_it_asks() {
+        let mut got: Vec<(&str, String)> = Vec::new();
+
+        for (name, thickness) in [("draw walls", ""), ("draw walls 6\" thick", "6\"")] {
+            let (ctx, mut app, _) = shop_app("auto-walls");
+            app.wall_thickness = thickness.to_string();
+            got.push((
+                name,
+                with_the_box_on(&ctx, &mut app, |_, app| draw_room(app)),
+            ));
+        }
+
+        let (ctx, mut app) = plain_room("auto-thickness");
+        let wall = wall_id(&document(&app), "W-001");
+        app.plan.selected = Some(Entity::Wall(wall));
+        app.typed
+            .insert(format!("{wall}/thickness"), "8\"".to_string());
+        let r = with_the_box_on(&ctx, &mut app, |ctx, app| {
+            click_on(ctx, app, "Set thickness");
+        });
+        got.push(("set a wall's thickness", r));
+
+        for (name, kind, sizes) in [
+            ("door, blank sizes", "Door", ["", "", ""]),
+            ("window, all sizes typed", "Window", ["2'", "3'", "3'"]),
+        ] {
+            let (ctx, mut app) = plain_room("auto-opening");
+            let r = with_the_box_on(&ctx, &mut app, |ctx, app| {
+                place_opening(ctx, app, kind, sizes);
+            });
+            got.push((name, r));
+        }
+
+        let (ctx, mut app, _) = shop_app("auto-drag");
+        let r = with_the_box_on(&ctx, &mut app, |ctx, app| drag_wall(ctx, app, "W-013", 1));
+        got.push(("move a wall", r));
+
+        let (ctx, mut app, doc) = shop_app("auto-offset");
+        let (opening, o) = doc
+            .openings
+            .iter()
+            .next()
+            .unwrap_or_else(|| panic!("an opening"));
+        app.plan.selected = Some(Entity::Opening(*opening));
+        texts(&ctx, &mut app);
+        let moved = Length::from_nanometers(o.offset.value.nanometers() + INCH);
+        app.opening_edit = Some((*opening, archviz_core::format_length(moved)));
+        let r = with_the_box_on(&ctx, &mut app, |ctx, app| {
+            click_on(ctx, app, "Move");
+        });
+        got.push(("retype an opening's offset", r));
+
+        let (ctx, mut app, _) = t203_room_with_room_tool("auto-retype");
+        click_on(&ctx, &mut app, "Room tool");
+        let doc = document(&app);
+        let six = distance_value(&doc, 135 * INCH);
+        app.edit_dimension(six);
+        app.editing = Some((six, "11'".to_string()));
+        let r = with_the_box_on(&ctx, &mut app, |ctx, app| {
+            click_on(ctx, app, "Propose");
+        });
+        got.push(("retype a dimension", r));
+
+        let (ctx, mut app, doc) = shop_app("auto-dimension");
+        let wall = wall_shape(&app, "W-002");
+        let datum = archviz_core::Reference::Datum {
+            datum: *doc.datums.keys().next().unwrap_or_else(|| panic!("datum")),
+        };
+        let face = archviz_core::Reference::WallFace {
+            wall: wall.id,
+            side: archviz_core::WallSide::Left,
+            boundary: 0,
+        };
+        let at = |r| {
+            archviz_core::reference_coordinate(&doc, &r, wall.across)
+                .map(Length::nanometers)
+                .unwrap_or(0)
+        };
+        let value = Length::from_nanometers(at(face) - at(datum));
+        let picked = |reference, axis| dimension::Picked {
+            reference,
+            axis,
+            name: String::new(),
+        };
+        app.dimension = Some((
+            dimension::Pair {
+                a: picked(datum, None),
+                b: picked(face, Some(wall.across)),
+                axis: wall.across,
+            },
+            archviz_core::format_length(value),
+        ));
+        app.toggle_dimensions();
+        let r = with_the_box_on(&ctx, &mut app, |ctx, app| {
+            click_on(ctx, app, "Propose");
+        });
+        got.push(("add a dimension", r));
+
+        let (ctx, mut app) = bare_shop_with_equipment_tool("auto-type");
+        let r = with_the_box_on(&ctx, &mut app, |ctx, app| {
+            click_on(ctx, app, "New type");
+            let t = app
+                .equipment
+                .new_type
+                .as_mut()
+                .unwrap_or_else(|| panic!("New type"));
+            t.name = "Saw".to_string();
+            (t.width, t.depth, t.height) = ("2'".into(), "2'".into(), "3'".into());
+            click_on(ctx, app, "Create type");
+        });
+        got.push(("new equipment type", r));
+
+        let (ctx, mut app) = bare_shop_with_equipment_tool("auto-place");
+        make_type(&ctx, &mut app, "Saw", [Length::from_nanometers(FT); 3]);
+        let center = wall_shape(&app, "W-003").ends[0];
+        let r = with_the_box_on(&ctx, &mut app, |ctx, app| {
+            place_at(ctx, app, "Saw", (center.0 + 40 * FT, center.1));
+        });
+        got.push(("place equipment", r));
+
+        let (ctx, mut app, center) = t203_room_with_room_tool("auto-room");
+        let r = with_the_box_on(&ctx, &mut app, |ctx, app| {
+            app.room_click(center);
+            let draft = app.room.draft.as_mut().unwrap_or_else(|| panic!("a draft"));
+            draft.name = "Office".to_string();
+            click_on(ctx, app, "Propose");
+        });
+        got.push(("make a room", r));
+
+        let (ctx, mut app) = plain_room("auto-delete-wall");
+        let wall = wall_id(&document(&app), "W-001");
+        let r = with_the_box_on(&ctx, &mut app, |_, app| app.delete(wall));
+        got.push(("delete a wall", r));
+
+        let (ctx, mut app, doc) = shop_app("auto-delete-opening");
+        let opening = *doc
+            .openings
+            .keys()
+            .next()
+            .unwrap_or_else(|| panic!("an opening"));
+        let r = with_the_box_on(&ctx, &mut app, |_, app| app.delete(opening));
+        got.push(("delete an opening", r));
+
+        let (ctx, mut app, _, [_, slab, _]) = room_made("auto-delete-slab");
+        let r = with_the_box_on(&ctx, &mut app, |_, app| app.delete(slab));
+        got.push(("delete a slab", r));
+
+        let (ctx, mut app, _, [space, _, _]) = room_made("auto-delete-room");
+        let r = with_the_box_on(&ctx, &mut app, |_, app| app.delete(space));
+        got.push(("delete a room", r));
+
+        let (ctx, mut app, _) = t203_room_with_room_tool("auto-storey");
+        click_on(&ctx, &mut app, "Room tool");
+        let r = with_the_box_on(&ctx, &mut app, |ctx, app| {
+            retype_storey(ctx, app, ["", "", "", "9'"]);
+        });
+        got.push(("storey settings", r));
+
+        let (ctx, mut app, _) = shop_app("auto-unit");
+        let r = with_the_box_on(&ctx, &mut app, |ctx, app| {
+            click_on(ctx, app, "Feet");
+        });
+        got.push(("default unit", r));
+
+        let want = [
+            ("draw walls", "Asks because: 20 Proposed values"),
+            ("draw walls 6\" thick", "Asks because: 12 Proposed values"),
+            ("set a wall's thickness", "commits"),
+            ("door, blank sizes", "Asks because: 3 Proposed values"),
+            ("window, all sizes typed", "commits"),
+            ("move a wall", "Asks because: 3 other elements move"),
+            ("retype an opening's offset", "commits"),
+            ("retype a dimension", "commits"),
+            ("add a dimension", "commits"),
+            ("new equipment type", "commits"),
+            ("place equipment", "Asks because: 7 Proposed values"),
+            ("make a room", "Asks because: 3 Proposed values"),
+            (
+                "delete a wall",
+                "Asks because: 2 other elements are removed",
+            ),
+            ("delete an opening", "commits"),
+            ("delete a slab", "commits"),
+            (
+                "delete a room",
+                "Asks because: 2 other elements are removed",
+            ),
+            ("storey settings", "commits"),
+            ("default unit", "commits"),
+        ];
+        let got: Vec<(&str, &str)> = got.iter().map(|(n, r)| (*n, r.as_str())).collect();
+        assert_eq!(got, want, "{got:#?}");
     }
 }

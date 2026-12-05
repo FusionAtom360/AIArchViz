@@ -161,7 +161,10 @@ impl App {
         if cancel {
             self.opening = None;
             self.message = "Opening: cancelled.".to_string();
-        } else if propose && let Ok(action) = action {
+        } else if propose
+            && let Ok(action) = action
+            && !self.refused_by_pending(&what)
+        {
             self.opening = None;
             self.propose_actions(&what, vec![action]);
         }
@@ -231,7 +234,10 @@ impl App {
                 Ok(action) => self.propose_actions("Move opening", vec![action]),
                 Err(e) => self.message = format!("Move opening: {e}"),
             }
-        } else if resize_clicked && let Ok(Some(action)) = resize {
+        } else if resize_clicked
+            && let Ok(Some(action)) = resize
+            && !self.refused_by_pending("Resize opening")
+        {
             self.opening_sizes = None;
             self.propose_actions("Resize opening", vec![action]);
         }

@@ -83,6 +83,13 @@ impl WallTool {
         &self.points
     }
 
+    /// Takes back a run `click` or `finish` gave that could not be
+    /// proposed, so it is not lost (T-250).
+    pub fn restore(&mut self, run: &Run) {
+        self.points.clone_from(&run.points);
+        self.nodes.clone_from(&run.nodes);
+    }
+
     pub fn cancel(&mut self) {
         self.points.clear();
         self.nodes.clear();

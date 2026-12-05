@@ -717,11 +717,59 @@ impl Review {
     /// No ambiguities, no Proposed values, no consequence moves, and
     /// nothing blocking: what auto_commit_unambiguous may commit (9.4).
     pub fn unambiguous(&self) -> bool {
+        self.asks().is_empty() && self.blocked.is_empty()
+    }
+
+    /// Why auto_commit_unambiguous does not commit this proposal, each
+    /// reason in a few words; empty when it may.
+    pub fn asks(&self) -> Vec<String> {
         let result = &self.pending.result;
-        array(&result["ambiguities"]).is_empty()
-            && self.proposed.is_empty()
-            && array(&result["consequences"]).is_empty()
-            && self.blocked.is_empty()
+        let mut out = Vec::new();
+        let mut count = |n: usize, one: &str, many: &str| {
+            if n > 0 {
+                out.push(format!("{n} {}", if n == 1 { one } else { many }));
+            }
+        };
+        let (policy, other): (Vec<&Value>, Vec<&Value>) = array(&result["ambiguities"])
+            .iter()
+            .partition(|a| a["kind"] == "policy_choice");
+        count(other.len(), "ambiguity", "ambiguities");
+        count(
+            policy.len(),
+            "choice of alternatives",
+            "choices of alternatives",
+        );
+        count(self.proposed.len(), "Proposed value", "Proposed values");
+        let consequences = array(&result["consequences"]);
+        let removed = consequences
+            .iter()
+            .filter(|id| {
+                array(&result["diff"])
+                    .iter()
+                    .any(|d| d["id"] == **id && d["change"] == "removed")
+            })
+            .count();
+        count(
+            consequences.len() - removed,
+            "other element moves",
+            "other elements move",
+        );
+        count(
+            removed,
+            "other element is removed",
+            "other elements are removed",
+        );
+        count(self.conflicts.lines.len(), "conflict", "conflicts");
+        let violations = array(&result["violations"])
+            .iter()
+            .filter(|v| v["acknowledged"] != Value::Bool(true))
+            .count();
+        count(
+            violations,
+            "violation not accepted",
+            "violations not accepted",
+        );
+        out
     }
 
     /// A commit without review, only when the user has turned on

@@ -56,8 +56,11 @@ impl App {
         }
         match action {
             Some((v, Ok(action))) => {
-                self.dimension = None;
-                self.propose_actions(&format!("Dimension {}", format_length(v)), vec![action]);
+                let what = format!("Dimension {}", format_length(v));
+                if !self.refused_by_pending(&what) {
+                    self.dimension = None;
+                    self.propose_actions(&what, vec![action]);
+                }
             }
             Some((_, Err(e))) => self.message = format!("Dimension: {e}"),
             None => {}
@@ -73,9 +76,22 @@ impl App {
             dimension::Pick::Ready(pair) => self.dimension = Some((pair, String::new())),
             dimension::Pick::Align(pair) => {
                 let what = format!("Align {} with {}", pair.a.name, pair.b.name);
+                if self.refused_by_pending(&what) {
+                    // The first pick is held again (T-250).
+                    if let Some(tool) = &mut self.plan.dimensions {
+                        tool.click(Some(pair.a));
+                    }
+                    return;
+                }
                 self.propose_actions(&what, vec![dimension::align_action(&pair)]);
             }
             dimension::Pick::Equal([first, second]) => {
+                if self.refused_by_pending("Equal dimensions") {
+                    if let Some(tool) = &mut self.plan.dimensions {
+                        tool.click_dimension(first, true);
+                    }
+                    return;
+                }
                 self.propose_actions(
                     "Equal dimensions",
                     vec![dimension::equal_action(first, second)],
@@ -169,8 +185,11 @@ impl App {
         }
         match action {
             Some((v, Ok(action))) => {
-                self.fixed = None;
-                self.propose_actions(&format!("Fix {name} at {}", format_length(v)), vec![action]);
+                let what = format!("Fix {name} at {}", format_length(v));
+                if !self.refused_by_pending(&what) {
+                    self.fixed = None;
+                    self.propose_actions(&what, vec![action]);
+                }
             }
             Some((_, Err(e))) => self.message = format!("Fixed: {e}"),
             None => {}
@@ -213,11 +232,11 @@ impl App {
         }
         match action {
             Some((v, Ok(action))) => {
-                self.editing = None;
-                self.propose_actions(
-                    &format!("Retype dimension to {}", format_length(v)),
-                    vec![action],
-                );
+                let what = format!("Retype dimension to {}", format_length(v));
+                if !self.refused_by_pending(&what) {
+                    self.editing = None;
+                    self.propose_actions(&what, vec![action]);
+                }
             }
             Some((_, Err(e))) => self.message = format!("Retype: {e}"),
             None => {}

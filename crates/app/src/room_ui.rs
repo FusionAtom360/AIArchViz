@@ -185,14 +185,18 @@ impl App {
                 edit = Some(found);
             }
         }
-        if let Some((what, id, action)) = edit {
+        if let Some((what, id, action)) = edit
+            && !self.refused_by_pending(&what)
+        {
             self.room.edits.remove(&id);
             self.propose_actions(&what, vec![action]);
         }
         if cancel {
             self.room.draft = None;
             self.message = "Room: cancelled.".to_string();
-        } else if let Some((name, commands)) = propose {
+        } else if let Some((name, commands)) = propose
+            && !self.refused_by_pending(&format!("Room {name}"))
+        {
             self.room.draft = None;
             self.propose(&format!("Room {name}"), commands);
         }
@@ -222,7 +226,9 @@ impl App {
         {
             ui.label(text);
         }
-        if let Some((what, id, action)) = room_edit_row(ui, &doc, entity, &mut self.room.edits) {
+        if let Some((what, id, action)) = room_edit_row(ui, &doc, entity, &mut self.room.edits)
+            && !self.refused_by_pending(&what)
+        {
             self.room.edits.remove(&id);
             self.propose_actions(&what, vec![action]);
         }

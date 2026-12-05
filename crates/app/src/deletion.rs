@@ -151,6 +151,9 @@ pub(crate) fn readable(doc: &Document, text: &str) -> String {
 impl App {
     /// Proposes deleting the entity `id` and holds it for review.
     pub(crate) fn delete(&mut self, id: Uuid) {
+        if self.refused_by_pending("Delete") {
+            return;
+        }
         let Some(session) = &self.session else {
             return;
         };

@@ -90,6 +90,7 @@ impl App {
                 .add_enabled(action.is_ok(), egui::Button::new("Create type"))
                 .clicked()
                 && let Ok(action) = action
+                && !self.refused_by_pending(&format!("Type {name}"))
             {
                 self.equipment.new_type = None;
                 self.propose_actions(&format!("Type {name}"), vec![action]);
@@ -165,7 +166,10 @@ impl App {
         if cancel {
             self.equipment.draft = None;
             self.message = "Equipment: cancelled.".to_string();
-        } else if propose && let Ok(action) = action {
+        } else if propose
+            && let Ok(action) = action
+            && !self.refused_by_pending(&what)
+        {
             self.equipment.draft = None;
             self.propose_actions(&what, vec![action]);
         }

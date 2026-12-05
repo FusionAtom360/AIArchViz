@@ -72,7 +72,9 @@ impl App {
                     }
                 }
             });
-        if let Some((id, what, action)) = change {
+        if let Some((id, what, action)) = change
+            && !self.refused_by_pending(&what)
+        {
             self.settings_panel.storeys.remove(&id);
             self.propose_actions(&what, vec![action]);
         }
