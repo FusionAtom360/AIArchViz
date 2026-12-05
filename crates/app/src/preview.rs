@@ -259,7 +259,7 @@ mod tests {
     }
 
     use crate::App;
-    use crate::info_ui::delete_action;
+    use crate::deletion;
     use crate::plan_view::tests::{drawn, outlines, same_box, strokes};
     use crate::plan_view::{GHOST, PROPOSED, faded};
     use crate::scene::Entity;
@@ -303,8 +303,8 @@ mod tests {
         let wall = wall_shape(&app, "W-011");
         let before = frame(&ctx, &mut app);
         assert!(!drawn(&before, GHOST));
-        let action = delete_action(Entity::Wall(wall.id)).unwrap_or_else(|| panic!("delete"));
-        app.propose_actions("Delete", vec![action]);
+        let actions = deletion::actions(&doc_of(&app), wall.id);
+        app.propose_actions("Delete", actions);
         assert!(app.pending.is_some(), "{}", app.message);
         let shapes = frame(&ctx, &mut app);
         let proposal = app

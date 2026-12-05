@@ -80,6 +80,7 @@
 
 mod bar_ui;
 mod camera;
+mod deletion;
 mod dimension;
 mod dimension_layout;
 mod dimension_ui;

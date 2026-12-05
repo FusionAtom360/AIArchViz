@@ -1,7 +1,6 @@
 //! The plan and the 3D view in the central panel (T-206).
 
 use crate::App;
-use crate::info_ui::delete_action;
 use crate::plan_view::Event;
 use crate::scene::Entity;
 use crate::scene::Scene;
@@ -181,14 +180,13 @@ impl App {
                 let action = Action::RemoveConstraint(RemoveConstraint { constraint });
                 match session.propose(action) {
                     Ok(pending) => self.hold("Remove dimension", pending),
-                    Err(e) => self.message = format!("Remove dimension: {e}"),
+                    Err(e) => {
+                        let why = crate::deletion::readable(&session.document(), &e);
+                        self.message = format!("Remove dimension: {why}");
+                    }
                 }
             }
-            Event::Delete(entity) => match delete_action(entity).map(|a| session.propose(a)) {
-                Some(Ok(pending)) => self.hold("Delete", pending),
-                Some(Err(e)) => self.message = format!("Delete: {e}"),
-                None => {}
-            },
+            Event::Delete(entity) => self.delete(entity_id(entity)),
             Event::Split(point) => {
                 self.split = Some((point, format_length(point.offset)));
             }

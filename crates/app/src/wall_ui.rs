@@ -378,17 +378,29 @@ pub(crate) fn propose_locally(
     slot: &str,
     action: Action,
 ) -> Result<archviz_core::Proposal, archviz_core::ProposeError> {
-    let command = archviz_core::Command {
-        id: Uuid::derive(seed, "app", slot),
-        idempotency_key: Uuid::derive(seed, "app", &format!("{slot}-key")),
-        action,
-    };
+    propose_all_locally(doc, seed, slot, vec![action])
+}
+
+/// [`propose_locally`] for several actions as one transaction.
+pub(crate) fn propose_all_locally(
+    doc: &archviz_core::Document,
+    seed: Uuid,
+    slot: &str,
+    actions: Vec<Action>,
+) -> Result<archviz_core::Proposal, archviz_core::ProposeError> {
+    let commands = actions
+        .into_iter()
+        .enumerate()
+        .map(|(n, action)| archviz_core::Command {
+            id: Uuid::derive(seed, "app", &format!("{slot}-{n}")),
+            idempotency_key: Uuid::derive(seed, "app", &format!("{slot}-{n}-key")),
+            action,
+        })
+        .collect();
     let history = archviz_core::History::new(doc.clone());
     archviz_core::propose(
         &history,
-        &archviz_core::ProposedAction::Commands {
-            commands: vec![command],
-        },
+        &archviz_core::ProposedAction::Commands { commands },
     )
 }
 

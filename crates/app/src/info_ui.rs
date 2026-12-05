@@ -2,12 +2,11 @@
 
 use crate::App;
 use crate::Built;
+use crate::deletion;
 use crate::dimension_ui::describe_dimension;
 use crate::scene::Entity;
-use crate::wall_ui::propose_locally;
+use crate::wall_ui::propose_all_locally;
 use archviz_core::Action;
-use archviz_core::DeleteEntity;
-use archviz_core::EntitySet;
 use archviz_core::Function;
 use archviz_core::SetWallFunction;
 use archviz_core::Uuid;
@@ -210,25 +209,15 @@ impl App {
         {
             return;
         }
-        let Some(action) = delete_action(entity) else {
-            return;
-        };
         let id = entity_id(entity);
-        let proposed = propose_locally(&session.document(), id, "delete-preview", action);
+        let doc = session.document();
+        let proposed = propose_all_locally(&doc, id, "delete-preview", deletion::actions(&doc, id));
         let text = match proposed {
-            Ok(p) => p.echo.first().map_or_else(
-                || "Delete removes the selection".to_string(),
-                |echo| {
-                    format!(
-                        "Delete removes {}",
-                        echo.trim_start_matches("Delete ")
-                            .replacen(": also removes ", " and ", 1)
-                    )
-                },
-            ),
+            Ok(p) => deletion::summary(&doc, id, &p.echo),
             Err(e) => format!(
-                "Delete cannot remove {}: {e}",
-                describe(&self.scene, Some(entity))
+                "Delete cannot remove {}: {}",
+                describe(&self.scene, Some(entity)),
+                deletion::readable(&doc, &e.to_string())
             ),
         };
         self.delete_preview = Some((version, entity, text));
@@ -258,13 +247,6 @@ pub(crate) fn entity_id(entity: Entity) -> Uuid {
         | Entity::Ceiling(id)
         | Entity::Roof(id) => id,
     }
-}
-
-/// DeleteEntity for one selected entity (T-209b). A one-id set is never
-/// empty, so this is always Some.
-pub(crate) fn delete_action(entity: Entity) -> Option<Action> {
-    EntitySet::new([entity_id(entity)])
-        .map(|entities| Action::DeleteEntity(DeleteEntity { entities }))
 }
 
 pub(crate) fn function_name(f: Function) -> &'static str {

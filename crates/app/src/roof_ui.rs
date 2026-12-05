@@ -7,6 +7,7 @@ use crate::roof;
 use crate::scene::Entity;
 use crate::widgets::direction_label;
 use crate::widgets::length_text_inline;
+use archviz_core::Uuid;
 use archviz_core::format_length;
 use eframe::egui;
 
@@ -115,6 +116,18 @@ impl App {
         }
     }
 
+    /// The first roof the plan has over the seed of `space`.
+    fn roof_over(&self, doc: &archviz_core::Document, space: Uuid) -> Option<Entity> {
+        let seed = &doc.spaces.get(&space)?.seed;
+        let Some((_, Ok(scene))) = &self.scene else {
+            return None;
+        };
+        scene
+            .stack((seed.x.nanometers(), seed.y.nanometers()), 0)
+            .into_iter()
+            .find(|e| matches!(e, Entity::Roof(_)))
+    }
+
     /// With a space selected, "Shed roof" opens the form that proposes a
     /// CreateRoof over it; the form stays until Propose or Cancel (T-218).
     pub(crate) fn roof_panel(&mut self, ui: &mut egui::Ui) {
@@ -132,6 +145,12 @@ impl App {
                 ui.separator();
                 if ui.button("Shed roof").clicked() {
                     self.roof = Some(roof::Draft::new(space));
+                }
+                // The roof over the room, without click cycling (T-249).
+                if let Some(over) = self.roof_over(&doc, space)
+                    && ui.button("Select roof").clicked()
+                {
+                    self.plan.selected = Some(over);
                 }
             }
             return;
