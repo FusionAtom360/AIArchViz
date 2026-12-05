@@ -84,6 +84,7 @@ mod deletion;
 mod dimension;
 mod dimension_layout;
 mod dimension_ui;
+mod draft_preview;
 mod drag;
 mod draw;
 mod equipment;
@@ -251,6 +252,10 @@ struct App {
     /// The width, height and sill typed for the selected opening, and the
     /// opening they are for; blank leaves a size unchanged (Q-87).
     opening_sizes: Option<(Uuid, [String; 3])>,
+    /// The selected opening's offset when its box was last drawn.
+    opening_edit_from: Option<(Uuid, Length)>,
+    /// What the opening preview on the plan was made from (T-252).
+    draft_preview: Option<draft_preview::DraftPreview>,
     /// The Equipment panel: the type chosen, "New type" and the item being
     /// placed (T-216).
     equipment: equipment::Panel,
@@ -305,6 +310,8 @@ impl App {
             opening: None,
             opening_edit: None,
             opening_sizes: None,
+            opening_edit_from: None,
+            draft_preview: None,
             equipment: equipment::Panel::default(),
             room: room::Panel::default(),
             roof: None,
@@ -335,6 +342,8 @@ impl App {
         self.opening = None;
         self.opening_edit = None;
         self.opening_sizes = None;
+        self.opening_edit_from = None;
+        self.draft_preview = None;
         self.equipment = equipment::Panel::default();
         self.room = room::Panel::default();
         self.roof = None;
@@ -370,9 +379,13 @@ impl App {
             return c.instruction();
         }
         if let (Some(d), false) = (&self.opening, self.view3d) {
+            let next = if d.second().is_some() {
+                "Propose at the right, or click a wall to start again"
+            } else {
+                "click the other side, or Propose at the right"
+            };
             return format!(
-                "{} in {}: set its fields in the panel at the right, then Propose; click another \
-                 point to move it, a reference to measure from it, Esc to cancel",
+                "{} in {}: {next}; Esc to cancel",
                 opening::kind_name(d.kind),
                 d.host_label
             );

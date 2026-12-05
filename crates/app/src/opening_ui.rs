@@ -34,18 +34,26 @@ impl App {
     pub(crate) fn leave_opening(&mut self) {
         self.plan.openings = None;
         self.plan.opening_along = None;
+        self.plan.opening_awaiting = None;
         self.opening = None;
     }
 
-    /// A click on a wall in opening mode: a new draft there, or the
-    /// draft's opening moved there (T-215).
+    /// A click on a wall in opening mode: a new draft there (T-215); the
+    /// other side of the draft, on its wall while one is awaited; else the
+    /// draft starts again there (T-252).
     pub(crate) fn opening_site(&mut self, site: opening::Site) {
         let (Some(session), Some((_, Ok(scene)))) = (&self.session, &self.scene) else {
             return;
         };
         let doc = session.document();
         if let Some(draft) = &mut self.opening {
-            draft.move_to(&doc, scene, site);
+            if draft.second().is_some() || site.host != draft.site.host {
+                draft.move_to(&doc, scene, site);
+            } else if site.at == draft.site.at {
+                self.message = "Opening: click the other side at another point.".to_string();
+            } else {
+                draft.set_second(&doc, scene, site.at);
+            }
             return;
         }
         let kind = self.plan.openings.unwrap_or(OpeningKind::Door);
@@ -54,6 +62,16 @@ impl App {
             self.message =
                 "Opening not placed: the wall has no reference to measure from.".to_string();
         }
+    }
+
+    /// Drops the second side of the opening being placed (T-252).
+    pub(crate) fn drop_opening_side(&mut self) {
+        let (Some(session), Some((_, Ok(scene))), Some(draft)) =
+            (&self.session, &self.scene, &mut self.opening)
+        else {
+            return;
+        };
+        draft.drop_second(&session.document(), scene);
     }
 
     /// A click on another reference along the host: the opening is measured
@@ -99,6 +117,7 @@ impl App {
     /// with parser echo (5.2), the sizes (blank for catalog defaults), and
     /// Propose once everything parses (T-215).
     pub(crate) fn opening_box(&mut self, ui: &mut egui::Ui) {
+        let note = self.preview_note();
         let (Some(session), Some(draft)) = (&self.session, &mut self.opening) else {
             return;
         };
@@ -109,10 +128,12 @@ impl App {
             opening::kind_name(draft.kind),
             draft.host_label
         ));
-        ui.label(format!(
-            "Measured from {} (click another reference on the plan to change)",
-            draft.reference.name
-        ));
+        let change = if draft.second().is_some() {
+            "click another reference on the plan to change"
+        } else {
+            "after both sides, click another reference to change"
+        };
+        ui.label(format!("Measured from {} ({change})", draft.reference.name));
         let mut anchor = None;
         ui.horizontal(|ui| {
             ui.label("Offset to its");
@@ -147,7 +168,12 @@ impl App {
             ui.label(format!("{name} (blank for the catalog default):"));
             length_text(ui, text, unit);
         }
+        draft.unit = unit;
+        draft.follow();
         let action = draft.action(unit);
+        if let Some(note) = note {
+            ui.label(note);
+        }
         let (propose, cancel) = ui
             .horizontal(|ui| {
                 (
@@ -195,9 +221,14 @@ impl App {
             opening::reference_name(&doc, &o.reference),
             opening::edge_name(o.anchor)
         ));
-        if self.opening_edit.as_ref().is_none_or(|(e, _)| *e != id) {
+        // The box is filled again when the opening has moved since.
+        let moved = self
+            .opening_edit_from
+            .is_some_and(|(e, v)| e == id && v != o.offset.value);
+        if moved || self.opening_edit.as_ref().is_none_or(|(e, _)| *e != id) {
             self.opening_edit = Some((id, format_length(o.offset.value)));
         }
+        self.opening_edit_from = Some((id, o.offset.value));
         let Some((_, text)) = &mut self.opening_edit else {
             return;
         };
@@ -223,6 +254,9 @@ impl App {
             });
         }
         let resize = opening::resize_action(id, sizes, unit);
+        if let Some(note) = self.draft_preview.as_ref().and_then(|d| d.note()) {
+            ui.label(note);
+        }
         if let Err(e) = &resize {
             ui.colored_label(WARN, e);
         }

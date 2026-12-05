@@ -1055,3 +1055,20 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   3. A second checkbox, off by default, for (2). Same DECISIONS entry, plus one more setting.
 - Recommendation: 1 until the walkthrough (T-208) has been tried with the new line; take 2 if drawing still asks too often. It is not a change the app should make on its own, since 9.4 names Proposed values explicitly.
 - Answer: 1, keep the rule (owner, 2026-12-04).
+
+## Q-104: A plan preview cannot show every opening field (T-252, status: open)
+
+- Context: T-252's Done when says "changing each field changes the drawn preview (tested)", its Build says the draft "follows every change to kind, reference, anchor, offset and sizes", and the drawn geometry comes from core's apply. The preview is on the plan (the 3D view is unchanged, Q-97 (4)), which draws an opening only as the rectangle of its void through the wall. Found by reading the code, before any T-252 code was written:
+  - Height and sill do not appear in plan, so changing them cannot change the drawing.
+  - Door and cased Opening have the same catalog size (3'-0" x 6'-8", sill 0), so switching between them draws the same rectangle.
+  - Re-picking the reference keeps the opening where it was clicked and recomputes the offset (T-215), so the rectangle does not move.
+  - After two clicks the anchor only changes which edge the offset is measured to, so the rectangle does not move either.
+- Options:
+  1. The preview also draws a short caption beside the opening, for example `Window 3'-0" x 4'-0", sill 3'-0"` and `6'-0" from W-001 left face to start edge`. The rectangle still comes from core's apply; the caption repeats the draft's fields, blank sizes showing the catalog value. Every field change is then visible and testable. A door's caption has no sill (T-248).
+  2. No caption. The Done when is read as "each field that changes the plan geometry changes the preview"; the tests also pin that height, sill, reference and Door/Opening leave it unchanged.
+- Recommendation: 1. It meets the Done when as written, and gives height and sill, the two values a plan cannot show, a place on screen before Propose.
+- Choices that go with either option, taken unless you say otherwise:
+  - While the second side is awaited, a click on another wall (its faces included) starts again there; re-picking a reference by clicking a crossing wall therefore needs the second side first. A datum clear of every wall still re-picks, and the second click keeps it.
+  - A second click at the same snapped point as the first is refused with a message, rather than making a zero-width opening.
+  - With the Center anchor, if the middle of the two clicked points is off the 1/16 in grid, the offset box shows it with ~ and the panel asks for a grid value (5.3); nothing is rounded silently.
+- Answer: 2, no caption (owner, 2026-12-04): the side panel already shows these values; what is missing is the rectangle of the opening on the plan before it is created, following the values as they are edited. The choices listed above are approved.

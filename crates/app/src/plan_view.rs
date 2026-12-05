@@ -179,6 +179,14 @@ pub struct PlanView {
     pub opening_along: Option<Axis>,
     /// Opening mode: where a click at the pointer would place the opening.
     pub opening_hover: Option<Site>,
+    /// Opening mode: the host of an opening whose second side is awaited; a
+    /// click on it is that side (T-252). Set by the app each frame.
+    pub opening_awaiting: Option<Uuid>,
+    /// The opening being edited as core would make it, drawn like a
+    /// proposal while none is under review (T-252); set by the app.
+    pub draft: Option<Proposed>,
+    /// Between an opening's two clicks, its width, drawn by it.
+    pub draft_width: Option<String>,
     /// Equipment mode (T-216).
     pub equipment: bool,
     /// Equipment mode: the snapped center a click at the pointer would use.
@@ -264,6 +272,9 @@ impl PlanView {
             openings: None,
             opening_along: None,
             opening_hover: None,
+            opening_awaiting: None,
+            draft: None,
+            draft_width: None,
             equipment: false,
             equipment_hover: None,
             equipment_preview: None,
@@ -306,7 +317,7 @@ impl PlanView {
         }
         if let Some(kind) = self.openings {
             return format!(
-                "{}: click on a wall to place it, or on a reference along it to measure from; Esc to cancel",
+                "{}: click one side of it on a wall, then the other; Esc to cancel",
                 opening::kind_name(kind)
             );
         }
@@ -594,20 +605,34 @@ impl PlanView {
             self.preview = None;
             let tolerance = viewport.nm(SNAP_PX);
             let step = visible_step(viewport.scale());
-            self.opening_hover = self
-                .pointer
-                .and_then(|p| opening::site(scene, p, tolerance, step));
+            // While the second side is awaited the host comes first, and a
+            // click on any wall is a side, not a reference (T-252).
+            let awaiting = self.opening_awaiting;
+            let site = |p: World| {
+                awaiting
+                    .and_then(|host| opening::site_on(scene, host, p, tolerance, step))
+                    .or_else(|| opening::site(scene, p, tolerance, step))
+            };
+            self.opening_hover = self.pointer.and_then(site);
             if response.clicked_by(PointerButton::Primary)
                 && let Some(at) = at
             {
-                let reference = self
-                    .opening_along
-                    .and_then(|along| pick(scene, at, tolerance).filter(|p| p.axis == Some(along)));
-                event = match (reference, opening::site(scene, at, tolerance, step)) {
-                    (Some(p), _) => Event::OpeningReference(p),
-                    (None, Some(site)) => Event::Site(site),
-                    (None, None) => Event::Refused("click on a wall"),
+                let along = self.opening_along;
+                let reference = || {
+                    along.and_then(|along| {
+                        pick(scene, at, tolerance).filter(|p| p.axis == Some(along))
+                    })
                 };
+                let first = if awaiting.is_some() {
+                    site(at)
+                        .map(Event::Site)
+                        .or_else(|| reference().map(Event::OpeningReference))
+                } else {
+                    reference()
+                        .map(Event::OpeningReference)
+                        .or_else(|| site(at).map(Event::Site))
+                };
+                event = first.unwrap_or(Event::Refused("click on a wall"));
             }
         } else if let Some(tool) = &mut self.dimensions {
             // Dimension mode: clicks pick references; the one a click at
@@ -740,8 +765,9 @@ impl PlanView {
         bg: Color32,
     ) -> Vec<(Uuid, egui::Rect)> {
         // While a proposal is under review the plan is the document it
-        // would produce (T-245).
-        let proposal = self.proposal.as_ref();
+        // would produce (T-245); else the one the opening being edited
+        // would (T-252).
+        let proposal = self.proposal.as_ref().or(self.draft.as_ref());
         let scene = proposal.map_or(scene, |p| &p.after);
         let marked =
             |id: Uuid| proposal.is_some_and(|p| p.added.contains(&id) || p.changed.contains(&id));
@@ -992,12 +1018,20 @@ impl PlanView {
             }
         }
         for o in &scene.openings {
-            let color = if marked(o.id) { PROPOSED } else { ink };
-            outline(
-                &rect_of(&o.rect),
-                stroke(Entity::Opening(o.id), color),
-                Some(bg),
-            );
+            let proposed = marked(o.id);
+            let color = if proposed { PROPOSED } else { ink };
+            let points = rect_of(&o.rect);
+            if proposed && selected(Entity::Opening(o.id)) {
+                // As a wall: the proposed outline over the selection's.
+                outline(
+                    &points,
+                    Stroke::new(SELECTION_WIDTH + HALO_WIDTH, accent),
+                    Some(bg),
+                );
+                outline(&points, Stroke::new(2.0, PROPOSED), None);
+            } else {
+                outline(&points, stroke(Entity::Opening(o.id), color), Some(bg));
+            }
         }
         for o in &scene.occurrences {
             let (color, fill) = if marked(o.id) {
@@ -1082,6 +1116,23 @@ impl PlanView {
         }
         for o in &scene.occurrences {
             label(o.center, &o.name, Color32::from_rgb(40, 150, 90));
+        }
+
+        // Between an opening's two clicks, its width beside it (T-252).
+        if let (Some(text), Some(p)) = (&self.draft_width, proposal) {
+            for o in p.after.openings.iter().filter(|o| p.added.contains(&o.id)) {
+                let ((x0, y0), (x1, y1)) = o.rect;
+                let at = pos(v.to_screen((x0 / 2 + x1 / 2, y0 / 2 + y1 / 2)));
+                if rect.contains(at) {
+                    painter.text(
+                        at - egui::vec2(0.0, 12.0),
+                        Align2::CENTER_BOTTOM,
+                        text,
+                        font.clone(),
+                        PROPOSED,
+                    );
+                }
+            }
         }
 
         // The drag preview: the grabbed reference at its snapped target.
@@ -1243,7 +1294,11 @@ impl PlanView {
         let hits = self.paint_dimensions(painter, v, scene, rect, (lo, hi), (ink, gray), &font);
         painter.rect_stroke(rect, 0.0, Stroke::new(1.0, faint), StrokeKind::Inside);
         // A dimension of the proposed plan is not one a click can pick.
-        if proposal.is_some() { Vec::new() } else { hits }
+        if self.proposal.is_some() {
+            Vec::new()
+        } else {
+            hits
+        }
     }
 
     /// Draws every dimension of the scene where the layout puts it: rows

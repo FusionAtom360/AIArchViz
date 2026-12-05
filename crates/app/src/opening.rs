@@ -1,7 +1,9 @@
 //! The Opening tool (T-215, spec 6, 6.2, 6.4, 7.7; Q-86 (5)(a)).
 //!
 //! The user clicks on a wall. The snapped point is where the opening's
-//! anchor edge lies along the host; the reference defaults to the face of
+//! anchor edge lies along the host. A second click on the same wall sets
+//! the other side (T-252): the distance between them fills the width, and
+//! the offset follows from the two sides in either order. The reference defaults to the face of
 //! the nearest wall meeting the host's nearer end (the node itself if no
 //! wall meets it) and can be re-picked; the anchor defaults to the opening's
 //! edge nearer that reference; the offset is the signed distance from the
@@ -14,11 +16,11 @@
 use archviz_core::{
     Action, Axis, CreateOpening, Direction, Document, Length, Motion, MoveOpening, OpeningEdge,
     OpeningKind, ProjectUnit, Reference, SetOpeningSize, Source, Sourced, Uuid, WallSide,
-    format_length, reference_coordinate,
+    format_length, opening_size, reference_coordinate,
 };
 
 use crate::dimension::{Picked, parse_signed, parse_value};
-use crate::scene::{Scene, along};
+use crate::scene::{Scene, WallShape, along};
 use crate::snap::snap;
 use crate::viewport::World;
 
@@ -86,7 +88,47 @@ fn point(axis: Axis, along_value: i64, other: i64) -> World {
 /// pointer's coordinate along that wall snapped to a reference on the grid
 /// or to the grid step, kept inside the wall's footprint.
 pub fn site(scene: &Scene, pointer: World, tolerance: i64, step: i64) -> Option<Site> {
-    let wall = scene.wall_at(pointer, tolerance)?;
+    site_of(
+        scene,
+        scene.wall_at(pointer, tolerance)?,
+        pointer,
+        tolerance,
+        step,
+    )
+}
+
+/// The site a click at `pointer` would make on `host`, if it lies on that
+/// wall: the second side of an opening (T-252).
+pub fn site_on(
+    scene: &Scene,
+    host: Uuid,
+    pointer: World,
+    tolerance: i64,
+    step: i64,
+) -> Option<Site> {
+    let wall = scene.walls.iter().find(|w| w.id == host)?;
+    let near = |axis: Axis| {
+        let all = wall.footprint.iter().map(|p| on(axis, *p));
+        let v = on(axis, pointer);
+        all.clone()
+            .min()
+            .is_some_and(|lo| v >= lo.saturating_sub(tolerance))
+            && all
+                .max()
+                .is_some_and(|hi| v <= hi.saturating_add(tolerance))
+    };
+    (near(Axis::X) && near(Axis::Y))
+        .then(|| site_of(scene, wall, pointer, tolerance, step))
+        .flatten()
+}
+
+fn site_of(
+    scene: &Scene,
+    wall: &WallShape,
+    pointer: World,
+    tolerance: i64,
+    step: i64,
+) -> Option<Site> {
     let axis = along(wall.direction);
     let (lo, hi) = (
         wall.footprint.iter().map(|p| on(axis, *p)).min()?,
@@ -118,17 +160,7 @@ fn coordinate(doc: &Document, reference: &Reference, axis: Axis) -> Option<i64> 
 /// the node at that end. Ties go to the lower wall id, then the left face.
 pub fn default_reference(doc: &Document, scene: &Scene, site: &Site) -> Option<Picked> {
     let host = doc.walls.get(&site.host)?;
-    let node_coordinate = |id: &Uuid| {
-        let n = doc.nodes.get(id)?;
-        Some(match site.along {
-            Axis::X => n.x.nanometers(),
-            Axis::Y => n.y.nanometers(),
-        })
-    };
-    let (a, b) = (
-        node_coordinate(&host.node_a)?,
-        node_coordinate(&host.node_b)?,
-    );
+    let (a, b) = ends(doc, site)?;
     let near = if (i128::from(site.at) - i128::from(a)).abs()
         <= (i128::from(site.at) - i128::from(b)).abs()
     {
@@ -136,6 +168,28 @@ pub fn default_reference(doc: &Document, scene: &Scene, site: &Site) -> Option<P
     } else {
         host.node_b
     };
+    nearest_face(doc, scene, site, near)
+}
+
+/// The host's node_a and node_b coordinates on its along axis.
+fn ends(doc: &Document, site: &Site) -> Option<(i64, i64)> {
+    let host = doc.walls.get(&site.host)?;
+    let node_coordinate = |id: &Uuid| {
+        let n = doc.nodes.get(id)?;
+        Some(match site.along {
+            Axis::X => n.x.nanometers(),
+            Axis::Y => n.y.nanometers(),
+        })
+    };
+    Some((
+        node_coordinate(&host.node_a)?,
+        node_coordinate(&host.node_b)?,
+    ))
+}
+
+/// The face nearest the site of a wall across the host at the node `near`,
+/// else that node.
+fn nearest_face(doc: &Document, scene: &Scene, site: &Site, near: Uuid) -> Option<Picked> {
     let mut best: Option<(i128, Reference, String)> = None;
     for (id, w) in &doc.walls {
         if *id == site.host || (w.node_a != near && w.node_b != near) {
@@ -214,6 +268,24 @@ pub struct Draft {
     pub width: String,
     pub height: String,
     pub sill: String,
+    /// The reference was picked by the user, not the default.
+    reference_chosen: bool,
+    /// The other side, once clicked (T-252).
+    second: Option<Second>,
+    /// The offset as last written from the clicks: the box still holds it
+    /// unless the user retyped it.
+    offset_set: String,
+    /// The project's default unit, for reading the width box.
+    pub unit: ProjectUnit,
+}
+
+/// The second side of an opening placed by two clicks (T-252).
+#[derive(Debug, Clone, PartialEq, Eq)]
+struct Second {
+    /// The snapped coordinate on the host's axis.
+    at: i64,
+    /// The width the click filled in.
+    width: String,
 }
 
 impl Draft {
@@ -235,22 +307,134 @@ impl Draft {
             width: String::new(),
             height: String::new(),
             sill: String::new(),
+            reference_chosen: false,
+            second: None,
+            offset_set: String::new(),
+            unit: doc.project.default_unit,
         };
         draft.refresh();
         Some(draft)
     }
 
-    /// Fills the offset from the site, the reference and the anchor.
+    /// Fills the offset from the sides, the reference and the anchor. With
+    /// one side, the anchor edge is there; with two, the first side stays an
+    /// edge of the opening and the second tells which way it runs. A width
+    /// that does not parse leaves the offset as it was.
     fn refresh(&mut self) {
+        let Some(second) = &self.second else {
+            if !self.anchor_chosen {
+                self.anchor = nearer_edge(&self.site, self.reference_at);
+            }
+            self.offset =
+                offset(&self.site, self.reference_at).map_or_else(String::new, format_length);
+            self.offset_set.clone_from(&self.offset);
+            return;
+        };
+        let width = if self.width.trim().is_empty() {
+            Some(opening_size(self.kind).width)
+        } else {
+            parse_value(&self.width, self.unit).ok()
+        };
+        let Some(width) = width.map(|w| i128::from(w.nanometers())) else {
+            return;
+        };
+        // Offsets from the reference, positive toward node_b.
+        let from =
+            |at: i64| i128::from(self.site.dir) * (i128::from(at) - i128::from(self.reference_at));
+        let (first, other) = (from(self.site.at), from(second.at));
+        let start = if first < other { first } else { first - width };
         if !self.anchor_chosen {
-            self.anchor = nearer_edge(&self.site, self.reference_at);
+            self.anchor = if start.abs() <= (start + width).abs() {
+                OpeningEdge::Start
+            } else {
+                OpeningEdge::End
+            };
         }
-        self.offset = offset(&self.site, self.reference_at).map_or_else(String::new, format_length);
+        let edge = start
+            + match self.anchor {
+                OpeningEdge::Start => 0,
+                OpeningEdge::Center => width / 2,
+                OpeningEdge::End => width,
+            };
+        self.offset = i64::try_from(edge).map_or_else(
+            |_| String::new(),
+            |v| format_length(Length::from_nanometers(v)),
+        );
+        self.offset_set.clone_from(&self.offset);
     }
 
-    /// Takes a click on another place along the same or another wall.
+    /// The second side's coordinate on the host's axis, once clicked.
+    pub fn second(&self) -> Option<i64> {
+        self.second.as_ref().map(|s| s.at)
+    }
+
+    /// Takes the other side of the opening, at `at` along the host: the
+    /// distance between the sides is the width. Unless the user picked one,
+    /// the reference is the default of whichever side is nearer an end of
+    /// the host, so the order of the clicks does not matter.
+    pub fn set_second(&mut self, doc: &Document, scene: &Scene, at: i64) {
+        if !self.reference_chosen
+            && let Some((a, b)) = ends(doc, &self.site)
+        {
+            let key = |v: i64| {
+                let v = i128::from(v);
+                (
+                    (v - i128::from(a)).abs().min((v - i128::from(b)).abs()),
+                    i128::from(self.site.dir) * v,
+                )
+            };
+            let side = Site {
+                at: if key(at) < key(self.site.at) {
+                    at
+                } else {
+                    self.site.at
+                },
+                ..self.site
+            };
+            if let Some(reference) = default_reference(doc, scene, &side)
+                && let Some(c) = coordinate(doc, &reference.reference, self.site.along)
+            {
+                self.reference = reference;
+                self.reference_at = c;
+            }
+        }
+        let between = (i128::from(at) - i128::from(self.site.at)).abs();
+        self.width = i64::try_from(between).map_or_else(
+            |_| String::new(),
+            |v| format_length(Length::from_nanometers(v)),
+        );
+        self.second = Some(Second {
+            at,
+            width: self.width.clone(),
+        });
+        self.refresh();
+    }
+
+    /// After the width box or the kind changed: with two sides the offset
+    /// moves so the first side stays, unless the user retyped the offset.
+    pub fn follow(&mut self) {
+        if self.second.is_some() && self.offset == self.offset_set {
+            self.refresh();
+        }
+    }
+
+    /// Drops the second side, keeping the first.
+    pub fn drop_second(&mut self, doc: &Document, scene: &Scene) {
+        let chosen = self.reference_chosen.then(|| self.reference.clone());
+        self.move_to(doc, scene, self.site);
+        if let Some(reference) = chosen {
+            // It was accepted for this wall before.
+            let _ = self.set_reference(doc, reference);
+        }
+    }
+
+    /// Starts again at a click on the same or another wall.
     pub fn move_to(&mut self, doc: &Document, scene: &Scene, site: Site) {
         if let Some(fresh) = Draft::new(self.kind, doc, scene, site) {
+            // A width the second click filled goes with it.
+            if self.second.as_ref().is_some_and(|s| s.width == self.width) {
+                self.width.clear();
+            }
             let (width, height, sill) = (
                 std::mem::take(&mut self.width),
                 std::mem::take(&mut self.height),
@@ -282,6 +466,7 @@ impl Draft {
             .ok_or("that reference has no position along the wall")?;
         self.reference = picked;
         self.reference_at = at;
+        self.reference_chosen = true;
         self.refresh();
         Ok(())
     }
@@ -465,6 +650,46 @@ mod tests {
         assert_eq!(nearer_edge(&s, 12 * FT), OpeningEdge::Start);
     }
 
+    /// With the Center anchor, a middle off the 1/16 in grid is shown with ~
+    /// and refused, not rounded (T-252, Q-104, 5.3).
+    #[test]
+    fn a_center_off_the_grid_is_not_rounded() {
+        let sixteenth = IN / 16;
+        let mut draft = Draft {
+            kind: OpeningKind::Door,
+            site: site_at(1, 10 * FT),
+            host_label: "W-001".to_string(),
+            reference: Picked {
+                reference: Reference::Node {
+                    node: Uuid::from_bytes([2; 16]),
+                },
+                axis: None,
+                name: String::new(),
+            },
+            reference_at: 0,
+            anchor: OpeningEdge::Start,
+            anchor_chosen: false,
+            offset: String::new(),
+            width: format_length(Length::from_nanometers(FT + sixteenth)),
+            height: String::new(),
+            sill: String::new(),
+            reference_chosen: false,
+            second: Some(Second {
+                at: 11 * FT + sixteenth,
+                width: String::new(),
+            }),
+            offset_set: String::new(),
+            unit: ProjectUnit::Inches,
+        };
+        draft.set_anchor(OpeningEdge::Center);
+        assert!(draft.offset.starts_with('~'), "{}", draft.offset);
+        assert!(
+            draft
+                .action(ProjectUnit::Inches)
+                .is_err_and(|e| e.starts_with("offset: "))
+        );
+    }
+
     /// T-248: text left in the sill box is neither sent nor read for a door.
     #[test]
     fn a_doors_draft_sends_no_sill() {
@@ -486,6 +711,10 @@ mod tests {
             width: String::new(),
             height: String::new(),
             sill: String::new(),
+            reference_chosen: false,
+            second: None,
+            offset_set: String::new(),
+            unit: ProjectUnit::Inches,
         };
         let sill = |d: &Draft| match d.action(ProjectUnit::Inches) {
             Ok(Action::CreateOpening(c)) => Ok(c.sill.map(|s| s.value.nanometers())),

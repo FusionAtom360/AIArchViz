@@ -144,6 +144,9 @@ impl App {
                 self.viewer.selected = None;
             }
             Step::Cancel(tool) => {
+                // An opening's second side goes before its first (T-252).
+                let side = tool == Tool::Opening
+                    && self.opening.as_ref().is_some_and(|d| d.second().is_some());
                 match tool {
                     Tool::Calibration => {
                         if let Some(c) = &mut self.calibration {
@@ -162,6 +165,7 @@ impl App {
                         self.plan.equipment_preview = None;
                     }
                     Tool::Room => self.room.draft = None,
+                    Tool::Opening if side => self.drop_opening_side(),
                     Tool::Opening => {
                         self.opening = None;
                         self.plan.opening_along = None;
@@ -177,7 +181,12 @@ impl App {
                     Tool::Measure => self.viewer.cancel_measure(),
                     Tool::Section | Tool::Walk => {}
                 }
-                self.message = format!("{}: cancelled.", tool.name());
+                let what = if side {
+                    "second side dropped"
+                } else {
+                    "cancelled"
+                };
+                self.message = format!("{}: {what}.", tool.name());
             }
             Step::Leave(tool) => {
                 match tool {

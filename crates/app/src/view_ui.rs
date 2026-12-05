@@ -162,6 +162,12 @@ impl App {
             return;
         }
         self.build_scene();
+        self.refresh_draft_preview();
+        self.plan.opening_awaiting = self
+            .opening
+            .as_ref()
+            .filter(|d| d.second().is_none())
+            .map(|d| d.site.host);
         let Some(session) = &self.session else {
             return;
         };
@@ -207,6 +213,10 @@ impl App {
             }
         }
         self.preview_delete();
+        // What this frame's clicks and pointer changed is drawn next frame.
+        if self.refresh_draft_preview() {
+            ui.ctx().request_repaint();
+        }
     }
 }
 
