@@ -1087,7 +1087,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Recommendation: 1. It treats a drawn split point like every other drawn point (P2: the user's numbers drive, clicks do not), and the review stays about what the user did. With it, walkthrough page 2 loses its Conflicts paragraph and the shed test its two "Make reference" presses. Projects already drawn keep their split dimensions, which can be selected and deleted.
 - Answer: 1 (owner, 2026-12-04). It is T-253 in docs/PLAN.md. Choices made in writing that task, to change before it runs if wanted: when a drawn split would re-point an element to the new node, core keeps the dimension and the echo says why; T-253 runs before the T-208 non-expert test (superseded: the owner confirmed that test on 2026-12-05, before T-253).
 
-## Q-106: Which of two disagreeing measurements is demoted (T-281, status: open)
+## Q-106: Which of two disagreeing measurements is demoted (T-281, status: answered)
 
 - Context: REVIEW-2 H-1. 7.5 says a redundant Measured constraint within tolerance becomes Reference, but not which of two Measured constraints is the redundant one. Today the solver takes them in id order, ids are random in the app, so the same input gives different geometry, and a new measurement can displace a committed one and move walls. 7.3 requires results not to depend on constraint insertion order.
 - Options:
@@ -1095,7 +1095,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   2. Order all Measured constraints by content (references, axis, value), never by id or history. Fully independent of insertion order, but a new measurement can still displace a committed one and move walls; the review must list that as a consequence.
   3. Do not choose: raise a Conflict for every disagreement, within tolerance or not, and ask. Departs from 7.5.
 - Recommendation: 1. It matches what a check measurement is for and keeps committed geometry still (predictability).
-- Answer:
+- Answer: 1 (owner, 2026-12-05). T-281 builds it and records the reading of 7.3 in docs/DECISIONS.md.
 
 ## Q-107: Is typing a transcribed dimension its confirmation (T-293, status: open)
 
