@@ -106,6 +106,26 @@ fn write_new(dir: &Path, genesis: &[u8], log: &[u8]) -> Result<(), CliError> {
     Ok(())
 }
 
+/// Writes `line` at offset `at` of the log, dropping whatever followed, and
+/// syncs it with `sync`. If either fails, the log is cut back to `at` at
+/// once, so a line the caller reports as not saved is not replayed when the
+/// project is next opened.
+fn write_synced(
+    file: &mut File,
+    at: u64,
+    line: &[u8],
+    sync: impl Fn(&File) -> std::io::Result<()>,
+) -> std::io::Result<()> {
+    file.set_len(at)?;
+    file.seek(SeekFrom::Start(at))?;
+    let written = file.write_all(line).and_then(|()| sync(file));
+    if written.is_err() {
+        // Best effort: if this fails too, the next append overwrites the line.
+        let _ = file.set_len(at).and_then(|()| sync(file));
+    }
+    written
+}
+
 /// Opens a project: locks it, reads the genesis document and replays the log.
 pub fn open(dir: &Path) -> Result<Project, CliError> {
     if !dir.join(GENESIS).is_file() {
@@ -196,10 +216,7 @@ impl Project {
             .write(true)
             .open(self.dir.join(LOG))
             .map_err(io)?;
-        file.set_len(self.log_len).map_err(io)?;
-        file.seek(SeekFrom::Start(self.log_len)).map_err(io)?;
-        file.write_all(line.as_bytes()).map_err(io)?;
-        file.sync_data().map_err(io)?;
+        write_synced(&mut file, self.log_len, line.as_bytes(), File::sync_data).map_err(io)?;
         let added = u64::try_from(line.len()).map_err(|e| io(std::io::Error::other(e)))?;
         self.log_len = self
             .log_len
@@ -319,6 +336,59 @@ mod tests {
         );
         drop(project);
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// T-280: a line that is written but cannot be synced is cut off at
+    /// once, so opening the project again does not replay it.
+    #[test]
+    fn a_line_that_cannot_be_synced_is_cut_off() {
+        let path = std::env::temp_dir().join(format!("archviz-unsynced-{}", std::process::id()));
+        std::fs::write(
+            &path,
+            b"one
+torn",
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        let mut file = std::fs::OpenOptions::new()
+            .write(true)
+            .open(&path)
+            .unwrap_or_else(|e| panic!("{e}"));
+        let seen = std::cell::RefCell::new(Vec::new());
+        let result = super::write_synced(
+            &mut file,
+            4,
+            b"two
+",
+            |_| {
+                let now = std::fs::read(&path)?;
+                seen.borrow_mut().push(now);
+                Err(std::io::Error::other("the disk would not sync"))
+            },
+        );
+        assert_eq!(
+            result.err().map(|e| e.to_string()),
+            Some("the disk would not sync".to_string())
+        );
+        // The line had reached the file when the sync failed.
+        assert_eq!(
+            seen.borrow().first(),
+            Some(
+                &b"one
+two
+"
+                .to_vec()
+            )
+        );
+        assert_eq!(
+            std::fs::read(&path).ok(),
+            Some(
+                b"one
+"
+                .to_vec()
+            )
+        );
+        drop(file);
+        let _ = std::fs::remove_file(&path);
     }
 
     #[test]
