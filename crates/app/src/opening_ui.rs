@@ -139,11 +139,11 @@ impl App {
                 Err(e) => ui.colored_label(WARN, e),
             };
         });
-        for (name, text) in [
-            ("Width", &mut draft.width),
-            ("Height", &mut draft.height),
-            ("Sill", &mut draft.sill),
-        ] {
+        let sill = opening::has_sill(draft.kind).then_some(("Sill", &mut draft.sill));
+        for (name, text) in [("Width", &mut draft.width), ("Height", &mut draft.height)]
+            .into_iter()
+            .chain(sill)
+        {
             ui.label(format!("{name} (blank for the catalog default):"));
             length_text(ui, text, unit);
         }
@@ -199,18 +199,17 @@ impl App {
             return;
         };
         let typed = length_input_with(ui, text, unit, "Move", dimension::parse_signed);
-        let current = [
-            ("Width", &o.width),
-            ("Height", &o.height),
-            ("Sill", &o.sill),
-        ];
+        let sill = opening::has_sill(o.kind).then_some(("Sill", &o.sill));
+        let current = [("Width", &o.width), ("Height", &o.height)]
+            .into_iter()
+            .chain(sill);
         if self.opening_sizes.as_ref().is_none_or(|(e, _)| *e != id) {
             self.opening_sizes = Some((id, Default::default()));
         }
         let Some((_, sizes)) = &mut self.opening_sizes else {
             return;
         };
-        for ((name, v), text) in current.into_iter().zip(sizes.iter_mut()) {
+        for ((name, v), text) in current.zip(sizes.iter_mut()) {
             ui.horizontal(|ui| {
                 ui.label(format!(
                     "{name} {} ({:?}); new:",
@@ -332,7 +331,19 @@ mod tests {
         }
 
         let key = |o: &archviz_core::Opening| format!("{o:?}");
-        let mut expected: Vec<String> = full.openings.values().map(key).collect();
+        // A door has no sill box, so its sill is the catalog's, Proposed;
+        // the value is still the fixture's (T-248, Q-102).
+        let mut expected: Vec<String> = full
+            .openings
+            .values()
+            .cloned()
+            .map(|mut o| {
+                if o.kind == OpeningKind::Door {
+                    o.sill.source = Source::Proposed;
+                }
+                key(&o)
+            })
+            .collect();
         let mut got: Vec<String> = doc_of(&app).openings.values().map(key).collect();
         expected.sort();
         got.sort();
@@ -497,5 +508,155 @@ mod tests {
                 "undo of size {which}"
             );
         }
+    }
+
+    /// Every drawn text that mentions a sill, in any case.
+    fn sill_texts(ctx: &eframe::egui::Context, app: &mut App) -> Vec<String> {
+        texts(ctx, app)
+            .into_iter()
+            .map(|(t, _)| t)
+            .filter(|t| t.to_lowercase().contains("sill"))
+            .collect()
+    }
+
+    /// A shop without openings, with the Opening tool on and a draft in the
+    /// middle of a wall that is staying.
+    fn drafting(tag: &str) -> (eframe::egui::Context, App) {
+        let (dir, bare) =
+            crate::scene::tests::shop_with(tag, |l| !l.contains("\"create_opening\""));
+        let ctx = context();
+        let mut app = App::new();
+        app.opened(Session::open(&dir, Box::new(|| {})));
+        let _ = texts(&ctx, &mut app);
+        click_on(&ctx, &mut app, "Opening tool");
+        let wall = scene_of(&app)
+            .walls
+            .iter()
+            .find(|w| w.function != Function::Demolished)
+            .cloned()
+            .unwrap_or_else(|| panic!("a wall"));
+        let axis = scene::along(wall.direction);
+        let ends = wall
+            .footprint
+            .iter()
+            .map(|p| if axis == Axis::X { p.0 } else { p.1 });
+        let lo = ends.clone().min().unwrap_or_else(|| panic!("footprint"));
+        let hi = ends.max().unwrap_or_else(|| panic!("footprint"));
+        let pointer = centerline(&bare, wall.id, lo + (hi - lo) / 2);
+        let site = opening::site(scene_of(&app), pointer, 1000, INCH / 16)
+            .unwrap_or_else(|| panic!("a site"));
+        app.opening_site(site);
+        assert!(app.opening.is_some(), "{}", app.message);
+        (ctx, app)
+    }
+
+    /// T-248 Done when: neither the door form nor a selected door draws any
+    /// "Sill" text; a window and a cased opening draw it in both places.
+    #[test]
+    fn only_a_door_shows_no_sill_in_its_form_and_when_selected() {
+        let (ctx, mut app) = drafting("t248-form");
+        for kind in opening::KINDS {
+            click_on(&ctx, &mut app, opening::kind_name(kind));
+            assert_eq!(app.opening.as_ref().map(|d| d.kind), Some(kind));
+            let drawn = sill_texts(&ctx, &mut app);
+            let want: &[&str] = if kind == OpeningKind::Door {
+                &[]
+            } else {
+                &["Sill (blank for the catalog default):"]
+            };
+            assert_eq!(drawn, want, "the {kind:?} form");
+        }
+
+        // The shop has doors and windows; the cased opening is made here.
+        click_on(&ctx, &mut app, "Propose");
+        click_on(&ctx, &mut app, "Confirm");
+        let cased = doc_of(&app)
+            .openings
+            .iter()
+            .find(|(_, o)| o.kind == OpeningKind::Opening)
+            .map(|(id, o)| (*id, o.clone()))
+            .unwrap_or_else(|| panic!("{}", app.message));
+        app.leave_opening();
+        app.plan.selected = Some(Entity::Opening(cased.0));
+        let line = |o: &archviz_core::Opening| {
+            format!(
+                "Sill {} ({:?}); new:",
+                format_length(o.sill.value),
+                o.sill.source
+            )
+        };
+        let drawn = sill_texts(&ctx, &mut app);
+        assert!(drawn.contains(&line(&cased.1)), "{drawn:?}");
+
+        let (ctx, mut app, doc) = shop_app("t248-selected");
+        for kind in [OpeningKind::Door, OpeningKind::Window] {
+            let (id, o) = doc
+                .openings
+                .iter()
+                .find(|(_, o)| o.kind == kind)
+                .unwrap_or_else(|| panic!("a {kind:?}"));
+            app.plan.selected = Some(Entity::Opening(*id));
+            let drawn = sill_texts(&ctx, &mut app);
+            if kind == OpeningKind::Door {
+                assert!(drawn.is_empty(), "a selected door: {drawn:?}");
+            } else {
+                assert!(drawn.contains(&line(o)), "a selected {kind:?}: {drawn:?}");
+            }
+        }
+    }
+
+    /// T-248 Done when: a sill typed for a window and still in the draft
+    /// when the kind becomes Door is not sent: the door has the catalog
+    /// sill, Proposed.
+    #[test]
+    fn a_door_proposed_after_a_window_sill_was_typed_has_the_catalog_sill() {
+        let (ctx, mut app) = drafting("t248-typed");
+        click_on(&ctx, &mut app, "Window");
+        if let Some(draft) = &mut app.opening {
+            draft.sill = "2'-6\"".to_string();
+        }
+        click_on(&ctx, &mut app, "Door");
+        click_on(&ctx, &mut app, "Propose");
+        click_on(&ctx, &mut app, "Confirm");
+        let doc = doc_of(&app);
+        assert_eq!(doc.openings.len(), 1, "{}", app.message);
+        let door = doc
+            .openings
+            .values()
+            .next()
+            .unwrap_or_else(|| panic!("a door"));
+        assert_eq!(door.kind, OpeningKind::Door);
+        assert_eq!(
+            door.sill,
+            archviz_core::Sourced {
+                value: archviz_core::opening_size(OpeningKind::Door).sill,
+                source: Source::Proposed,
+            }
+        );
+
+        // Q-102: core still lists that sill, the panel has no row for it.
+        let session = app.session.as_ref().unwrap_or_else(|| panic!("a project"));
+        let params = session
+            .required_parameters()
+            .unwrap_or_else(|e| panic!("{e}"));
+        let listed = |field: &str| {
+            params["parameters"]
+                .as_array()
+                .into_iter()
+                .flatten()
+                .any(|p| p["collection"] == "openings" && p["field"] == field)
+        };
+        assert!(listed("/sill"), "{params}");
+        let rows: Vec<String> = crate::interview::items(&doc, &params)
+            .into_iter()
+            .map(|r| r.sentence)
+            .filter(|s| s.starts_with("openings "))
+            .collect();
+        assert_eq!(rows.len(), 2, "{rows:?}");
+        assert!(rows.iter().all(|r| !r.contains("sill")), "{rows:?}");
+        app.leave_opening();
+        let id = doc.openings.keys().next().copied();
+        app.plan.selected = id.map(Entity::Opening);
+        assert_eq!(sill_texts(&ctx, &mut app), Vec::<String>::new());
     }
 }

@@ -1033,3 +1033,15 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   6. Placing a door or window (18:53). The owner chose two clicks, one per side, rather than drag, and a preview of the opening while the panel is edited (today nothing is drawn). T-252. Choices made here: one click then Propose still gives the catalog width; the width from two clicks is UserStated, as the clicked offset already is.
   7. Owner, 2026-12-04, after the triage: with "Commit unambiguous proposals without review" on, some changes still ask. Added to T-250 as a review; no change may be needed. The rule in the code (review.rs `unambiguous`, matching spec 9.4) asks when there is any ambiguity (an optional PolicyChoice alternative counts), any Proposed value that is added or changed (so most new elements with blank fields), any consequence (another element moved, removed or re-hosted), or anything blocking (conflict, unaccepted violation). Editing an existing element does not by itself ask.
 - Answer: as above (triage at the owner's request, 2026-12-04). The refusal of a second proposal in T-250 and the name-only equipment label in T-251 are choices made here; change them before those tasks run if wanted.
+
+## Q-102: A door's sill after its box is removed (T-248, status: answered)
+
+- Context: T-248 removes the sill box for doors and requires a door's sill to be the catalog value, Proposed, with core unchanged. Two things follow that the task does not cover.
+  1. The Required parameters panel (T-203, spec 7.4) then lists every app-made door as "openings sill: 0'-0\" proposed, type a value to confirm it", and Select opens fields with no sill box. The value cannot be confirmed in the app, so a model with such a door stays provisional and exports keep listing the door sill as Proposed.
+  2. The T-215 shop test fails: fixtures/shop states each door sill (0) as UserStated, which the app can no longer send. Values still match; only the source differs.
+- Options:
+  1. Build T-248 as written, and the app also leaves door sills out of the Required parameters panel. The T-215 test compares a door's sill by value (0, Proposed) and everything else exactly. Core, CLI and exports are unchanged and still list the door sill as Proposed.
+  2. Build T-248 as written and leave the panel row, with the same test change. The row cannot be acted on until a later task.
+  3. Change core so that an omitted door sill is not Proposed (source Derived). This needs a plan change (T-248 says core is unchanged and asks for Proposed) and a docs/DECISIONS.md entry, since 6.4 applies every default as Proposed.
+- Recommendation: 1. It removes the dead-end row without changing the contract or claiming that the user stated a value.
+- Answer: 1 (owner, 2026-12-04).

@@ -7,8 +7,9 @@
 //! edge nearer that reference; the offset is the signed distance from the
 //! reference to the anchor edge, positive toward the host's node_b (Q-20),
 //! and can be retyped. Width, height and sill are blank for the catalog
-//! defaults with source Proposed (6.4), or typed. Everything here is
-//! integer arithmetic on nanometers; core solves the position.
+//! defaults with source Proposed (6.4), or typed; a door has no sill box
+//! (T-248). Everything here is integer arithmetic on nanometers; core solves
+//! the position.
 
 use archviz_core::{
     Action, Axis, CreateOpening, Direction, Document, Length, Motion, MoveOpening, OpeningEdge,
@@ -30,6 +31,11 @@ pub fn kind_name(kind: OpeningKind) -> &'static str {
         OpeningKind::Window => "Window",
         OpeningKind::Opening => "Opening",
     }
+}
+
+/// Whether the app shows and sends a sill for `kind` (T-248, Q-101 (1)).
+pub fn has_sill(kind: OpeningKind) -> bool {
+    kind != OpeningKind::Door
 }
 
 pub fn edge_name(edge: OpeningEdge) -> &'static str {
@@ -289,7 +295,8 @@ impl Draft {
     }
 
     /// CreateOpening for the draft: the typed offset, and each typed size
-    /// as user-stated (blank ones are left to the catalog defaults).
+    /// as user-stated (blank ones are left to the catalog defaults). A door
+    /// sends no sill, whatever the draft still holds (T-248).
     pub fn action(&self, unit: ProjectUnit) -> Result<Action, String> {
         let offset = parse_signed(&self.offset, unit).map_err(|e| format!("offset: {e}"))?;
         let size = |name: &str, text: &str| -> Result<Option<Sourced<Length>>, String> {
@@ -316,7 +323,11 @@ impl Draft {
             },
             width: size("width", &self.width)?,
             height: size("height", &self.height)?,
-            sill: size("sill", &self.sill)?,
+            sill: if has_sill(self.kind) {
+                size("sill", &self.sill)?
+            } else {
+                None
+            },
         }))
     }
 }
@@ -452,5 +463,44 @@ mod tests {
         let s = site_at(-1, 10 * FT);
         assert_eq!(nearer_edge(&s, 4 * FT), OpeningEdge::End);
         assert_eq!(nearer_edge(&s, 12 * FT), OpeningEdge::Start);
+    }
+
+    /// T-248: text left in the sill box is neither sent nor read for a door.
+    #[test]
+    fn a_doors_draft_sends_no_sill() {
+        let mut draft = Draft {
+            kind: OpeningKind::Door,
+            site: site_at(1, 10 * FT),
+            host_label: "W-001".to_string(),
+            reference: Picked {
+                reference: Reference::Node {
+                    node: Uuid::from_bytes([2; 16]),
+                },
+                axis: None,
+                name: String::new(),
+            },
+            reference_at: 4 * FT,
+            anchor: OpeningEdge::Start,
+            anchor_chosen: false,
+            offset: "6'".to_string(),
+            width: String::new(),
+            height: String::new(),
+            sill: String::new(),
+        };
+        let sill = |d: &Draft| match d.action(ProjectUnit::Inches) {
+            Ok(Action::CreateOpening(c)) => Ok(c.sill.map(|s| s.value.nanometers())),
+            Ok(other) => panic!("{other:?}"),
+            Err(e) => Err(e),
+        };
+        for typed in ["30", "x"] {
+            draft.sill = typed.to_string();
+            draft.kind = OpeningKind::Door;
+            assert_eq!(sill(&draft), Ok(None), "{typed}");
+        }
+        draft.sill = "30".to_string();
+        for kind in [OpeningKind::Window, OpeningKind::Opening] {
+            draft.kind = kind;
+            assert_eq!(sill(&draft), Ok(Some(30 * IN)), "{kind:?}");
+        }
     }
 }

@@ -10,6 +10,7 @@
 //! with source UserStated, and its left extent set so the reference line
 //! stays on the core center (source Derived: it follows from the layers).
 
+use crate::opening;
 use crate::scene::Entity;
 use archviz_core::{
     Action, Document, Layer, Length, SetWallLayers, Source, Sourced, Uuid, catalog_materials,
@@ -172,14 +173,25 @@ pub struct Row {
 /// One row for each `required-parameters` item, in the order given. A wall
 /// layer or reference line reads "W-003 layer 1 thickness: 0'-0 1/2"
 /// proposed, type a value to confirm it"; Select picks the wall (the first
-/// wall of a shared layer set).
+/// wall of a shared layer set). A door's sill has no row: the app has no
+/// box to type it in (T-248, Q-102).
 pub fn items(doc: &Document, result: &serde_json::Value) -> Vec<Row> {
     result["parameters"]
         .as_array()
         .into_iter()
         .flatten()
+        .filter(|p| !door_sill(doc, p))
         .map(|p| row(doc, p))
         .collect()
+}
+
+fn door_sill(doc: &Document, p: &serde_json::Value) -> bool {
+    p["collection"] == "openings"
+        && p["field"] == "/sill"
+        && serde_json::from_value::<Uuid>(p["entity"].clone())
+            .ok()
+            .and_then(|id| doc.openings.get(&id))
+            .is_some_and(|o| !opening::has_sill(o.kind))
 }
 
 fn row(doc: &Document, p: &serde_json::Value) -> Row {
