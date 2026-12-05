@@ -106,6 +106,13 @@
             }
           ],
           "description": "The value in force: the stored value, or the value copied by Equal."
+        },
+        "with": {
+          "description": "What a Demoted constraint disagrees with: every one on the path it\ncloses, sorted, as [`Conflict::with`]. Empty for every other outcome,\nand when only wall layers relate its references.",
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": "array"
         }
       },
       "required": [

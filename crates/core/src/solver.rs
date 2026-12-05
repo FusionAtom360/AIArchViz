@@ -84,7 +84,7 @@ pub enum Outcome {
 }
 
 /// The solver's report for one constraint.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
+#[derive(Debug, Clone, PartialEq, Eq, serde::Serialize, schemars::JsonSchema)]
 pub struct ConstraintReport {
     pub outcome: Outcome,
     /// The value in force: the stored value, or the value copied by Equal.
@@ -95,6 +95,11 @@ pub struct ConstraintReport {
     pub residual: Option<Length>,
     /// The Distance whose value this one takes through an Equal (Q-14).
     pub copied_from: Option<Uuid>,
+    /// What a Demoted constraint disagrees with: every one on the path it
+    /// closes, sorted, as [`Conflict::with`]. Empty for every other outcome,
+    /// and when only wall layers relate its references.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub with: Vec<Uuid>,
 }
 
 /// A redundant constraint that disagrees (7.5).
@@ -1174,6 +1179,7 @@ impl<'d> Engine<'d> {
             computed: None,
             residual: None,
             copied_from: None,
+            with: Vec::new(),
         };
         for (id, c) in &order {
             let ConstraintKind::Equal { first, second } = c.kind else {
@@ -1272,6 +1278,7 @@ impl<'d> Engine<'d> {
                     continue;
                 };
                 let v = value.unwrap_or(0);
+                let mut with = Vec::new();
                 let ax = on_axis(&mut self.axes, rel.axis);
                 let computed = ax.relation(rel.a, rel.b).map(|d| d + rel.cb - rel.ca);
                 let residual = computed.map(|x| x - v);
@@ -1292,6 +1299,7 @@ impl<'d> Engine<'d> {
                                 _ => self.tolerance,
                             };
                             if c.source == Source::Measured && r.abs() <= tolerance {
+                                with = ax.path(rel.a, rel.b);
                                 Outcome::Demoted
                             } else {
                                 conflicts.push(Conflict {
@@ -1320,6 +1328,7 @@ impl<'d> Engine<'d> {
                         computed: computed.map(to_length).transpose()?,
                         residual: residual.map(to_length).transpose()?,
                         copied_from,
+                        with,
                     },
                 );
             }
@@ -1956,7 +1965,7 @@ mod tests {
             Source::Measured,
         );
         let s = solve(&doc)?;
-        let r = s.constraints.get(&con_id(2)).copied();
+        let r = s.constraints.get(&con_id(2));
         assert_eq!(r.map(|r| r.outcome), Some(Outcome::Demoted));
         assert_eq!(r.and_then(|r| r.residual), Some(len(-IN / 8)));
         assert!(s.conflicts.is_empty());
@@ -2096,7 +2105,7 @@ mod tests {
         );
         add(&mut doc, 4, equal(2, 3), Source::UserStated);
         let s = solve(&doc)?;
-        let r3 = s.constraints.get(&con_id(3)).copied();
+        let r3 = s.constraints.get(&con_id(3));
         assert_eq!(r3.and_then(|r| r.value), Some(len(10 * FT)));
         assert_eq!(r3.and_then(|r| r.copied_from), Some(con_id(2)));
         assert_eq!(
@@ -2198,13 +2207,13 @@ mod tests {
             }
         }
         let s = solve(&doc)?;
-        let r2 = s.constraints.get(&con_id(2)).copied();
+        let r2 = s.constraints.get(&con_id(2));
         assert_eq!(
             r2.map(|r| (r.outcome, r.computed, r.residual)),
             Some((Outcome::Reference, Some(len(10 * FT)), Some(len(FT))))
         );
         // n1 and n3 are not related on Y: nothing to compute, and no effect.
-        let r3 = s.constraints.get(&con_id(3)).copied();
+        let r3 = s.constraints.get(&con_id(3));
         assert_eq!(
             r3.map(|r| (r.outcome, r.computed)),
             Some((Outcome::Reference, None))

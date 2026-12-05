@@ -23,9 +23,9 @@ use std::collections::{BTreeMap, BTreeSet};
 
 use archviz_core::{
     Action, AddConstraint, Axis, ConstraintKind, ConstraintStatus, DatumGeometry, DimensionTarget,
-    Document, InputContext, ItemSide, Length, OpeningEdge, ParseError, ProjectUnit, ProposedAction,
-    Provenance, Reference, SetConstraintValue, Source, Uuid, WallSide, describe_constraint,
-    format_length, parse_length, reference_coordinate,
+    Document, InputContext, ItemSide, LayerA, Length, OpeningEdge, ParseError, ProjectUnit,
+    ProposedAction, Provenance, Reference, SetConstraintValue, Solver, Source, Uuid, WallSide,
+    describe_constraint, format_length, parse_length, reference_coordinate,
 };
 
 pub use crate::dimension_layout::{Kind, from_origin, origin_coordinate};
@@ -600,6 +600,55 @@ pub fn shown_value(doc: &Document, constraint: Uuid) -> Option<Length> {
     }
 }
 
+/// A measurement against the model (7.2, 7.5): its typed value, the value
+/// the driving geometry gives and core's residual, `computed - typed`. A
+/// Fixed's values read from the origin datum, as the plan shows it. None for
+/// a constraint with no value.
+pub fn residual_text(
+    doc: &Document,
+    kind: &ConstraintKind,
+    value: Option<Length>,
+    computed: Option<Length>,
+    residual: Option<Length>,
+) -> Option<String> {
+    let shown = |l: Length| match kind {
+        ConstraintKind::Fixed { axis, .. } => from_origin(doc, *axis, l),
+        _ => l,
+    };
+    let typed = format!("typed {}", format_length(shown(value?)));
+    let (Some(computed), Some(residual)) = (computed, residual) else {
+        return Some(format!(
+            "{typed}; no driving dimensions tie its references, so there is no computed \
+             value or residual"
+        ));
+    };
+    let agrees = if residual.nanometers() == 0 {
+        " (they agree)"
+    } else {
+        ""
+    };
+    Some(format!(
+        "{typed}, computed {}, residual {}{agrees}",
+        format_length(shown(computed)),
+        format_length(residual)
+    ))
+}
+
+/// [`residual_text`] of a Reference Distance or Fixed of `doc`, from core's
+/// constraint report; None for any other constraint.
+pub fn reference_check(doc: &Document, constraint: Uuid) -> Option<String> {
+    let c = doc.constraints.get(&constraint)?;
+    if c.status != ConstraintStatus::Reference || shown_value(doc, constraint).is_none() {
+        return None;
+    }
+    let solution = match LayerA::default().solve(doc) {
+        Ok(solution) => solution,
+        Err(e) => return Some(format!("The residual cannot be computed: {e}")),
+    };
+    let report = solution.constraints.get(&constraint)?;
+    residual_text(doc, &c.kind, report.value, report.computed, report.residual)
+}
+
 /// Retypes a dimension: SetConstraintValue with `typed` as the plan shows
 /// it (a Fixed's is from the origin datum). Only a Distance or Fixed has a
 /// value.
@@ -780,6 +829,41 @@ mod tests {
     use archviz_core::{Direction, Function, GRID_NM};
 
     const IN: i64 = 25_400_000;
+
+    /// T-282: references nothing ties have no computed value, which is said
+    /// rather than shown as agreeing; a Fixed reads from the origin datum.
+    #[test]
+    fn the_residual_text_says_when_there_is_none_and_reads_a_fixed_from_the_origin() {
+        let l = |inches: i64| Some(Length::from_nanometers(inches * IN));
+        let (_, mut doc) = crate::draw::tests::empty_project("residual-text");
+        doc.datums.clear();
+        doc.datums.insert(
+            uid(1),
+            archviz_core::Datum {
+                name: "Origin".into(),
+                geometry: DatumGeometry::Point {
+                    x: Length::from_nanometers(12 * IN),
+                    y: Length::from_nanometers(0),
+                },
+            },
+        );
+        let fixed = ConstraintKind::Fixed {
+            reference: Reference::Node { node: uid(2) },
+            axis: Axis::X,
+            value: Length::from_nanometers(36 * IN),
+        };
+        assert_eq!(
+            residual_text(&doc, &fixed, l(36), l(35), l(-1)).as_deref(),
+            Some("typed 2'-0\", computed 1'-11\", residual -0'-1\"")
+        );
+        assert_eq!(
+            residual_text(&doc, &fixed, l(36), None, None).as_deref(),
+            Some(
+                "typed 2'-0\"; no driving dimensions tie its references, so there is no computed value or residual"
+            )
+        );
+        assert_eq!(residual_text(&doc, &fixed, None, None, None), None);
+    }
 
     fn uid(n: u8) -> Uuid {
         Uuid::from_bytes([n; 16])

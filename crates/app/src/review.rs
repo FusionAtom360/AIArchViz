@@ -9,25 +9,29 @@
 //! [`Confirmed`], which only this module can make, from the panel's Confirm
 //! ([`Review::confirm`]) or, when the user has turned on
 //! `auto_commit_unambiguous` (off by default), from [`Review::auto`] for a
-//! proposal with no ambiguities, no Proposed values and no consequence moves.
+//! proposal with no ambiguities, no Proposed values, no consequence moves and
+//! no measurement made reference (7.5).
 
 use std::collections::BTreeMap;
 
 use archviz_core::{
-    AcknowledgeViolations, Action, Command, Constraint, ConstraintStatus, DimensionTarget,
-    Document, Length, ProposedAction, SetConstraintValue, Uuid, ViolationKey, describe_constraint,
-    format_length,
+    AcknowledgeViolations, Action, Command, Constraint, ConstraintKind, ConstraintStatus,
+    DimensionTarget, Document, Length, ProposedAction, SetConstraintValue, Uuid, ViolationKey,
+    describe_constraint, format_length,
 };
 use serde_json::Value;
 
 use crate::dimension::{self, ConflictReport};
+use crate::dimension_layout::from_origin;
+use crate::preview;
 use crate::session::Pending;
 
 /// Review settings (9.4).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Settings {
     /// Commit, without review, proposals with no ambiguities, no Proposed
-    /// values and no consequence moves. Off by default.
+    /// values, no consequence moves and no measurement made reference. Off
+    /// by default.
     pub auto_commit_unambiguous: bool,
 }
 
@@ -115,6 +119,9 @@ pub struct Review {
     pub existing: Vec<String>,
     /// Entities that move as a consequence (8.7).
     pub consequences: Vec<String>,
+    /// Measurements the proposal makes reference (7.5): each with what it
+    /// disagrees with, its typed and computed values and the residual.
+    pub demoted: Vec<String>,
     /// Solver conflicts, each naming its constraints (7.5).
     pub conflicts: ConflictReport,
     /// Whether the proposal rests on Proposed values already in the model.
@@ -391,6 +398,68 @@ impl<'a> Names<'a> {
     }
 }
 
+/// One line per measurement `pending` demotes (7.5), sorted: both dimensions
+/// as the echo names them, then the values and the residual as core reports
+/// them. `doc` is the document the proposal was made against.
+fn demotions(doc: &Document, pending: &Pending, names: &Names) -> Vec<String> {
+    // A dimension the proposal adds, and what it stands on, is in the
+    // document the proposal makes.
+    let after = preview::document_after(doc, pending).unwrap_or_else(|_| doc.clone());
+    let kind = |id: Uuid| after.constraints.get(&id).map(|c| &c.kind);
+    // A dimension with its own value; anything else by its name.
+    let dimension = |id: Uuid, value: Option<Length>| match kind(id) {
+        Some(k) => {
+            let value = value.map_or_else(String::new, |v| {
+                let v = match k {
+                    ConstraintKind::Fixed { axis, .. } => from_origin(&after, *axis, v),
+                    _ => v,
+                };
+                format!(" ({})", format_length(v))
+            });
+            format!("{}{value}", describe_constraint(&after, k))
+        }
+        None => names.id(id),
+    };
+    let report = &pending.result["constraint_status"];
+    let length = |id: Uuid, field: &str| {
+        serde_json::from_value::<Length>(report[id.to_string()][field].clone()).ok()
+    };
+    let mut lines: Vec<String> = report
+        .as_object()
+        .into_iter()
+        .flatten()
+        .filter(|(_, r)| r["outcome"] == "demoted")
+        .filter_map(|(id, r)| uuid(&Value::String(id.clone())).map(|id| (id, r)))
+        .map(|(id, r)| {
+            let with: Vec<String> = array(&r["with"])
+                .iter()
+                .filter_map(uuid)
+                .map(|other| dimension(other, length(other, "value")))
+                .collect();
+            let with = if with.is_empty() {
+                "what the walls' layers give".to_string()
+            } else {
+                with.join(" and ")
+            };
+            let values = kind(id)
+                .and_then(|k| {
+                    dimension::residual_text(
+                        &after,
+                        k,
+                        length(id, "value"),
+                        length(id, "computed"),
+                        length(id, "residual"),
+                    )
+                })
+                .map_or_else(String::new, |v| format!(": {v}"));
+            let this = dimension(id, length(id, "value"));
+            format!("{this} disagrees with {with}{values}. It becomes a reference.")
+        })
+        .collect();
+    lines.sort();
+    lines
+}
+
 fn short(id: Uuid) -> String {
     id.to_string().chars().take(8).collect()
 }
@@ -520,6 +589,7 @@ impl Review {
             .filter_map(uuid)
             .map(|id| names.id(id))
             .collect();
+        let demoted = demotions(doc, &pending, &names);
         let conflicts = dimension::conflicts(doc, &pending);
         // A conflicting constraint's value as the proposal leaves it, so
         // "Make reference" keeps what the proposal set.
@@ -573,6 +643,7 @@ impl Review {
             proposed,
             existing,
             consequences,
+            demoted,
             conflicts,
             provisional: result["provisional"] == Value::Bool(true),
             blocked,
@@ -714,8 +785,9 @@ impl Review {
         Confirmed(self.pending)
     }
 
-    /// No ambiguities, no Proposed values, no consequence moves, and
-    /// nothing blocking: what auto_commit_unambiguous may commit (9.4).
+    /// No ambiguities, no Proposed values, no consequence moves, no
+    /// measurement made reference, and nothing blocking: what
+    /// auto_commit_unambiguous may commit (9.4).
     pub fn unambiguous(&self) -> bool {
         self.asks().is_empty() && self.blocked.is_empty()
     }
@@ -758,6 +830,11 @@ impl Review {
             removed,
             "other element is removed",
             "other elements are removed",
+        );
+        count(
+            self.demoted.len(),
+            "measurement made reference",
+            "measurements made reference",
         );
         count(self.conflicts.lines.len(), "conflict", "conflicts");
         let violations = array(&result["violations"])

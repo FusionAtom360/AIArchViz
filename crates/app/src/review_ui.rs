@@ -122,7 +122,8 @@ impl App {
         )
         .on_hover_text(
             "Off by default. When on, a proposal with no ambiguities, no Proposed \
-             values and no consequence moves commits without this panel.",
+             values, no consequence moves and no measurement made reference commits \
+             without this panel.",
         )
     }
 
@@ -238,6 +239,7 @@ impl App {
                 });
         };
         section(ui, "Conflicts", &review.conflicts.lines, true);
+        section(ui, "Made reference", &review.demoted, true);
         for s in &review.settle {
             if ui
                 .button(format!("Make reference: {}", s.name))
@@ -1372,6 +1374,139 @@ mod tests {
         let draft = app.opening.as_mut().unwrap_or_else(|| panic!("a draft"));
         [draft.width, draft.height, draft.sill] = sizes.map(str::to_string);
         click_on(ctx, app, "Propose");
+    }
+
+    /// The T-203 room and a transcribed (Measured) dimension between the
+    /// ends of its 11'-3" width, reading `over` more than it.
+    fn with_a_check(tag: &str, over: i64) -> (eframe::egui::Context, App, Uuid, Action) {
+        let (ctx, app) = plain_room(tag);
+        let doc = document(&app);
+        let width = distance_value(&doc, 135 * INCH);
+        let Some(archviz_core::ConstraintKind::Distance { a, b, axis, .. }) =
+            doc.constraints.get(&width).map(|c| c.kind.clone())
+        else {
+            panic!("a distance");
+        };
+        let picked = |reference| dimension::Picked {
+            reference,
+            axis: None,
+            name: String::new(),
+        };
+        let pair = dimension::Pair {
+            a: picked(a),
+            b: picked(b),
+            axis,
+        };
+        let check = dimension::distance_action(
+            &doc,
+            &pair,
+            Length::from_nanometers(135 * INCH + over),
+            true,
+        )
+        .unwrap_or_else(|e| panic!("{e}"));
+        (ctx, app, width, check)
+    }
+
+    const CHECK: &str = "typed 11'-3 1/8\", computed 11'-3\", residual -0'-0 1/8\"";
+
+    /// T-282 Done when: the review of a disagreeing Measured dimension shows
+    /// the residual in feet-inches, and with auto-commit on the proposal
+    /// waits and says why (7.5).
+    #[test]
+    fn a_demoting_proposal_shows_the_residual_and_waits() {
+        let (ctx, mut app, width, check) = with_a_check("demoted-review", INCH / 8);
+        let doc = document(&app);
+        let name = archviz_core::describe_constraint(&doc, &doc.constraints[&width].kind);
+        let line = format!(
+            "{name} (11'-3 1/8\") disagrees with {name} (11'-3\"): {CHECK}. It becomes a \
+             reference."
+        );
+        for auto in [false, true] {
+            app.release();
+            app.settings.auto_commit_unambiguous = auto;
+            let before = version(&app);
+            app.propose_actions("Check", vec![check.clone()]);
+            assert_eq!(version(&app), before, "{}", app.message);
+            let drawn = texts(&ctx, &mut app);
+            let has = |t: &str| drawn.iter().any(|(d, _)| d.ends_with(t));
+            assert!(has("Made reference (1)"), "{drawn:?}");
+            assert!(has(&line), "{line}: {drawn:?}");
+            assert_eq!(
+                has("Asks because: 1 measurement made reference"),
+                auto,
+                "{drawn:?}"
+            );
+            let (_, review) = app.pending.as_ref().unwrap_or_else(|| panic!("waits"));
+            assert!(!review.unambiguous());
+            assert!(review.auto(&app.settings).is_none());
+        }
+        // Confirmed, it commits.
+        let before = version(&app);
+        confirm_offscreen(&mut app);
+        assert_eq!(version(&app), before + 1);
+    }
+
+    /// T-282 Done when: the committed Reference dimension shows its typed
+    /// value and residual when selected, on the plan and in the selection
+    /// panel's Dimensions row; the plan keeps it in parentheses (7.2).
+    #[test]
+    fn a_selected_reference_dimension_shows_its_value_and_residual() {
+        let (ctx, mut app, _, check) = with_a_check("demoted-selected", INCH / 8);
+        app.propose_actions("Check", vec![check]);
+        confirm_offscreen(&mut app);
+        let doc = document(&app);
+        let id = distance_value(&doc, 135 * INCH + INCH / 8);
+        assert_eq!(
+            doc.constraints[&id].status,
+            archviz_core::ConstraintStatus::Reference
+        );
+        let drawn = texts(&ctx, &mut app);
+        assert!(!drawn.iter().any(|(t, _)| t == CHECK), "nothing selected");
+
+        // On the plan: still in parentheses, and selected it says the rest.
+        click_on(&ctx, &mut app, "(11'-3\")");
+        assert_eq!(app.plan.selected_dimension, Some(id));
+        let drawn = texts(&ctx, &mut app);
+        assert!(drawn.iter().any(|(t, _)| t == CHECK), "{drawn:?}");
+        assert!(drawn.iter().any(|(t, _)| t == "(11'-3\")"), "{drawn:?}");
+
+        // In the Dimensions row of an element it names.
+        app.plan.selected_dimension = None;
+        let wall = app
+            .scene
+            .iter()
+            .filter_map(|(_, s)| s.as_ref().ok())
+            .flat_map(|s| &s.walls)
+            .find(|w| {
+                crate::selection_dims::rows(&doc, scene_of(&app), Entity::Wall(w.id))
+                    .iter()
+                    .any(|r| r.id == id)
+            })
+            .map(|w| w.id)
+            .unwrap_or_else(|| panic!("a wall it names"));
+        app.plan.selected = Some(Entity::Wall(wall));
+        let drawn = texts(&ctx, &mut app);
+        assert_eq!(
+            drawn.iter().filter(|(t, _)| t == CHECK).count(),
+            1,
+            "{drawn:?}"
+        );
+    }
+
+    /// T-282 Done when: a zero residual says so rather than nothing.
+    #[test]
+    fn a_reference_that_agrees_says_the_residual_is_zero() {
+        let (ctx, mut app, _, mut check) = with_a_check("demoted-zero", 0);
+        let Action::AddConstraint(add) = &mut check else {
+            panic!("a constraint");
+        };
+        add.status = Some(archviz_core::ConstraintStatus::Reference);
+        app.propose_actions("Check", vec![check]);
+        confirm_offscreen(&mut app);
+        click_on(&ctx, &mut app, "(11'-3\")");
+        let zero = "typed 11'-3\", computed 11'-3\", residual 0'-0\" (they agree)";
+        let drawn = texts(&ctx, &mut app);
+        assert!(drawn.iter().any(|(t, _)| t == zero), "{drawn:?}");
     }
 
     /// T-250: which of the common edits commit with "Commit unambiguous

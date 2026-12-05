@@ -33,6 +33,8 @@ pub(crate) struct Row {
     pub(crate) source: Source,
     /// Only a Distance or Fixed has a value to retype.
     pub(crate) retypable: bool,
+    /// For a Reference with a value: typed, computed and residual (7.2).
+    pub(crate) check: Option<String>,
 }
 
 impl Row {
@@ -147,6 +149,7 @@ pub(crate) fn rows(doc: &Document, scene: &Scene, entity: Entity) -> Vec<Row> {
                 status: c.status,
                 source: c.source,
                 retypable: shown.is_some(),
+                check: dimension::reference_check(doc, *cid),
             }
         })
         .collect();
@@ -248,6 +251,9 @@ impl App {
                     retype = Some(row.id);
                 }
             });
+            if let Some(check) = &row.check {
+                ui.label(check);
+            }
         }
         if let Some(id) = select {
             if on_plan.contains(&id) {

@@ -25,7 +25,8 @@
 //! drag, a dimension, a thickness) is shown with its echo, diff, violations,
 //! ambiguities, Proposed flags, consequences and alternatives, and commits
 //! only on Confirm, unless the user turns on auto_commit_unambiguous (off by
-//! default) and the proposal is unambiguous (9.4).
+//! default) and the proposal is unambiguous (9.4). A proposal that makes a
+//! measurement reference is never unambiguous (7.5, T-282).
 //!
 //! T-204b (Q-81 (a)): the top bar holds only the project controls, with
 //! text boxes 380 px wide (owner, 2026-11-28); every message goes to the

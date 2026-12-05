@@ -1448,17 +1448,19 @@ mod review_tests {
             };
             assert_eq!(width(&session.document()), 20 * FT);
 
-            // The check measurement: commits on its own and moves nothing.
+            // The check measurement moves nothing, but demotes, so it waits
+            // for Confirm (T-282).
             let check = distance(node(a), node(b), 20 * FT + 2 * STEP, Source::Measured);
             let pending = session.propose(check).unwrap_or_else(|e| panic!("{e}"));
             let previewed =
                 document_after(&session.document(), &pending).unwrap_or_else(|e| panic!("{e}"));
             let review = Review::new(&session.document(), pending);
             assert!(review.consequences.is_empty(), "{:?}", review.consequences);
-            let auto = review
-                .auto(&ON)
-                .unwrap_or_else(|| panic!("{:?}", review.asks()));
-            session.commit(&auto).unwrap_or_else(|e| panic!("{e}"));
+            assert!(review.auto(&ON).is_none(), "a demotion asks");
+            assert_eq!(review.asks(), ["1 measurement made reference"]);
+            session
+                .commit(&review.confirm())
+                .unwrap_or_else(|e| panic!("{e}"));
             let doc = session.document();
             assert_eq!(width(&doc), 20 * FT, "round {round}");
             assert_eq!(referenced(&doc), [20 * FT + 2 * STEP], "round {round}");

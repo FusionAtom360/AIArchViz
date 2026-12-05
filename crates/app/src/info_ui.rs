@@ -49,6 +49,13 @@ impl App {
             "Selection: {}",
             crate::names::name_items(items, &selection)
         ));
+        if let Some(check) = self
+            .plan
+            .selected_dimension
+            .and_then(|id| crate::dimension::reference_check(&session.document(), id))
+        {
+            ui.label(check);
+        }
         self.wall_state(ui);
         self.wall_function(ui);
         self.selection_dimensions(ui);

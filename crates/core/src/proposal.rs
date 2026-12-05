@@ -1861,6 +1861,37 @@ mod demotion_tests {
         g[1].0 - g[0].0
     }
 
+    /// T-282: a demoted measurement's report names what it disagrees with,
+    /// and its residual is computed - value (7.5).
+    #[test]
+    fn a_demoted_report_names_what_it_disagrees_with() {
+        let (mut r, a, b) = room(0);
+        let (first, first_id) = r.made(dimension(a, b, W, Source::Measured));
+        r.commit_all(vec![first]);
+        let (check, check_id) = r.made(dimension(a, b, W + 2 * STEP, Source::Measured));
+        let p = r.propose(vec![check]);
+        let report = &p.constraint_status[&check_id];
+        assert_eq!(report.with, vec![first_id]);
+        assert_eq!(report.value.map(Length::nanometers), Some(W + 2 * STEP));
+        assert_eq!(report.computed.map(Length::nanometers), Some(W));
+        assert_eq!(report.residual.map(Length::nanometers), Some(-2 * STEP));
+        assert!(
+            p.constraint_status
+                .iter()
+                .all(|(id, s)| *id == check_id || s.with.is_empty())
+        );
+        // Committed, it is a Reference that keeps its value and residual.
+        r.commit(&p);
+        let solved = LayerA::default()
+            .solve(r.history.document())
+            .unwrap_or_else(|e| panic!("{e}"));
+        let report = &solved.constraints[&check_id];
+        assert_eq!(report.outcome, crate::solver::Outcome::Reference);
+        assert_eq!(report.value.map(Length::nanometers), Some(W + 2 * STEP));
+        assert_eq!(report.residual.map(Length::nanometers), Some(-2 * STEP));
+        assert!(report.with.is_empty());
+    }
+
     #[test]
     fn a_new_check_measurement_is_the_one_demoted() {
         for seed in 0..16 {
