@@ -22,6 +22,18 @@ use crate::document::{
 use crate::length::Length;
 use crate::units::{GRID_NM, round_half_even};
 
+/// The source of `value` after a command rewrote a value that had `source`
+/// (T-285, 5.3). A user-stated value that no longer lies on the grid was
+/// never stated by the user, so it becomes Derived; every other case keeps
+/// its source.
+pub(crate) fn source_after_rewrite(source: Source, value: Length) -> Source {
+    if source == Source::UserStated && value.nanometers() % GRID_NM != 0 {
+        Source::Derived
+    } else {
+        source
+    }
+}
+
 /// User-stated lengths of one command, as (JSON pointer in the command, value).
 struct Stated(Vec<(String, Length)>);
 

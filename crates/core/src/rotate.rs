@@ -33,6 +33,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::command::CommandError;
 use crate::document::{Axis, ConstraintKind, Direction, Document, ItemSide, Placement, Reference};
+use crate::grid::source_after_rewrite;
 use crate::identity::Uuid;
 use crate::items::{half, side_direction};
 use crate::length::Length;
@@ -234,6 +235,7 @@ pub(crate) fn rotate(doc: &Document, args: &RotateOccurrence) -> Result<Document
                     axis_change.insert(*cid);
                 } else if by != 0 {
                     *value = shifted(*value, by)?;
+                    c.source = source_after_rewrite(c.source, *value);
                     changed.insert(*cid);
                 }
             }
@@ -244,6 +246,7 @@ pub(crate) fn rotate(doc: &Document, args: &RotateOccurrence) -> Result<Document
                     axis_change.insert(*cid);
                 } else {
                     *value = shifted(*value, moves(reference))?;
+                    c.source = source_after_rewrite(c.source, *value);
                 }
             }
             ConstraintKind::Align { a, b, .. } if on_item(a) || on_item(b) => {
@@ -732,6 +735,150 @@ mod tests {
         );
         assert!(echo.ends_with(r#" from 4'-0" to 6'-0""#), "{echo}");
         Ok(())
+    }
+
+    /// An item `width` x `depth` nm at rotation `start`, its center at
+    /// (100, 60) in and its left-facing-X edge dimensioned at `edge_in` inches.
+    fn odd_item(width: i64, depth: i64, start: u8) -> (Document, Uuid) {
+        let mut doc = base();
+        doc.element_types.insert(
+            BOX,
+            proxy_box(
+                "Box",
+                len(width),
+                len(depth),
+                len(30 * IN),
+                crate::document::Authority::UserStatedExact,
+            ),
+        );
+        let item = put(&mut doc, 1, floor(100, 60, start), (0, 0));
+        (doc, item)
+    }
+
+    /// The side of the item that faces -X at `rotation`.
+    fn west_side(rotation: u8) -> ItemSide {
+        [
+            ItemSide::Front,
+            ItemSide::Back,
+            ItemSide::Left,
+            ItemSide::Right,
+        ]
+        .into_iter()
+        .find(|s| side_direction(rotation, *s) == Direction::NegX)
+        .unwrap_or(ItemSide::Front)
+    }
+
+    /// T-285 Done when: the REVIEW-2 M-1 case. A 1,000,000,000 nm wide item
+    /// (off the grid) with its west edge dimensioned at 3'-0": a half turn
+    /// moves the edge to 1,914,400,000 nm, which is not on the grid, so the
+    /// value is Derived and the echo says so and shows the ~.
+    #[test]
+    fn a_half_turn_that_leaves_the_grid_makes_the_value_derived() -> Result<(), String> {
+        let (mut doc, item) = odd_item(1_000_000_000, 24 * IN, 0);
+        let side = west_side(0);
+        let c = add(&mut doc, 1, fixed(edge_ref(item, side), Axis::X, 36 * IN));
+        add(
+            &mut doc,
+            2,
+            fixed(Reference::ItemCenter { item }, Axis::Y, 60 * IN),
+        );
+        let p = propose(&History::new(doc.clone()), &rotate_action(item, 2))
+            .map_err(|e| format!("{e:?}"))?;
+        assert!(!p.blocked(), "{p:?}");
+        let mut history = History::new(doc);
+        commit(&mut history, &p, 0, "test").map_err(|e| format!("{e:?}"))?;
+        let after = history
+            .document()
+            .constraints
+            .get(&c)
+            .ok_or("gone")?
+            .clone();
+        assert_eq!(after.source, Source::Derived);
+        assert!(
+            matches!(after.kind, ConstraintKind::Fixed { value, .. } if value.nanometers() == 1_914_400_000),
+            "{after:?}"
+        );
+        assert_eq!(p.echo.len(), 1);
+        assert!(p.echo[0].contains(" to ~"), "{}", p.echo[0]);
+        assert!(p.echo[0].contains("now Derived"), "{}", p.echo[0]);
+        assert!(p.echo[0].contains("3'-0\""), "{}", p.echo[0]);
+        Ok(())
+    }
+
+    /// A result on the grid keeps its source.
+    #[test]
+    fn a_half_turn_that_stays_on_the_grid_keeps_the_source() -> Result<(), String> {
+        let (mut doc, item) = odd_item(48 * IN, 24 * IN, 0);
+        let c = add(
+            &mut doc,
+            1,
+            fixed(edge_ref(item, west_side(0)), Axis::X, 76 * IN),
+        );
+        add(
+            &mut doc,
+            2,
+            fixed(Reference::ItemCenter { item }, Axis::Y, 60 * IN),
+        );
+        let p = propose(&History::new(doc.clone()), &rotate_action(item, 2))
+            .map_err(|e| format!("{e:?}"))?;
+        let mut history = History::new(doc);
+        commit(&mut history, &p, 0, "test").map_err(|e| format!("{e:?}"))?;
+        let after = history.document().constraints.get(&c).ok_or("gone")?;
+        assert_eq!(after.source, Source::UserStated);
+        assert!(!p.echo[0].contains("Derived"), "{}", p.echo[0]);
+        Ok(())
+    }
+
+    /// Four quarter turns give back the original, sources included, for an
+    /// item whose declared size is off the grid.
+    #[test]
+    fn four_quarter_turns_keep_sources_for_an_off_grid_size() -> Result<(), CommandError> {
+        let (mut doc, item) = odd_item(1_000_000_001, 777_777_777, 0);
+        add(
+            &mut doc,
+            1,
+            fixed(Reference::ItemCenter { item }, Axis::X, 100 * IN),
+        );
+        add(
+            &mut doc,
+            2,
+            fixed(Reference::ItemCenter { item }, Axis::Y, 60 * IN),
+        );
+        let mut next = doc.clone();
+        for n in 0..4 {
+            next = apply(&next, &rotate_cmd(n, item, 1))?;
+        }
+        assert_eq!(bytes(&next), bytes(&doc));
+        Ok(())
+    }
+
+    proptest! {
+        /// T-285 Done when: after a rotation every user-stated value is on
+        /// the grid, over off-grid declared sizes.
+        #[test]
+        fn rotation_never_leaves_an_off_grid_user_stated_value(
+            width in 1i64..=(240 * IN),
+            depth in 1i64..=(240 * IN),
+            start in 0u8..4,
+            t in prop_oneof![Just(2u8)],
+            value in 0i64..=(1000 * IN / 1_587_500),
+        ) {
+            let (mut doc, item) = odd_item(width, depth, start);
+            let side = west_side(start);
+            let (axis, _) = edge(start, side, (i128::from(width), i128::from(depth)));
+            let c = add(&mut doc, 1, fixed(edge_ref(item, side), axis, value * 1_587_500));
+            let after = apply(&doc, &rotate_cmd(1, item, t));
+            prop_assert!(after.is_ok(), "{:?}", after);
+            let after = after.unwrap_or_else(|_| unreachable!());
+            let c = after.constraints.get(&c);
+            prop_assert!(c.is_some());
+            let c = c.unwrap_or_else(|| unreachable!());
+            if let ConstraintKind::Fixed { value, .. } = c.kind
+                && c.source == Source::UserStated
+            {
+                prop_assert_eq!(value.nanometers() % 1_587_500, 0);
+            }
+        }
     }
 
     proptest! {

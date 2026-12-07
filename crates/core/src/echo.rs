@@ -1232,10 +1232,16 @@ impl<'a> Names<'a> {
             .iter()
             .filter_map(|(id, c)| {
                 let old = value(&c.kind)?;
-                let new = value(&self.after.constraints.get(id)?.kind)?;
+                let next = self.after.constraints.get(id)?;
+                let new = value(&next.kind)?;
                 (new != old).then(|| {
+                    let derived = if next.source == Source::Derived && c.source != Source::Derived {
+                        " (now Derived: off the 1/16 in grid)"
+                    } else {
+                        ""
+                    };
                     format!(
-                        "set {} from {} to {}",
+                        "set {} from {} to {}{derived}",
                         self.constraint(&c.kind, 0),
                         len(old),
                         len(new)
@@ -1279,6 +1285,7 @@ impl<'a> Names<'a> {
         if !moved.is_empty() {
             text.push_str(&format!("; moves {} to {}", join(moved), new.label));
         }
+        text.push_str(&self.derived_offsets());
         // A drawn split keeps a dimension only to hold these (T-253).
         let held = self.measured_from_new_node();
         if !a.keep_length && !held.is_empty() {
@@ -1356,7 +1363,41 @@ impl<'a> Names<'a> {
         if !parts.is_empty() {
             text.push_str(&format!(": {}", parts.join("; ")));
         }
+        text.push_str(&self.derived_offsets());
         text
+    }
+
+    /// `; EQ-001's offset is now Derived at ~...` for each offset a split or
+    /// merge rewrote off the 1/16 in grid (T-285), or an empty string.
+    fn derived_offsets(&self) -> String {
+        let offset = |d: &Document, id: &Uuid| -> Option<Sourced<Length>> {
+            if let Some(o) = d.openings.get(id) {
+                return Some(o.offset.clone());
+            }
+            match &d.occurrences.get(id)?.placement {
+                Placement::WallMounted { offset, .. } => Some(offset.clone()),
+                _ => None,
+            }
+        };
+        let mut names: Vec<String> = self
+            .before
+            .openings
+            .keys()
+            .chain(self.before.occurrences.keys())
+            .filter_map(|id| {
+                let old = offset(self.before, id)?;
+                let new = offset(self.after, id)?;
+                (old.source != Source::Derived && new.source == Source::Derived).then(|| {
+                    format!(
+                        "{}'s offset is now Derived at {}",
+                        self.entity(*id, 0),
+                        len(new.value)
+                    )
+                })
+            })
+            .collect();
+        names.sort();
+        names.iter().map(|n| format!("; {n}")).collect()
     }
 
     /// `Delete W-003: also removes ...`: the requested entities, an existing

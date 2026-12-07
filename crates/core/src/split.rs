@@ -209,6 +209,7 @@ fn repoint(
     }
     let shift = node_at(doc, from, axis)? - node_at(doc, to, axis)?;
     offset.value = length(i128::from(offset.value.nanometers()) + dir * shift)?;
+    offset.source = crate::grid::source_after_rewrite(offset.source, offset.value);
     *reference = Reference::Node { node: to };
     Ok(true)
 }
@@ -777,6 +778,81 @@ mod tests {
         };
         assert_eq!(strip(&after), strip(&doc));
         Ok(())
+    }
+
+    /// The chain with W-003 split 12 in from its node_a, and the cut node
+    /// then moved `nudge` nm along the wall (an off-grid wall length).
+    fn nudged_split(nudge: i64) -> Result<(Document, Uuid, Uuid), CommandError> {
+        let (doc, [_, _, w3], _) = chain();
+        let mut split = run(&doc, 1, split_action(w3, WallEnd::NodeA, 12 * 16))?;
+        let (new, node) = (new_id(1, 0), new_id(1, 1));
+        if let Some(n) = split.nodes.get_mut(&node) {
+            n.y = len(n.y.nanometers() + nudge);
+        }
+        Ok((split, w3, new))
+    }
+
+    /// T-285: a merge that shifts a user-stated offset by an off-grid wall
+    /// length makes it Derived and says so; the same merge on the grid keeps
+    /// the source.
+    #[test]
+    fn a_merge_that_leaves_the_grid_makes_the_offset_derived() -> Result<(), CommandError> {
+        let (split, w3, new) = nudged_split(1)?;
+        let command = cmd(2, merge_action(w3, new));
+        let merged = apply(&split, &command)?;
+        let offset = |d: &Document| match d.occurrences.get(&SAW).map(|o| &o.placement) {
+            Some(Placement::WallMounted { offset, .. }) => Some(offset.clone()),
+            _ => None,
+        };
+        let got = offset(&merged).ok_or(CommandError::UnknownEntity(SAW))?;
+        assert_eq!(got.source, Source::Derived);
+        assert_ne!(got.value.nanometers() % crate::units::GRID_NM, 0);
+        let echo = crate::echo::render(&split, &merged, &command);
+        assert!(
+            echo.contains("EQ-001's offset is now Derived at ~"),
+            "{echo}"
+        );
+
+        let (split, w3, new) = nudged_split(0)?;
+        let command = cmd(2, merge_action(w3, new));
+        let merged = apply(&split, &command)?;
+        let got = offset(&merged).ok_or(CommandError::UnknownEntity(SAW))?;
+        assert_eq!(got.source, Source::UserStated);
+        assert!(!crate::echo::render(&split, &merged, &command).contains("Derived"));
+        Ok(())
+    }
+
+    proptest! {
+        /// T-285: after a split and a merge, every user-stated offset is on
+        /// the grid, whatever the nodes' positions.
+        #[test]
+        fn split_and_merge_never_leave_an_off_grid_user_stated_offset(
+            nudge in -3_000_000i64..=3_000_000,
+            sixteenths in 1i64..=200,
+        ) {
+            let (doc, [_, _, w3], _) = chain();
+            let split = run(&doc, 1, split_action(w3, WallEnd::NodeA, sixteenths));
+            prop_assume!(split.is_ok());
+            let mut split = split.unwrap_or_else(|_| unreachable!());
+            if let Some(n) = split.nodes.get_mut(&new_id(1, 1)) {
+                n.y = len(n.y.nanometers() + nudge);
+            }
+            let merged = apply(&split, &cmd(2, merge_action(w3, new_id(1, 0))));
+            prop_assume!(merged.is_ok());
+            let merged = merged.unwrap_or_else(|_| unreachable!());
+            for d in [&split, &merged] {
+                for o in d.openings.values() {
+                    prop_assert!(o.offset.source != Source::UserStated
+                        || o.offset.value.nanometers() % crate::units::GRID_NM == 0);
+                }
+                for o in d.occurrences.values() {
+                    if let Placement::WallMounted { offset, .. } = &o.placement {
+                        prop_assert!(offset.source != Source::UserStated
+                            || offset.value.nanometers() % crate::units::GRID_NM == 0);
+                    }
+                }
+            }
+        }
     }
 
     /// From node_b: W-003 runs from the cut to node_b, the new wall from
