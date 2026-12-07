@@ -1,0 +1,157 @@
+{
+  "$defs": {
+    "CliError": {
+      "description": "A failed request.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "details": true,
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "ErrorCode": {
+      "description": "Stable error codes (Q-50). Never change a code's meaning once released.",
+      "enum": [
+        "BAD_REQUEST",
+        "NOT_A_PROJECT",
+        "PROJECT_EXISTS",
+        "LOCKED",
+        "CORRUPT_PROJECT",
+        "COMMAND_FAILED",
+        "STALE",
+        "ALTERED",
+        "BLOCKED",
+        "NOTHING_TO_UNDO",
+        "NOT_FOUND",
+        "IO",
+        "UNAUTHORIZED"
+      ],
+      "type": "string"
+    },
+    "ExportFormat": {
+      "description": "What can be exported.",
+      "oneOf": [
+        {
+          "const": "dxf",
+          "description": "One DXF file (11.1).",
+          "type": "string"
+        },
+        {
+          "const": "glb",
+          "description": "One GLB file (5.4).",
+          "type": "string"
+        },
+        {
+          "const": "scene_package",
+          "description": "A Scene Package folder (11.3).",
+          "type": "string"
+        }
+      ]
+    },
+    "ExportResult": {
+      "properties": {
+        "destination": {
+          "type": "string"
+        },
+        "files": {
+          "description": "Sorted by path.",
+          "items": {
+            "$ref": "#/$defs/ExportedFile"
+          },
+          "type": "array"
+        },
+        "format": {
+          "$ref": "#/$defs/ExportFormat"
+        },
+        "notice": {
+          "description": "Says so when the export is provisional.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "proposed_items": {
+          "description": "How many Proposed items the export lists.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "provisional": {
+          "description": "True when the model holds Proposed items (7.4).",
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "format",
+        "destination",
+        "files",
+        "provisional",
+        "proposed_items"
+      ],
+      "type": "object"
+    },
+    "ExportedFile": {
+      "description": "One file written.",
+      "properties": {
+        "bytes": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "path": {
+          "description": "Relative to the destination (the destination itself for a single file,\nshown as its file name), forward slashes.",
+          "type": "string"
+        },
+        "sha256": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "path",
+        "bytes",
+        "sha256"
+      ],
+      "type": "object"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The response every subcommand writes.",
+  "properties": {
+    "error": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CliError"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "result": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ExportResult"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "ok"
+  ],
+  "title": "Response",
+  "type": "object"
+}

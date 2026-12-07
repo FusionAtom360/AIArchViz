@@ -94,6 +94,7 @@ mod draw;
 mod equipment;
 mod equipment_ui;
 mod escape;
+mod export_ui;
 mod gpu;
 mod grab;
 mod info_ui;

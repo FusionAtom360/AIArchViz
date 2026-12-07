@@ -15,6 +15,7 @@ workspace = true
 
 [dependencies]
 archviz-core = { version = "0.1.0", path = "../core" }
+archviz-export = { version = "0.1.0", path = "../export" }
 schemars = { version = "1.2.3", default-features = false, features = ["std", "derive", "uuid1"] }
 serde = { version = "1.0.229", default-features = false, features = ["std", "derive"] }
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }

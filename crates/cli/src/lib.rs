@@ -7,8 +7,11 @@
 //! The exit status is 0 on success and fixed per error code. Ids and
 //! timestamps the request leaves out are generated here, never in core.
 
+pub mod export;
 pub mod host;
 pub mod store;
+
+pub use export::{ExportFormat, ExportRequest, ExportResult, ExportedFile};
 
 use std::path::Path;
 
@@ -268,7 +271,7 @@ fn fallback_response(message: &str) -> String {
     })
 }
 
-const USAGE: &str = "usage: archviz <new|apply|propose|commit|undo|redo|query|solve|validate|required-parameters> <project-folder>";
+const USAGE: &str = "usage: archviz <new|apply|propose|commit|undo|redo|query|solve|validate|required-parameters|export> <project-folder>";
 
 fn bad(message: String) -> CliError {
     CliError::new(ErrorCode::BadRequest, message)
@@ -382,6 +385,7 @@ enum Request {
     Solve,
     Validate,
     RequiredParameters,
+    Export(ExportRequest),
 }
 
 /// Parses the request of a subcommand other than `new`, before the project
@@ -406,6 +410,7 @@ fn parse_request(sub: &str, stdin: &str) -> Result<Request, CliError> {
             let _: EmptyRequest = parse(stdin)?;
             Request::RequiredParameters
         }
+        "export" => Request::Export(parse(stdin)?),
         other => return Err(bad(format!("unknown subcommand {other:?}; {USAGE}"))),
     })
 }
@@ -500,6 +505,7 @@ fn execute(
                 violations,
             })
         }
+        Request::Export(req) => value(&export::export(project.history.document(), &req)?),
         Request::RequiredParameters => {
             let doc = project.history.document();
             let parameters = required_parameters(doc)
@@ -576,6 +582,11 @@ pub fn schemas() -> Result<Vec<(String, String)>, String> {
         schema_text::<EmptyRequest>()?,
         schema_text::<Response<RequiredParametersResult>>()?,
     ));
+    out.extend(pair(
+        "export",
+        schema_text::<ExportRequest>()?,
+        schema_text::<Response<ExportResult>>()?,
+    ));
     Ok(out)
 }
 
@@ -589,7 +600,7 @@ mod tests {
     fn schema_files_are_current() -> Result<(), String> {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas/cli");
         let generated = schemas()?;
-        assert_eq!(generated.len(), 20, "10 subcommands x request and response");
+        assert_eq!(generated.len(), 22, "11 subcommands x request and response");
         for (name, text) in generated {
             let on_disk =
                 std::fs::read_to_string(dir.join(&name)).map_err(|e| format!("{name}: {e}"))?;

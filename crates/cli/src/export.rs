@@ -1,0 +1,184 @@
+//! `export`: DXF, GLB or Scene Package files for the committed document
+//! (T-284; spec 5.4, 7.4, 11.1, 11.3, 13.1, P7).
+//!
+//! The files are the bytes of the pure writers in `archviz_export`, written
+//! to a destination that does not exist yet. Nothing in the project changes.
+
+use std::fs::OpenOptions;
+use std::io::{ErrorKind, Write};
+use std::path::Path;
+
+use archviz_core::{Document, proposed_items};
+use archviz_export::{
+    sha256_hex, write_dxf, write_glb, write_scene_package, write_scene_package_dir,
+};
+use schemars::JsonSchema;
+use serde::{Deserialize, Serialize};
+
+use crate::{CliError, ErrorCode};
+
+/// What can be exported.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ExportFormat {
+    /// One DXF file (11.1).
+    Dxf,
+    /// One GLB file (5.4).
+    Glb,
+    /// A Scene Package folder (11.3).
+    ScenePackage,
+}
+
+/// `export`: writes one format to `destination`, which must not exist (a
+/// Scene Package may go into an empty folder).
+#[derive(Debug, Clone, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct ExportRequest {
+    pub format: ExportFormat,
+    pub destination: String,
+}
+
+/// One file written.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ExportedFile {
+    /// Relative to the destination (the destination itself for a single file,
+    /// shown as its file name), forward slashes.
+    pub path: String,
+    pub bytes: u64,
+    pub sha256: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct ExportResult {
+    pub format: ExportFormat,
+    pub destination: String,
+    /// Sorted by path.
+    pub files: Vec<ExportedFile>,
+    /// True when the model holds Proposed items (7.4).
+    pub provisional: bool,
+    /// How many Proposed items the export lists.
+    pub proposed_items: usize,
+    /// Says so when the export is provisional.
+    pub notice: Option<String>,
+}
+
+fn refuse(code: ErrorCode, destination: &Path, why: &str) -> CliError {
+    CliError::new(
+        code,
+        format!("nothing was exported: {} {why}", destination.display()),
+    )
+}
+
+fn failed(e: impl std::fmt::Display) -> CliError {
+    CliError::new(
+        ErrorCode::CommandFailed,
+        format!("nothing was exported: {e}"),
+    )
+}
+
+/// Refuses a destination that is empty, whose folder is missing or that is
+/// already there. A Scene Package may use a folder that exists and is empty.
+fn check(destination: &Path, format: ExportFormat) -> Result<(), CliError> {
+    if destination.as_os_str().is_empty() {
+        return Err(CliError::new(
+            ErrorCode::BadRequest,
+            "nothing was exported: destination is empty".to_string(),
+        ));
+    }
+    let io = |e: std::io::Error| CliError::new(ErrorCode::Io, format!("nothing was exported: {e}"));
+    if std::fs::exists(destination).map_err(io)? {
+        let empty_folder = format == ExportFormat::ScenePackage
+            && destination.is_dir()
+            && std::fs::read_dir(destination).map_err(io)?.next().is_none();
+        if !empty_folder {
+            return Err(refuse(
+                ErrorCode::BadRequest,
+                destination,
+                "already exists and is not overwritten",
+            ));
+        }
+    }
+    let parent = destination
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    if !parent.is_dir() {
+        return Err(refuse(
+            ErrorCode::NotFound,
+            parent,
+            "is not a folder that exists",
+        ));
+    }
+    Ok(())
+}
+
+fn listed(path: String, bytes: &[u8]) -> ExportedFile {
+    ExportedFile {
+        path,
+        bytes: bytes.len() as u64,
+        sha256: sha256_hex(bytes),
+    }
+}
+
+/// Writes `bytes` to a file that must not exist yet.
+fn write_new(destination: &Path, bytes: &[u8]) -> Result<(), CliError> {
+    let mut file = OpenOptions::new()
+        .write(true)
+        .create_new(true)
+        .open(destination)
+        .map_err(|e| match e.kind() {
+            ErrorKind::AlreadyExists => refuse(
+                ErrorCode::BadRequest,
+                destination,
+                "already exists and is not overwritten",
+            ),
+            _ => CliError::new(ErrorCode::Io, format!("nothing was exported: {e}")),
+        })?;
+    file.write_all(bytes)
+        .and_then(|()| file.sync_all())
+        .map_err(|e| CliError::new(ErrorCode::Io, format!("export was cut short: {e}")))
+}
+
+/// Exports the committed `document`. It only reads the document.
+pub fn export(document: &Document, req: &ExportRequest) -> Result<ExportResult, CliError> {
+    let destination = Path::new(&req.destination);
+    check(destination, req.format)?;
+    let proposed = proposed_items(document).map_err(failed)?.len();
+    let files = match req.format {
+        ExportFormat::Dxf => {
+            let bytes = write_dxf(document).map_err(failed)?.into_bytes();
+            write_new(destination, &bytes)?;
+            vec![listed(file_name(destination), &bytes)]
+        }
+        ExportFormat::Glb => {
+            let bytes = write_glb(document).map_err(failed)?;
+            write_new(destination, &bytes)?;
+            vec![listed(file_name(destination), &bytes)]
+        }
+        ExportFormat::ScenePackage => {
+            let package = write_scene_package(document).map_err(failed)?;
+            write_scene_package_dir(document, destination).map_err(failed)?;
+            package.iter().map(|(p, b)| listed(p.clone(), b)).collect()
+        }
+    };
+    let provisional = proposed > 0;
+    Ok(ExportResult {
+        format: req.format,
+        destination: req.destination.clone(),
+        files,
+        provisional,
+        proposed_items: proposed,
+        notice: provisional.then(|| {
+            format!(
+                "Provisional model: this export lists {proposed} Proposed item{}.",
+                if proposed == 1 { "" } else { "s" }
+            )
+        }),
+    })
+}
+
+fn file_name(path: &Path) -> String {
+    path.file_name()
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_default()
+}

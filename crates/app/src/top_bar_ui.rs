@@ -141,6 +141,7 @@ impl App {
                 } else {
                     ui.add_enabled(false, egui::Button::new("Save copy"));
                 }
+                self.export_menu(ui);
                 ui.separator();
                 if ui
                     .add(egui::Button::selectable(

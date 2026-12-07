@@ -13,7 +13,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
 use archviz_cli::host::{Notify, Server, Shared, serve};
-use archviz_cli::{CliError, Host, NewRequest, new_project, run_on, store};
+use archviz_cli::{CliError, ExportFormat, Host, NewRequest, new_project, run_on, store};
 use archviz_core::{Action, Command, Document, Event, History, ProposedAction, Uuid, propose};
 
 use crate::review::Confirmed;
@@ -311,6 +311,23 @@ impl Session {
         };
         let action = ProposedAction::Commands { commands };
         propose(&History::new(before), &action).ok().map(|p| p.echo)
+    }
+
+    /// Exports the committed document through the command API's `export`
+    /// (T-284). The result is the command's own: files, hashes and, for a
+    /// provisional model, its notice. The project is not changed.
+    pub fn export(
+        &self,
+        format: ExportFormat,
+        destination: &Path,
+    ) -> Result<serde_json::Value, String> {
+        self.request(
+            "export",
+            &serde_json::json!({
+                "format": format,
+                "destination": destination.display().to_string(),
+            }),
+        )
     }
 
     /// "Save a copy as": the project's genesis and committed log, written

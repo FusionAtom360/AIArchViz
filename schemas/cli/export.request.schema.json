@@ -1,0 +1,41 @@
+{
+  "$defs": {
+    "ExportFormat": {
+      "description": "What can be exported.",
+      "oneOf": [
+        {
+          "const": "dxf",
+          "description": "One DXF file (11.1).",
+          "type": "string"
+        },
+        {
+          "const": "glb",
+          "description": "One GLB file (5.4).",
+          "type": "string"
+        },
+        {
+          "const": "scene_package",
+          "description": "A Scene Package folder (11.3).",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`export`: writes one format to `destination`, which must not exist (a\nScene Package may go into an empty folder).",
+  "properties": {
+    "destination": {
+      "type": "string"
+    },
+    "format": {
+      "$ref": "#/$defs/ExportFormat"
+    }
+  },
+  "required": [
+    "format",
+    "destination"
+  ],
+  "title": "ExportRequest",
+  "type": "object"
+}

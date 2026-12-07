@@ -210,6 +210,44 @@ mod tests {
         Ok(())
     }
 
+    /// T-284: the shop built through the CLI and exported with the `export`
+    /// subcommand gives the slice's DXF, GLB and Scene Package, byte for byte
+    /// (so the same hashes the slice reports).
+    #[test]
+    fn the_export_subcommand_gives_the_slice_files_for_the_shop_and_l_room() -> Result<(), String> {
+        let root = crate::workspace_root();
+        for name in FIXTURES {
+            let project = temp(&format!("export-{name}"));
+            replay(&script(&root, name)?, &project)?;
+            let expected = exports(name, &project)?.files;
+            let out = temp(&format!("export-out-{name}"));
+            for (format, path) in [
+                ("dxf", format!("{name}.dxf")),
+                ("glb", format!("{name}.glb")),
+                ("scene_package", "scene".to_string()),
+            ] {
+                let body = serde_json::json!({
+                    "format": format,
+                    "destination": out.join(&path).display().to_string(),
+                });
+                std::fs::create_dir_all(&out).map_err(|e| e.to_string())?;
+                archviz("export", &project, &body.to_string())?;
+            }
+            let written = tree(&out)?;
+            assert_eq!(written, expected, "{name}");
+            for (path, bytes) in &written {
+                assert_eq!(
+                    sha256_hex(bytes),
+                    sha256_hex(&expected[path]),
+                    "{name} {path}"
+                );
+            }
+            let _ = std::fs::remove_dir_all(&project);
+            let _ = std::fs::remove_dir_all(&out);
+        }
+        Ok(())
+    }
+
     #[test]
     fn scene_manifest_covers_every_package_file() -> Result<(), String> {
         let root = crate::workspace_root();
