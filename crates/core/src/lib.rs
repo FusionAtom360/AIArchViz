@@ -22,6 +22,7 @@ mod delete;
 mod document;
 mod echo;
 mod edit;
+mod exportable;
 mod geometry;
 mod grid;
 mod identity;

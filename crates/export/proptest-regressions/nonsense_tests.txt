@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc 1d66fd8f136b6908d6368dfa1bcbadec26f83872d353c85c86d57992a74d0b3c # shrinks to edits = [("set_roof", Object {"fascia_depth": Null, "high_edge_height": Null, "low_edge_height": Null, "overhang": Null, "pitch": Object {"rise": Number(211667), "run": Number(1)}, "roof": String("10000000-0000-0000-0000-000000000000"), "thickness": Null})]

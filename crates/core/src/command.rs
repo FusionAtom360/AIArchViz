@@ -780,6 +780,7 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
         Action::SetRoof(args) => crate::roof_edit::set_roof(&mut doc, args)?,
         other => return Err(CommandError::NotYetImplemented(other.kind())),
     }
+    crate::exportable::check_changed(document, &doc)?;
     Ok(doc)
 }
 

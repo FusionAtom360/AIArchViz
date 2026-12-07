@@ -143,8 +143,11 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
         | Action::RemoveOperator(_)
         | Action::SetVariantSelection(_)
         | Action::SetProjectUnits(_)
-        | Action::CreateDatum(_)
-        | Action::CreateSpace(_) => {}
+        | Action::CreateDatum(_) => {}
+        Action::CreateSpace(sp) => {
+            s.always("/args/seed/x", sp.seed.x);
+            s.always("/args/seed/y", sp.seed.y);
+        }
         Action::CreateWall(w) => s.wall(w),
         Action::SetWallLayers(w) => {
             s.layers("/args/layers", &w.layers);

@@ -82,6 +82,9 @@ pub(crate) fn set_roof(doc: &mut Document, args: &SetRoof) -> Result<(), Command
             return Err(invalid(&format!("{name} must be more than 0")));
         }
     }
+    if args.high_edge_height.is_some_and(|v| v.nanometers() <= 0) {
+        return Err(invalid("high edge height must be more than 0"));
+    }
     if args.overhang.is_some_and(|v| v.nanometers() < 0) {
         return Err(invalid("overhang must not be negative"));
     }
@@ -128,11 +131,35 @@ pub(crate) fn set_roof(doc: &mut Document, args: &SetRoof) -> Result<(), Command
     if let Some(v) = args.fascia_depth {
         roof.fascia_depth = stated(v);
     }
+    if args.high_edge_height.is_some() || args.low_edge_height.is_some() {
+        low_below_high(&roof.high_edge_height, roof.low_edge_height.as_ref())?;
+    }
     Ok(())
 }
 
+/// Refuses a stated low edge height that is not below the high edge: the
+/// roof would rise against its slope direction (6.5, REVIEW-2 M-2). A
+/// derived height is the solver's to keep consistent, not the command's.
+pub(crate) fn low_below_high(
+    high: &Sourced<Length>,
+    low: Option<&Sourced<Length>>,
+) -> Result<(), CommandError> {
+    match low {
+        Some(low)
+            if low.source != Source::Derived
+                && high.source != Source::Derived
+                && low.value.nanometers() >= high.value.nanometers() =>
+        {
+            Err(invalid(
+                "low edge height must be below the high edge height",
+            ))
+        }
+        _ => Ok(()),
+    }
+}
+
 #[cfg(test)]
-mod tests {
+pub(crate) mod tests {
     use super::*;
     use crate::canonical::to_canonical_json;
     use crate::command::tests::{cmd, uid};
@@ -145,7 +172,7 @@ mod tests {
     use proptest::prelude::*;
 
     const IN: i64 = 25_400_000;
-    const ROOF: Uuid = Uuid::from_bytes([15; 16]);
+    pub(crate) const ROOF: Uuid = Uuid::from_bytes([15; 16]);
 
     fn inches(n: i64) -> Length {
         Length::from_nanometers(n * IN)
@@ -188,7 +215,7 @@ mod tests {
     /// A 240 x 144 in room on 4 in walls, every wall's top on a shed roof
     /// over its exterior faces sloping +Y: the high edge 110 in (Proposed)
     /// with a 3:12 pitch (Proposed), so the low edge is derived.
-    fn under_a_roof() -> Result<Document, String> {
+    pub(crate) fn under_a_roof() -> Result<Document, String> {
         let mut doc = room(&[(0, 0), (240, 0), (240, 144), (0, 144)], (120, 72));
         doc.roofs.insert(
             ROOF,

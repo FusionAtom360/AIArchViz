@@ -211,7 +211,7 @@ pub(crate) mod tests {
 
     /// A 120 x 96 in room with its space, a slab and a ceiling from it
     /// (catalog sizes, Proposed). Returns the history, slab and ceiling.
-    fn built() -> Result<(History, Uuid, Uuid), String> {
+    pub(crate) fn built() -> Result<(History, Uuid, Uuid), String> {
         let mut doc = room(&[(0, 0), (120, 0), (120, 96), (0, 96)], (60, 48));
         let boundary = Boundary::FromSpace { space: SPACE };
         for (n, action) in [

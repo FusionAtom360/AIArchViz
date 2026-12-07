@@ -13,3 +13,5 @@ pub use scene::{
 
 #[cfg(test)]
 mod limit_tests;
+#[cfg(test)]
+mod nonsense_tests;

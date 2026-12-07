@@ -25,7 +25,7 @@ const P: &str = "$pixel";
 /// A u32 argument (roof pitch).
 const U: &str = "$u32";
 
-fn id(kind: u8, n: u8) -> String {
+pub(crate) fn id(kind: u8, n: u8) -> String {
     uid(kind, n).to_string()
 }
 
@@ -34,7 +34,7 @@ fn made(n: u8, ordinal: u32) -> Uuid {
     Uuid::derive(uid(250, n), "command", &ordinal.to_string())
 }
 
-fn command(n: u8, kind: &str, args: Value) -> Command {
+pub(crate) fn command(n: u8, kind: &str, args: Value) -> Command {
     let wire = json!({
         "id": uid(251, n),
         "idempotency_key": uid(250, n),
@@ -52,7 +52,7 @@ fn commit_one(history: &mut History, c: Command) {
 
 /// The L-room with a wall-mounted item (made(1, 0)) and an underlay
 /// (made(2, 0)), and a material the layers name.
-fn base(mut doc: Document) -> History {
+pub(crate) fn base(mut doc: Document) -> History {
     doc.materials.insert(
         uid(6, 0),
         Material {
@@ -422,7 +422,7 @@ fn exercise(history: &History) {
     }
 }
 
-fn commands(c: Command) -> ProposedAction {
+pub(crate) fn commands(c: Command) -> ProposedAction {
     ProposedAction::Commands { commands: vec![c] }
 }
 

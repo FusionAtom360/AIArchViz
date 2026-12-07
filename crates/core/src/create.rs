@@ -227,6 +227,9 @@ pub fn fill_wall(doc: &Document, wall: &mut CreateWall) -> Result<(), CommandErr
 pub fn fill_constraint(c: &mut AddConstraint) -> Result<(), CommandError> {
     fill(&mut c.status, ConstraintStatus::Driving);
     if let ConstraintKind::Distance { tolerance, .. } = &mut c.kind {
+        if tolerance.is_some_and(|t| t.nanometers() < 0) {
+            return Err(invalid("tolerance must not be negative"));
+        }
         match (c.source, tolerance.is_some()) {
             (Source::Measured, _) => fill(tolerance, MEASURED_TOLERANCE),
             (_, true) => return Err(invalid("a tolerance needs source measured")),
@@ -660,6 +663,10 @@ pub fn create_roof(doc: &mut Document, args: &CreateRoof, id: Uuid) -> Result<()
             ));
         }
     };
+    if high_edge_height.value.nanometers() <= 0 && high_edge_height.source != Source::Derived {
+        return Err(invalid("high edge height must be more than 0"));
+    }
+    crate::roof_edit::low_below_high(&high_edge_height, a.low_edge_height.as_ref())?;
     let id = fresh(&doc.roofs, id)?;
     doc.roofs.insert(
         id,
