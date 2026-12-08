@@ -98,6 +98,7 @@ impl App {
                 );
             }
             dimension::Pick::Fixed(picked) => self.fixed = Some((picked, String::new())),
+            dimension::Pick::Diagonal(pair) => self.diagonal = Some((pair, String::new())),
             dimension::Pick::Refused(why) => self.message = format!("Not picked: {why}."),
         }
     }
@@ -124,6 +125,7 @@ impl App {
     pub(crate) fn dimension_kinds(&mut self, ui: &mut egui::Ui) {
         let Some(tool) = &mut self.plan.dimensions else {
             self.fixed = None;
+            self.diagonal = None;
             return;
         };
         let mut chosen = None;
@@ -144,6 +146,10 @@ impl App {
                         dimension::Kind::Fixed => {
                             "One reference and a typed value from the origin datum"
                         }
+                        dimension::Kind::Diagonal => {
+                            "Pick two points and type the straight length between them: a check \
+                             that moves nothing"
+                        }
                     })
                     .clicked()
                 {
@@ -155,6 +161,7 @@ impl App {
             tool.set_kind(kind);
             self.dimension = None;
             self.fixed = None;
+            self.diagonal = None;
         }
     }
 

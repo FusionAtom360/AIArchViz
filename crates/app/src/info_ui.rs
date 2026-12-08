@@ -87,6 +87,8 @@ impl App {
             self.dimension_kinds(ui);
             self.dimension_box(ui);
             self.fixed_box(ui);
+            self.diagonal_box(ui);
+            self.out_of_square_panel(ui);
             self.edit_box(ui);
             self.split_box(ui);
         }

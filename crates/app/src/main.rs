@@ -86,6 +86,7 @@ mod assertion;
 mod bar_ui;
 mod camera;
 mod deletion;
+mod diagonal;
 mod dimension;
 mod dimension_layout;
 mod dimension_ui;
@@ -214,6 +215,10 @@ struct App {
     /// A Fixed dimension's reference and the value being typed for it, from
     /// the origin datum (T-214).
     fixed: Option<(dimension::Picked, String)>,
+    /// A diagonal's two picked points and the length being typed (T-292).
+    diagonal: Option<(dimension::PointPair, String)>,
+    /// The out-of-square panel's choice of true faces (T-292).
+    out_of_square: diagonal::State,
     /// A dimension being retyped, and the text typed (T-214).
     editing: Option<(Uuid, String)>,
     /// Required parameters and underconstrained walls, and the version they
@@ -308,6 +313,8 @@ impl App {
             settings: review::Settings::default(),
             dimension: None,
             fixed: None,
+            diagonal: None,
+            out_of_square: diagonal::State::default(),
             editing: None,
             checked: None,
             typed: BTreeMap::new(),
@@ -351,6 +358,8 @@ impl App {
         self.pending = None;
         self.dimension = None;
         self.fixed = None;
+        self.diagonal = None;
+        self.out_of_square = diagonal::State::default();
         self.editing = None;
         self.checked = None;
         self.typed.clear();
@@ -396,6 +405,12 @@ impl App {
         if let Some((pair, _)) = &self.dimension {
             return format!(
                 "Type the dimension from {} to {} in the panel at the right, then Propose",
+                pair.a.name, pair.b.name
+            );
+        }
+        if let Some((pair, _)) = &self.diagonal {
+            return format!(
+                "Type the diagonal from {} to {} in the panel at the right, then Propose",
                 pair.a.name, pair.b.name
             );
         }
@@ -686,6 +701,7 @@ mod tests {
         let files = [
             include_str!("main.rs"),
             include_str!("bar_ui.rs"),
+            include_str!("diagonal.rs"),
             include_str!("dimension_ui.rs"),
             include_str!("equipment_ui.rs"),
             include_str!("info_ui.rs"),

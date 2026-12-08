@@ -84,12 +84,13 @@ impl App {
             Tool::Dimension => {
                 self.dimension.is_some()
                     || self.fixed.is_some()
+                    || self.diagonal.is_some()
                     || self.editing.is_some()
-                    || self
-                        .plan
-                        .dimensions
-                        .as_ref()
-                        .is_some_and(|t| t.first().is_some() || t.first_dimension().is_some())
+                    || self.plan.dimensions.as_ref().is_some_and(|t| {
+                        t.first().is_some()
+                            || t.first_dimension().is_some()
+                            || t.first_point().is_some()
+                    })
             }
             Tool::Measure if self.view3d => self.viewer.measure_in_progress(),
             Tool::Measure => self.plan.measure.as_ref().is_some_and(|t| t.in_progress()),
@@ -176,6 +177,7 @@ impl App {
                     Tool::Dimension => {
                         self.dimension = None;
                         self.fixed = None;
+                        self.diagonal = None;
                         self.editing = None;
                         if let Some(t) = &mut self.plan.dimensions {
                             t.cancel();
@@ -354,6 +356,17 @@ mod tests {
             match kind {
                 Kind::Equal => {
                     let _ = tool.click_dimension(Uuid::from_bytes([7; 16]), true);
+                }
+                Kind::Diagonal => {
+                    let point = crate::dimension::PickedPoint {
+                        point: archviz_core::PointRef {
+                            x: picked.reference,
+                            y: picked.reference,
+                        },
+                        at: (0, 0),
+                        name: "a point".to_string(),
+                    };
+                    tool.click_point(Some(point));
                 }
                 Kind::Fixed => {
                     if let crate::dimension::Pick::Fixed(p) = tool.click(Some(picked)) {

@@ -28,6 +28,7 @@ use archviz_core::{
     describe_constraint, format_length, parse_length, reference_coordinate,
 };
 
+pub use crate::diagonal::{PickedPoint, PointPair};
 pub use crate::dimension_layout::{Kind, from_origin, origin_coordinate};
 use crate::scene::{Scene, WallShape};
 use crate::session::Pending;
@@ -65,6 +66,8 @@ pub enum Pick {
     Equal([Uuid; 2]),
     /// The reference is picked: type its value from the origin (Fixed).
     Fixed(Picked),
+    /// Both points of a diagonal are picked: type the length (T-292).
+    Diagonal(PointPair),
     /// The pick was refused, and why; the first pick, if any, is kept.
     Refused(&'static str),
 }
@@ -76,6 +79,8 @@ pub struct DimensionTool {
     kind: Kind,
     /// Equal: the first dimension picked.
     first_dimension: Option<Uuid>,
+    /// Diagonal: the first point picked (T-292).
+    first_point: Option<PickedPoint>,
 }
 
 fn on(axis: Axis, p: World) -> i64 {
@@ -289,7 +294,7 @@ fn item_side_name(side: ItemSide) -> &'static str {
 
 /// A wall's pickable references with their coordinates across it: the left
 /// face, the right face and the center, in that order.
-fn wall_references(w: &WallShape) -> Option<[(i64, Reference, &'static str); 3]> {
+pub(crate) fn wall_references(w: &WallShape) -> Option<[(i64, Reference, &'static str); 3]> {
     let center = i64::try_from((i128::from(w.left) + i128::from(w.right)) / 2).ok()?;
     Some([
         (
@@ -420,10 +425,43 @@ impl DimensionTool {
     pub fn cancel(&mut self) {
         self.first = None;
         self.first_dimension = None;
+        self.first_point = None;
+    }
+
+    /// Diagonal: the first point, while the second is being picked.
+    pub fn first_point(&self) -> Option<&PickedPoint> {
+        self.first_point.as_ref()
+    }
+
+    /// Diagonal: takes the next point (`pick_point`'s result for a click).
+    pub fn click_point(&mut self, picked: Option<PickedPoint>) -> Pick {
+        if self.kind != Kind::Diagonal {
+            return Pick::Refused("pick a reference, not a point");
+        }
+        let Some(picked) = picked else {
+            return Pick::Refused(
+                "no point there: click where two wall faces, or a wall face and a datum line, meet",
+            );
+        };
+        let Some(first) = self.first_point.take() else {
+            self.first_point = Some(picked);
+            return Pick::First;
+        };
+        if first.point == picked.point {
+            self.first_point = Some(first);
+            return Pick::Refused("pick a second, different point");
+        }
+        Pick::Diagonal(PointPair {
+            a: first,
+            b: picked,
+        })
     }
 
     /// Takes the next pick (`pick`'s result for a click).
     pub fn click(&mut self, picked: Option<Picked>) -> Pick {
+        if self.kind == Kind::Diagonal {
+            return Pick::Refused("a diagonal is made from two points, not references");
+        }
         if self.kind == Kind::Equal {
             return Pick::Refused("pick a distance dimension on the plan, not a reference");
         }

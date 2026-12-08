@@ -145,6 +145,11 @@ pub struct Scene {
     pub nodes: Vec<(Uuid, World)>,
     /// Every Distance constraint, laid out for drawing (T-204d).
     pub dimensions: Vec<crate::dimension_layout::Placed>,
+    /// Every Diagonal constraint, ready to draw (T-292).
+    pub diagonals: Vec<crate::diagonal::DiagonalShape>,
+    /// What core reports of the diagonals: the out-of-square warnings and
+    /// the new walls tied into the walls they name (T-292, 7.8).
+    pub out_of_square: archviz_core::OutOfSquareReport,
     /// Existing walls whose footprint differs from the baseline's, with the
     /// baseline footprint (6.7); set by [`Scene::with_baseline`].
     pub ghosts: Vec<(Uuid, Vec<World>)>,
@@ -367,6 +372,7 @@ impl Scene {
             .map(|(id, n)| (*id, (n.x.nanometers(), n.y.nanometers())))
             .collect();
         scene.dimensions = crate::dimension_layout::layout(doc, &scene);
+        (scene.diagonals, scene.out_of_square) = crate::diagonal::read(doc);
         Ok(scene)
     }
 

@@ -64,6 +64,9 @@ pub const PICKED: Color32 = Color32::from_rgb(0, 190, 160);
 /// A selected dimension, and one named by a proposal's conflicts.
 pub const SELECTED: Color32 = Color32::from_rgb(0, 140, 255);
 pub const CONFLICT: Color32 = Color32::from_rgb(230, 40, 40);
+/// An exceeded diagonal and the flag on new work tied into an out-of-square
+/// wall (T-292).
+const WARNING: Color32 = Color32::from_rgb(215, 125, 0);
 /// Pixels from the plan's bounding box to the first row of dimensions, and
 /// between rows.
 const DIMENSION_GAP: f64 = 28.0;
@@ -336,6 +339,15 @@ impl PlanView {
                 (Kind::Fixed, _, _) => "Fixed dimension: pick the reference to fix (wall face, \
                                         wall center or datum line)"
                     .to_string(),
+                (Kind::Diagonal, _, _) => match tool.first_point() {
+                    None => {
+                        "Diagonal: click the first point, where two wall faces meet".to_string()
+                    }
+                    Some(p) => format!(
+                        "Diagonal from {}: click the second point, Esc to cancel",
+                        p.name
+                    ),
+                },
                 (Kind::Equal, _, None) => {
                     "Equal: pick the first distance dimension on the plan".to_string()
                 }
@@ -669,7 +681,8 @@ impl PlanView {
             self.preview = None;
             let under = |p: World| pick(scene, p, viewport.nm(SNAP_PX));
             let equal = tool.kind() == Kind::Equal;
-            self.hover = if equal {
+            let diagonal = tool.kind() == Kind::Diagonal;
+            self.hover = if equal || diagonal {
                 None
             } else {
                 self.pointer.and_then(under)
@@ -694,6 +707,11 @@ impl PlanView {
                         tool.click_dimension(id, distance)
                     }
                     (true, None) => tool.click(None),
+                    (false, _) if diagonal => tool.click_point(crate::diagonal::pick_point(
+                        scene,
+                        at,
+                        viewport.nm(SNAP_PX),
+                    )),
                     (false, _) => tool.click(under(at)),
                 });
             }
@@ -1355,12 +1373,84 @@ impl PlanView {
             highlight(f, PICKED);
         }
         let hits = self.paint_dimensions(painter, v, scene, rect, (lo, hi), (ink, gray), &font);
+        self.paint_diagonals(painter, v, scene, (lo, hi), gray, &font);
         painter.rect_stroke(rect, 0.0, Stroke::new(1.0, faint), StrokeKind::Inside);
         // A dimension of the proposed plan is not one a click can pick.
         if self.proposal.is_some() {
             Vec::new()
         } else {
             hits
+        }
+    }
+
+    /// Draws the scene's diagonals (T-292, 7.8): a dashed line between the two
+    /// points with its stated length and core's residual, in amber when the
+    /// residual is over the tolerance, gray otherwise; the first point of a
+    /// diagonal being picked; and, on each new wall tied into a wall an
+    /// exceeded diagonal names, the gap or overlap it may leave.
+    fn paint_diagonals(
+        &self,
+        painter: &egui::Painter,
+        v: &Viewport,
+        scene: &Scene,
+        (lo, hi): (Screen, Screen),
+        gray: Color32,
+        font: &FontId,
+    ) {
+        for d in &scene.diagonals {
+            let color = if d.exceeded { WARNING } else { gray };
+            let (p, q) = (v.to_screen(d.from), v.to_screen(d.to));
+            if let Some((a, b)) = clip_segment(p, q, lo, hi) {
+                painter.add(Shape::dashed_line(
+                    &[pos(a), pos(b)],
+                    Stroke::new(1.0, color),
+                    DIMENSION_DASH,
+                    DIMENSION_GAP_PX,
+                ));
+            }
+            for end in [p, q] {
+                if clip_segment(end, end, lo, hi).is_some() {
+                    painter.circle_filled(pos(end), 3.0, color);
+                }
+            }
+            let mid = Screen {
+                x: (p.x + q.x) / 2.0,
+                y: (p.y + q.y) / 2.0,
+            };
+            if clip_segment(mid, mid, lo, hi).is_some() {
+                painter.text(
+                    pos(mid),
+                    Align2::CENTER_BOTTOM,
+                    d.text.clone(),
+                    font.clone(),
+                    color,
+                );
+            }
+        }
+        if let Some(first) = self
+            .dimensions
+            .as_ref()
+            .and_then(DimensionTool::first_point)
+        {
+            let s = v.to_screen(first.at);
+            if clip_segment(s, s, lo, hi).is_some() {
+                painter.circle_stroke(pos(s), 7.0, Stroke::new(3.0, PICKED));
+            }
+        }
+        let mut flagged = BTreeSet::new();
+        for tie in &scene.out_of_square.tie_ins {
+            let Some(w) = scene.walls.iter().find(|w| w.id == tie.wall) else {
+                continue;
+            };
+            let label = crate::diagonal::tie_in_label(tie);
+            if !flagged.insert((tie.wall, label.clone())) {
+                continue;
+            }
+            let [a, b] = w.ends;
+            let mid = v.to_screen(((a.0 + b.0) / 2, (a.1 + b.1) / 2));
+            if clip_segment(mid, mid, lo, hi).is_some() {
+                painter.text(pos(mid), Align2::CENTER_TOP, label, font.clone(), WARNING);
+            }
         }
     }
 

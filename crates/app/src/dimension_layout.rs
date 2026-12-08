@@ -43,10 +43,20 @@ pub enum Kind {
     Equal,
     /// One reference and its value from the origin datum.
     Fixed,
+    /// Two points of the plan and the straight length between them; a
+    /// check that moves nothing (T-292, 7.8). Drawn from the scene's
+    /// `diagonals`, not laid out as a row.
+    Diagonal,
 }
 
 impl Kind {
-    pub const ALL: [Kind; 4] = [Kind::Distance, Kind::Align, Kind::Equal, Kind::Fixed];
+    pub const ALL: [Kind; 5] = [
+        Kind::Distance,
+        Kind::Align,
+        Kind::Equal,
+        Kind::Fixed,
+        Kind::Diagonal,
+    ];
 
     pub fn name(self) -> &'static str {
         match self {
@@ -54,6 +64,7 @@ impl Kind {
             Kind::Align => "Align",
             Kind::Equal => "Equal",
             Kind::Fixed => "Fixed",
+            Kind::Diagonal => "Diagonal",
         }
     }
 }
