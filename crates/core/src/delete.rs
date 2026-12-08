@@ -171,6 +171,13 @@ pub(crate) fn named(kind: &ConstraintKind) -> Vec<Uuid> {
         ConstraintKind::Equal { first, second } => vec![*first, *second],
         ConstraintKind::Fixed { reference, .. } => vec![owner(reference)],
         ConstraintKind::MinClearance { object, other, .. } => vec![*object, *other],
+        ConstraintKind::Diagonal {
+            a, b, true_faces, ..
+        } => [&a.x, &a.y, &b.x, &b.y]
+            .into_iter()
+            .chain(true_faces)
+            .map(owner)
+            .collect(),
     }
 }
 

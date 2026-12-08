@@ -34,6 +34,7 @@ mod limit;
 mod log;
 mod measure;
 mod opening_size;
+mod out_of_square;
 mod params;
 mod proposal;
 pub mod query;
@@ -89,6 +90,9 @@ pub use limit::{COORDINATE_LIMIT, LimitError, check_document_limit};
 pub use log::{Event, History, LogEntry, LogError, Snapshot, Staged, log_from_jsonl, log_to_jsonl};
 pub use measure::straight_distance;
 pub use opening_size::SetOpeningSize;
+pub use out_of_square::{
+    OutOfSquare, Report as OutOfSquareReport, TieIn, check as check_out_of_square,
+};
 pub use params::{
     DEPENDENCY_ORDER, Reason, RequiredParameter, Unit, is_provisional, proposed_items,
     required_parameters,

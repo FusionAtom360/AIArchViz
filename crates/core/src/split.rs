@@ -478,6 +478,16 @@ pub(crate) fn merge(doc: &Document, args: &MergeWalls) -> Result<Change, Command
                 rewall(b, gone, keep);
             }
             ConstraintKind::Fixed { reference, .. } => rewall(reference, gone, keep),
+            ConstraintKind::Diagonal {
+                a, b, true_faces, ..
+            } => {
+                for r in [&mut a.x, &mut a.y, &mut b.x, &mut b.y]
+                    .into_iter()
+                    .chain(true_faces.iter_mut())
+                {
+                    rewall(r, gone, keep);
+                }
+            }
             ConstraintKind::MinClearance { object, other, .. } => {
                 for id in [object, other] {
                     if *id == gone {

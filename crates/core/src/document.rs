@@ -712,6 +712,27 @@ pub enum ConstraintKind {
         other: Uuid,
         value: Length,
     },
+    /// The straight-line distance between two points of the plan, always
+    /// Reference status: it reports a residual and constrains nothing (7.8,
+    /// DEC-diagonal). `tolerance` absent means the solver default.
+    /// `true_faces` is the user's answer to which wall faces are true.
+    Diagonal {
+        a: PointRef,
+        b: PointRef,
+        value: Length,
+        tolerance: Option<Length>,
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        true_faces: Vec<Reference>,
+    },
+}
+
+/// A point of the plan as the meeting of an X-axis and a Y-axis reference,
+/// such as the inside corner where two wall faces cross (7.8).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct PointRef {
+    pub x: Reference,
+    pub y: Reference,
 }
 
 /// A constraint (IfcConstraint, weak).

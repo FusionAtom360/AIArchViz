@@ -1387,6 +1387,48 @@
             "value"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The straight-line distance between two points of the plan, always\nReference status: it reports a residual and constrains nothing (7.8,\nDEC-diagonal). `tolerance` absent means the solver default.\n`true_faces` is the user's answer to which wall faces are true.",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/PointRef"
+            },
+            "b": {
+              "$ref": "#/$defs/PointRef"
+            },
+            "kind": {
+              "const": "diagonal",
+              "type": "string"
+            },
+            "tolerance": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Length"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "true_faces": {
+              "items": {
+                "$ref": "#/$defs/Reference"
+              },
+              "type": "array"
+            },
+            "value": {
+              "$ref": "#/$defs/Length"
+            }
+          },
+          "required": [
+            "kind",
+            "a",
+            "b",
+            "value"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -3251,6 +3293,23 @@
         },
         "y": {
           "$ref": "#/$defs/Length"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "type": "object"
+    },
+    "PointRef": {
+      "additionalProperties": false,
+      "description": "A point of the plan as the meeting of an X-axis and a Y-axis reference,\nsuch as the inside corner where two wall faces cross (7.8).",
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/Reference"
+        },
+        "y": {
+          "$ref": "#/$defs/Reference"
         }
       },
       "required": [

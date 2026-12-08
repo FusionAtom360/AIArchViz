@@ -499,6 +499,24 @@ pub(super) fn fields(doc: &Document, kind: EntityKind, id: Uuid) -> Result<Vec<F
                     f.entity("other", *other)?;
                     f.length("value", *value);
                 }
+                ConstraintKind::Diagonal {
+                    a,
+                    b,
+                    value,
+                    tolerance,
+                    true_faces,
+                } => {
+                    f.plain("constraint", &"diagonal")?;
+                    f.plain("a", a)?;
+                    f.plain("b", b)?;
+                    f.length("value", *value);
+                    if let Some(t) = tolerance {
+                        f.length("tolerance", *t);
+                    }
+                    if !true_faces.is_empty() {
+                        f.plain("true_faces", true_faces)?;
+                    }
+                }
             }
             f.plain("status", &c.status)?;
             f.plain("source", &c.source)?;

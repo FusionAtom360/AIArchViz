@@ -244,7 +244,10 @@ pub fn layout(doc: &Document, scene: &Scene) -> Vec<Placed> {
                     text,
                 )
             }
-            ConstraintKind::Equal { .. } | ConstraintKind::MinClearance { .. } => continue,
+            // A diagonal is drawn by T-292.
+            ConstraintKind::Equal { .. }
+            | ConstraintKind::MinClearance { .. }
+            | ConstraintKind::Diagonal { .. } => continue,
         };
         let perp = across(axis);
         let merged = spans

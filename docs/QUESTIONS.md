@@ -1104,7 +1104,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   1. A proposal adding or changing a Transcribed constraint is never auto-committed.
   2. Typing the value and pressing Propose is the confirmation; record that in docs/DECISIONS.md and drop T-293.
 - Recommendation: 1. A misread number from a scan is the risk 6.6 names, and the review is where it is caught.
-- Answer:
+- Answer: 1 (owner, 2026-12-07). T-291 builds it and records it in docs/DECISIONS.md.
 
 ## Q-108: How diagonal checks and out-of-square work (T-291, T-292, status: answered)
 
@@ -1116,7 +1116,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Recommendation: 1. It meets 7.8's warning and question without non-orthogonal geometry in v1.
 - Answer: 1 (owner, 2026-12-07). T-291 builds it and records the new constraint kind in docs/DECISIONS.md.
 
-## Q-109: What a Diagonal's two references are, and what "ties into" means (T-291, T-292, status: open)
+## Q-109: What a Diagonal's two references are, and what "ties into" means (T-291, T-292, status: answered)
 
 - Context: Q-108 answered 1: Diagonal(refA, refB, value, tolerance). But a Reference (document.rs) is a single plane: a WallFace or WallCenter has one axis only, and only Node, Datum Point and ItemCenter resolve on both. A field diagonal runs between two corners, each the meeting of two wall faces, so refA and refB as single References cannot say it. Separately, 7.8 flags "new work that ties into an out-of-square wall", and Q-108 says the flag names "a wall named by an exceeded diagonal"; neither "named" nor "ties into" is defined. Function::New marks new work (6.7).
 - Options:
@@ -1124,4 +1124,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   2. Each end is one Reference that must resolve on both axes (Node, Datum Point, ItemCenter). Simpler, but a diagonal cannot be taken between wall faces, which is how a field check is made, and no face is then named, so the true-faces question has nothing to ask about.
   3. As 1, but the true faces are stored once on the Document, not per Diagonal. One answer covers the building; the cost is a new Document field and a schema bump.
 - Recommendation: 1. It is the only reading that lets 7.8's "which wall faces" be asked, and keeps the answer beside the diagonal that raised it.
-- Answer:
+- Answer: 1 (owner, 2026-12-07). T-291 builds it and records it in docs/DECISIONS.md.

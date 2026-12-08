@@ -84,6 +84,9 @@ fn names(doc: &Document, id: Uuid, kind: &ConstraintKind) -> bool {
         ConstraintKind::Fixed { reference, .. } => names_reference(doc, id, reference),
         ConstraintKind::Equal { first, second } => distance_names(first) || distance_names(second),
         ConstraintKind::MinClearance { object, other, .. } => *object == id || *other == id,
+        ConstraintKind::Diagonal { a, b, .. } => [&a.x, &a.y, &b.x, &b.y]
+            .into_iter()
+            .any(|r| names_reference(doc, id, r)),
     }
 }
 
@@ -119,6 +122,9 @@ fn label(doc: &Document, id: Uuid, kind: &ConstraintKind) -> String {
         }
         ConstraintKind::MinClearance { .. } => {
             format!("Clearance: {}", describe_constraint(doc, kind))
+        }
+        ConstraintKind::Diagonal { .. } => {
+            format!("Check: {}", describe_constraint(doc, kind))
         }
     }
 }

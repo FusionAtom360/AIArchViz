@@ -456,7 +456,21 @@ impl<'a> Names<'a> {
                 self.entity(*object, d),
                 self.entity(*other, d)
             ),
+            ConstraintKind::Diagonal { a, b, .. } => format!(
+                "the diagonal from {} to {}",
+                self.point_ref(a, d),
+                self.point_ref(b, d)
+            ),
         }
+    }
+
+    /// A diagonal's end: the two references that meet there.
+    fn point_ref(&self, p: &crate::document::PointRef, depth: u8) -> String {
+        format!(
+            "the corner of {} and {}",
+            self.reference(&p.x, depth),
+            self.reference(&p.y, depth)
+        )
     }
 
     fn boundary(&self, b: &Boundary, depth: u8) -> String {
@@ -489,7 +503,8 @@ impl<'a> Names<'a> {
                         let old = match c.kind {
                             ConstraintKind::Distance { value, .. }
                             | ConstraintKind::Fixed { value, .. }
-                            | ConstraintKind::MinClearance { value, .. } => Some(value),
+                            | ConstraintKind::MinClearance { value, .. }
+                            | ConstraintKind::Diagonal { value, .. } => Some(value),
                             _ => None,
                         };
                         (self.constraint(&c.kind, 0), old)
@@ -1157,7 +1172,8 @@ impl<'a> Names<'a> {
                 let value = match c.kind {
                     ConstraintKind::Distance { value, .. }
                     | ConstraintKind::Fixed { value, .. }
-                    | ConstraintKind::MinClearance { value, .. } => format!(" ({})", len(value)),
+                    | ConstraintKind::MinClearance { value, .. }
+                    | ConstraintKind::Diagonal { value, .. } => format!(" ({})", len(value)),
                     _ => String::new(),
                 };
                 format!("{}{value}", self.constraint(&c.kind, 0))
@@ -1514,6 +1530,17 @@ impl<'a> Names<'a> {
                 len(*value),
                 self.entity(*object, 0),
                 self.entity(*other, 0)
+            ),
+            ConstraintKind::Diagonal {
+                a: pa,
+                b: pb,
+                value,
+                ..
+            } => format!(
+                "Check the diagonal from {} to {}: {}",
+                self.point_ref(pa, 0),
+                self.point_ref(pb, 0),
+                len(*value)
             ),
         };
         text.push_str(proposed(a.source));

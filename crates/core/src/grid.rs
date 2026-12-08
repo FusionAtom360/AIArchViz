@@ -172,7 +172,8 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
         Action::AddConstraint(c) if c.source == Source::UserStated => match &c.kind {
             ConstraintKind::Distance { value, .. }
             | ConstraintKind::Fixed { value, .. }
-            | ConstraintKind::MinClearance { value, .. } => s.always("/args/kind/value", *value),
+            | ConstraintKind::MinClearance { value, .. }
+            | ConstraintKind::Diagonal { value, .. } => s.always("/args/kind/value", *value),
             ConstraintKind::Align { .. } | ConstraintKind::Equal { .. } => {}
         },
         Action::AddConstraint(_) => {}

@@ -225,6 +225,23 @@ pub fn fill_wall(doc: &Document, wall: &mut CreateWall) -> Result<(), CommandErr
 
 /// Writes the default status and, for a Measured Distance, the 7.5 tolerance.
 pub fn fill_constraint(c: &mut AddConstraint) -> Result<(), CommandError> {
+    if let ConstraintKind::Diagonal {
+        value, tolerance, ..
+    } = &c.kind
+    {
+        // A diagonal is always Reference (7.8).
+        if c.status == Some(ConstraintStatus::Driving) {
+            return Err(invalid("a diagonal is always a reference"));
+        }
+        if tolerance.is_some_and(|t| t.nanometers() < 0) {
+            return Err(invalid("tolerance must not be negative"));
+        }
+        if value.nanometers() <= 0 {
+            return Err(invalid("a diagonal must be longer than zero"));
+        }
+        c.status = Some(ConstraintStatus::Reference);
+        return Ok(());
+    }
     fill(&mut c.status, ConstraintStatus::Driving);
     if let ConstraintKind::Distance { tolerance, .. } = &mut c.kind {
         if tolerance.is_some_and(|t| t.nanometers() < 0) {
@@ -439,6 +456,16 @@ pub fn add_constraint(
             reference_exists(doc, rb)?;
         }
         ConstraintKind::Fixed { reference, .. } => reference_exists(doc, reference)?,
+        ConstraintKind::Diagonal {
+            a: pa,
+            b: pb,
+            true_faces,
+            ..
+        } => {
+            for r in [&pa.x, &pa.y, &pb.x, &pb.y].into_iter().chain(true_faces) {
+                reference_exists(doc, r)?;
+            }
+        }
         ConstraintKind::Equal { first, second } => {
             for c in [first, second] {
                 match doc.constraints.get(c).map(|c| &c.kind) {

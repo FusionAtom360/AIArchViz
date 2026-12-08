@@ -383,6 +383,22 @@ fn content(doc: &Document, c: &Constraint, value: i128) -> Content {
         ConstraintKind::Equal { .. } | ConstraintKind::MinClearance { .. } => {
             (Vec::new(), 0, value, -1)
         }
+        ConstraintKind::Diagonal {
+            a, b, tolerance, ..
+        } => {
+            // The two ends read the same in either order.
+            let end = |p: &crate::document::PointRef| {
+                vec![reference_content(doc, &p.x), reference_content(doc, &p.y)]
+            };
+            let (ea, eb) = (end(a), end(b));
+            let (first, second) = if eb < ea { (eb, ea) } else { (ea, eb) };
+            (
+                [first, second].concat(),
+                0,
+                value,
+                tolerance.map_or(-1, |t| i128::from(t.nanometers())),
+            )
+        }
     }
 }
 
@@ -1083,7 +1099,9 @@ impl<'d> Engine<'d> {
                     cb: cv,
                 })
             }
-            ConstraintKind::Equal { .. } | ConstraintKind::MinClearance { .. } => None,
+            ConstraintKind::Equal { .. }
+            | ConstraintKind::MinClearance { .. }
+            | ConstraintKind::Diagonal { .. } => None,
         })
     }
 
@@ -1240,9 +1258,9 @@ impl<'d> Engine<'d> {
             }
             let kind = doc.constraints.get(&root).map_or(&c.kind, |r| &r.kind);
             let v = match kind {
-                ConstraintKind::Distance { value, .. } | ConstraintKind::Fixed { value, .. } => {
-                    Some(i128::from(value.nanometers()))
-                }
+                ConstraintKind::Distance { value, .. }
+                | ConstraintKind::Fixed { value, .. }
+                | ConstraintKind::Diagonal { value, .. } => Some(i128::from(value.nanometers())),
                 ConstraintKind::Align { .. } => Some(0),
                 _ => None,
             };
@@ -1267,10 +1285,45 @@ impl<'d> Engine<'d> {
         // Driving constraints first, then Reference-status ones (report only).
         for driving in [true, false] {
             for (id, c) in &order {
-                if (c.status == ConstraintStatus::Driving) != driving {
+                // A diagonal is Reference whatever its stored status (7.8).
+                let is_diagonal = matches!(c.kind, ConstraintKind::Diagonal { .. });
+                if (c.status == ConstraintStatus::Driving && !is_diagonal) != driving {
                     continue;
                 }
                 let (value, copied_from) = stated(**id, c);
+                if let ConstraintKind::Diagonal { a, b, .. } = &c.kind {
+                    let mut delta = |axis: Axis, ra: &Reference, rb: &Reference| {
+                        let (va, ca) = self.resolve(ra, axis, **id)?;
+                        let (vb, cb) = self.resolve(rb, axis, **id)?;
+                        Ok::<_, SolveError>(
+                            on_axis(&mut self.axes, axis)
+                                .relation(va, vb)
+                                .map(|d| d + cb - ca),
+                        )
+                    };
+                    let delta = (delta(Axis::X, &a.x, &b.x)?, delta(Axis::Y, &a.y, &b.y)?);
+                    let computed = match delta {
+                        (Some(dx), Some(dy)) => Some(i128::from(
+                            crate::measure::straight_distance(to_length(dx)?, to_length(dy)?)
+                                .map_err(|_| SolveError::Overflow)?
+                                .nanometers(),
+                        )),
+                        _ => None,
+                    };
+                    let residual = computed.zip(value).map(|(x, v)| x - v);
+                    reports.insert(
+                        **id,
+                        ConstraintReport {
+                            outcome: Outcome::Reference,
+                            value: value.map(to_length).transpose()?,
+                            computed: computed.map(to_length).transpose()?,
+                            residual: residual.map(to_length).transpose()?,
+                            copied_from: None,
+                            with: Vec::new(),
+                        },
+                    );
+                    continue;
+                }
                 let Some(rel) = self.relation(**id, c)? else {
                     if matches!(c.kind, ConstraintKind::MinClearance { .. }) {
                         reports.insert(**id, report(Outcome::NotSolved));
