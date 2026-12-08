@@ -1125,3 +1125,26 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   3. As 1, but the true faces are stored once on the Document, not per Diagonal. One answer covers the building; the cost is a new Document field and a schema bump.
 - Recommendation: 1. It is the only reading that lets 7.8's "which wall faces" be asked, and keeps the answer beside the diagonal that raised it.
 - Answer: 1 (owner, 2026-12-07). T-291 builds it and records it in docs/DECISIONS.md.
+
+## Q-110: Four points the MCP server leaves open (T-304, status: open)
+
+- Context: T-304's dependencies (T-301, T-303) are done. Its Done when ("an external harness lists and calls every tool") cannot be met as written, and the build line does not say how the server reaches the project. No code is written yet.
+- 1. Which tools "every tool" means. 9.1 lists 26 tools. Core has the T0 tools (T-301, T-302) and the T1/T2 edit tools (T-303). The rest have no backend and no task before T-304 builds one: export_dxf and export_scene_package exist only as CLI export code (T-118 to T-120), push_to_ue needs the UE plugin (Phase 4), and search_assets, fetch_asset, search_materials, fetch_material and request_purchase are T-504 (after T-307, which also builds the T3 allowlist and T4 approval stubs). Section 10 says nothing of how they are called.
+  (a) T-304 exposes the T0 to T2 tools that have a backend: the 12 query and resolve tools, propose_edit, discard_proposal, commit_proposal, undo, redo, apply_operator, export_dxf and export_scene_package. The tier gate (T0 to T4) is built and tested with a table that already names the T3, T4 and push_to_ue tools, but those are not listed to the harness until their tasks land (T-307, T-504, Phase 4). Done when is read as "every tool that exists".
+  (b) As (a), and T-304 also lists the T3 and T4 tools and push_to_ue as stubs that always return `not_available`, so the harness sees the full 9.1 set.
+  (c) Defer export_dxf and export_scene_package too, so T-304 is the T0 and T1/T2 edit tools only.
+  - Recommendation: (a). A listed tool that cannot work invites the agent to call it; T-307 and T-504 add the T3 and T4 tools with their approval flows, and the gate table makes that a one-line change.
+- 2. How the server reaches the project. The host (app) holds the project under the single-writer rule (3.1, DEC-13) and speaks only the CLI's `args` + `stdin` protocol over the named pipe. T-301 left the CLI unchanged (Q-99 4 (a)), and the `EditSession` of T-303 is an in-process value. So an MCP process has no way to call a tool today, and the confirmation for commit_proposal (9.4) must come from the app.
+  (a) The host gains one request kind, `tool`, carrying {name, arguments} and returning the tool's result; the app owns the `EditSession` (so its pending_confirmation and Confirm button are the user's), and the MCP server is a thin client that validates, gates by tier and forwards over the pipe, like the CLI. The CLI gains no subcommands.
+  (b) As (a), but one CLI subcommand per tool, so the MCP server shells nothing and the CLI shares the path (the option Q-99 4 (b) declined).
+  (c) The MCP server opens the project folder itself when no app is running. Rejected by 3.1 unless it takes the lock; two writers are the risk finding 5 closed.
+  - Recommendation: (a). It is the existing single-writer path with one new request, and the app's confirmation remains the only way to confirm.
+- 3. Dependencies. A stdio MCP server needs JSON-RPC framing and the MCP handshake, and tool inputs are validated against JSON Schema in the production build (9.6), not only in tests.
+  (a) Hand-written server: newline-delimited JSON-RPC over stdio for initialize, tools/list and tools/call (about 300 lines), plus `jsonschema` 0.63.2 (MIT, already in the lock file as a dev dependency) moved to a normal dependency of archviz-mcp. No new crate.
+  (b) The `rmcp` crate (Apache-2.0, official Rust SDK; its async runtime, tokio, and transitive crates need a `cargo deny` pass and an entry in DEPENDENCIES.md), plus `jsonschema`.
+  - Recommendation: (a). The protocol surface is three methods, and a small deterministic server is easier to fuzz and to keep free of shell and path escapes.
+- 4. "Claude Code lists and calls every tool". Running Claude Code against the server is a manual step, and its output is not deterministic.
+  (a) The test is an in-repo harness that speaks the protocol (spawns the binary, sends initialize, tools/list, one tools/call per listed tool, reads the replies); the task also writes the exact `claude mcp add` command in docs. The owner runs it once from Claude Code and confirms; that is the human gate, recorded in PROGRESS.
+  (b) As (a), and the plan gets a gate G-n for the Claude Code run before T-305.
+  - Recommendation: (b). T-305 builds cases on this surface, so the check should be a gate and not an after-the-fact remark.
+- Path confinement is clear (the only paths a tool takes are export targets, resolved inside the project directory, symlinks and `..` rejected) and needs no answer.
