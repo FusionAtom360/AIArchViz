@@ -36,6 +36,7 @@ mod opening_size;
 mod params;
 mod proposal;
 pub mod query;
+mod report;
 mod roof;
 mod roof_edit;
 mod room_edit;
@@ -94,6 +95,7 @@ pub use proposal::{
     Ambiguity, AmbiguityKind, BaselineValue, Change, CommitError, DeriveError, Derived, DiffEntry,
     Flag, Proposal, ProposeError, ProposedAction, commit, derive, prepare, propose,
 };
+pub use report::{LengthChange, ReportError, diff, length_changes};
 pub use roof::{RoofGeometry, RoofProblem, derive_roofs, roof_geometry, roof_outline};
 pub use roof_edit::SetRoof;
 pub use room_edit::{SetCeiling, SetSlab, SetSpace};

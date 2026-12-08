@@ -647,13 +647,13 @@ fn json(doc: &Document) -> Result<Value, ProposeError> {
 }
 
 /// The JSON Schema of the document, through which Lengths are found.
-fn document_schema() -> Result<Value, ProposeError> {
+pub(crate) fn document_schema() -> Result<Value, ProposeError> {
     serde_json::to_value(schemars::schema_for!(Document))
         .map_err(|e| ProposeError::Json(CanonicalError::Json(e.to_string())))
 }
 
 /// The schema of one entity of the collection `key`.
-fn entity_schema(root: &Value, key: &str) -> Value {
+pub(crate) fn entity_schema(root: &Value, key: &str) -> Value {
     root.get("properties")
         .and_then(|p| p.get(key))
         .and_then(|f| f.get("additionalProperties"))
@@ -662,7 +662,10 @@ fn entity_schema(root: &Value, key: &str) -> Value {
 }
 
 /// One entry per changed entity, ordered by collection then id (Q-36).
-fn diff_documents(base: &Document, after: &Document) -> Result<Vec<DiffEntry>, ProposeError> {
+pub(crate) fn diff_documents(
+    base: &Document,
+    after: &Document,
+) -> Result<Vec<DiffEntry>, ProposeError> {
     let (a, b) = (json(base)?, json(after)?);
     let root = document_schema()?;
     let empty = serde_json::Map::new();
@@ -847,7 +850,7 @@ fn flags(
 }
 
 /// The document's entity maps, keyed by id; every other field is a singleton.
-const COLLECTIONS: &[&str] = &[
+pub(crate) const COLLECTIONS: &[&str] = &[
     "assets",
     "camera_bookmarks",
     "ceilings",

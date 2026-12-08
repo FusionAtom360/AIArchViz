@@ -39,6 +39,7 @@ impl App {
         ));
         ui.label("Commands sent to this folder from the command line run here while it is open.");
         ui.separator();
+        crate::report::show(&mut self.report, ui);
         ui.separator();
         let selection = match self.plan.selected_dimension {
             Some(id) => describe_dimension(&self.scene, id),

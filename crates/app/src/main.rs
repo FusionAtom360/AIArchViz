@@ -109,6 +109,7 @@ mod opening_ui;
 mod plan_view;
 mod preview;
 mod recent;
+mod report;
 mod review;
 mod review_ui;
 mod roof;
@@ -276,6 +277,11 @@ struct App {
     text_focused: bool,
     /// The first-run walkthrough; it outlives the project (T-208).
     walkthrough: walkthrough::Walkthrough,
+    /// What the last commit, undo or redo changed, until the next one or
+    /// until it is closed (T-289).
+    report: Option<report::Report>,
+    /// The committed version last seen and the document at it (T-289).
+    reported: Option<(u64, archviz_core::Document)>,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -327,6 +333,8 @@ impl App {
             settings_panel: settings::Panel::default(),
             text_focused: false,
             walkthrough: walkthrough::Walkthrough::default(),
+            report: None,
+            reported: None,
         }
     }
 
@@ -358,6 +366,8 @@ impl App {
         self.room = room::Panel::default();
         self.roof = None;
         self.settings_panel = settings::Panel::default();
+        self.report = None;
+        self.reported = self.session.as_ref().map(|s| (s.version(), s.document()));
     }
 
     /// What the app asks of the user now: open a project, review a
@@ -482,6 +492,7 @@ impl App {
     /// in the bottom bar (bar_ui.rs), the info and review panel at the right, the plan in
     /// the middle.
     fn layout(&mut self, ui: &mut egui::Ui) {
+        self.update_report();
         self.refresh_preview();
         self.escape_key(&ui.ctx().clone());
         self.step_keys(&ui.ctx().clone());

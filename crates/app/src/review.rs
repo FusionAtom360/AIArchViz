@@ -141,16 +141,16 @@ pub struct Review {
     pub settle: Vec<dimension::Settle>,
 }
 
-fn array(v: &Value) -> &[Value] {
+pub(crate) fn array(v: &Value) -> &[Value] {
     v.as_array().map_or(&[], Vec::as_slice)
 }
 
-fn uuid(v: &Value) -> Option<Uuid> {
+pub(crate) fn uuid(v: &Value) -> Option<Uuid> {
     serde_json::from_value(v.clone()).ok()
 }
 
 /// A JSON value in words: strings as they are, anything else compact.
-fn text(v: Option<&Value>) -> String {
+pub(crate) fn text(v: Option<&Value>) -> String {
     match v {
         None | Some(Value::Null) => "none".to_string(),
         Some(Value::String(s)) => s.clone(),
@@ -159,7 +159,7 @@ fn text(v: Option<&Value>) -> String {
 }
 
 /// "layer_sets" reads as "layer set".
-fn singular(collection: &str) -> String {
+pub(crate) fn singular(collection: &str) -> String {
     collection
         .strip_suffix('s')
         .unwrap_or(collection)
@@ -169,7 +169,7 @@ fn singular(collection: &str) -> String {
 /// Names entities: a label ("wall W-001"), an opening by its host ("door in
 /// W-005"), a node by its position, a constraint in the echo's words, and
 /// anything else by its collection and the start of its id.
-struct Names<'a> {
+pub(crate) struct Names<'a> {
     doc: &'a Document,
     names: BTreeMap<Uuid, String>,
 }
@@ -191,7 +191,7 @@ fn own_name(collection: &str, entity: &Value) -> Option<String> {
 }
 
 impl<'a> Names<'a> {
-    fn new(doc: &'a Document, diff: &[Value]) -> Names<'a> {
+    pub(crate) fn new(doc: &'a Document, diff: &[Value]) -> Names<'a> {
         let mut names = BTreeMap::new();
         let mut openings = Vec::new();
         if let Ok(Value::Object(fields)) = serde_json::to_value(doc) {
@@ -242,17 +242,28 @@ impl<'a> Names<'a> {
         let Some(id) = id else {
             return kind;
         };
+        self.known(collection, id, value)
+            .unwrap_or_else(|| format!("{kind} {}", short(id)))
+    }
+
+    /// The label, name or description of an entity, if it has one.
+    pub(crate) fn known(
+        &self,
+        collection: &str,
+        id: Uuid,
+        value: Option<&Value>,
+    ) -> Option<String> {
         if let Some(name) = self.names.get(&id) {
-            return name.clone();
+            return Some(name.clone());
         }
         if collection == "constraints"
             && let Some(c) = value
                 .cloned()
                 .and_then(|v| serde_json::from_value::<Constraint>(v).ok())
         {
-            return describe_constraint(self.doc, &c.kind);
+            return Some(describe_constraint(self.doc, &c.kind));
         }
-        format!("{kind} {}", short(id))
+        None
     }
 
     /// Any id: a named entity, a constraint of the document, or the id.
@@ -465,7 +476,7 @@ fn short(id: Uuid) -> String {
 }
 
 /// "reference_semantics" reads as "Reference semantics".
-fn words(snake: &str) -> String {
+pub(crate) fn words(snake: &str) -> String {
     let spaced = snake.replace('_', " ");
     let mut chars = spaced.chars();
     match chars.next() {
