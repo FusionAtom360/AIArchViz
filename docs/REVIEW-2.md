@@ -195,3 +195,28 @@ All the "identical" rows keep each command's idempotency key, so entity ids do n
 - Arithmetic: mostly checked or widened to `i128`. Widening is not enough for sums of products (H-3). Overflow checks are on in test and release, so a missed case panics rather than wraps.
 - Map output: no unsorted map serialization found.
 - Tool output: unbounded (M-3).
+
+## Closure (2026-12-08)
+
+Checked at HEAD 13ef6c9 (T-295). `cargo xtask check` passes. Closure is taken from the PROGRESS.md rows and the passing check, not from a second full audit.
+
+| Finding | Closed by |
+| --- | --- |
+| C-1 | T-280 (two PROGRESS rows: stage/accept, then cutting an unsynced line off the log) |
+| H-1 | T-281 (DEC-25, Q-106) |
+| H-2 | T-282 |
+| H-3 | T-283 |
+| H-4 | T-284 |
+| M-1 | T-285 |
+| M-2 | T-286 |
+| M-3 | T-287 |
+| M-4 | T-288, T-289, T-290 |
+| M-5 | T-291, T-292 (DEC-26, Q-108, Q-109) |
+| M-6 | T-293 (DEC-27, Q-107) |
+| M-7 | DEC-24 now reads "approved (owner, 2026-12-05)" |
+| M-8 | T-294 |
+| M-9 | T-295 |
+
+Not changed by the fixes: the Done-when lines that rest on PROGRESS.md evidence (T-201b, T-208, T-220, T-221, T-239 to T-242, T-244) still have no automated test. They were listed as gaps, not findings, and no task was opened for them.
+
+Open: the `phase-2` tag (PLAN.md section 11, step 4). Not created.
