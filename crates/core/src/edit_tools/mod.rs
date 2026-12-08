@@ -1,0 +1,262 @@
+//! The T1 and T2 edit tools (spec 8.3, 8.4, 9.1, 9.4): propose_edit,
+//! discard_proposal, commit_proposal, undo, redo and apply_operator.
+//!
+//! An [`EditSession`] holds the proposals an agent has made and the ones the
+//! user has confirmed. A commit needs the user's confirmation of the echo
+//! text (9.4): [`EditSession::commit_proposal`] returns
+//! `PendingConfirmation` until [`EditSession::confirm`] has been called for
+//! that proposal, and `confirm` is not a tool: only the app (or a CLI
+//! prompt) calls it. There is no setting here that skips it; the optional
+//! auto_commit_unambiguous of 9.4 is not built.
+//!
+//! The session is pure: no I/O, no clock (the caller passes the timestamp).
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::fmt;
+
+use serde::Serialize;
+
+use crate::canonical::to_canonical_json;
+use crate::clearance::{ClearanceError, ClearanceRequest, clearance_resolve};
+use crate::command::Command;
+use crate::identity::Uuid;
+use crate::log::History;
+use crate::proposal::{
+    AmbiguityKind, CommitError, Proposal, ProposeError, ProposedAction, commit, propose,
+};
+use crate::query::MAX_RESULT_BYTES;
+
+#[cfg(test)]
+mod tests;
+
+/// Proposals a session holds at once; an agent discards before proposing more.
+pub const MAX_PENDING: usize = 64;
+
+/// Why an edit tool refused.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum EditToolError {
+    /// No pending proposal has this id (never made, discarded or committed).
+    UnknownProposal,
+    TooManyProposals,
+    /// The echo and summary do not fit in one result (9.8).
+    TooLarge,
+    Propose(ProposeError),
+    Operator(ClearanceError),
+    Commit(CommitError),
+}
+
+impl fmt::Display for EditToolError {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
+            EditToolError::UnknownProposal => f.write_str("no such pending proposal"),
+            EditToolError::TooManyProposals => {
+                f.write_str("too many pending proposals; discard some")
+            }
+            EditToolError::TooLarge => f.write_str("the proposal is too large for a result"),
+            EditToolError::Propose(e) => write!(f, "{e}"),
+            EditToolError::Operator(e) => write!(f, "operator: {e:?}"),
+            EditToolError::Commit(e) => write!(f, "{e}"),
+        }
+    }
+}
+
+impl std::error::Error for EditToolError {}
+
+/// An operator the agent may apply (Q-85 (7)): until T-506 only
+/// clearance_resolve.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum OperatorRequest {
+    ClearanceResolve(ClearanceRequest),
+}
+
+/// One open ambiguity, compact.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct AmbiguityNote {
+    pub kind: AmbiguityKind,
+    pub candidates: usize,
+    pub blocks_commit: bool,
+}
+
+/// What propose_edit, undo, redo and apply_operator return: the echo the user
+/// will confirm and the counts that say whether it can be committed. The
+/// full diff stays in core; entities are read with the T0 tools.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+pub struct ProposalResult {
+    pub proposal_id: Uuid,
+    pub base_version: u64,
+    /// The canonical plain-language text (9.4), one entry per command.
+    pub echo: Vec<String>,
+    /// Something stops this proposal from being committed (Q-35).
+    pub blocked: bool,
+    pub provisional: bool,
+    pub changed_entities: usize,
+    pub consequences: usize,
+    pub violations: usize,
+    pub unacknowledged_violations: usize,
+    pub conflicts: usize,
+    pub flags: usize,
+    pub ambiguities: Vec<AmbiguityNote>,
+}
+
+/// The outcome of commit_proposal.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+#[serde(tag = "status", rename_all = "snake_case")]
+pub enum CommitResult {
+    /// The user has not confirmed the echo text; nothing changed.
+    PendingConfirmation {
+        proposal_id: Uuid,
+        echo: Vec<String>,
+    },
+    Committed {
+        sequence: u64,
+    },
+}
+
+/// Proposals made and confirmations given.
+#[derive(Debug, Clone, Default)]
+pub struct EditSession {
+    pending: BTreeMap<Uuid, Proposal>,
+    confirmed: BTreeSet<Uuid>,
+}
+
+impl EditSession {
+    pub fn new() -> Self {
+        Self::default()
+    }
+
+    /// propose_edit (8.3): nothing is persisted.
+    pub fn propose_edit(
+        &mut self,
+        history: &History,
+        commands: Vec<Command>,
+    ) -> Result<ProposalResult, EditToolError> {
+        let proposal = propose(history, &ProposedAction::Commands { commands })
+            .map_err(EditToolError::Propose)?;
+        self.keep(proposal)
+    }
+
+    /// undo (8.4): a proposal to revert the last commit.
+    pub fn undo(&mut self, history: &History) -> Result<ProposalResult, EditToolError> {
+        let proposal = propose(history, &ProposedAction::Undo).map_err(EditToolError::Propose)?;
+        self.keep(proposal)
+    }
+
+    /// redo (8.4): a proposal to reapply the last undone commit.
+    pub fn redo(&mut self, history: &History) -> Result<ProposalResult, EditToolError> {
+        let proposal = propose(history, &ProposedAction::Redo).map_err(EditToolError::Propose)?;
+        self.keep(proposal)
+    }
+
+    /// apply_operator (9.1): wraps the operator in a proposal.
+    pub fn apply_operator(
+        &mut self,
+        history: &History,
+        request: &OperatorRequest,
+    ) -> Result<ProposalResult, EditToolError> {
+        let proposal = match request {
+            OperatorRequest::ClearanceResolve(r) => {
+                clearance_resolve(history, r).map_err(EditToolError::Operator)?
+            }
+        };
+        self.keep(proposal)
+    }
+
+    /// discard_proposal: forgets the proposal and any confirmation of it.
+    pub fn discard_proposal(&mut self, id: Uuid) -> Result<(), EditToolError> {
+        self.confirmed.remove(&id);
+        self.pending
+            .remove(&id)
+            .map(|_| ())
+            .ok_or(EditToolError::UnknownProposal)
+    }
+
+    /// The user's confirmation of the echo text of this proposal. Not a tool:
+    /// the app calls it when the user presses Confirm (9.4).
+    pub fn confirm(&mut self, id: Uuid) -> Result<(), EditToolError> {
+        if !self.pending.contains_key(&id) {
+            return Err(EditToolError::UnknownProposal);
+        }
+        self.confirmed.insert(id);
+        Ok(())
+    }
+
+    /// The echo of a pending proposal, for the app's review.
+    pub fn echo(&self, id: Uuid) -> Option<&[String]> {
+        self.pending.get(&id).map(|p| p.echo.as_slice())
+    }
+
+    /// commit_proposal (8.4, 9.4): commits only a proposal the user has
+    /// confirmed; otherwise returns `PendingConfirmation` and changes
+    /// nothing. A blocked or stale proposal is refused either way.
+    pub fn commit_proposal(
+        &mut self,
+        history: &mut History,
+        id: Uuid,
+        timestamp_ms: i64,
+        actor: &str,
+    ) -> Result<CommitResult, EditToolError> {
+        let proposal = self
+            .pending
+            .get(&id)
+            .ok_or(EditToolError::UnknownProposal)?;
+        if proposal.blocked() {
+            return Err(EditToolError::Commit(CommitError::Blocked));
+        }
+        if !self.confirmed.contains(&id) {
+            return Ok(CommitResult::PendingConfirmation {
+                proposal_id: id,
+                echo: proposal.echo.clone(),
+            });
+        }
+        let entry =
+            commit(history, proposal, timestamp_ms, actor).map_err(EditToolError::Commit)?;
+        self.pending.remove(&id);
+        self.confirmed.remove(&id);
+        Ok(CommitResult::Committed {
+            sequence: entry.sequence,
+        })
+    }
+
+    fn keep(&mut self, proposal: Proposal) -> Result<ProposalResult, EditToolError> {
+        let id = proposal.proposal_id;
+        if !self.pending.contains_key(&id) && self.pending.len() >= MAX_PENDING {
+            return Err(EditToolError::TooManyProposals);
+        }
+        let result = summarize(&proposal);
+        let size = to_canonical_json(&result)
+            .map(|t| t.len())
+            .map_err(|_| EditToolError::TooLarge)?;
+        if size > MAX_RESULT_BYTES {
+            return Err(EditToolError::TooLarge);
+        }
+        // A proposal made again is a new request: it needs its own confirmation.
+        self.confirmed.remove(&id);
+        self.pending.insert(id, proposal);
+        Ok(result)
+    }
+}
+
+fn summarize(p: &Proposal) -> ProposalResult {
+    ProposalResult {
+        proposal_id: p.proposal_id,
+        base_version: p.base_version,
+        echo: p.echo.clone(),
+        blocked: p.blocked(),
+        provisional: p.provisional,
+        changed_entities: p.diff.len(),
+        consequences: p.consequences.len(),
+        violations: p.violations.len(),
+        unacknowledged_violations: p.violations.iter().filter(|v| !v.acknowledged).count(),
+        conflicts: p.conflicts.len(),
+        flags: p.flags.len(),
+        ambiguities: p
+            .ambiguities
+            .iter()
+            .map(|a| AmbiguityNote {
+                kind: a.kind,
+                candidates: a.candidates.len(),
+                blocks_commit: a.kind.blocks_commit(),
+            })
+            .collect(),
+    }
+}

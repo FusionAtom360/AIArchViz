@@ -23,6 +23,7 @@ mod delete;
 mod document;
 mod echo;
 mod edit;
+mod edit_tools;
 mod exportable;
 mod geometry;
 mod grid;
@@ -78,6 +79,10 @@ pub use document::*;
 pub use echo::describe_constraint;
 pub use echo::describe_reference;
 pub use edit::{Candidate, Case, MoveError, MoveOutcome};
+pub use edit_tools::{
+    AmbiguityNote, CommitResult, EditSession, EditToolError, MAX_PENDING, OperatorRequest,
+    ProposalResult,
+};
 pub use geometry::{
     GeometryError, OpeningProblem, OpeningViolation, Void, WallGeometry, WallProfile, node_joins,
     opening_violations, update_joins, wall_geometry, wall_profiles,
