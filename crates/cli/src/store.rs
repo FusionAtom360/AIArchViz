@@ -76,6 +76,18 @@ pub fn create(dir: &Path, genesis: &Document) -> Result<(), CliError> {
 /// Writes genesis.json and log.jsonl into `dir` under its lock, refusing a
 /// folder that already holds either file.
 fn write_new(dir: &Path, genesis: &[u8], log: &[u8]) -> Result<(), CliError> {
+    write_new_with(dir, genesis, log, File::sync_data)
+}
+
+/// `write_new` with the sync injected. Both files go through `write_synced`,
+/// genesis first, so a synced log never sits beside an unsynced genesis
+/// (REVIEW-2 M-9).
+fn write_new_with(
+    dir: &Path,
+    genesis: &[u8],
+    log: &[u8],
+    sync: impl Fn(&File) -> std::io::Result<()>,
+) -> Result<(), CliError> {
     std::fs::create_dir_all(dir).map_err(io)?;
     let _lock = lock(dir)?;
     let exists = || {
@@ -99,10 +111,10 @@ fn write_new(dir: &Path, genesis: &[u8], log: &[u8]) -> Result<(), CliError> {
                 _ => io(e),
             })
     };
-    create_new(GENESIS)?.write_all(genesis).map_err(io)?;
-    let mut file = create_new(LOG)?;
-    file.write_all(log).map_err(io)?;
-    file.sync_data().map_err(io)?;
+    for (name, bytes) in [(GENESIS, genesis), (LOG, log)] {
+        let mut file = create_new(name)?;
+        write_synced(&mut file, 0, bytes, &sync).map_err(io)?;
+    }
     Ok(())
 }
 
@@ -336,6 +348,31 @@ mod tests {
         );
         drop(project);
         let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// T-295: creating a project syncs genesis.json, then log.jsonl, and a
+    /// folder that already holds a project is still refused.
+    #[test]
+    fn creating_a_project_syncs_genesis_then_log() {
+        let dir = std::env::temp_dir().join(format!("archviz-create-sync-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&dir);
+        let synced = std::cell::RefCell::new(Vec::new());
+        super::write_new_with(&dir, b"genesis bytes", b"log", |f| {
+            synced.borrow_mut().push(f.metadata()?.len());
+            Ok(())
+        })
+        .unwrap_or_else(|e| panic!("{e:?}"));
+        // Genesis is 13 bytes, the log 3: one sync each, genesis first.
+        assert_eq!(*synced.borrow(), vec![13, 3]);
+        let again = super::write_new_with(&dir, b"g", b"", |_| Ok(()))
+            .err()
+            .map(|e| e.code);
+        assert_eq!(again, Some(ErrorCode::ProjectExists));
+        assert_eq!(
+            std::fs::read(dir.join(GENESIS)).ok(),
+            Some(b"genesis bytes".to_vec())
+        );
+        let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// T-280: a line that is written but cannot be synced is cut off at
