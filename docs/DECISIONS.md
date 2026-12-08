@@ -245,3 +245,11 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Decision: 7.1 gains a constraint kind Diagonal(a, b, value, tolerance, true_faces). Each end is a PointRef, an X-axis reference and a Y-axis reference that meet at the point (a Node, or two wall faces). It is always Reference: AddConstraint makes it Reference and refuses Driving, and the solver treats a stored Driving one as Reference, so it never moves geometry. Its computed length is straight_distance (T-288) of the solved X and Y differences, rounded to the nearest nanometer (5.1); it is unknown, not guessed, when either axis is unrelated. The residual is computed minus value. It warns when the residual's size is over its tolerance (absent means the solver default, 1/4 in). A wall is named by a diagonal when a reference is its face or center, or a node of it. New work (Function::New) that shares a node with a named Existing wall is flagged with the residual's size as the possible gap or overlap. `true_faces` holds the wall faces the user chose as true; it changes no geometry and is named in the warning, which asks the question while it is empty.
 - Rationale: Distance has an axis and no kind measures a straight line, and a single Reference is one plane, so a corner between two wall faces needs both. Option 2 (skewed as-built positions) is Layer B (v2).
 - Status: approved (owner, Q-108 and Q-109, 2026-12-07)
+
+## DEC-27: A transcribed dimension is never auto-committed
+- Date: 2026-12-08
+- Task or spike: T-293 (Q-107 (1); REVIEW-2 M-6)
+- Spec section: 6.6, 9.4
+- Decision: auto_commit_unambiguous never commits a proposal that adds or changes a constraint with provenance Transcribed. The review lists it among the reasons it asks ("N transcribed dimensions"), so it waits for Confirm. The same dimension without provenance Transcribed commits as before. Typing the value and pressing Propose is not the confirmation 6.6 requires.
+- Rationale: 6.6 says dimensions read from an underlay MUST be confirmed by the user. A misread number from a scan is the risk it names, and the review is where it is caught.
+- Status: approved (owner, Q-107, 2026-12-07)

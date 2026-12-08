@@ -10,7 +10,8 @@
 //! ([`Review::confirm`]) or, when the user has turned on
 //! `auto_commit_unambiguous` (off by default), from [`Review::auto`] for a
 //! proposal with no ambiguities, no Proposed values, no consequence moves and
-//! no measurement made reference (7.5).
+//! no measurement made reference (7.5) and no dimension transcribed from the
+//! underlay (6.6, Q-107).
 
 use std::collections::BTreeMap;
 
@@ -122,6 +123,10 @@ pub struct Review {
     /// Measurements the proposal makes reference (7.5): each with what it
     /// disagrees with, its typed and computed values and the residual.
     pub demoted: Vec<String>,
+    /// Dimensions the proposal adds or changes with provenance Transcribed,
+    /// each in the echo's words (6.6): read off the underlay, so the user
+    /// confirms them, never auto_commit_unambiguous.
+    pub transcribed: Vec<String>,
     /// Solver conflicts, each naming its constraints (7.5).
     pub conflicts: ConflictReport,
     /// Whether the proposal rests on Proposed values already in the model.
@@ -601,6 +606,16 @@ impl Review {
             .map(|id| names.id(id))
             .collect();
         let demoted = demotions(doc, &pending, &names);
+        let mut transcribed: Vec<String> = diff_json
+            .iter()
+            .filter(|d| {
+                d["collection"].as_str() == Some("constraints")
+                    && matches!(d["change"].as_str(), Some("added" | "changed"))
+                    && d["after"]["provenance"].as_str() == Some("transcribed")
+            })
+            .map(|d| names.entity("constraints", uuid(&d["id"]), Some(&d["after"])))
+            .collect();
+        transcribed.sort();
         let conflicts = dimension::conflicts(doc, &pending);
         // A conflicting constraint's value as the proposal leaves it, so
         // "Make reference" keeps what the proposal set.
@@ -655,6 +670,7 @@ impl Review {
             existing,
             consequences,
             demoted,
+            transcribed,
             conflicts,
             provisional: result["provisional"] == Value::Bool(true),
             blocked,
@@ -797,7 +813,8 @@ impl Review {
     }
 
     /// No ambiguities, no Proposed values, no consequence moves, no
-    /// measurement made reference, and nothing blocking: what
+    /// measurement made reference, no transcribed dimension (6.6), and
+    /// nothing blocking: what
     /// auto_commit_unambiguous may commit (9.4).
     pub fn unambiguous(&self) -> bool {
         self.asks().is_empty() && self.blocked.is_empty()
@@ -846,6 +863,11 @@ impl Review {
             self.demoted.len(),
             "measurement made reference",
             "measurements made reference",
+        );
+        count(
+            self.transcribed.len(),
+            "transcribed dimension",
+            "transcribed dimensions",
         );
         count(self.conflicts.lines.len(), "conflict", "conflicts");
         let violations = array(&result["violations"])

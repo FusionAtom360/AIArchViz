@@ -1097,7 +1097,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Recommendation: 1. It matches what a check measurement is for and keeps committed geometry still (predictability).
 - Answer: 1 (owner, 2026-12-05). T-281 builds it and records the reading of 7.3 in docs/DECISIONS.md.
 
-## Q-107: Is typing a transcribed dimension its confirmation (T-293, status: open)
+## Q-107: Is typing a transcribed dimension its confirmation (T-293, status: answered)
 
 - Context: REVIEW-2 M-6. 6.6 says dimensions read from an underlay MUST be confirmed by the user. With auto_commit_unambiguous on, one typed with "Transcribed from the underlay" checked commits with no review.
 - Options:

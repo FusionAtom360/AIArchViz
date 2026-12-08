@@ -1432,7 +1432,7 @@ mod tests {
             assert!(has("Made reference (1)"), "{drawn:?}");
             assert!(has(&line), "{line}: {drawn:?}");
             assert_eq!(
-                has("Asks because: 1 measurement made reference"),
+                has("Asks because: 1 measurement made reference, 1 transcribed dimension"),
                 auto,
                 "{drawn:?}"
             );
@@ -1507,6 +1507,111 @@ mod tests {
         let zero = "typed 11'-3\", computed 11'-3\", residual 0'-0\" (they agree)";
         let drawn = texts(&ctx, &mut app);
         assert!(drawn.iter().any(|(t, _)| t == zero), "{drawn:?}");
+    }
+
+    /// The shop's "add a dimension" proposal: the datum to the left face of
+    /// W-002 at the value it already has, transcribed or not.
+    fn shop_distance(app: &App, doc: &archviz_core::Document, transcribed: bool) -> Action {
+        let wall = wall_shape(app, "W-002");
+        let datum = archviz_core::Reference::Datum {
+            datum: *doc.datums.keys().next().unwrap_or_else(|| panic!("datum")),
+        };
+        let face = archviz_core::Reference::WallFace {
+            wall: wall.id,
+            side: archviz_core::WallSide::Left,
+            boundary: 0,
+        };
+        let at = |r| {
+            archviz_core::reference_coordinate(doc, &r, wall.across)
+                .map(Length::nanometers)
+                .unwrap_or(0)
+        };
+        let picked = |reference, axis| dimension::Picked {
+            reference,
+            axis,
+            name: String::new(),
+        };
+        let pair = dimension::Pair {
+            a: picked(datum, None),
+            b: picked(face, Some(wall.across)),
+            axis: wall.across,
+        };
+        dimension::distance_action(
+            doc,
+            &pair,
+            Length::from_nanometers(at(face) - at(datum)),
+            transcribed,
+        )
+        .unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    /// T-293 Done when: with auto-commit on, a transcribed dimension waits
+    /// for Confirm and says why, and the same dimension not transcribed
+    /// commits as before (6.6, 9.4; Q-107). Retyping a transcribed
+    /// dimension waits too.
+    #[test]
+    fn a_transcribed_dimension_waits_for_confirm_and_says_why() {
+        let why = "Asks because: 1 transcribed dimension";
+
+        // Not transcribed: commits on its own, as before.
+        let (ctx, mut app, doc) = shop_app("transcribed-plain");
+        let plain = shop_distance(&app, &doc, false);
+        let before = version(&app);
+        app.release();
+        app.settings.auto_commit_unambiguous = true;
+        app.propose_actions("Dimension", vec![plain]);
+        assert!(app.pending.is_none(), "{}", app.message);
+        assert_eq!(version(&app), before + 1);
+        let drawn = texts(&ctx, &mut app);
+        assert!(!drawn.iter().any(|(t, _)| t.starts_with("Asks because")));
+
+        // Transcribed: waits, and the review says why.
+        let (ctx, mut app, doc) = shop_app("transcribed-waits");
+        let transcribed = shop_distance(&app, &doc, true);
+        let before = version(&app);
+        app.release();
+        app.settings.auto_commit_unambiguous = true;
+        app.propose_actions("Dimension", vec![transcribed]);
+        assert_eq!(version(&app), before, "{}", app.message);
+        let drawn = texts(&ctx, &mut app);
+        assert!(drawn.iter().any(|(t, _)| t == why), "{drawn:?}");
+        let (_, review) = app.pending.as_ref().unwrap_or_else(|| panic!("waits"));
+        assert!(!review.unambiguous());
+        assert!(review.auto(&app.settings).is_none());
+        assert!(review.blocked.is_empty(), "Confirm still works");
+
+        // Confirmed, it commits.
+        confirm_offscreen(&mut app);
+        assert_eq!(version(&app), before + 1);
+
+        // Retyping it changes a transcribed constraint, so that waits too.
+        let id = *document(&app)
+            .constraints
+            .iter()
+            .find(|(_, c)| c.provenance == Some(archviz_core::Provenance::Transcribed))
+            .map(|(id, _)| id)
+            .unwrap_or_else(|| panic!("a transcribed constraint"));
+        let before = version(&app);
+        app.release();
+        app.settings.auto_commit_unambiguous = true;
+        app.propose_actions(
+            "Retype",
+            vec![Action::SetConstraintValue(
+                archviz_core::SetConstraintValue {
+                    target: archviz_core::DimensionTarget::Constraint { constraint: id },
+                    value: Length::from_nanometers(INCH),
+                    status: None,
+                },
+            )],
+        );
+        assert_eq!(version(&app), before, "{}", app.message);
+        let (_, review) = app.pending.as_ref().unwrap_or_else(|| panic!("waits"));
+        assert!(
+            review.asks().iter().any(|a| a == "1 transcribed dimension"),
+            "{:?}",
+            review.asks()
+        );
+        assert!(review.auto(&app.settings).is_none());
     }
 
     /// T-250: which of the common edits commit with "Commit unambiguous
@@ -1611,6 +1716,13 @@ mod tests {
         });
         got.push(("add a dimension", r));
 
+        let (ctx, mut app, doc) = shop_app("auto-transcribed");
+        let action = shop_distance(&app, &doc, true);
+        let r = with_the_box_on(&ctx, &mut app, |_, app| {
+            app.propose_actions("Dimension", vec![action]);
+        });
+        got.push(("add a transcribed dimension", r));
+
         let (ctx, mut app) = bare_shop_with_equipment_tool("auto-type");
         let r = with_the_box_on(&ctx, &mut app, |ctx, app| {
             click_on(ctx, app, "New type");
@@ -1687,6 +1799,10 @@ mod tests {
             ("retype an opening's offset", "commits"),
             ("retype a dimension", "commits"),
             ("add a dimension", "commits"),
+            (
+                "add a transcribed dimension",
+                "Asks because: 1 transcribed dimension",
+            ),
             ("new equipment type", "commits"),
             ("place equipment", "Asks because: 7 Proposed values"),
             ("make a room", "Asks because: 3 Proposed values"),
