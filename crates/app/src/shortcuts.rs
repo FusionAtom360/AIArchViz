@@ -61,7 +61,7 @@ const fn row(command: Command, key: egui::Key, view: Where) -> Shortcut {
 }
 
 /// The shortcuts of the app (Q-97 (7)).
-pub(crate) const TABLE: [Shortcut; 14] = [
+pub(crate) const TABLE: [Shortcut; 15] = [
     row(Command::ToggleView, egui::Key::Num3, Where::Both),
     row(Command::Fit, egui::Key::Home, Where::Both),
     row(Command::Frame, egui::Key::F, Where::Both),
@@ -71,6 +71,7 @@ pub(crate) const TABLE: [Shortcut; 14] = [
     row(Command::Equipment, egui::Key::E, Where::Plan),
     row(Command::Room, egui::Key::R, Where::Plan),
     row(Command::Split, egui::Key::S, Where::Plan),
+    row(Command::Measure, egui::Key::M, Where::Plan),
     row(Command::Phases, egui::Key::P, Where::Plan),
     row(Command::Orbit, egui::Key::O, Where::View3d),
     row(Command::Walk, egui::Key::W, Where::View3d),
@@ -119,7 +120,8 @@ impl App {
             Command::Phases => self.plan.phases = !self.plan.phases,
             Command::Orbit => self.viewer.camera.mode = Mode::Orbit,
             Command::Walk => self.viewer.camera.mode = Mode::Walk,
-            Command::Measure => self.viewer.toggle_measure(),
+            Command::Measure if self.view3d => self.viewer.toggle_measure(),
+            Command::Measure => self.toggle_plan_measure(),
             Command::Section => self.viewer.section_on = !self.viewer.section_on,
         }
     }
@@ -202,13 +204,14 @@ mod tests {
             _ => format!("{:?}", app.viewer.camera),
         };
         format!(
-            "{} {} {} {} {} {} {} {:?} {:?} {} {} {} {:?}",
+            "{} {} {} {} {} {} {} {} {:?} {:?} {} {} {} {:?}",
             app.view3d,
             app.plan.walls.is_some(),
             app.plan.dimensions.is_some(),
             app.plan.openings.is_some(),
             app.plan.equipment,
             app.plan.room,
+            app.plan.measure.is_some(),
             app.plan.phases,
             app.plan.split,
             app.viewer.camera.mode,
@@ -426,6 +429,10 @@ mod tests {
         assert!(!app.viewer.section_on);
         press(&ctx, &mut app, egui::Key::M, egui::Modifiers::default());
         assert!(!app.viewer.measuring);
+        // M is the plan's Measure there, and only there.
+        assert!(app.plan.measure.is_some());
+        press(&ctx, &mut app, egui::Key::M, egui::Modifiers::default());
+        assert!(app.plan.measure.is_none());
         press(&ctx, &mut app, egui::Key::Num3, egui::Modifiers::default());
         assert!(app.view3d);
         press(&ctx, &mut app, egui::Key::D, egui::Modifiers::default());

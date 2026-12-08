@@ -101,6 +101,7 @@ mod info_ui;
 mod interview;
 mod interview_ui;
 mod join;
+mod measure;
 mod model3d;
 mod names;
 mod opening;
@@ -423,6 +424,7 @@ impl App {
             && self.plan.openings.is_none()
             && !self.plan.equipment
             && !self.plan.room
+            && self.plan.measure.is_none()
             && self.plan.split.is_none();
         if let (true, Some((version, entity, text)), Some(session)) =
             (select, &self.delete_preview, &self.session)

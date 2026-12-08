@@ -62,7 +62,8 @@ impl App {
             Tool::Room => self.plan.room,
             Tool::Opening => self.plan.openings.is_some(),
             Tool::Dimension => self.plan.dimensions.is_some(),
-            Tool::Measure => self.viewer.measuring,
+            Tool::Measure if self.view3d => self.viewer.measuring,
+            Tool::Measure => self.plan.measure.is_some(),
             Tool::Section => self.viewer.section_on,
             Tool::Walk => self.viewer.camera.mode == Mode::Walk,
         }
@@ -90,7 +91,8 @@ impl App {
                         .as_ref()
                         .is_some_and(|t| t.first().is_some() || t.first_dimension().is_some())
             }
-            Tool::Measure => self.viewer.measure_in_progress(),
+            Tool::Measure if self.view3d => self.viewer.measure_in_progress(),
+            Tool::Measure => self.plan.measure.as_ref().is_some_and(|t| t.in_progress()),
             Tool::Section | Tool::Walk => false,
         }
     }
@@ -110,6 +112,7 @@ impl App {
                 Tool::Room,
                 Tool::Opening,
                 Tool::Dimension,
+                Tool::Measure,
             ]
         };
         // A typed dimension is work in progress even with no tool active
@@ -178,7 +181,12 @@ impl App {
                             t.cancel();
                         }
                     }
-                    Tool::Measure => self.viewer.cancel_measure(),
+                    Tool::Measure if self.view3d => self.viewer.cancel_measure(),
+                    Tool::Measure => {
+                        if let Some(t) = &mut self.plan.measure {
+                            t.cancel();
+                        }
+                    }
                     Tool::Section | Tool::Walk => {}
                 }
                 let what = if side {
@@ -197,7 +205,8 @@ impl App {
                     Tool::Room => self.leave_room(),
                     Tool::Opening => self.leave_opening(),
                     Tool::Dimension => self.plan.dimensions = None,
-                    Tool::Measure => self.viewer.leave_measure(),
+                    Tool::Measure if self.view3d => self.viewer.leave_measure(),
+                    Tool::Measure => self.plan.measure = None,
                     Tool::Section => self.viewer.section_on = false,
                     Tool::Walk => self.viewer.camera.mode = Mode::Orbit,
                 }
@@ -406,6 +415,27 @@ mod tests {
             |a| a.plan.room,
             |a| a.room.draft.is_some(),
         );
+
+        // Measure (plan): a first point clicked, then a measurement shown.
+        let (ctx, mut app, _) = shop_app("esc-measure-plan");
+        app.toggle_plan_measure();
+        for second in [false, true] {
+            let Some(tool) = app.plan.measure.as_mut() else {
+                panic!("the tool");
+            };
+            tool.click((0, 0));
+            if second {
+                tool.click((INCH, INCH));
+            }
+            two_escapes(
+                &ctx,
+                &mut app,
+                Tool::Measure,
+                |a| a.plan.measure.is_some(),
+                |a| a.plan.measure.as_ref().is_some_and(|t| t.in_progress()),
+            );
+            app.toggle_plan_measure();
+        }
 
         // Split: a point clicked.
         let (ctx, mut app, _) = shop_app("esc-split");

@@ -29,13 +29,16 @@ impl App {
         self.leave_opening();
         self.leave_split();
         self.leave_equipment();
+        self.plan.measure = None;
         self.plan.room = true;
     }
 
-    /// Leaves room mode, dropping a room being proposed (T-217).
+    /// Leaves room mode, dropping a room being proposed (T-217). Every tool
+    /// that is turned on calls this, so it also ends Measure (T-288).
     pub(crate) fn leave_room(&mut self) {
         self.plan.room = false;
         self.room.draft = None;
+        self.plan.measure = None;
     }
 
     /// A click on the plan in room mode. Inside an existing space it offers

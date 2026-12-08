@@ -30,6 +30,7 @@ use crate::dimension_layout::Side;
 use crate::drag::{Drag, Preview};
 use crate::draw::{Click, Run, WallTool};
 use crate::equipment;
+use crate::measure::Tool as Measure;
 use crate::opening::{self, Site};
 use crate::preview::Proposed;
 use crate::scene::{Entity, Scene};
@@ -196,6 +197,10 @@ pub struct PlanView {
     pub equipment_preview: Option<(equipment::Corners, equipment::Corners)>,
     /// Room mode (T-217).
     pub room: bool,
+    /// Measure mode, with the points picked (T-288).
+    pub measure: Option<Measure>,
+    /// Measure mode: where a click at the pointer would pick.
+    pub measure_hover: Option<World>,
     /// Frame the selection on the next frame (T-223).
     framing: bool,
     /// The proposal under review as core would apply it (T-245): the plan is
@@ -279,6 +284,8 @@ impl PlanView {
             equipment_hover: None,
             equipment_preview: None,
             room: false,
+            measure: None,
+            measure_hover: None,
             framing: false,
             proposal: None,
         }
@@ -314,6 +321,9 @@ impl PlanView {
         }
         if self.room {
             return "Room: click inside walls to name a room; Esc to cancel".to_string();
+        }
+        if let Some(tool) = &self.measure {
+            return tool.instruction();
         }
         if let Some(kind) = self.openings {
             return format!(
@@ -513,6 +523,7 @@ impl PlanView {
         self.split_hover = None;
         self.opening_hover = None;
         self.equipment_hover = None;
+        self.measure_hover = None;
         if self.calibrating {
             // Calibrating an underlay: a click is an image point or, snapped
             // like a wall point, where the image's first point lies.
@@ -594,6 +605,22 @@ impl PlanView {
                 && let Some(at) = at
             {
                 event = Event::Room(at);
+            }
+        } else if let Some(tool) = &mut self.measure {
+            // Measure mode: each pick snaps as an equipment center does, and
+            // nothing is proposed (T-288).
+            self.next = None;
+            self.drag = None;
+            self.preview = None;
+            let tolerance = viewport.nm(SNAP_PX);
+            let step = visible_step(viewport.scale());
+            self.measure_hover = self
+                .pointer
+                .map(|p| equipment::center(scene, p, tolerance, step));
+            if response.clicked_by(PointerButton::Primary)
+                && let Some(at) = at
+            {
+                tool.click(equipment::center(scene, at, tolerance, step));
             }
         } else if self.openings.is_some() {
             // Opening mode: the pointer shows where the opening's anchor
@@ -1206,6 +1233,42 @@ impl PlanView {
                 if clip_segment(s, s, lo, hi).is_some() {
                     painter.circle_stroke(pos(s), 8.0, Stroke::new(2.5, NODE));
                 }
+            }
+        }
+        // Measure mode: the picked points, the line between the two or to
+        // where the pointer would pick, and the straight distance beside it
+        // (T-288). Drawn in the proposal color; nothing here is stored.
+        if let Some(tool) = &self.measure {
+            let end = tool.measured().map(|m| m.1).or(self.measure_hover);
+            let start = tool.measured().map(|m| m.0).or(tool.first());
+            let dot = |p: World| {
+                let s = v.to_screen(p);
+                if clip_segment(s, s, lo, hi).is_some() {
+                    painter.circle_filled(pos(s), 3.5, accent);
+                }
+            };
+            if let (Some(a), Some(b)) = (start, end) {
+                if let Some((p, q)) = clip_segment(v.to_screen(a), v.to_screen(b), lo, hi) {
+                    painter.line_segment([pos(p), pos(q)], Stroke::new(2.0, accent));
+                }
+                dot(a);
+                if tool.measured().is_some() {
+                    dot(b);
+                }
+                if let Ok(text) = crate::measure::straight_text(a, b) {
+                    let mid = v.to_screen((a.0 / 2 + b.0 / 2, a.1 / 2 + b.1 / 2));
+                    if rect.contains(pos(mid)) {
+                        painter.text(
+                            pos(mid) + egui::vec2(0.0, -8.0),
+                            Align2::CENTER_BOTTOM,
+                            text,
+                            font.clone(),
+                            accent,
+                        );
+                    }
+                }
+            } else if let Some(a) = start {
+                dot(a);
             }
         }
         // Split mode: the split point, a tick across the wall there, and its

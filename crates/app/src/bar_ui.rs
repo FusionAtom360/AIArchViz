@@ -165,6 +165,13 @@ impl App {
                 Command::Room,
             ),
             (
+                self.plan.measure.is_some(),
+                "Measure",
+                "Click two points (wall faces and datums snap) to read the distance in X, in Y and \
+                 straight; nothing is changed",
+                Command::Measure,
+            ),
+            (
                 self.plan.phases,
                 "Phases",
                 "Show existing, new and demolished walls together, with each changed                  existing wall's baseline position",
@@ -475,6 +482,7 @@ pub(crate) mod tests {
                     ("opening", |a| a.toggle_openings()),
                     ("equipment", |a| a.toggle_equipment()),
                     ("room", |a| a.toggle_room()),
+                    ("measure", |a| a.toggle_plan_measure()),
                 ]
             };
             for (name, setup) in modes {
@@ -502,6 +510,7 @@ pub(crate) mod tests {
                 app.plan.openings = None;
                 app.plan.equipment = false;
                 app.plan.room = false;
+                app.plan.measure = None;
             }
         }
         let (_, top0, bottom0) = heights[0].clone();
@@ -682,10 +691,18 @@ pub(crate) mod tests {
         let size = vec2(1600.0, 900.0);
 
         let plan = texts_in(&ctx, &mut app, size);
-        for label in PLAN_TOOLS.into_iter().chain(["Split", "Equipment"]) {
+        for label in PLAN_TOOLS
+            .into_iter()
+            .chain(["Split", "Equipment", "Measure"])
+        {
             assert!(is_drawn(&plan, label), "{label} missing in the plan");
         }
-        for label in VIEW_CONTROLS.into_iter().chain(["Keep below"]) {
+        // Measure is a tool of both views (T-288), with a button in each.
+        for label in VIEW_CONTROLS
+            .into_iter()
+            .filter(|l| *l != "Measure")
+            .chain(["Keep below"])
+        {
             assert!(!is_drawn(&plan, label), "{label} shown in the plan");
         }
 
