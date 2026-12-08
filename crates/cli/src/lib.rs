@@ -239,7 +239,9 @@ pub(crate) fn respond(result: Result<Value, CliError>) -> (String, i32) {
             },
             0,
         ),
-        Err(e) => {
+        Err(mut e) => {
+            // Every message, quoting what it was given or not (T-287).
+            e.message = archviz_core::bound_message(&e.message);
             let status = e.code.exit_status();
             (
                 Response {

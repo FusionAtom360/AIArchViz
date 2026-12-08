@@ -9,7 +9,7 @@
 //! are exactly what `archviz` would print and exit with. Requests are run one
 //! at a time under the project's mutex, so clients never interleave a commit.
 
-use std::io::{BufRead, BufReader, Write};
+use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError, Weak};
@@ -27,6 +27,12 @@ pub const HOST_FILE: &str = "host.json";
 /// How long a client keeps trying to reach a host that holds the lock but
 /// has not accepted its connection yet.
 const ATTACH_WAIT: Duration = Duration::from_secs(10);
+
+/// The longest request line the host reads (spec 3.1, 9.6).
+const MAX_REQUEST_BYTES: usize = 16 * 1024 * 1024;
+
+/// How long a client may take to send its request line.
+const REQUEST_WAIT: Duration = Duration::from_secs(10);
 
 /// What a host holds: the open project and its clock and id source.
 pub struct Shared {
@@ -157,6 +163,50 @@ pub fn serve(shared: &Arc<Mutex<Shared>>, dir: &Path, notify: Notify) -> Result<
     })
 }
 
+/// Reads one request line, at most [`MAX_REQUEST_BYTES`] long and complete
+/// within [`REQUEST_WAIT`]. `None` is a client to drop: too long, too slow, or
+/// gone. The stream is left blocking.
+fn read_request_line(conn: &mut Stream) -> std::io::Result<Option<String>> {
+    conn.set_nonblocking(true)?;
+    let deadline = Instant::now() + REQUEST_WAIT;
+    let mut line: Vec<u8> = Vec::new();
+    let mut chunk = vec![0u8; 64 * 1024];
+    loop {
+        match conn.read(&mut chunk) {
+            // A named pipe with nothing to read answers Ok(0) here, as an
+            // end of file would: both wait for the deadline, so a client
+            // that hung up costs its thread at most REQUEST_WAIT.
+            Ok(0) => {
+                if Instant::now() >= deadline {
+                    return Ok(None);
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Ok(n) => {
+                let got = chunk.get(..n).unwrap_or_default();
+                let end = got.iter().position(|&b| b == b'\n');
+                line.extend_from_slice(got.get(..end.unwrap_or(n)).unwrap_or_default());
+                if line.len() > MAX_REQUEST_BYTES {
+                    return Ok(None);
+                }
+                if end.is_some() {
+                    break;
+                }
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::WouldBlock => {
+                if Instant::now() >= deadline {
+                    return Ok(None);
+                }
+                std::thread::sleep(Duration::from_millis(5));
+            }
+            Err(e) if e.kind() == std::io::ErrorKind::Interrupted => {}
+            Err(e) => return Err(e),
+        }
+    }
+    conn.set_nonblocking(false)?;
+    Ok(Some(String::from_utf8_lossy(&line).into_owned()))
+}
+
 /// Answers one connection: one request line, one response line.
 fn handle(
     conn: Stream,
@@ -164,9 +214,14 @@ fn handle(
     token: &str,
     notify: &Notify,
 ) -> std::io::Result<()> {
+    let mut conn = conn;
+    // Before parsing and before the token is checked (T-287): an oversized
+    // or silent client is dropped without an answer, which it could not be
+    // sure to read.
+    let Some(line) = read_request_line(&mut conn)? else {
+        return Ok(());
+    };
     let mut reader = BufReader::new(conn);
-    let mut line = String::new();
-    reader.read_line(&mut line)?;
     let (stdout, status) = match serde_json::from_str::<WireRequest>(&line) {
         Err(e) => respond(Err(CliError::new(
             ErrorCode::BadRequest,

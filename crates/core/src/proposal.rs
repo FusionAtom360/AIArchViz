@@ -35,6 +35,7 @@ use crate::solver::{
     Conflict, ConstraintReport, LayerA, Outcome, Solution, SolveError, Solver, spread_equals,
 };
 use crate::space::space_boundary;
+use crate::text_limit::check_command_text;
 use crate::units::format_length;
 use crate::validity::{Violation, prune_acknowledged, validate};
 
@@ -408,6 +409,8 @@ pub fn propose(history: &History, action: &ProposedAction) -> Result<Proposal, P
                 // Only submitted commands: what defaults and move resolution
                 // generate below is not user-stated (5.3, T-190).
                 check_command_limit(&c.action)
+                    .map_err(|error| ProposeError::Command { index, error })?;
+                check_command_text(&c.action)
                     .map_err(|error| ProposeError::Command { index, error })?;
                 check_user_grid(&c.action)
                     .map_err(|error| ProposeError::Command { index, error })?;
