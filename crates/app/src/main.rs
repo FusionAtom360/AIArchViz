@@ -82,6 +82,7 @@
 //! T-208 (Q-101 (5)): a first-run walkthrough (walkthrough.rs) at the left
 //! takes a new user through a small shed; the top bar opens it again.
 
+mod assertion;
 mod bar_ui;
 mod camera;
 mod deletion;
@@ -282,6 +283,8 @@ struct App {
     report: Option<report::Report>,
     /// The committed version last seen and the document at it (T-289).
     reported: Option<(u64, archviz_core::Document)>,
+    /// The clearance assertions panel (T-290).
+    assertions: assertion::State,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -335,6 +338,7 @@ impl App {
             walkthrough: walkthrough::Walkthrough::default(),
             report: None,
             reported: None,
+            assertions: assertion::State::default(),
         }
     }
 

@@ -1266,4 +1266,74 @@ mod occurrence_tests {
         );
         let _ = STOREY;
     }
+
+    /// T-290: the actual clearance agrees with the validity check, exactly.
+    #[test]
+    fn the_actual_clearance_is_the_exact_distance_and_agrees_with_validate() {
+        let reads = |doc: &Document, a, b, required: i64| {
+            crate::assertion::clearance(doc, a, b, len(required * IN))
+                .unwrap_or_else(|e| panic!("{e:?}"))
+        };
+        // A gap of 3 by 4 in: 5 in, met at 5, unmet at 6.
+        let mut doc = base();
+        let a = put(&mut doc, 1, floor(100, 100, 0), (100, 100));
+        let b = put(&mut doc, 2, floor(151, 128, 0), (151, 128));
+        assert_eq!(reads(&doc, a, b, 5).actual, len(5 * IN));
+        assert!(reads(&doc, a, b, 5).met);
+        assert!(!reads(&doc, a, b, 6).met);
+        // Facing each other with a 3 in gap in X only.
+        let mut doc = base();
+        let a = put(&mut doc, 1, floor(100, 100, 0), (100, 100));
+        let b = put(&mut doc, 2, floor(151, 100, 0), (151, 100));
+        assert_eq!(reads(&doc, a, b, 3).actual, len(3 * IN));
+        // Against a wall: footprint y = -2 to 2, the bench starts at y = 48.
+        let mut doc = base();
+        let bench = put(&mut doc, 1, floor(100, 60, 0), (100, 60));
+        assert_eq!(reads(&doc, bench, WALL, 46).actual, len(46 * IN));
+        assert!(reads(&doc, bench, WALL, 46).met);
+        assert!(!reads(&doc, bench, WALL, 47).met);
+        // Overlapping footprints read zero.
+        let mut doc = base();
+        let a = put(&mut doc, 1, floor(100, 100, 0), (100, 100));
+        let b = put(&mut doc, 2, floor(110, 100, 0), (110, 100));
+        assert_eq!(reads(&doc, a, b, 1).actual, len(0));
+        assert!(!reads(&doc, a, b, 1).met);
+        // An unknown entity is an error.
+        assert_eq!(
+            crate::assertion::clearance(&doc, uid(14, 9), WALL, len(IN)),
+            Err(GeometryError::UnknownEntity { id: uid(14, 9) })
+        );
+    }
+
+    /// T-290: for any two boxes and any requirement, `met` is exactly
+    /// "validate reports no MinClearance violation".
+    #[test]
+    fn met_agrees_with_validate_for_many_gaps() {
+        for (dx, dy, required) in [
+            (0, 0, 1),
+            (3, 4, 5),
+            (3, 4, 6),
+            (5, 0, 5),
+            (0, 7, 8),
+            (9, 9, 12),
+            (9, 9, 13),
+        ] {
+            let mut doc = base();
+            let a = put(&mut doc, 1, floor(100, 100, 0), (100, 100));
+            let b = put(
+                &mut doc,
+                2,
+                floor(148 + dx, 124 + dy, 0),
+                (148 + dx, 124 + dy),
+            );
+            let c = min_clearance(&mut doc, a, b, required);
+            let violated = validate(&doc, MIN_JAMB_DISTANCE)
+                .unwrap_or_else(|e| panic!("{e:?}"))
+                .iter()
+                .any(|v| v.key.kind == ViolationKind::MinClearance && v.key.entities == vec![c]);
+            let read = crate::assertion::clearance(&doc, a, b, len(required * IN))
+                .unwrap_or_else(|e| panic!("{e:?}"));
+            assert_eq!(read.met, !violated, "gap {dx} by {dy}, required {required}");
+        }
+    }
 }

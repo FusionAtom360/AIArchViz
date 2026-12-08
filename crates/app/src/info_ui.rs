@@ -82,6 +82,7 @@ impl App {
             self.view_context(ui);
         }
         if plan {
+            self.assertion_panel(ui);
             self.dimension_status(ui);
             self.dimension_kinds(ui);
             self.dimension_box(ui);
