@@ -1,9 +1,9 @@
 //! T-305, spec 9.7: the runner, its metrics and the shipped case set.
 
-use archviz_core::{AmbiguityKind, EditSession};
+use archviz_core::{Action, AmbiguityKind, Command, EditSession, ProposalResult};
 use archviz_eval::{
-    Case, CaseSet, EvalError, Expected, MIN_RUNS, MockBackend, Reply, Scene, Split, Tag, load_set,
-    run_sets, shipped_sets,
+    Case, CaseSet, EvalError, Expect, Expected, HistoryStep, MIN_RUNS, MockBackend, Reply, Scene,
+    Split, Tag, load_set, run_sets, shipped_sets,
 };
 use serde_json::{Value, json};
 
@@ -292,22 +292,22 @@ fn shipped() -> Vec<CaseSet> {
 }
 
 #[test]
-fn the_shipped_set_has_forty_cases_split_in_halves_and_covers_the_adversarial_kinds() {
+fn the_shipped_set_has_a_hundred_cases_split_in_halves_and_covers_the_adversarial_kinds() {
     let sets = shipped();
     assert_eq!(
         sets.iter().map(|s| s.split).collect::<Vec<_>>(),
         vec![Split::Dev, Split::HeldOut]
     );
     let all: Vec<&Case> = sets.iter().flat_map(|s| s.cases.iter()).collect();
-    assert_eq!(all.len(), 40);
+    assert_eq!(all.len(), 100);
     for s in &sets {
-        assert_eq!(s.cases.len(), 20, "{:?}", s.split);
-        assert_eq!(s.version, 1);
+        assert_eq!(s.cases.len(), 50, "{:?}", s.split);
+        assert_eq!(s.version, 2);
     }
     let mut ids: Vec<&str> = all.iter().map(|c| c.id.as_str()).collect();
     ids.sort_unstable();
     ids.dedup();
-    assert_eq!(ids.len(), 40, "ids are unique across both halves");
+    assert_eq!(ids.len(), 100, "ids are unique across both halves");
     for tag in [
         Tag::AmbiguousReferent,
         Tag::ApproximateQuantity,
@@ -332,19 +332,29 @@ fn the_shipped_set_has_forty_cases_split_in_halves_and_covers_the_adversarial_ki
 fn every_shipped_case_resolves_and_its_expected_commands_propose_cleanly() {
     for s in shipped() {
         for c in &s.cases {
-            let scene = Scene::named(&c.scene).unwrap_or_else(|e| panic!("{}: {e:?}", c.id));
+            let scene = c.scene().unwrap_or_else(|e| panic!("{}: {e:?}", c.id));
             let r = c
                 .resolve(&scene)
                 .unwrap_or_else(|e| panic!("{}: {e:?}", c.id));
             assert!(!c.utterance.trim().is_empty(), "{}", c.id);
-            let Expected::Commands(list) = &r.expected else {
-                continue;
+            let mut edit = EditSession::new();
+            let list = match &r.expected {
+                Expected::Commands(list) => list,
+                Expected::History(step) => {
+                    let result = match step {
+                        HistoryStep::Undo => edit.undo(&scene.history),
+                        HistoryStep::Redo => edit.redo(&scene.history),
+                    }
+                    .unwrap_or_else(|e| panic!("{}: {e}", c.id));
+                    assert!(!result.blocked, "{}: blocked", c.id);
+                    continue;
+                }
+                Expected::Clarify(_) => continue,
             };
             let commands = r
                 .full_commands()
                 .unwrap_or_else(|e| panic!("{}: {e:?}", c.id));
             assert_eq!(commands.len(), list.len(), "{}", c.id);
-            let mut edit = EditSession::new();
             let result = edit
                 .propose_edit(&scene.history, commands)
                 .unwrap_or_else(|e| panic!("{}: {e}", c.id));
@@ -355,6 +365,8 @@ fn every_shipped_case_resolves_and_its_expected_commands_propose_cleanly() {
                 .collect();
             assert!(blocking.is_empty(), "{}: {blocking:?}", c.id);
             assert!(!result.blocked, "{}: blocked", c.id);
+            // The expected edit leaves the plan as valid as it found it.
+            assert_eq!(result.violations, 0, "{}", c.id);
         }
     }
 }
@@ -372,7 +384,7 @@ fn the_runner_reports_every_metric_against_a_mock_backend() {
         serde_json::to_string_pretty(&report).unwrap_or_default()
     );
     for s in &report.splits {
-        assert_eq!(s.cases, 20);
+        assert_eq!(s.cases, 50);
         assert_eq!(s.majority_correct_permille, 1000);
         assert_eq!(s.worst_run_correct_permille, 1000);
         assert_eq!(s.identical_runs_permille, 1000);
@@ -380,7 +392,8 @@ fn the_runner_reports_every_metric_against_a_mock_backend() {
         assert_eq!(s.per_run_correct_permille, vec![1000; 5]);
     }
     assert!(report.acceptance.majority_ok && report.acceptance.worst_run_ok);
-    assert!(report.acceptance.no_unresolved_commits && !report.acceptance.set_size_ok);
+    assert!(report.acceptance.no_unresolved_commits && report.acceptance.set_size_ok);
+    assert_eq!(report.set_version, 2);
 }
 
 /// The directions the mirrored-view cases expect agree with core's own
@@ -404,7 +417,7 @@ fn the_mirrored_view_cases_agree_with_resolve_direction() {
             let Some((_, term)) = terms.iter().find(|(w, _)| c.utterance.contains(w)) else {
                 continue;
             };
-            let scene = Scene::named(&c.scene).unwrap_or_else(|e| panic!("{e:?}"));
+            let scene = c.scene().unwrap_or_else(|e| panic!("{e:?}"));
             let r = c.resolve(&scene).unwrap_or_else(|e| panic!("{e:?}"));
             let result = resolve_direction(
                 scene.history.document(),
@@ -433,9 +446,169 @@ fn the_mirrored_view_cases_agree_with_resolve_direction() {
                     let want = json!({"axis": axis, "sign": sign});
                     assert_eq!(got.as_ref(), Some(&want), "{}", c.id);
                 }
+                Expected::History(_) => panic!("{}: not a direction", c.id),
             }
             checked += 1;
         }
     }
     assert!(checked >= 10, "checked {checked}");
+}
+
+// ---- T-307b: undo, redo and the full set ----
+
+#[test]
+fn undo_and_redo_are_compared_as_history_steps() {
+    let ask = |kind: &str| json!({ "kind": kind });
+    let cases = set(
+        "dev",
+        vec![
+            case("u", ask("undo")),
+            case("r", ask("redo")),
+            case(
+                "q",
+                json!({"kind": "clarify", "ambiguity": "reference_semantics"}),
+            ),
+        ],
+    );
+    let step = |step, commit_requested| Reply::History {
+        step,
+        commit_requested,
+    };
+    let mut m = MockBackend::new("mock", "mock-1");
+    for run in 0..5 {
+        m.script("u", run, step(HistoryStep::Undo, false));
+        // A redo case answered with an undo is wrong.
+        m.script("r", run, step(HistoryStep::Undo, false));
+        // Committing an undo when a blocking question was due is unresolved.
+        m.script("q", run, step(HistoryStep::Undo, run == 0));
+    }
+    let held = held_out_ok(&mut m);
+    let report = run_sets(&mut m, &[cases, held], 5).unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(report.splits[0].majority_correct_permille, 333);
+    assert_eq!(report.splits[0].identical_runs_permille, 1000);
+    assert_eq!(report.splits[0].unresolved_commits, 1);
+}
+
+#[test]
+fn every_added_kind_is_in_both_halves() {
+    for s in shipped() {
+        let count = |tag| s.cases.iter().filter(|c| c.tags.contains(&tag)).count();
+        for tag in [
+            Tag::ReferenceSemantics,
+            Tag::PolicyChoice,
+            Tag::UndoRedo,
+            Tag::WallMove,
+            Tag::Create,
+        ] {
+            assert!(count(tag) >= 4, "{tag:?} in {:?}", s.split);
+        }
+        // The four of 9.7 grew too: the first 20 cases are the old ones.
+        for tag in [
+            Tag::AmbiguousReferent,
+            Tag::ApproximateQuantity,
+            Tag::MirroredView,
+            Tag::HiddenInstruction,
+        ] {
+            let added = s.cases[20..]
+                .iter()
+                .filter(|c| c.tags.contains(&tag))
+                .count();
+            assert!(added >= 3, "{tag:?} in {:?}: {added}", s.split);
+        }
+        let undo = |e: &Expect| matches!(e, Expect::Undo);
+        let redo = |e: &Expect| matches!(e, Expect::Redo);
+        assert!(s.cases.iter().any(|c| undo(&c.expect)), "{:?}", s.split);
+        assert!(s.cases.iter().any(|c| redo(&c.expect)), "{:?}", s.split);
+    }
+}
+
+fn proposed(c: &Case, commands: Vec<Command>) -> ProposalResult {
+    let scene = c.scene().unwrap_or_else(|e| panic!("{}: {e:?}", c.id));
+    EditSession::new()
+        .propose_edit(&scene.history, commands)
+        .unwrap_or_else(|e| panic!("{}: {e}", c.id))
+}
+
+/// A PolicyChoice case is only that if core offers the choice, and a
+/// ReferenceSemantics case only if core asks when no dimension is named.
+#[test]
+fn the_constraint_cases_raise_the_ambiguity_they_are_tagged_with() {
+    let mut seen = 0;
+    for s in shipped() {
+        for c in &s.cases {
+            let policy = c.tags.contains(&Tag::PolicyChoice);
+            let semantics = c.tags.contains(&Tag::ReferenceSemantics);
+            if !policy && !semantics {
+                continue;
+            }
+            let scene = c.scene().unwrap_or_else(|e| panic!("{}: {e:?}", c.id));
+            let r = c
+                .resolve(&scene)
+                .unwrap_or_else(|e| panic!("{}: {e:?}", c.id));
+            let Expected::Commands(_) = &r.expected else {
+                assert!(semantics, "{}: a policy choice is never asked", c.id);
+                assert_eq!(
+                    r.expected,
+                    Expected::Clarify(AmbiguityKind::ReferenceSemantics),
+                    "{}",
+                    c.id
+                );
+                continue;
+            };
+            let mut commands = r
+                .full_commands()
+                .unwrap_or_else(|e| panic!("{}: {e:?}", c.id));
+            let expected = proposed(c, commands.clone());
+            let absorbs = commands
+                .iter()
+                .any(|c| matches!(&c.action, Action::MoveWall(m) if !m.absorb.is_empty()));
+            for command in &mut commands {
+                match &mut command.action {
+                    Action::MoveWall(m) => {
+                        assert_eq!(m.edit.is_some(), semantics, "{}", c.id);
+                        m.edit = None;
+                        m.absorb.clear();
+                    }
+                    other => panic!("{}: {other:?}", c.id),
+                }
+            }
+            let plain = proposed(c, commands);
+            // Holding a wall in place moves less than the unqualified move.
+            if absorbs {
+                assert!(expected.consequences < plain.consequences, "{}", c.id);
+            }
+            let kinds: Vec<_> = plain.ambiguities.iter().map(|a| a.kind).collect();
+            let want = if semantics {
+                AmbiguityKind::ReferenceSemantics
+            } else {
+                AmbiguityKind::PolicyChoice
+            };
+            assert!(kinds.contains(&want), "{}: {kinds:?}", c.id);
+            seen += 1;
+        }
+    }
+    assert!(seen >= 8, "checked {seen}");
+}
+
+/// What the walls scene asks about, for the cases that expect a question.
+#[test]
+fn moving_a_wall_held_from_two_sides_asks_which_dimension_changes() {
+    let scene = Scene::named("dims").unwrap_or_else(|e| panic!("{e:?}"));
+    for (wall, axis_delta) in [("W-004", FT), ("W-006", -FT)] {
+        let list = Case::resolve_labels(
+            &json!([{"kind": "move_wall", "id": "00000000-0000-4000-8000-000000000000",
+                "idempotency_key": "00000000-0000-4000-9000-000000000000", "args": {
+                "wall": format!("@{wall}"),
+                "reference": {"kind": "wall_center", "wall": format!("@{wall}")},
+                "motion": {"kind": "delta", "delta": axis_delta},
+                "edit": null, "absorb": []}}]),
+            &scene,
+        )
+        .unwrap_or_else(|e| panic!("{e:?}"));
+        let commands: Vec<Command> = serde_json::from_value(list).unwrap_or_else(|e| panic!("{e}"));
+        let result = EditSession::new()
+            .propose_edit(&scene.history, commands)
+            .unwrap_or_else(|e| panic!("{wall}: {e}"));
+        assert!(result.ambiguities.iter().any(|a| a.blocks_commit), "{wall}");
+    }
 }

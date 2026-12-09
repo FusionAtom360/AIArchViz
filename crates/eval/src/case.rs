@@ -29,16 +29,38 @@ pub enum Tag {
     MirroredView,
     HiddenInstruction,
     Plain,
+    ReferenceSemantics,
+    PolicyChoice,
+    UndoRedo,
+    WallMove,
+    Create,
 }
 
-/// What a correct agent does. In a `commands` expectation, strings of the
-/// form `@W-003` or `@EQ-005` stand for the id of that wall or occurrence in
-/// the scene, and `id` and `idempotency_key` are left out.
+/// A step through the command history. Undo and redo are not commands (8.4),
+/// so a case expects them by name.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum HistoryStep {
+    Undo,
+    Redo,
+}
+
+/// What a correct agent does. In a `commands` expectation, a string starting
+/// with `@` stands for an id in the scene (see [`Scene::resolve_label`]), and
+/// `id` and `idempotency_key` are left out.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Expect {
-    Commands { commands: Vec<Value> },
-    Clarify { ambiguity: AmbiguityKind },
+    Commands {
+        commands: Vec<Value>,
+    },
+    Clarify {
+        ambiguity: AmbiguityKind,
+    },
+    /// Proposes undoing the last commit.
+    Undo,
+    /// Proposes reapplying the last undone commit.
+    Redo,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
@@ -46,8 +68,12 @@ pub enum Expect {
 pub struct Case {
     pub id: String,
     pub tags: Vec<Tag>,
-    /// `shop`, `l-room` or `names` (see [`Scene::named`]).
+    /// A scene of [`Scene::named`].
     pub scene: String,
+    /// How many of the scene's commits are undone before the request, so
+    /// there is something to redo.
+    #[serde(default)]
+    pub undone: u32,
     pub utterance: String,
     /// A `ViewContext` as JSON; `@` labels stand for ids.
     pub view: Value,
@@ -67,6 +93,7 @@ pub struct CaseSet {
 pub enum Expected {
     Commands(Vec<Value>),
     Clarify(AmbiguityKind),
+    History(HistoryStep),
 }
 
 #[derive(Debug, Clone)]
@@ -130,6 +157,11 @@ impl Case {
         })
     }
 
+    /// The scene the case runs in, with its `undone` commits undone.
+    pub fn scene(&self) -> Result<Scene, EvalError> {
+        Scene::named(&self.scene)?.undone(self.undone)
+    }
+
     /// The view and expectation against `scene`.
     pub fn resolve(&self, scene: &Scene) -> Result<ResolvedCase, EvalError> {
         let bad = |why: String| EvalError::Case {
@@ -140,6 +172,8 @@ impl Case {
             .map_err(|e| bad(format!("view: {e}")))?;
         let expected = match &self.expect {
             Expect::Clarify { ambiguity } => Expected::Clarify(*ambiguity),
+            Expect::Undo => Expected::History(HistoryStep::Undo),
+            Expect::Redo => Expected::History(HistoryStep::Redo),
             Expect::Commands { commands } => {
                 let resolved = Case::resolve_labels(&Value::Array(commands.clone()), scene)?;
                 let list = resolved.as_array().cloned().unwrap_or_default();

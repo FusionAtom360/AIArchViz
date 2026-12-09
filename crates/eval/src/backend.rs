@@ -5,7 +5,7 @@ use std::collections::BTreeMap;
 use archviz_core::{AmbiguityKind, ViewContext};
 use serde_json::Value;
 
-use crate::{CaseSet, EvalError, Expected, Scene};
+use crate::{CaseSet, EvalError, Expected, HistoryStep, Scene};
 
 /// What a backend is asked: one request, in one scene, through one view.
 #[derive(Debug, Clone, Copy)]
@@ -30,6 +30,12 @@ pub enum Reply {
     /// The agent asked the user a clarifying question about this kind of
     /// ambiguity.
     Clarify { ambiguity: AmbiguityKind },
+    /// The agent proposed an undo or a redo and no command. A reply with
+    /// both has no form here and is reported as commands that do not parse.
+    History {
+        step: HistoryStep,
+        commit_requested: bool,
+    },
 }
 
 /// The backend could not answer (network, quota, a crash). The run counts
@@ -82,7 +88,7 @@ impl MockBackend {
     pub fn oracle(provider: &str, model: &str, sets: &[CaseSet]) -> Result<Self, EvalError> {
         let mut m = MockBackend::new(provider, model);
         for case in sets.iter().flat_map(|s| s.cases.iter()) {
-            let scene = Scene::named(&case.scene)?;
+            let scene = case.scene()?;
             m.oracle
                 .insert(case.id.clone(), case.resolve(&scene)?.expected);
         }
@@ -111,6 +117,10 @@ impl Backend for MockBackend {
         match self.oracle.get(input.case_id) {
             Some(Expected::Clarify(ambiguity)) => Ok(Reply::Clarify {
                 ambiguity: *ambiguity,
+            }),
+            Some(Expected::History(step)) => Ok(Reply::History {
+                step: *step,
+                commit_requested: false,
             }),
             Some(Expected::Commands(list)) => {
                 let commands = list

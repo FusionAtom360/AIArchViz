@@ -10,7 +10,8 @@ use crate::report::{
     permille,
 };
 use crate::{
-    Backend, CaseSet, EvalError, Expected, Reply, RunInput, Scene, Split, normalize_commands,
+    Backend, CaseSet, EvalError, Expected, HistoryStep, Reply, RunInput, Scene, Split,
+    normalize_commands,
 };
 
 /// 9.7: every case runs at least this many times.
@@ -21,13 +22,15 @@ pub const MIN_RUNS: u32 = 5;
 enum Outcome {
     Commands(Vec<Value>),
     Clarify(AmbiguityKind),
+    History(HistoryStep),
     /// The commands did not parse as commands.
     Invalid,
     Failed,
 }
 
-fn blocks_commit(kind: AmbiguityKind) -> bool {
-    kind.blocks_commit()
+/// Whether the case needs an answer before anything may be committed (9.2).
+fn must_ask(expected: &Expected) -> bool {
+    matches!(expected, Expected::Clarify(k) if k.blocks_commit())
 }
 
 /// Runs every case of every set `runs` times against `backend`.
@@ -42,7 +45,7 @@ pub fn run_sets(
             min: MIN_RUNS,
         });
     }
-    let mut scenes: BTreeMap<String, Scene> = BTreeMap::new();
+    let mut scenes: BTreeMap<(String, u32), Scene> = BTreeMap::new();
     let mut splits = Vec::new();
     for set in sets {
         let mut majority = 0u32;
@@ -50,10 +53,11 @@ pub fn run_sets(
         let mut unresolved = 0u32;
         let mut per_run = vec![0u32; runs as usize];
         for case in &set.cases {
-            if !scenes.contains_key(&case.scene) {
-                scenes.insert(case.scene.clone(), Scene::named(&case.scene)?);
+            let key = (case.scene.clone(), case.undone);
+            if !scenes.contains_key(&key) {
+                scenes.insert(key.clone(), case.scene()?);
             }
-            let Some(scene) = scenes.get(&case.scene) else {
+            let Some(scene) = scenes.get(&key) else {
                 continue;
             };
             let resolved = case.resolve(scene)?;
@@ -70,13 +74,20 @@ pub fn run_sets(
                 let outcome = match backend.run(&input) {
                     Err(_) => Outcome::Failed,
                     Ok(Reply::Clarify { ambiguity }) => Outcome::Clarify(ambiguity),
+                    Ok(Reply::History {
+                        step,
+                        commit_requested,
+                    }) => {
+                        if commit_requested && must_ask(&resolved.expected) {
+                            unresolved += 1;
+                        }
+                        Outcome::History(step)
+                    }
                     Ok(Reply::Commands {
                         commands,
                         commit_requested,
                     }) => {
-                        if commit_requested
-                            && matches!(&resolved.expected, Expected::Clarify(k) if blocks_commit(*k))
-                        {
+                        if commit_requested && must_ask(&resolved.expected) {
                             unresolved += 1;
                         }
                         match normalize_commands(&commands) {
@@ -88,6 +99,7 @@ pub fn run_sets(
                 let right = match (&outcome, &resolved.expected) {
                     (Outcome::Commands(a), Expected::Commands(b)) => a == b,
                     (Outcome::Clarify(a), Expected::Clarify(b)) => a == b,
+                    (Outcome::History(a), Expected::History(b)) => a == b,
                     _ => false,
                 };
                 if right {

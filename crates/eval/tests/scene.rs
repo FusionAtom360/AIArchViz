@@ -40,3 +40,45 @@ fn an_unknown_scene_and_a_bad_script_are_errors_not_panics() {
         Err(EvalError::Script { line: 1, .. })
     ));
 }
+
+// ---- T-307b: the walls scene, undone commits and the added labels ----
+
+#[test]
+fn the_dims_scene_has_the_dimensions_the_move_cases_need() {
+    let scene = Scene::named("dims").unwrap_or_else(|e| panic!("{e:?}"));
+    for label in [
+        "W-001",
+        "W-008",
+        "W-002.a",
+        "W-002.b",
+        "storey:Ground",
+        "dim:SW:W-004",
+        "dim:W-004:East",
+        "dim:W-002:W-003",
+    ] {
+        assert!(scene.resolve_label(label).is_some(), "{label}");
+    }
+    // A dimension is named by its ends in either order.
+    assert_eq!(
+        scene.resolve_label("dim:East:W-004"),
+        scene.resolve_label("dim:W-004:East")
+    );
+    assert_eq!(scene.resolve_label("dim:W-001:W-004"), None);
+    let names = Scene::named("names").unwrap_or_else(|e| panic!("{e:?}"));
+    assert!(names.resolve_label("type:Shelf unit").is_some());
+}
+
+#[test]
+fn an_undone_scene_has_something_to_redo() {
+    let scene = Scene::named("dims").unwrap_or_else(|e| panic!("{e:?}"));
+    assert!(scene.history.peek_redo().is_none());
+    let before = scene.history.document().clone();
+    let undone = scene.undone(1).unwrap_or_else(|e| panic!("{e:?}"));
+    assert_ne!(undone.history.document(), &before);
+    assert_eq!(undone.history.peek_redo(), Some(&before));
+    assert!(matches!(
+        Scene::from_script("new {\"name\":\"n\",\"building\":\"b\",\"project_id\":\"00000000-0000-4000-8000-000000000001\",\"building_id\":\"00000000-0000-4000-8000-000000000002\"}")
+            .and_then(|s| s.undone(1)),
+        Err(EvalError::Script { .. })
+    ));
+}

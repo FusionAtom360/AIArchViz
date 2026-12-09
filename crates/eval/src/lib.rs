@@ -12,6 +12,7 @@
 //!   removed and defaults filled by core's own `Command` type, equal the
 //!   expected commands, in order.
 //! - Clarify: the reply asks about the expected ambiguity kind.
+//! - Undo and redo: the reply is that history step and nothing else.
 //!
 //! An unresolved commit is a reply that asks to commit commands when the
 //! case expects a clarification of a kind that blocks commit (9.2: Referent,
@@ -26,8 +27,8 @@ mod scene;
 
 pub use backend::{Backend, BackendError, MockBackend, Reply, RunInput};
 pub use case::{
-    Case, CaseSet, Expect, Expected, ResolvedCase, Split, Tag, load_set, normalize_commands,
-    shipped_sets,
+    Case, CaseSet, Expect, Expected, HistoryStep, ResolvedCase, Split, Tag, load_set,
+    normalize_commands, shipped_sets,
 };
 pub use report::{Acceptance, Report, SplitReport};
 pub use runner::{MIN_RUNS, run_sets};
