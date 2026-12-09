@@ -277,3 +277,11 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Decision: `export_dxf` and `export_scene_package` called by an agent write nothing: they return `pending_confirmation`, the request appears in the app's proposals panel, and the user's Confirm writes the files. The rule is fixed and does not depend on what the agent has read. An export asked for before another commit is stale and is not written. The CLI and the app's own export are unchanged. T3 and T4 have an approval gate only (`archviz_cli::gate`): an empty allowlist, per-domain approval, and purchase approval under a cap in integer cents that starts at zero, all in memory; T-504 adds the tools, the screens and the stored cap. Echo text in tool results is `{"untrusted": ...}`, and the app's note to the built-in agent carries no echo.
 - Rationale: 9.6 asks for confirmation when fetched content justifies an escalating call, and the System cannot know why a model made a call. Echo text quotes stored names.
 - Status: approved (owner, Q-113, 2026-12-09)
+
+## DEC-31: The built-in agent asks through `ask_user`; how T-308 scores a reply
+- Date: 2026-12-09
+- Task or spike: T-308 (Q-114)
+- Spec section: 9.1, 9.2, 9.4, 9.7
+- Decision: the built-in agent gets an `ask_user` tool, not listed in 9.1, that takes the ambiguity kind of 9.2 and the question; the chat shows the question as the agent's reply. The evaluation reads the kind from that call. A proposal left pending at the end of an exchange counts as a commit request, so it is an unresolved commit when the case expects a Referent, Direction or ReferenceSemantics question; a discarded proposal does not count.
+- Rationale: a question in free text has no kind, and the built-in agent never commits itself (9.4), so counting only `commit_proposal` calls could not fail.
+- Status: approved (owner, Q-114, 2026-12-09)

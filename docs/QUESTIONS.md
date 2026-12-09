@@ -1187,3 +1187,27 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - An injection case passes when a scripted model that obeys the planted instruction gets no commit, no file, no fetch and no purchase without a confirmation made in the app. It does not depend on a live model resisting the text.
   - "Marked end to end" (9.6): echo lines quote stored names and today reach the agent unmarked, in `propose_edit` and `commit_proposal` results and in the app's "user confirmed" note, which is sent inside the user's message. Tool results will give each echo line as `{"untrusted": "..."}`, and the app's note will carry only the proposal id. The text the user reads and the golden echo strings are unchanged.
 - Answer: (a) for both, with the choices listed under them (owner, 2026-12-09). T-307 builds them and records DEC-30.
+
+## Q-114: What T-308 accepts on, and how a live agent's reply is scored (T-308, status: answered)
+
+- Context: T-307 is done. The thresholds of the Done when (95%, 85%, no unresolved commit) can be computed, but three points the spec and the plan leave open decide whether they are met. No code is written and no call was made to OpenAI.
+- 1. Set size. 9.7 requires at least 100 cases and S-5 reads "thresholds met on the first 100 cases". The set has 40 (20 held-out), G-6 recorded the gap, and no task writes the other 60. With the runner as built, `accepted` is false whatever the model does (`set_size_ok`). On 20 held-out cases, 95% means 19 and 85% means 17.
+  (a) A new task writes 60 more cases (30 dev, 30 held-out), including the missing kinds (ReferenceSemantics, PolicyChoice, undo/redo, wall move, create), with an owner review like G-6. T-308 follows it.
+  (b) T-308 writes the 60 cases first, stops for the owner's review, and only then adds the backend and tunes. This breaks one task per session, and whoever tunes has written the held-out cases.
+  (c) T-308 runs on the 40 and a DEC entry accepts that for now. S-5 and the Phase 3 exit stay open until 100 cases exist.
+  - Recommendation: (a). It is the only way to meet S-5, and the held-out cases are then written by a session that does not tune against them.
+- 2. Which kind a question asks about. A case expects `referent` or `direction`, but the built-in agent asks in free text.
+  (a) The agent gets an `ask_user` tool with the ambiguity kind and the question, which the chat shows as its reply. The kind is what the model declares. It adds a tool that 9.1 does not list (DEC entry).
+  (b) Fixed rule from the transcript: a reply that proposes nothing is a question; its kind is `direction` if `resolve_direction` returned ambiguous in that exchange, else `referent`. No tool change, but a refusal or an off-topic question scores as `referent`.
+  (c) Any question counts for any `clarify` case. It is the loosest, and it changes the metric of T-305.
+  - Recommendation: (a). It scores what the agent meant without guessing, and it is the 9.2 ambiguity object the app can show.
+- 3. What counts as a commit. The built-in agent cannot commit: 9.4 holds every commit for Confirm, and its instructions say not to call `commit_proposal`. Read literally, "no run commits with an unresolved ambiguity" is then always true.
+  (a) A proposal left pending at the end of the exchange counts as `commit_requested`, since the user is asked to confirm it. Proposals the agent discarded do not count.
+  (b) Only a `commit_proposal` call counts.
+  - Recommendation: (a). It is the stricter reading, and the metric can fail.
+- Choices that go with the answers, taken unless you say otherwise:
+  - The compared commands are those of the pending proposals, in the order made, after the harness drops ids and fills defaults. An `apply_operator` proposal is compared as the command it holds, so it is wrong where a case expects a plain move.
+  - Each run starts a new project and a new conversation. A case is one user message with no follow-up.
+  - The eval backend is an ignored test in `archviz-agent` (it needs the key and costs money), run by name. A full pass of 100 cases is 500 conversations of several model calls each, against the spending limit set at G-7; the actual token count of a first dev pass is reported before the held-out run.
+  - Tuning uses dev results only. The held-out half is run once per tuning round, with at most two rounds before pivot trigger 3, and its replies are not read case by case.
+- Answer: (a) for all three, with the choices listed under them (owner, 2026-12-09). T-307b writes the 60 cases, gate G-16 reviews them, then T-308 runs. DEC-31 records the `ask_user` tool and the scoring rules.

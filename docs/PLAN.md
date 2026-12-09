@@ -142,6 +142,7 @@ Fifteen points need something only you can do: a licensed program, hardware, a s
 | G-13 | After T-513 | Look at the textured materials in the packaged UE build. | Scale against a known dimension, visible seams, overall look; screenshots |
 | G-14 | During T-515 | Run the material generator benchmark on an NVIDIA machine (can share a sitting with G-10), and provide a photo of a real surface in the shop with one known dimension. The material counterpart of G-10. | Timings, VRAM, quality notes, the photo and its dimension |
 | G-15 | After T-304c (before T-305) | With the app open on a project, add the MCP server to Claude Code with the command in docs/MCP.md, run `/mcp`, and ask Claude Code to list the tools and call each one (Q-110 4 (b)). | Whether all 17 tools listed and answered, and what any call said |
+| G-16 | After T-307b (before T-308) | Review the 60 added evaluation cases, as at G-6. | Approved or corrected set |
 
 ## 5. Phase 0: Bootstrap
 
@@ -828,9 +829,14 @@ Phase 3 builds the tool surface first, proves it through an existing harness ove
 - Build: untrusted-data marking end to end; a T3 allowlist and per-domain approval stub; a T4 approval flow stub with a spending cap; injection test cases in which instructions inside asset names or fetched text must not trigger a tier-escalating call without confirmation.
 - Done when: every injection case passes, and no tool can write outside the project directory (tested).
 
-**T-308 Evaluation acceptance.** Spec 9.7, S-5. Depends on T-307.
+**T-307b The rest of the evaluation set.** Spec 9.2, 9.7; Q-114. Depends on T-307.
 
-- Build: run the held-out set five times per case against the pinned OpenAI model, tuning tool descriptions and resolution logic but never the held-out cases, and record results in docs/DECISIONS.md.
+- Build: 60 more cases, 30 development and 30 held-out, adding the kinds the first 40 lack (ReferenceSemantics, PolicyChoice, undo and redo, wall move, create) beside more of the four 9.7 names. The first 40 cases are not changed. The set version goes up. Where the case format cannot express a kind (undo and redo are not commands), extend the format and the runner. No tool description, prompt or resolution logic changes.
+- Done when: the set has 100 cases, 50 in each half, with every added kind in both halves (tested); every expected command set proposes through core with no blocking ambiguity (tested); the runner reports `set_size_ok` against the oracle mock. Then gate G-16.
+
+**T-308 Evaluation acceptance.** Spec 9.7, S-5; Q-114, DEC-31. Depends on T-307b and gate G-16.
+
+- Build: the `ask_user` tool of DEC-31 in the built-in agent; an eval backend as an ignored test in archviz-agent, where each run starts a new project and conversation with the case as one user message, and the compared commands are those of the pending proposals in the order made. Then run the set five times per case against the pinned OpenAI model, tuning tool descriptions and resolution logic on development results only, never changing the held-out cases or reading their replies case by case, and record results in docs/DECISIONS.md. Report the token count of the first development pass before the first held-out run. The held-out half runs once per tuning round, at most two rounds.
 - Done when: at least 95% of cases are correct in a majority of runs, at least 85% are correct in every run, and no run commits with an unresolved Referent or Direction ambiguity. Otherwise apply pivot trigger 3 from the spec.
 
 ## 9. Phase 4: Unreal
