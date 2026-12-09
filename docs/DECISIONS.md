@@ -253,3 +253,19 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Decision: auto_commit_unambiguous never commits a proposal that adds or changes a constraint with provenance Transcribed. The review lists it among the reasons it asks ("N transcribed dimensions"), so it waits for Confirm. The same dimension without provenance Transcribed commits as before. Typing the value and pressing Propose is not the confirmation 6.6 requires.
 - Rationale: 6.6 says dimensions read from an underlay MUST be confirmed by the user. A misread number from a scan is the risk it names, and the review is where it is caught.
 - Status: approved (owner, Q-107, 2026-12-07)
+
+## DEC-28: The host serves tool calls; the MCP server is a client of it
+- Date: 2026-12-08
+- Task or spike: T-304 (Q-110)
+- Spec section: 3.1, 9.1, 9.4, 9.5, 9.6
+- Decision: the host's request line gains an optional `tool` ({name, arguments}). The app's `Shared` state holds the `EditSession` (proposals and the user's confirmations) and the view context the app last reported; the host runs the call through `archviz_cli::tools` and returns the usual `{stdout, status}` line. `archviz-mcp` holds no project: it validates a call against the tool's JSON Schema and tier ceiling, then forwards it over the pipe named in host.json. `commit_proposal` appends the log entry before the history moves (T-280), and only the app's `confirm` (not a tool) lets it commit. The CLI gains no subcommand. Tools listed: the 17 of 9.1 that have a backend; push_to_ue and the T3 and T4 tools are in the tier table and not listed until their tasks. Tool arguments for resolve_reference and resolve_direction omit `context`: the host supplies the app's view, and an agent that sends its own is refused.
+- Rationale: 3.1 allows one writer, and the confirmation of 9.4 must come from the app. A client that opens the project itself would be a second writer.
+- Status: approved (owner, Q-110, 2026-12-08)
+
+## DEC-29: MIT-0 is an allowed license
+- Date: 2026-12-08
+- Task or spike: T-304 (Q-111)
+- Spec section: D-19
+- Decision: `MIT-0` (MIT No Attribution, OSI approved) joins the allow list in deny.toml and PLAN section 2. First user: borrow-or-share 0.2.4, a transitive dependency of jsonschema.
+- Rationale: it carries a subset of MIT's obligations and is GPLv3-compatible.
+- Status: approved (owner, Q-111, 2026-12-08)

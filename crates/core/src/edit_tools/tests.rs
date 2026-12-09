@@ -218,3 +218,52 @@ fn an_unknown_confirmation_is_refused() {
         Err(EditToolError::UnknownProposal)
     );
 }
+
+/// T-304: a host records the log entry before the history changes (T-280).
+#[test]
+fn a_recorded_commit_hands_the_entry_over_before_the_history_moves() {
+    let mut h = history();
+    let mut s = EditSession::new();
+    let r = ok(s.propose_edit(&h, vec![node(1, 144)]));
+    ok(s.confirm(r.proposal_id));
+    let mut seen = Vec::new();
+    let out = ok(
+        s.commit_proposal_recorded(&mut h, r.proposal_id, 5, "agent", |entry| {
+            seen.push(entry.sequence);
+            Ok(())
+        }),
+    );
+    assert_eq!(out, CommitResult::Committed { sequence: 1 });
+    assert_eq!(seen, vec![1]);
+    assert_eq!(h.version(), 1);
+}
+
+#[test]
+fn a_recorder_that_fails_leaves_the_history_and_the_proposal_alone() {
+    let mut h = history();
+    let mut s = EditSession::new();
+    let r = ok(s.propose_edit(&h, vec![node(1, 144)]));
+    ok(s.confirm(r.proposal_id));
+    let out = s.commit_proposal_recorded(&mut h, r.proposal_id, 5, "agent", |_| {
+        Err("disk full".to_string())
+    });
+    assert_eq!(out, Err(EditToolError::Record("disk full".to_string())));
+    assert_eq!(h.version(), 0);
+    // Still pending and confirmed: a retry may succeed.
+    let again = ok(s.commit_proposal(&mut h, r.proposal_id, 6, "agent"));
+    assert_eq!(again, CommitResult::Committed { sequence: 1 });
+}
+
+#[test]
+fn an_unconfirmed_proposal_is_never_recorded() {
+    let mut h = history();
+    let mut s = EditSession::new();
+    let r = ok(s.propose_edit(&h, vec![node(1, 144)]));
+    let out = ok(
+        s.commit_proposal_recorded(&mut h, r.proposal_id, 5, "agent", |_| {
+            panic!("recorded without confirmation")
+        }),
+    );
+    assert!(matches!(out, CommitResult::PendingConfirmation { .. }));
+    assert_eq!(h.version(), 0);
+}

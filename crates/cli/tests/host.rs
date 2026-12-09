@@ -74,10 +74,7 @@ fn create_node(n: u32) -> String {
 /// Starts a host on `dir` in this process, counting its change notices.
 fn start(dir: &Path) -> (Arc<Mutex<Shared>>, Server, Arc<AtomicU64>) {
     let project = store::open(dir).unwrap_or_else(|e| panic!("{e:?}"));
-    let shared = Arc::new(Mutex::new(Shared {
-        project,
-        host: Box::new(Fixed(0)),
-    }));
+    let shared = Arc::new(Mutex::new(Shared::new(project, Box::new(Fixed(0)))));
     let changes = Arc::new(AtomicU64::new(0));
     let counter = changes.clone();
     let server = serve(

@@ -1,0 +1,550 @@
+//! The tool surface (spec 9.1, 9.4, 9.6, T-304): the table of tools with
+//! their tiers, their input schemas, and dispatch onto core for a project a
+//! host holds open.
+//!
+//! The MCP server (crates/mcp) is a thin client of this module through the
+//! host's pipe (Q-110 2 (a)). Nothing here runs a shell, and the only paths a
+//! tool takes are export destinations, which must stay inside the project
+//! directory.
+
+use std::path::{Component, Path, PathBuf};
+
+use archviz_core::query::{
+    self, DirectionRequest, EntityRequest, FindRequest, MeasureRequest, QueryError,
+    ReferenceRequest,
+};
+use archviz_core::{
+    Axis, ClearanceRequest, Command, CommitResult, EditToolError, OperatorRequest, Uuid,
+    ViolationKey,
+};
+use schemars::JsonSchema;
+use serde::Deserialize;
+use serde::de::DeserializeOwned;
+use serde_json::{Value, json};
+
+use crate::export::{ExportFormat, ExportRequest, export};
+use crate::host::Shared;
+use crate::{CliError, ErrorCode, bad, commit_error, propose_error, value};
+
+/// The permission tier of a tool (9.1): T0 read, T1 propose, T2 commit and
+/// file output, T3 network fetch, T4 spend.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
+pub enum Tier {
+    T0,
+    T1,
+    T2,
+    T3,
+    T4,
+}
+
+impl Tier {
+    /// "T0" to "T4".
+    pub fn label(self) -> &'static str {
+        match self {
+            Tier::T0 => "T0",
+            Tier::T1 => "T1",
+            Tier::T2 => "T2",
+            Tier::T3 => "T3",
+            Tier::T4 => "T4",
+        }
+    }
+}
+
+/// One row of the 9.1 table.
+#[derive(Debug, Clone, Copy)]
+pub struct ToolSpec {
+    pub name: &'static str,
+    pub tier: Tier,
+    /// Fixed text: stored strings never appear in a description (9.6).
+    pub description: &'static str,
+    /// Whether the tool has a backend. A tool without one is in the table so
+    /// the gate knows its tier, and is not listed (Q-110 1 (a)).
+    pub backed: bool,
+}
+
+const fn tool(name: &'static str, tier: Tier, backed: bool, description: &'static str) -> ToolSpec {
+    ToolSpec {
+        name,
+        tier,
+        description,
+        backed,
+    }
+}
+
+/// Every tool of 9.1.
+pub const TOOLS: [ToolSpec; 23] = [
+    tool(
+        "get_scene_summary",
+        Tier::T0,
+        true,
+        "Counts of what the project holds and a region index. Paged by cursor.",
+    ),
+    tool(
+        "get_entity",
+        Tier::T0,
+        true,
+        "One entity's fields by id or label. Paged by cursor.",
+    ),
+    tool(
+        "find_entities",
+        Tier::T0,
+        true,
+        "Entities by label, type, region or nearness to the selection. Paged by cursor.",
+    ),
+    tool(
+        "get_view_context",
+        Tier::T0,
+        true,
+        "The user's viewport frame, selection and hovered entity, as the app reports them.",
+    ),
+    tool(
+        "resolve_reference",
+        Tier::T0,
+        true,
+        "Candidate entities with confidence for what the user pointed at or named. Input is structured; the view context comes from the app.",
+    ),
+    tool(
+        "resolve_direction",
+        Tier::T0,
+        true,
+        "Resolves left, right, forward, back, a compass word, along-the-wall or toward, or reports the ambiguity. The view context comes from the app.",
+    ),
+    tool(
+        "measure",
+        Tier::T0,
+        true,
+        "The signed distance between two references along an axis, or the footprint gaps of two items.",
+    ),
+    tool(
+        "list_violations",
+        Tier::T0,
+        true,
+        "Validity violations and solver conflicts, with their acknowledged flag. Paged by cursor.",
+    ),
+    tool(
+        "required_parameters",
+        Tier::T0,
+        true,
+        "Inputs the model still needs. Paged by cursor.",
+    ),
+    tool(
+        "propose_edit",
+        Tier::T1,
+        true,
+        "Proposes commands. Nothing is saved. Returns the echo text the user will confirm.",
+    ),
+    tool(
+        "discard_proposal",
+        Tier::T1,
+        true,
+        "Forgets a pending proposal.",
+    ),
+    tool(
+        "commit_proposal",
+        Tier::T2,
+        true,
+        "Commits a proposal. Returns pending_confirmation until the user confirms its echo text in the app.",
+    ),
+    tool(
+        "undo",
+        Tier::T2,
+        true,
+        "Proposes reverting the last commit. Commit the proposal to apply it.",
+    ),
+    tool(
+        "redo",
+        Tier::T2,
+        true,
+        "Proposes reapplying the last undone commit. Commit the proposal to apply it.",
+    ),
+    tool(
+        "apply_operator",
+        Tier::T1,
+        true,
+        "Wraps an operator in a proposal. Only clearance_resolve exists so far.",
+    ),
+    tool(
+        "export_dxf",
+        Tier::T2,
+        true,
+        "Writes a DXF plan to a new file inside the project folder.",
+    ),
+    tool(
+        "export_scene_package",
+        Tier::T2,
+        true,
+        "Writes a Scene Package to a new folder inside the project folder.",
+    ),
+    tool("push_to_ue", Tier::T2, false, "Not available yet."),
+    tool("search_assets", Tier::T3, false, "Not available yet."),
+    tool("fetch_asset", Tier::T3, false, "Not available yet."),
+    tool("search_materials", Tier::T3, false, "Not available yet."),
+    tool("fetch_material", Tier::T3, false, "Not available yet."),
+    tool("request_purchase", Tier::T4, false, "Not available yet."),
+];
+
+/// The row for `name`.
+pub fn spec(name: &str) -> Option<&'static ToolSpec> {
+    TOOLS.iter().find(|t| t.name == name)
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct CursorArgs {
+    /// The `next` cursor of the previous page.
+    #[serde(default)]
+    cursor: Option<u32>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct NoArgs {}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct ProposalArgs {
+    proposal_id: Uuid,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct ProposeArgs {
+    commands: Vec<Command>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(tag = "operator", rename_all = "snake_case", deny_unknown_fields)]
+enum OperatorArgs {
+    ClearanceResolve {
+        /// The occurrences allowed to move.
+        movable: Vec<Uuid>,
+        /// The axis items are pushed along.
+        axis: Axis,
+        /// Violations to fix.
+        violations: Vec<ViolationKey>,
+    },
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct ExportArgs {
+    /// A new path inside the project folder, relative, with `/` separators.
+    destination: String,
+}
+
+fn schema_of<T: JsonSchema>() -> Value {
+    serde_json::to_value(schemars::schema_for!(T)).unwrap_or(Value::Null)
+}
+
+/// The schema without `context`: the app supplies the view, not the agent.
+fn without_context<T: JsonSchema>() -> Value {
+    let mut schema = schema_of::<T>();
+    if let Some(props) = schema.get_mut("properties").and_then(Value::as_object_mut) {
+        props.remove("context");
+    }
+    if let Some(required) = schema.get_mut("required").and_then(Value::as_array_mut) {
+        required.retain(|r| r != "context");
+    }
+    schema
+}
+
+/// The JSON Schema of a tool's arguments; `None` for a tool without a
+/// backend.
+pub fn input_schema(name: &str) -> Option<Value> {
+    if !spec(name)?.backed {
+        return None;
+    }
+    let mut schema = match name {
+        "get_scene_summary" | "get_view_context" | "list_violations" | "required_parameters" => {
+            schema_of::<CursorArgs>()
+        }
+        "get_entity" => schema_of::<EntityRequest>(),
+        "find_entities" => schema_of::<FindRequest>(),
+        "resolve_reference" => without_context::<ReferenceRequest>(),
+        "resolve_direction" => without_context::<DirectionRequest>(),
+        "measure" => schema_of::<MeasureRequest>(),
+        "propose_edit" => schema_of::<ProposeArgs>(),
+        "discard_proposal" | "commit_proposal" => schema_of::<ProposalArgs>(),
+        "undo" | "redo" => schema_of::<NoArgs>(),
+        "apply_operator" => schema_of::<OperatorArgs>(),
+        "export_dxf" | "export_scene_package" => schema_of::<ExportArgs>(),
+        _ => return None,
+    };
+    // MCP wants an object schema at the root; a tagged enum has only oneOf.
+    if let Some(root) = schema.as_object_mut() {
+        root.entry("type").or_insert_with(|| json!("object"));
+    }
+    Some(schema)
+}
+
+fn parse<T: DeserializeOwned>(args: Value) -> Result<T, CliError> {
+    // serde reads a struct from a JSON array too; arguments are an object.
+    if !args.is_object() {
+        return Err(bad("invalid arguments: expected an object".to_string()));
+    }
+    serde_json::from_value(args).map_err(|e| bad(format!("invalid arguments: {e}")))
+}
+
+/// `args` with the host's view context added. An agent that sends its own
+/// is refused: it would be inventing a camera.
+fn with_view(shared: &Shared, mut args: Value) -> Result<Value, CliError> {
+    let Some(fields) = args.as_object_mut() else {
+        return Err(bad("invalid arguments: expected an object".to_string()));
+    };
+    if fields.contains_key("context") {
+        return Err(bad(
+            "invalid arguments: the view context comes from the app".to_string(),
+        ));
+    }
+    let view = shared.view.as_ref().ok_or_else(no_view)?;
+    fields.insert("context".to_string(), value(view)?);
+    Ok(args)
+}
+
+fn no_view() -> CliError {
+    CliError::new(
+        ErrorCode::NotFound,
+        "the app has not reported a view context".to_string(),
+    )
+}
+
+fn query_error(e: QueryError) -> CliError {
+    let code = match e {
+        QueryError::NotFound => ErrorCode::NotFound,
+        QueryError::BadRequest(_) => ErrorCode::BadRequest,
+        _ => ErrorCode::CommandFailed,
+    };
+    CliError::new(code, e.to_string())
+}
+
+fn edit_error(e: EditToolError) -> CliError {
+    match e {
+        EditToolError::UnknownProposal => CliError::new(ErrorCode::NotFound, e.to_string()),
+        EditToolError::Propose(p) => propose_error(p),
+        EditToolError::Commit(c) => commit_error(c),
+        EditToolError::Record(why) => CliError::new(
+            ErrorCode::Io,
+            format!("nothing was saved: log.jsonl could not be written: {why}"),
+        ),
+        other => CliError::new(ErrorCode::CommandFailed, other.to_string()),
+    }
+}
+
+/// Runs one tool against the project `shared` holds. Arguments are checked
+/// by their types (unknown fields refused) before core is called.
+pub fn call(shared: &mut Shared, name: &str, args: Value) -> Result<Value, CliError> {
+    let row = spec(name).ok_or_else(|| bad("unknown tool".to_string()))?;
+    if !row.backed {
+        return Err(bad("this tool is not available yet".to_string()));
+    }
+    match name {
+        "get_scene_summary" => {
+            let a: CursorArgs = parse(args)?;
+            let doc = shared.project.history.document();
+            value(&query::get_scene_summary(doc, a.cursor).map_err(query_error)?)
+        }
+        "get_entity" => {
+            let r: EntityRequest = parse(args)?;
+            let doc = shared.project.history.document();
+            value(&query::get_entity(doc, &r).map_err(query_error)?)
+        }
+        "find_entities" => {
+            let r: FindRequest = parse(args)?;
+            let doc = shared.project.history.document();
+            value(&query::find_entities(doc, &r).map_err(query_error)?)
+        }
+        "get_view_context" => {
+            let a: CursorArgs = parse(args)?;
+            let view = shared.view.as_ref().ok_or_else(no_view)?;
+            value(&query::get_view_context(view, a.cursor).map_err(query_error)?)
+        }
+        "resolve_reference" => {
+            let r: ReferenceRequest = parse(with_view(shared, args)?)?;
+            let doc = shared.project.history.document();
+            value(&query::resolve_reference(doc, &r).map_err(query_error)?)
+        }
+        "resolve_direction" => {
+            let r: DirectionRequest = parse(with_view(shared, args)?)?;
+            let doc = shared.project.history.document();
+            value(&query::resolve_direction(doc, &r).map_err(query_error)?)
+        }
+        "measure" => {
+            let r: MeasureRequest = parse(args)?;
+            let doc = shared.project.history.document();
+            value(&query::measure(doc, &r).map_err(query_error)?)
+        }
+        "list_violations" => {
+            let a: CursorArgs = parse(args)?;
+            let doc = shared.project.history.document();
+            value(&query::list_violations(doc, a.cursor).map_err(query_error)?)
+        }
+        "required_parameters" => {
+            let a: CursorArgs = parse(args)?;
+            let doc = shared.project.history.document();
+            value(&query::required_parameters(doc, a.cursor).map_err(query_error)?)
+        }
+        "propose_edit" => {
+            let a: ProposeArgs = parse(args)?;
+            let r = shared
+                .edit
+                .propose_edit(&shared.project.history, a.commands)
+                .map_err(edit_error)?;
+            value(&r)
+        }
+        "undo" => {
+            let _: NoArgs = parse(args)?;
+            value(
+                &shared
+                    .edit
+                    .undo(&shared.project.history)
+                    .map_err(edit_error)?,
+            )
+        }
+        "redo" => {
+            let _: NoArgs = parse(args)?;
+            value(
+                &shared
+                    .edit
+                    .redo(&shared.project.history)
+                    .map_err(edit_error)?,
+            )
+        }
+        "apply_operator" => {
+            let OperatorArgs::ClearanceResolve {
+                movable,
+                axis,
+                violations,
+            } = parse(args)?;
+            let request = OperatorRequest::ClearanceResolve(ClearanceRequest {
+                movable,
+                axis,
+                violations,
+            });
+            let r = shared
+                .edit
+                .apply_operator(&shared.project.history, &request)
+                .map_err(edit_error)?;
+            value(&r)
+        }
+        "discard_proposal" => {
+            let a: ProposalArgs = parse(args)?;
+            shared
+                .edit
+                .discard_proposal(a.proposal_id)
+                .map_err(edit_error)?;
+            Ok(json!({"discarded": a.proposal_id}))
+        }
+        "commit_proposal" => {
+            let a: ProposalArgs = parse(args)?;
+            commit_proposal(shared, a.proposal_id)
+        }
+        "export_dxf" => export_tool(shared, args, ExportFormat::Dxf),
+        "export_scene_package" => export_tool(shared, args, ExportFormat::ScenePackage),
+        _ => Err(bad("unknown tool".to_string())),
+    }
+}
+
+/// commit_proposal (9.4): the entry is appended to log.jsonl before the
+/// history moves, as every other commit is (T-280).
+fn commit_proposal(shared: &mut Shared, id: Uuid) -> Result<Value, CliError> {
+    let timestamp_ms = shared.host.now_ms();
+    let Shared { project, edit, .. } = shared;
+    // `record` needs the project's log while `commit_proposal_recorded`
+    // needs its history, so the history is taken out for the call.
+    let mut history = project.history.clone();
+    let result = edit
+        .commit_proposal_recorded(&mut history, id, timestamp_ms, "mcp", |entry| {
+            project.append(entry).map_err(|e| e.message)
+        })
+        .map_err(edit_error)?;
+    if let CommitResult::Committed { .. } = result {
+        project.history = history;
+    }
+    value(&result)
+}
+
+fn export_tool(shared: &mut Shared, args: Value, format: ExportFormat) -> Result<Value, CliError> {
+    let a: ExportArgs = parse(args)?;
+    let target = confine(shared.project.dir(), &a.destination)?;
+    if let Some(parent) = target.parent() {
+        std::fs::create_dir_all(parent)
+            .map_err(|e| CliError::new(ErrorCode::Io, format!("nothing was exported: {e}")))?;
+    }
+    let request = ExportRequest {
+        format,
+        destination: target.display().to_string(),
+    };
+    let mut done = export(shared.project.history.document(), &request)?;
+    done.destination = a.destination;
+    value(&done)
+}
+
+const RESERVED_TOP: [&str; 4] = ["genesis.json", "log.jsonl", "project.lock", "host.json"];
+const DEVICES: [&str; 6] = ["con", "prn", "aux", "nul", "com", "lpt"];
+
+fn is_device(component: &str) -> bool {
+    let stem = component
+        .split('.')
+        .next()
+        .unwrap_or("")
+        .to_ascii_lowercase();
+    let (head, digit) = stem.split_at(stem.len().saturating_sub(1));
+    let numbered = !head.is_empty() && digit.chars().all(|c| c.is_ascii_digit());
+    DEVICES.contains(&stem.as_str()) || (numbered && DEVICES.contains(&head))
+}
+
+fn refuse_path(why: &str) -> CliError {
+    CliError::new(
+        ErrorCode::BadRequest,
+        format!("destination must be a new relative path inside the project folder: {why}"),
+    )
+}
+
+/// `rel` resolved under `dir` (9.6): relative, no `..`, no drive or colon, no
+/// empty, dotted or device-named components, not a project file, and no
+/// existing part of it a link that leaves the project folder.
+fn confine(dir: &Path, rel: &str) -> Result<PathBuf, CliError> {
+    if rel.is_empty() || rel.len() > 200 {
+        return Err(refuse_path("empty or too long"));
+    }
+    let mut out = dir.to_path_buf();
+    let mut first = true;
+    for part in rel.split('/') {
+        let bad_part = part.is_empty()
+            || part == "."
+            || part == ".."
+            || part.contains(['\\', ':', '*', '?', '"', '<', '>', '|'])
+            || part.chars().any(char::is_control)
+            || part.ends_with('.')
+            || part.ends_with(' ')
+            || is_device(part);
+        if bad_part {
+            return Err(refuse_path("a component is not allowed"));
+        }
+        if first && RESERVED_TOP.iter().any(|r| r.eq_ignore_ascii_case(part)) {
+            return Err(refuse_path("that is a project file"));
+        }
+        first = false;
+        out.push(part);
+    }
+    // Only plain names were pushed, but check what is already there.
+    if out.components().any(|c| matches!(c, Component::ParentDir)) {
+        return Err(refuse_path("a component is not allowed"));
+    }
+    let root = dir
+        .canonicalize()
+        .map_err(|e| CliError::new(ErrorCode::Io, e.to_string()))?;
+    let mut probe = out.clone();
+    while !probe.exists() {
+        if !probe.pop() {
+            break;
+        }
+    }
+    let probe = probe
+        .canonicalize()
+        .map_err(|e| CliError::new(ErrorCode::Io, e.to_string()))?;
+    if !probe.starts_with(&root) {
+        return Err(refuse_path("it leaves the project folder"));
+    }
+    Ok(out)
+}

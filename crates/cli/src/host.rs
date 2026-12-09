@@ -16,10 +16,11 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
+use archviz_core::{EditSession, Uuid, ViewContext};
 use interprocess::local_socket::{GenericNamespaced, ListenerOptions, Stream, prelude::*};
 use serde::{Deserialize, Serialize};
 
-use crate::{CliError, ErrorCode, Host, respond, run, run_on, store};
+use crate::{CliError, ErrorCode, Host, respond, run, run_on, store, tools};
 
 /// The file a running host keeps in the project folder.
 pub const HOST_FILE: &str = "host.json";
@@ -38,6 +39,32 @@ const REQUEST_WAIT: Duration = Duration::from_secs(10);
 pub struct Shared {
     pub project: store::Project,
     pub host: Box<dyn Host + Send>,
+    /// The proposals agents have made and the user's confirmations (9.4).
+    /// Only the app confirms: no tool does.
+    pub edit: EditSession,
+    /// What the app reports of the user's view; `None` until it does.
+    pub view: Option<ViewContext>,
+}
+
+impl Shared {
+    pub fn new(project: store::Project, host: Box<dyn Host + Send>) -> Self {
+        Shared {
+            project,
+            host,
+            edit: EditSession::new(),
+            view: None,
+        }
+    }
+
+    /// Pending proposals with their echo text and whether the user has
+    /// confirmed them, for the app's review.
+    pub fn pending_proposals(&self) -> Vec<(Uuid, Vec<String>, bool)> {
+        self.edit
+            .pending()
+            .into_iter()
+            .map(|(id, echo, confirmed)| (id, echo.to_vec(), confirmed))
+            .collect()
+    }
 }
 
 /// Called after a request that committed, outside the project's mutex.
@@ -54,8 +81,20 @@ struct HostFile {
 #[serde(deny_unknown_fields)]
 struct WireRequest {
     token: String,
+    #[serde(default)]
     args: Vec<String>,
+    #[serde(default)]
     stdin: String,
+    /// A tool call (T-304); when set, `args` and `stdin` are not used.
+    #[serde(default)]
+    tool: Option<ToolCall>,
+}
+
+#[derive(Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct ToolCall {
+    name: String,
+    arguments: serde_json::Value,
 }
 
 #[derive(Serialize, Deserialize)]
@@ -240,7 +279,10 @@ fn handle(
                 let mut guard = shared.lock().unwrap_or_else(PoisonError::into_inner);
                 let state = &mut *guard;
                 let before = state.project.history.version();
-                let out = run_on(&mut state.project, &req.args, &req.stdin, &mut *state.host);
+                let out = match req.tool {
+                    Some(t) => respond(tools::call(state, &t.name, t.arguments)),
+                    None => run_on(&mut state.project, &req.args, &req.stdin, &mut *state.host),
+                };
                 let changed = state.project.history.version() != before;
                 drop(guard);
                 if changed {
@@ -267,16 +309,84 @@ pub fn request(
     exchange(connect(pipe)?, token, args, stdin)
 }
 
+/// A client of a running host, for tool calls (T-304). It reads host.json
+/// once; every call opens a new connection.
+pub struct Attached {
+    pipe: String,
+    token: String,
+}
+
+impl Attached {
+    /// Reads host.json in the project folder `dir`. Fails if no host serves
+    /// it: tools run only against the app's project (3.1, Q-110 2).
+    pub fn open(dir: &Path) -> Result<Attached, CliError> {
+        let file = read_host_file(dir).ok_or_else(|| {
+            CliError::new(
+                ErrorCode::NotFound,
+                "no app has this project open (host.json is missing)".to_string(),
+            )
+        })?;
+        Ok(Attached {
+            pipe: file.pipe,
+            token: file.token,
+        })
+    }
+
+    /// Calls one tool and returns its result, or the host's error.
+    pub fn call(
+        &self,
+        name: &str,
+        arguments: &serde_json::Value,
+    ) -> Result<serde_json::Value, CliError> {
+        let tool = ToolCall {
+            name: name.to_string(),
+            arguments: arguments.clone(),
+        };
+        let stream = connect(&self.pipe).map_err(io)?;
+        let (stdout, _) = send(stream, &self.token, &[], "", Some(tool)).map_err(io)?;
+        let response: serde_json::Value = serde_json::from_str(&stdout)
+            .map_err(|e| CliError::new(ErrorCode::Io, e.to_string()))?;
+        if response["ok"] == serde_json::Value::Bool(true) {
+            return Ok(response["result"].clone());
+        }
+        let code = response["error"]["code"].as_str().unwrap_or("IO");
+        let code = match code {
+            "BAD_REQUEST" => ErrorCode::BadRequest,
+            "NOT_FOUND" => ErrorCode::NotFound,
+            "STALE" => ErrorCode::Stale,
+            "ALTERED" => ErrorCode::Altered,
+            "BLOCKED" => ErrorCode::Blocked,
+            "NOTHING_TO_UNDO" => ErrorCode::NothingToUndo,
+            "COMMAND_FAILED" => ErrorCode::CommandFailed,
+            "UNAUTHORIZED" => ErrorCode::Unauthorized,
+            _ => ErrorCode::Io,
+        };
+        let message = response["error"]["message"].as_str().unwrap_or("failed");
+        Err(CliError::new(code, message.to_string()))
+    }
+}
+
 fn exchange(
     stream: Stream,
     token: &str,
     args: &[String],
     stdin: &str,
 ) -> std::io::Result<(String, i32)> {
+    send(stream, token, args, stdin, None)
+}
+
+fn send(
+    stream: Stream,
+    token: &str,
+    args: &[String],
+    stdin: &str,
+    tool: Option<ToolCall>,
+) -> std::io::Result<(String, i32)> {
     let mut line = serde_json::to_string(&WireRequest {
         token: token.to_string(),
         args: args.to_vec(),
         stdin: stdin.to_string(),
+        tool,
     })
     .map_err(std::io::Error::other)?;
     line.push('\n');

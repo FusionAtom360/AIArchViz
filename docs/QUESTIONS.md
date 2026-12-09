@@ -1126,7 +1126,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Recommendation: 1. It is the only reading that lets 7.8's "which wall faces" be asked, and keeps the answer beside the diagonal that raised it.
 - Answer: 1 (owner, 2026-12-07). T-291 builds it and records it in docs/DECISIONS.md.
 
-## Q-110: Four points the MCP server leaves open (T-304, status: open)
+## Q-110: Four points the MCP server leaves open (T-304, status: answered)
 
 - Context: T-304's dependencies (T-301, T-303) are done. Its Done when ("an external harness lists and calls every tool") cannot be met as written, and the build line does not say how the server reaches the project. No code is written yet.
 - 1. Which tools "every tool" means. 9.1 lists 26 tools. Core has the T0 tools (T-301, T-302) and the T1/T2 edit tools (T-303). The rest have no backend and no task before T-304 builds one: export_dxf and export_scene_package exist only as CLI export code (T-118 to T-120), push_to_ue needs the UE plugin (Phase 4), and search_assets, fetch_asset, search_materials, fetch_material and request_purchase are T-504 (after T-307, which also builds the T3 allowlist and T4 approval stubs). Section 10 says nothing of how they are called.
@@ -1148,3 +1148,13 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) As (a), and the plan gets a gate G-n for the Claude Code run before T-305.
   - Recommendation: (b). T-305 builds cases on this surface, so the check should be a gate and not an after-the-fact remark.
 - Path confinement is clear (the only paths a tool takes are export targets, resolved inside the project directory, symlinks and `..` rejected) and needs no answer.
+- Answer: (a), (a), (a), (b), by the owner, 2026-12-08. T-304 builds them. Correction: 9.1 lists 23 tools, not 26, and 9 query tools, not 12; 17 have a backend. The gate is G-15 in docs/PLAN.md.
+
+## Q-111: jsonschema as a normal dependency pulls an MIT-0 crate (T-304, status: answered)
+
+- Context: Q-110 3 (a) moved `jsonschema` 0.63.2 from a dev dependency to a normal dependency of archviz-mcp. `cargo deny check` now fails: `borrow-or-share` 0.2.4 is licensed MIT-0 (MIT No Attribution, OSI approved), which deny.toml does not allow. Path: archviz-mcp -> jsonschema -> referencing -> fluent-uri -> borrow-or-share. As a dev dependency of core it was not in the checked graph. Everything else in T-304 is written and its tests pass; `cargo xtask check` stops at this step and nothing is committed.
+- Options:
+  1. Add `MIT-0` to the allow list in deny.toml and docs/PLAN.md section 2 (MIT-0 is MIT without the attribution clause, so it is strictly more permissive).
+  2. Drop jsonschema from the production server and write a small validator for the subset of schema keywords our schemas use (type, properties, required, additionalProperties, items, oneOf, enum, minimum, format uuid). More code to fuzz and keep right.
+- Recommendation: 1. The licence is a subset of MIT's obligations, and the validator in option 2 would be a second, weaker implementation of the one P7 wants to avoid.
+- Answer: 1 (owner, 2026-12-08). Recorded as DEC-29.

@@ -202,10 +202,7 @@ fn the_cli_and_the_host_say_nothing_was_saved() {
     drop(unwritable);
 
     let project = store::open(&dir).unwrap_or_else(|e| panic!("{e:?}"));
-    let shared = Arc::new(Mutex::new(Shared {
-        project,
-        host: Box::new(Fixed(0)),
-    }));
+    let shared = Arc::new(Mutex::new(Shared::new(project, Box::new(Fixed(0)))));
     let notices = Arc::new(AtomicU64::new(0));
     let counter = notices.clone();
     let server = serve(

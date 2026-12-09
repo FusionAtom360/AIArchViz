@@ -39,10 +39,7 @@ fn fresh_project(name: &str) -> PathBuf {
 
 fn start(dir: &Path) -> (Arc<Mutex<Shared>>, Server, String, String) {
     let project = store::open(dir).unwrap_or_else(|e| panic!("{e:?}"));
-    let shared = Arc::new(Mutex::new(Shared {
-        project,
-        host: Box::new(Fixed(0)),
-    }));
+    let shared = Arc::new(Mutex::new(Shared::new(project, Box::new(Fixed(0)))));
     let server = serve(&shared, dir, Box::new(|| {})).unwrap_or_else(|e| panic!("{e:?}"));
     let file = json(&std::fs::read_to_string(dir.join(HOST_FILE)).unwrap_or_default());
     let pipe = file["pipe"].as_str().unwrap_or_default().to_string();

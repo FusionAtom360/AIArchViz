@@ -1,0 +1,27 @@
+# The MCP server
+
+`archviz-mcp` is the C3 server (spec 9.5): MCP over stdio. It holds no project. It checks each call and forwards it to the app, which has the project open (spec 3.1, DEC-28).
+
+Build and add it to Claude Code (open the app on the project first):
+
+```powershell
+cargo build -p archviz-mcp --release
+```
+
+```powershell
+claude mcp add archviz -- C:\path\to\AIArchViz\target\release\archviz-mcp.exe --project C:\path\to\project-folder
+```
+
+`--max-tier T0|T1|T2` lowers the ceiling (default T2: read, propose, commit and file output). T3 and T4 are not served.
+
+## What it lists
+
+The 17 tools of spec 9.1 that have a backend: get_scene_summary, get_entity, find_entities, get_view_context, resolve_reference, resolve_direction, measure, list_violations, required_parameters (T0); propose_edit, discard_proposal, apply_operator (T1); commit_proposal, undo, redo, export_dxf, export_scene_package (T2). push_to_ue, search_assets, fetch_asset, search_materials, fetch_material and request_purchase are in the tier table but not listed until their tasks land (Phase 4, T-504).
+
+## Rules it enforces
+
+- Every call is validated against the tool's JSON Schema here, and again by typed parsing in the host. A bad call is refused with an error that names the path, not the value.
+- `commit_proposal` returns `pending_confirmation` until the user confirms the echo text in the app. No tool confirms.
+- `resolve_reference` and `resolve_direction` take no camera: the host uses the view the app last reported (`NOT_FOUND` until it reports one).
+- Export destinations are relative paths of new files or folders inside the project folder. Absolute paths, `..`, drive letters, colons, device names and links out of the folder are refused.
+- No tool runs a shell or other code.

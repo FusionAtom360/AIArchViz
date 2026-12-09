@@ -100,10 +100,7 @@ impl Session {
     /// after a client commits through the pipe.
     pub fn open(dir: &Path, notify: Notify) -> Result<Session, CliError> {
         let project = store::open(dir)?;
-        let shared = Arc::new(Mutex::new(Shared {
-            project,
-            host: Box::new(System),
-        }));
+        let shared = Arc::new(Mutex::new(Shared::new(project, Box::new(System))));
         let server = serve(&shared, dir, notify)?;
         Ok(Session {
             _server: server,
@@ -190,7 +187,7 @@ impl Session {
     fn request(&self, sub: &str, body: &serde_json::Value) -> Result<serde_json::Value, String> {
         let mut shared = self.lock();
         let args = [sub.to_string(), self.dir.display().to_string()];
-        let Shared { project, host } = &mut *shared;
+        let Shared { project, host, .. } = &mut *shared;
         let (out, _) = run_on(project, &args, &body.to_string(), host.as_mut());
         let response: serde_json::Value = serde_json::from_str(&out).map_err(|e| e.to_string())?;
         if response["ok"] == serde_json::Value::Bool(true) {

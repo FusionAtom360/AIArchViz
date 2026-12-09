@@ -10,6 +10,7 @@
 pub mod export;
 pub mod host;
 pub mod store;
+pub mod tools;
 
 pub use export::{ExportFormat, ExportRequest, ExportResult, ExportedFile};
 

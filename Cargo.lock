@@ -175,6 +175,13 @@ dependencies = [
 [[package]]
 name = "archviz-mcp"
 version = "0.1.0"
+dependencies = [
+ "archviz-cli",
+ "archviz-core",
+ "jsonschema",
+ "proptest",
+ "serde_json",
+]
 
 [[package]]
 name = "archviz-xtask"

@@ -20,9 +20,9 @@ use crate::canonical::to_canonical_json;
 use crate::clearance::{ClearanceError, ClearanceRequest, clearance_resolve};
 use crate::command::Command;
 use crate::identity::Uuid;
-use crate::log::History;
+use crate::log::{History, LogEntry};
 use crate::proposal::{
-    AmbiguityKind, CommitError, Proposal, ProposeError, ProposedAction, commit, propose,
+    AmbiguityKind, CommitError, Proposal, ProposeError, ProposedAction, prepare, propose,
 };
 use crate::query::MAX_RESULT_BYTES;
 
@@ -43,6 +43,8 @@ pub enum EditToolError {
     Propose(ProposeError),
     Operator(ClearanceError),
     Commit(CommitError),
+    /// The caller could not record the log entry; nothing changed.
+    Record(String),
 }
 
 impl fmt::Display for EditToolError {
@@ -56,6 +58,7 @@ impl fmt::Display for EditToolError {
             EditToolError::Propose(e) => write!(f, "{e}"),
             EditToolError::Operator(e) => write!(f, "operator: {e:?}"),
             EditToolError::Commit(e) => write!(f, "{e}"),
+            EditToolError::Record(_) => f.write_str("the commit could not be saved"),
         }
     }
 }
@@ -180,6 +183,15 @@ impl EditSession {
         Ok(())
     }
 
+    /// The pending proposals in id order with their echo and whether the user
+    /// has confirmed them, for the app's review.
+    pub fn pending(&self) -> Vec<(Uuid, &[String], bool)> {
+        self.pending
+            .iter()
+            .map(|(id, p)| (*id, p.echo.as_slice(), self.confirmed.contains(id)))
+            .collect()
+    }
+
     /// The echo of a pending proposal, for the app's review.
     pub fn echo(&self, id: Uuid) -> Option<&[String]> {
         self.pending.get(&id).map(|p| p.echo.as_slice())
@@ -195,6 +207,21 @@ impl EditSession {
         timestamp_ms: i64,
         actor: &str,
     ) -> Result<CommitResult, EditToolError> {
+        self.commit_proposal_recorded(history, id, timestamp_ms, actor, |_| Ok(()))
+    }
+
+    /// As [`commit_proposal`](Self::commit_proposal), but hands the log entry
+    /// to `record` before the history changes (T-280). If `record` fails,
+    /// nothing changed and the proposal stays pending and confirmed. It is
+    /// never called for an unconfirmed, blocked or stale proposal.
+    pub fn commit_proposal_recorded(
+        &mut self,
+        history: &mut History,
+        id: Uuid,
+        timestamp_ms: i64,
+        actor: &str,
+        record: impl FnOnce(&LogEntry) -> Result<(), String>,
+    ) -> Result<CommitResult, EditToolError> {
         let proposal = self
             .pending
             .get(&id)
@@ -208,8 +235,12 @@ impl EditSession {
                 echo: proposal.echo.clone(),
             });
         }
-        let entry =
-            commit(history, proposal, timestamp_ms, actor).map_err(EditToolError::Commit)?;
+        let (entry, staged) =
+            prepare(history, proposal, timestamp_ms, actor).map_err(EditToolError::Commit)?;
+        record(&entry).map_err(EditToolError::Record)?;
+        history
+            .accept(staged)
+            .map_err(|e| EditToolError::Commit(CommitError::Log(e)))?;
         self.pending.remove(&id);
         self.confirmed.remove(&id);
         Ok(CommitResult::Committed {

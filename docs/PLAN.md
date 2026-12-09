@@ -56,7 +56,7 @@ The repository is one Cargo workspace plus an Unreal project, licensed GPLv3 at 
 | ue/ArchVizHost | Host | UE 5.8 C++ project that hosts the plugin. |
 | docs | Documents | The files in section 1. |
 
-Dependency rule: every dependency must be GPLv3-compatible. The allowed license list in deny.toml is MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, CC0-1.0, Unicode-3.0, BSL-1.0 and 0BSD (DEC-12), enforced by cargo-deny. Crates likely to be used, each to be license-checked before adoption: serde, serde\_json, uuid, thiserror, clap, proptest, insta, eframe and egui, wgpu, image, keyring, windows. Claude Code records every dependency in docs/DEPENDENCIES.md.
+Dependency rule: every dependency must be GPLv3-compatible. The allowed license list in deny.toml is MIT, Apache-2.0, BSD-2-Clause, BSD-3-Clause, ISC, Zlib, CC0-1.0, Unicode-3.0, BSL-1.0, 0BSD (DEC-12) and MIT-0 (DEC-29), enforced by cargo-deny. Crates likely to be used, each to be license-checked before adoption: serde, serde\_json, uuid, thiserror, clap, proptest, insta, eframe and egui, wgpu, image, keyring, windows. Claude Code records every dependency in docs/DEPENDENCIES.md.
 
 ## 3. Working rules
 
@@ -123,7 +123,7 @@ Review phase $ARGUMENTS as an adversarial reviewer with no stake in the code. Fi
 
 ## 4. Human gates
 
-Fourteen points need something only you can do: a licensed program, hardware, a secret, or a judgment. Claude Code stops at each one and waits for your report.
+Fifteen points need something only you can do: a licensed program, hardware, a secret, or a judgment. Claude Code stops at each one and waits for your report.
 
 | Gate | Before or after | You do | Report back |
 | --- | --- | --- | --- |
@@ -141,6 +141,7 @@ Fourteen points need something only you can do: a licensed program, hardware, a 
 | G-12 | Before T-511 | Provide one material from your purchased library with its physical tile size and its license terms. The material counterpart of G-9. | Files, tile size and source |
 | G-13 | After T-513 | Look at the textured materials in the packaged UE build. | Scale against a known dimension, visible seams, overall look; screenshots |
 | G-14 | During T-515 | Run the material generator benchmark on an NVIDIA machine (can share a sitting with G-10), and provide a photo of a real surface in the shop with one known dimension. The material counterpart of G-10. | Timings, VRAM, quality notes, the photo and its dimension |
+| G-15 | After T-304 (before T-305) | With the app open on a project, add the MCP server to Claude Code with the command in docs/MCP.md, run `/mcp`, and ask Claude Code to list the tools and call each one (Q-110 4 (b)). | Whether all 17 tools listed and answered, and what any call said |
 
 ## 5. Phase 0: Bootstrap
 
@@ -979,7 +980,7 @@ After the last task of each phase, a fresh /review-phase session audits the work
 
 **Release checklist for v1**
 
-- [ ] Every task is in docs/PROGRESS.md and every gate G-1 to G-14 has a recorded outcome.
+- [ ] Every task is in docs/PROGRESS.md and every gate G-1 to G-15 has a recorded outcome.
 - [ ] `cargo xtask check` is green on a fresh clone.
 - [ ] `cargo deny check` is clean and docs/DEPENDENCIES.md is complete.
 - [ ] Spikes S-1 to S-8 have results in docs/DECISIONS.md.
