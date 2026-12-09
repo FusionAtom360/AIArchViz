@@ -141,7 +141,7 @@ Fifteen points need something only you can do: a licensed program, hardware, a s
 | G-12 | Before T-511 | Provide one material from your purchased library with its physical tile size and its license terms. The material counterpart of G-9. | Files, tile size and source |
 | G-13 | After T-513 | Look at the textured materials in the packaged UE build. | Scale against a known dimension, visible seams, overall look; screenshots |
 | G-14 | During T-515 | Run the material generator benchmark on an NVIDIA machine (can share a sitting with G-10), and provide a photo of a real surface in the shop with one known dimension. The material counterpart of G-10. | Timings, VRAM, quality notes, the photo and its dimension |
-| G-15 | After T-304b (before T-305) | With the app open on a project, add the MCP server to Claude Code with the command in docs/MCP.md, run `/mcp`, and ask Claude Code to list the tools and call each one (Q-110 4 (b)). | Whether all 17 tools listed and answered, and what any call said |
+| G-15 | After T-304c (before T-305) | With the app open on a project, add the MCP server to Claude Code with the command in docs/MCP.md, run `/mcp`, and ask Claude Code to list the tools and call each one (Q-110 4 (b)). | Whether all 17 tools listed and answered, and what any call said |
 
 ## 5. Phase 0: Bootstrap
 
@@ -807,6 +807,11 @@ Phase 3 builds the tool surface first, proves it through an existing harness ove
 
 - Build: in crates/app, a panel listing the agent's pending proposals (`Shared::pending_proposals`: id, echo text, confirmed or not, stale ones marked) with Confirm (`edit.confirm`, the only place a proposal is confirmed) and Discard; the panel says confirming does not commit, the agent still calls commit\_proposal. The app reports the user's view to `Shared::view` from the plan view (frame plan) and the 3D viewer (camera pose), with the sorted selection and the hovered entity, so get\_view\_context, resolve\_reference and resolve\_direction answer. A commit made through the host refreshes the plan view as a CLI commit does. No business logic in the app.
 - Done when: an agent proposal appears in the panel with its echo; after Confirm, commit\_proposal through `Attached` returns committed and the log holds the entry (tested); Discard removes it; get\_view\_context returns what the app reports in both plan and 3D views (tested); the session says whether it looked at the panel in the running window. Then gate G-15 can show a full propose, confirm, commit round trip from Claude Code.
+
+**T-304c Tool schemas a client can read.** Spec 9.1, 9.6; DEC-28; G-15 finding. Depends on T-304.
+
+- Build: the schemas the MCP server lists contain no `$ref` or `$defs`, and no tool's schema is only a top-level `oneOf`, because Claude Desktop drops both and shows `propose_edit` with `commands: {items: {}}` and `measure` and `apply_operator` with no properties. Every reference is inlined; a tool with variants (`measure`, `apply_operator`) lists the union of the variants' properties with a `kind` or `operator` field and a description naming each variant's required fields. Validation of a call stays against the full schema, as strict as now, so the flattened schema is only for listing. If the inlined `propose_edit` schema exceeds 64 KB, stop and write docs/QUESTIONS.md with options before choosing.
+- Done when: a test shows no listed schema contains `$ref` or `$defs` and every listed tool has a non-empty `properties` object; a create\_node command and a measure call, each built from the listed schema alone, are accepted; the fuzz tests still show invalid input is rejected before core; the app is unchanged. Then gate G-15 (rerun from Claude Desktop, whose config is in docs/MCP.md).
 
 **T-305 Evaluation harness.** Spec 9.7. Depends on T-304.
 
