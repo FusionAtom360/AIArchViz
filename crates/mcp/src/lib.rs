@@ -11,7 +11,7 @@ use std::collections::BTreeMap;
 use std::path::PathBuf;
 
 use archviz_cli::host::Attached;
-use archviz_cli::tools::{TOOLS, Tier, ToolSpec, input_schema};
+use archviz_cli::tools::{TOOLS, Tier, ToolSpec, input_schema, listed_schema};
 use jsonschema::Validator;
 use serde_json::{Value, json};
 
@@ -87,7 +87,8 @@ impl Server {
             if !spec.backed || spec.tier > ceiling {
                 continue;
             }
-            let Some(schema) = input_schema(spec.name) else {
+            let (Some(schema), Some(shown)) = (input_schema(spec.name), listed_schema(spec.name))
+            else {
                 continue;
             };
             // A schema that does not compile would be a bug in the table;
@@ -99,7 +100,9 @@ impl Server {
                 continue;
             };
             by_name.insert(spec.name, listed.len());
-            listed.push((spec, schema, validator));
+            // The client is shown the flattened copy; calls are checked
+            // against the full schema (T-304c).
+            listed.push((spec, shown, validator));
         }
         Server {
             ceiling,

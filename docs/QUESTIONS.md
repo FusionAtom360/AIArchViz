@@ -1159,7 +1159,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Recommendation: 1. The licence is a subset of MIT's obligations, and the validator in option 2 would be a second, weaker implementation of the one P7 wants to avoid.
 - Answer: 1 (owner, 2026-12-08). Recorded as DEC-29.
 
-## Q-112: The inlined propose_edit schema is over 64 KB (T-304c, status: open)
+## Q-112: The inlined propose_edit schema is over 64 KB (T-304c, status: answered)
 
 - Context: T-304c says every `$ref` and `$defs` in a listed schema is inlined, and that if the inlined `propose_edit` schema exceeds 64 KB I stop and write this file before choosing. I measured the schema `schemars` gives now (48 KB with 83 shared definitions) by inlining every reference: 113,174 bytes compact. With every `description`, `title` and `$schema` also removed it is still 65,772 bytes. It is large because 37 command variants share definitions (Uuid, Length, Point, Reference, Sourced and others) that inlining repeats; the largest variants are 29,926, 10,077 and 9,283 bytes. The other 16 tools inline to under 7 KB each (`measure` 6.5 KB, `resolve_reference` 2.3 KB). Nothing was changed in code; no test has been written yet, since the choice changes what the test checks for `propose_edit`.
 - Options:
@@ -1168,4 +1168,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   3. Flatten `propose_edit` the way the task already flattens `measure` and `apply_operator`: `commands` is an array of objects with `kind` (an enum of the 37 command kinds), `id`, `idempotency_key` and `args` (an object), and the description of `args` is generated from the full schema and names, for each kind, its argument fields, which are required, and their types in one line. Estimated 8 to 12 KB. The listed schema is generated from the same source as validation, so it cannot drift. Validation stays against the full schema, so a wrong `args` is still rejected before core, but the client only learns the exact shape from the text and from the rejection path.
   4. As 3, and the error text for a rejected `propose_edit` also names the first failing path and the expected kind's argument list, so a client can correct itself in one retry.
 - Recommendation: 3, with 4's error text as a separate small change only if G-15 shows the agent mis-shaping `args`. It meets the intent (a schema Claude Desktop shows with real properties) at about a tenth of the size, and keeps strict validation. Option 1 is the fallback if the owner wants the agent to see exact types.
-- Answer:
+- Answer: 3 (owner, 2026-12-08). T-304c builds it; option 4 only if G-15 shows the agent mis-shaping `args`.
