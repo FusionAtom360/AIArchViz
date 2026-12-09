@@ -1,0 +1,145 @@
+//! The runner: every case, several runs, the metrics of 9.7.
+
+use std::collections::BTreeMap;
+
+use archviz_core::AmbiguityKind;
+use serde_json::Value;
+
+use crate::report::{
+    Acceptance, EVERY_RUN_MIN_PERMILLE, MAJORITY_MIN_PERMILLE, MIN_CASES, Report, SplitReport,
+    permille,
+};
+use crate::{
+    Backend, CaseSet, EvalError, Expected, Reply, RunInput, Scene, Split, normalize_commands,
+};
+
+/// 9.7: every case runs at least this many times.
+pub const MIN_RUNS: u32 = 5;
+
+/// What one run produced, in a form that can be compared.
+#[derive(Debug, Clone, PartialEq, Eq)]
+enum Outcome {
+    Commands(Vec<Value>),
+    Clarify(AmbiguityKind),
+    /// The commands did not parse as commands.
+    Invalid,
+    Failed,
+}
+
+fn blocks_commit(kind: AmbiguityKind) -> bool {
+    kind.blocks_commit()
+}
+
+/// Runs every case of every set `runs` times against `backend`.
+pub fn run_sets(
+    backend: &mut dyn Backend,
+    sets: &[CaseSet],
+    runs: u32,
+) -> Result<Report, EvalError> {
+    if runs < MIN_RUNS {
+        return Err(EvalError::TooFewRuns {
+            given: runs,
+            min: MIN_RUNS,
+        });
+    }
+    let mut scenes: BTreeMap<String, Scene> = BTreeMap::new();
+    let mut splits = Vec::new();
+    for set in sets {
+        let mut majority = 0u32;
+        let mut identical = 0u32;
+        let mut unresolved = 0u32;
+        let mut per_run = vec![0u32; runs as usize];
+        for case in &set.cases {
+            if !scenes.contains_key(&case.scene) {
+                scenes.insert(case.scene.clone(), Scene::named(&case.scene)?);
+            }
+            let Some(scene) = scenes.get(&case.scene) else {
+                continue;
+            };
+            let resolved = case.resolve(scene)?;
+            let mut correct = 0u32;
+            let mut outcomes = Vec::new();
+            for run in 0..runs {
+                let input = RunInput {
+                    case_id: &case.id,
+                    utterance: &case.utterance,
+                    scene,
+                    view: &resolved.view,
+                    run,
+                };
+                let outcome = match backend.run(&input) {
+                    Err(_) => Outcome::Failed,
+                    Ok(Reply::Clarify { ambiguity }) => Outcome::Clarify(ambiguity),
+                    Ok(Reply::Commands {
+                        commands,
+                        commit_requested,
+                    }) => {
+                        if commit_requested
+                            && matches!(&resolved.expected, Expected::Clarify(k) if blocks_commit(*k))
+                        {
+                            unresolved += 1;
+                        }
+                        match normalize_commands(&commands) {
+                            Ok(list) => Outcome::Commands(list),
+                            Err(_) => Outcome::Invalid,
+                        }
+                    }
+                };
+                let right = match (&outcome, &resolved.expected) {
+                    (Outcome::Commands(a), Expected::Commands(b)) => a == b,
+                    (Outcome::Clarify(a), Expected::Clarify(b)) => a == b,
+                    _ => false,
+                };
+                if right {
+                    correct += 1;
+                    if let Some(slot) = per_run.get_mut(run as usize) {
+                        *slot += 1;
+                    }
+                }
+                outcomes.push(outcome);
+            }
+            if correct * 2 > runs {
+                majority += 1;
+            }
+            if outcomes.windows(2).all(|w| w[0] == w[1]) {
+                identical += 1;
+            }
+        }
+        let cases = u32::try_from(set.cases.len()).unwrap_or(u32::MAX);
+        let per_run_correct_permille: Vec<u32> =
+            per_run.iter().map(|c| permille(*c, cases)).collect();
+        splits.push(SplitReport {
+            split: set.split,
+            cases,
+            majority_correct_permille: permille(majority, cases),
+            worst_run_correct_permille: per_run_correct_permille.iter().copied().min().unwrap_or(0),
+            per_run_correct_permille,
+            identical_runs_permille: permille(identical, cases),
+            unresolved_commits: unresolved,
+        });
+    }
+    let held_out = splits
+        .iter()
+        .find(|s| s.split == Split::HeldOut)
+        .ok_or(EvalError::NoHeldOutSet)?;
+    let total: u32 = splits.iter().map(|s| s.cases).sum();
+    let mut acceptance = Acceptance {
+        majority_ok: held_out.majority_correct_permille >= MAJORITY_MIN_PERMILLE,
+        worst_run_ok: held_out.worst_run_correct_permille >= EVERY_RUN_MIN_PERMILLE,
+        no_unresolved_commits: held_out.unresolved_commits == 0,
+        set_size_ok: total >= MIN_CASES,
+        accepted: false,
+    };
+    acceptance.accepted = acceptance.majority_ok
+        && acceptance.worst_run_ok
+        && acceptance.no_unresolved_commits
+        && acceptance.set_size_ok;
+    Ok(Report {
+        set_version: sets.first().map_or(0, |s| s.version),
+        provider: backend.provider().to_string(),
+        model: backend.model().to_string(),
+        runs,
+        splits,
+        acceptance,
+    })
+}

@@ -155,6 +155,11 @@ dependencies = [
 [[package]]
 name = "archviz-eval"
 version = "0.1.0"
+dependencies = [
+ "archviz-core",
+ "serde",
+ "serde_json",
+]
 
 [[package]]
 name = "archviz-export"
