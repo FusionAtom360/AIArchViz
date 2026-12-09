@@ -293,14 +293,23 @@ fn dxf_in(shared: &mut Shared, destination: &str) -> Result<Value, archviz_cli::
 #[test]
 fn exports_stay_inside_the_project_directory() {
     let (dir, mut shared) = fresh("paths");
-    let out = ok(dxf_in(&mut shared, "out/plan.dxf"));
-    assert!(dir.join("out").join("plan.dxf").is_file() || dir.join("out/plan.dxf").is_file());
+    // An export is written when the app confirms it (DEC-30).
+    let confirm = |shared: &mut Shared, asked: Value| {
+        let id: Uuid =
+            serde_json::from_value(asked["proposal_id"].clone()).unwrap_or_else(|e| panic!("{e}"));
+        shared.confirm(id).unwrap_or_else(|e| panic!("{e:?}"));
+        ok(call(shared, "commit_proposal", json!({"proposal_id": id})))
+    };
+    let asked = ok(dxf_in(&mut shared, "out/plan.dxf"));
+    let out = confirm(&mut shared, asked);
+    assert!(dir.join("out").join("plan.dxf").is_file());
     assert_eq!(out["destination"], "out/plan.dxf");
-    let pkg = ok(call(
+    let asked = ok(call(
         &mut shared,
         "export_scene_package",
         json!({"destination": "package"}),
     ));
+    let pkg = confirm(&mut shared, asked);
     assert_eq!(pkg["format"], "scene_package");
     let outside = dir.parent().map(Path::to_path_buf).unwrap_or_default();
     for bad in [

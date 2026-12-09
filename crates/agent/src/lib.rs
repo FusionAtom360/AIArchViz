@@ -49,6 +49,7 @@ Say lengths to the user in feet, inches and fractions.
 proposal will do, using its echo text, and ask them to press Confirm in the app's Agent \
 proposals panel. The app commits it then and says so with the user's next message. The same \
 holds for undo and redo. Never say something is done before the app says it is committed.
+- An export also only asks: tell the user to press Confirm, and the app writes the file.
 
 Answer briefly, in plain language, without ids.";
 

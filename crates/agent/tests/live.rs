@@ -81,7 +81,7 @@ fn say(agent: &mut Agent, tools: &mut dyn Tools, text: &str) -> String {
 /// confirms and commits it, and returns the note the app sends with the next
 /// message.
 fn confirm_pending(shared: &Arc<Mutex<Shared>>, tools: &mut dyn Tools) -> String {
-    let (id, echo) = {
+    let id = {
         let mut shared = shared.lock().unwrap_or_else(|e| panic!("{e}"));
         let pending: Vec<_> = shared
             .pending_proposals()
@@ -92,11 +92,11 @@ fn confirm_pending(shared: &Arc<Mutex<Shared>>, tools: &mut dyn Tools) -> String
         let p = &pending[0];
         println!("  [user confirms: {}]", p.echo.join(" "));
         shared.edit.confirm(p.id).unwrap_or_else(|e| panic!("{e}"));
-        (p.id.to_string(), p.echo.join(" "))
+        p.id.to_string()
     };
     let out = tools.call("commit_proposal", &format!(r#"{{"proposal_id":"{id}"}}"#));
     assert!(out.contains("committed"), "{out}");
-    format!("[From the app: the user confirmed proposal {id} ({echo}) and it is committed.]")
+    format!("[From the app: the user confirmed proposal {id} and it is committed.]")
 }
 
 #[test]

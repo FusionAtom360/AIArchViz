@@ -20,7 +20,9 @@ use archviz_core::{EditSession, Uuid, ViewContext};
 use interprocess::local_socket::{GenericNamespaced, ListenerOptions, Stream, prelude::*};
 use serde::{Deserialize, Serialize};
 
-use crate::{CliError, ErrorCode, Host, respond, run, run_on, store, tools};
+use crate::exports::Exports;
+use crate::gate::Approvals;
+use crate::{CliError, ErrorCode, ExportResult, Host, respond, run, run_on, store, tools};
 
 /// The file a running host keeps in the project folder.
 pub const HOST_FILE: &str = "host.json";
@@ -44,6 +46,10 @@ pub struct Shared {
     pub edit: EditSession,
     /// What the app reports of the user's view; `None` until it does.
     pub view: Option<ViewContext>,
+    /// The user's T3 and T4 approvals (9.6).
+    pub approvals: Approvals,
+    /// Exports an agent asked for (Q-113).
+    pub(crate) exports: Exports,
 }
 
 impl Shared {
@@ -53,7 +59,51 @@ impl Shared {
             host,
             edit: EditSession::new(),
             view: None,
+            approvals: Approvals::default(),
+            exports: Exports::default(),
         }
+    }
+
+    /// The user's Confirm of a pending proposal (9.4): an edit may then be
+    /// committed, an export is written now. Only the app calls it. A stale
+    /// proposal is refused, and a failed export stays pending.
+    pub fn confirm(&mut self, id: Uuid) -> Result<Confirmed, CliError> {
+        let head = self.project.history.version();
+        let stale = || {
+            CliError::new(
+                ErrorCode::Stale,
+                "the project changed after it was proposed".to_string(),
+            )
+        };
+        let Some(job) = self.exports.get(id) else {
+            if self.edit.base_version(id).is_some_and(|v| v != head) {
+                return Err(stale());
+            }
+            return self
+                .edit
+                .confirm(id)
+                .map(|()| Confirmed::Edit)
+                .map_err(|e| CliError::new(ErrorCode::NotFound, e.to_string()));
+        };
+        if job.written.is_some() {
+            return Err(CliError::new(
+                ErrorCode::NotFound,
+                "that export is already written".to_string(),
+            ));
+        }
+        if job.base_version != head {
+            return Err(stale());
+        }
+        let done = tools::write_export(
+            self.project.dir(),
+            self.project.history.document(),
+            job.format,
+            &job.destination,
+        )?;
+        if let Some(job) = self.exports.get_mut(id) {
+            job.written = Some(done.clone());
+        }
+        Ok(Confirmed::Exported(done))
     }
 
     /// Pending proposals with their echo text, whether the user has
@@ -61,7 +111,8 @@ impl Shared {
     /// for the app's review.
     pub fn pending_proposals(&self) -> Vec<PendingProposal> {
         let head = self.project.history.version();
-        self.edit
+        let edits = self
+            .edit
             .pending()
             .into_iter()
             .map(|(id, echo, confirmed)| PendingProposal {
@@ -69,8 +120,18 @@ impl Shared {
                 echo: echo.to_vec(),
                 confirmed,
                 stale: self.edit.base_version(id) != Some(head),
-            })
-            .collect()
+                export: false,
+            });
+        let exports = self.exports.waiting().map(|(id, job)| PendingProposal {
+            id,
+            echo: vec![job.echo()],
+            confirmed: false,
+            stale: job.base_version != head,
+            export: true,
+        });
+        let mut all: Vec<_> = edits.chain(exports).collect();
+        all.sort_by_key(|p| p.id);
+        all
     }
 }
 
@@ -82,6 +143,17 @@ pub struct PendingProposal {
     pub confirmed: bool,
     /// The history changed after it was proposed; it can no longer commit.
     pub stale: bool,
+    /// Confirm writes an export file (Q-113) instead of allowing a commit.
+    pub export: bool,
+}
+
+/// What the user's Confirm did.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Confirmed {
+    /// The proposal may now be committed.
+    Edit,
+    /// The export was written.
+    Exported(ExportResult),
 }
 
 /// Called after a request that committed, outside the project's mutex.

@@ -97,10 +97,20 @@ impl Chat {
     }
 
     /// The user confirmed the chat's proposal `id` and the app committed it.
+    /// The note carries no echo text: it goes out in the user's message, and
+    /// the echo quotes stored names (9.6).
     pub(crate) fn committed(&mut self, id: &str, echo: &str) {
         self.lines.push(format!("Committed: {echo}"));
         self.notes.push(format!(
-            "[From the app: the user confirmed proposal {id} ({echo}) and it is committed.]"
+            "[From the app: the user confirmed proposal {id} and it is committed.]"
+        ));
+    }
+
+    /// The user confirmed the chat's export `id` and the app wrote it.
+    pub(crate) fn exported(&mut self, id: &str, destination: &str) {
+        self.lines.push(format!("Exported to {destination}"));
+        self.notes.push(format!(
+            "[From the app: the user confirmed proposal {id} and the export is written.]"
         ));
     }
 
@@ -353,6 +363,12 @@ mod tests {
                     name: "propose_edit".to_string(),
                     arguments: node().to_string(),
                 }];
+            } else if heard.ends_with("Export the plan.") {
+                turn.calls = vec![ToolCall {
+                    id: "c2".to_string(),
+                    name: "export_dxf".to_string(),
+                    arguments: json!({"destination": "plan.dxf"}).to_string(),
+                }];
             } else {
                 turn.text = "Ready.".to_string();
             }
@@ -418,10 +434,35 @@ mod tests {
             .collect();
         assert_eq!(said.len(), 3, "{said:?}");
         assert!(said[1].contains("committed"), "{said:?}");
+        // The note carries no echo text: it would put stored names into the
+        // user's own message (9.6).
+        assert!(!said[1].contains("node"), "{said:?}");
         assert!(said[1].ends_with("Thanks."), "{said:?}");
         assert_eq!(said[2], "Bye.");
         let after = shown(&ctx, &mut app);
         assert!(after.iter().any(|t| t == "You: Thanks."), "{after:?}");
+    }
+
+    #[test]
+    fn confirm_writes_a_chat_export_and_the_agent_is_told() {
+        let (ctx, mut app, _) = shop_app("chat-export");
+        let heard = proposer(&mut app);
+        click_on(&ctx, &mut app, "Assistant");
+        say(&ctx, &mut app, "Export the plan.");
+        let waiting = shown(&ctx, &mut app);
+        assert!(
+            waiting.iter().any(|t| t == "Confirm writes this file."),
+            "{waiting:?}"
+        );
+        click_on(&ctx, &mut app, "Confirm");
+        say(&ctx, &mut app, "Thanks.");
+        let said = heard.lock().unwrap_or_else(|e| panic!("{e}")).clone();
+        let last = said.iter().rfind(|t| !t.is_empty());
+        let last = last.unwrap_or_else(|| panic!("{said:?}"));
+        assert!(last.contains("export is written"), "{last}");
+        assert!(!last.contains("plan.dxf"), "{last}");
+        let dir = app.session.as_ref().unwrap_or_else(|| panic!("open")).dir();
+        assert!(dir.join("plan.dxf").is_file());
     }
 
     #[test]

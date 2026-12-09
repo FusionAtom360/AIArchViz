@@ -269,3 +269,11 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Decision: `MIT-0` (MIT No Attribution, OSI approved) joins the allow list in deny.toml and PLAN section 2. First user: borrow-or-share 0.2.4, a transitive dependency of jsonschema.
 - Rationale: it carries a subset of MIT's obligations and is GPLv3-compatible.
 - Status: approved (owner, Q-111, 2026-12-08)
+
+## DEC-30: An agent's export waits for Confirm; the T3 and T4 stubs
+- Date: 2026-12-09
+- Task or spike: T-307 (Q-113)
+- Spec section: 9.1, 9.4, 9.6, 10.4
+- Decision: `export_dxf` and `export_scene_package` called by an agent write nothing: they return `pending_confirmation`, the request appears in the app's proposals panel, and the user's Confirm writes the files. The rule is fixed and does not depend on what the agent has read. An export asked for before another commit is stale and is not written. The CLI and the app's own export are unchanged. T3 and T4 have an approval gate only (`archviz_cli::gate`): an empty allowlist, per-domain approval, and purchase approval under a cap in integer cents that starts at zero, all in memory; T-504 adds the tools, the screens and the stored cap. Echo text in tool results is `{"untrusted": ...}`, and the app's note to the built-in agent carries no echo.
+- Rationale: 9.6 asks for confirmation when fetched content justifies an escalating call, and the System cannot know why a model made a call. Echo text quotes stored names.
+- Status: approved (owner, Q-113, 2026-12-09)

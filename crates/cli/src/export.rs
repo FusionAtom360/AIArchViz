@@ -85,6 +85,23 @@ fn check(destination: &Path, format: ExportFormat) -> Result<(), CliError> {
             "nothing was exported: destination is empty".to_string(),
         ));
     }
+    check_free(destination, format)?;
+    let parent = destination
+        .parent()
+        .filter(|p| !p.as_os_str().is_empty())
+        .unwrap_or_else(|| Path::new("."));
+    if !parent.is_dir() {
+        return Err(refuse(
+            ErrorCode::NotFound,
+            parent,
+            "is not a folder that exists",
+        ));
+    }
+    Ok(())
+}
+
+/// Refuses a destination that is already there.
+pub(crate) fn check_free(destination: &Path, format: ExportFormat) -> Result<(), CliError> {
     let io = |e: std::io::Error| CliError::new(ErrorCode::Io, format!("nothing was exported: {e}"));
     if std::fs::exists(destination).map_err(io)? {
         let empty_folder = format == ExportFormat::ScenePackage
@@ -97,17 +114,6 @@ fn check(destination: &Path, format: ExportFormat) -> Result<(), CliError> {
                 "already exists and is not overwritten",
             ));
         }
-    }
-    let parent = destination
-        .parent()
-        .filter(|p| !p.as_os_str().is_empty())
-        .unwrap_or_else(|| Path::new("."));
-    if !parent.is_dir() {
-        return Err(refuse(
-            ErrorCode::NotFound,
-            parent,
-            "is not a folder that exists",
-        ));
     }
     Ok(())
 }

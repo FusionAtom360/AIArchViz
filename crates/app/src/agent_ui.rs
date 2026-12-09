@@ -1,11 +1,13 @@
 //! The agent's proposals in the app (T-304b, spec 9.4, DEC-28): a panel that
 //! lists what an agent has proposed, with its echo text, and where the user
-//! confirms or discards it. Confirming does not commit: the agent still
-//! calls commit_proposal. The app also reports the user's view to the host
+//! confirms or discards it. Confirming an edit does not commit it: the agent
+//! still calls commit_proposal. Confirming an export writes it (DEC-30). The
+//! app also reports the user's view to the host
 //! each frame, so get_view_context and the resolve tools answer (9.1, 9.3).
 //! No business logic here: core and the host decide everything.
 
 use crate::App;
+use archviz_cli::host::Confirmed;
 use eframe::egui;
 
 impl App {
@@ -39,7 +41,7 @@ impl App {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.strong("Agent proposals (not yet committed)");
-                if proposals.iter().any(|p| !from_chat(&p.id)) {
+                if proposals.iter().any(|p| !p.export && !from_chat(&p.id)) {
                     ui.label(
                         "Confirming does not commit: the agent still calls commit_proposal \
                          after you confirm.",
@@ -52,6 +54,8 @@ impl App {
                     }
                     ui.label(if p.stale {
                         "stale: the project changed after this was proposed; discard it"
+                    } else if p.export {
+                        "Confirm writes this file."
                     } else if from_chat(&p.id) {
                         "Confirm commits this."
                     } else if p.confirmed {
@@ -75,7 +79,14 @@ impl App {
         if let Some(id) = confirm {
             let key = id.to_string();
             self.message = match session.confirm_proposal(id) {
-                Ok(()) if self.chat.owns(&key) => match session.commit_proposal(id) {
+                Ok(Confirmed::Exported(done)) => {
+                    if self.chat.owns(&key) {
+                        self.chat.exported(&key, &done.destination);
+                    }
+                    let notice = done.notice.map(|n| format!(" {n}")).unwrap_or_default();
+                    format!("Exported to {}.{notice}", done.destination)
+                }
+                Ok(Confirmed::Edit) if self.chat.owns(&key) => match session.commit_proposal(id) {
                     Ok(()) => {
                         let echo = proposals
                             .iter()
@@ -87,7 +98,9 @@ impl App {
                     }
                     Err(e) => format!("Agent proposal not committed: {e}"),
                 },
-                Ok(()) => "Agent proposal confirmed; the agent can commit it.".to_string(),
+                Ok(Confirmed::Edit) => {
+                    "Agent proposal confirmed; the agent can commit it.".to_string()
+                }
                 Err(e) => format!("Agent proposal not confirmed: {e}"),
             };
         }
@@ -131,7 +144,7 @@ mod tests {
             .as_array()
             .unwrap_or_else(|| panic!("{p}"))
             .iter()
-            .map(|l| l.as_str().unwrap_or_default().to_string())
+            .map(|l| l["untrusted"].as_str().unwrap_or_default().to_string())
             .collect();
         (id, echo)
     }
@@ -233,6 +246,33 @@ mod tests {
             "a stale proposal never commits"
         );
         assert_eq!(version(&app), v);
+    }
+
+    #[test]
+    fn confirm_writes_an_agents_export() {
+        let (ctx, mut app, _) = shop_app("agent-export");
+        let asked = call(&app, "export_dxf", json!({"destination": "out/plan.dxf"}))
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        assert_eq!(asked["status"], "pending_confirmation", "{asked}");
+        let dir = app.session.as_ref().unwrap_or_else(|| panic!("open")).dir();
+        let file = dir.join("out").join("plan.dxf");
+        assert!(!file.exists());
+        let panel = shown(&ctx, &mut app);
+        for want in [
+            "Export a DXF plan to out/plan.dxf",
+            "Confirm writes this file.",
+            "Confirm",
+        ] {
+            assert!(panel.iter().any(|t| t == want), "{want} not in {panel:?}");
+        }
+        assert!(
+            !panel.iter().any(|t| t.contains("does not commit")),
+            "{panel:?}"
+        );
+        assert!(!click_on(&ctx, &mut app, "Confirm"), "{}", app.status());
+        assert!(file.exists(), "{}", app.status());
+        let after = shown(&ctx, &mut app);
+        assert!(!after.iter().any(|t| t == "Discard"), "{after:?}");
     }
 
     #[test]

@@ -185,6 +185,20 @@ fn the_binary_lists_and_calls_every_tool_against_a_running_host() {
             );
         }
     }
+    // An export waits for the app's Confirm (DEC-30).
+    assert!(!dir.join("out").exists());
+    {
+        let mut s = shared.lock().unwrap_or_else(|e| panic!("{e}"));
+        let exports: Vec<_> = s
+            .pending_proposals()
+            .into_iter()
+            .filter(|p| p.export && !p.stale)
+            .collect();
+        assert_eq!(exports.len(), 2, "{exports:?}");
+        for p in exports {
+            s.confirm(p.id).unwrap_or_else(|e| panic!("{e:?}"));
+        }
+    }
     assert!(dir.join("out").join("plan.dxf").is_file());
 
     // The agent cannot confirm: commit waits for the app, then goes through.

@@ -14,7 +14,7 @@ use archviz_core::query::{
     ReferenceRequest,
 };
 use archviz_core::{
-    Axis, ClearanceRequest, Command, CommitResult, EditToolError, OperatorRequest, Uuid,
+    Axis, ClearanceRequest, Command, CommitResult, Document, EditToolError, OperatorRequest, Uuid,
     ViolationKey,
 };
 use schemars::JsonSchema;
@@ -22,7 +22,8 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
-use crate::export::{ExportFormat, ExportRequest, export};
+use crate::export::{ExportFormat, ExportRequest, ExportResult, check_free, export};
+use crate::exports::Job;
 use crate::host::Shared;
 use crate::{CliError, ErrorCode, bad, commit_error, propose_error, value};
 
@@ -167,13 +168,13 @@ pub const TOOLS: [ToolSpec; 23] = [
         "export_dxf",
         Tier::T2,
         true,
-        "Writes a DXF plan to a new file inside the project folder.",
+        "Asks to write a DXF plan to a new file inside the project folder. Returns pending_confirmation; the user's Confirm in the app writes it.",
     ),
     tool(
         "export_scene_package",
         Tier::T2,
         true,
-        "Writes a Scene Package to a new folder inside the project folder.",
+        "Asks to write a Scene Package to a new folder inside the project folder. Returns pending_confirmation; the user's Confirm in the app writes it.",
     ),
     tool("push_to_ue", Tier::T2, false, "Not available yet."),
     tool("search_assets", Tier::T3, false, "Not available yet."),
@@ -628,6 +629,12 @@ fn edit_error(e: EditToolError) -> CliError {
 /// by their types (unknown fields refused) before core is called.
 pub fn call(shared: &mut Shared, name: &str, args: Value) -> Result<Value, CliError> {
     let row = spec(name).ok_or_else(|| bad("unknown tool".to_string()))?;
+    // A fetch or a purchase needs the user's approval first (9.6), whether
+    // or not the tool is built yet.
+    shared
+        .approvals
+        .gate(row.tier, &args)
+        .map_err(|e| CliError::new(ErrorCode::Blocked, e.to_string()))?;
     if !row.backed {
         return Err(bad("this tool is not available yet".to_string()));
     }
@@ -722,10 +729,12 @@ pub fn call(shared: &mut Shared, name: &str, args: Value) -> Result<Value, CliEr
         }
         "discard_proposal" => {
             let a: ProposalArgs = parse(args)?;
-            shared
-                .edit
-                .discard_proposal(a.proposal_id)
-                .map_err(edit_error)?;
+            if !shared.exports.discard(a.proposal_id) {
+                shared
+                    .edit
+                    .discard_proposal(a.proposal_id)
+                    .map_err(edit_error)?;
+            }
             Ok(json!({"discarded": a.proposal_id}))
         }
         "commit_proposal" => {
@@ -741,6 +750,16 @@ pub fn call(shared: &mut Shared, name: &str, args: Value) -> Result<Value, CliEr
 /// commit_proposal (9.4): the entry is appended to log.jsonl before the
 /// history moves, as every other commit is (T-280).
 fn commit_proposal(shared: &mut Shared, id: Uuid) -> Result<Value, CliError> {
+    if let Some(job) = shared.exports.get(id) {
+        let Some(done) = &job.written else {
+            return Ok(pending_export(id, &job.echo()));
+        };
+        let mut out = value(done)?;
+        if let Some(out) = out.as_object_mut() {
+            out.insert("status".to_string(), json!("exported"));
+        }
+        return Ok(out);
+    }
     let timestamp_ms = shared.host.now_ms();
     let Shared { project, edit, .. } = shared;
     // `record` needs the project's log while `commit_proposal_recorded`
@@ -757,9 +776,43 @@ fn commit_proposal(shared: &mut Shared, id: Uuid) -> Result<Value, CliError> {
     value(&result)
 }
 
+/// What an agent is told about an export the user has not confirmed. The
+/// echo holds the agent's own path, and is marked like every echo.
+fn pending_export(id: Uuid, echo: &str) -> Value {
+    json!({
+        "status": "pending_confirmation",
+        "proposal_id": id,
+        "echo": [{"untrusted": echo}],
+    })
+}
+
+/// An agent's export only asks: the user's Confirm writes it (Q-113 1 (a)).
+/// A destination that could not be written is refused at once.
 fn export_tool(shared: &mut Shared, args: Value, format: ExportFormat) -> Result<Value, CliError> {
     let a: ExportArgs = parse(args)?;
     let target = confine(shared.project.dir(), &a.destination)?;
+    check_free(&target, format)?;
+    let job = Job {
+        format,
+        destination: a.destination,
+        base_version: shared.project.history.version(),
+        written: None,
+    };
+    let id = shared.host.new_uuid();
+    let echo = job.echo();
+    shared.exports.add(id, job)?;
+    Ok(pending_export(id, &echo))
+}
+
+/// Writes a confirmed export. The path is confined again: the folder may have
+/// changed since it was asked for.
+pub(crate) fn write_export(
+    dir: &Path,
+    document: &Document,
+    format: ExportFormat,
+    destination: &str,
+) -> Result<ExportResult, CliError> {
+    let target = confine(dir, destination)?;
     if let Some(parent) = target.parent() {
         std::fs::create_dir_all(parent)
             .map_err(|e| CliError::new(ErrorCode::Io, format!("nothing was exported: {e}")))?;
@@ -768,9 +821,9 @@ fn export_tool(shared: &mut Shared, args: Value, format: ExportFormat) -> Result
         format,
         destination: target.display().to_string(),
     };
-    let mut done = export(shared.project.history.document(), &request)?;
-    done.destination = a.destination;
-    value(&done)
+    let mut done = export(document, &request)?;
+    done.destination = destination.to_string();
+    Ok(done)
 }
 
 const RESERVED_TOP: [&str; 4] = ["genesis.json", "log.jsonl", "project.lock", "host.json"];

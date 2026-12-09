@@ -24,5 +24,6 @@ The 17 tools of spec 9.1 that have a backend: get_scene_summary, get_entity, fin
 - `commit_proposal` returns `pending_confirmation` until the user confirms the echo text in the app. No tool confirms. The app lists each proposal in the "Agent proposals" panel at the right, with its echo text; press Confirm there (it does not commit), then have the agent call `commit_proposal` again. Discard removes the proposal. A proposal made before another commit is marked stale and cannot be confirmed.
 - The app reports the view you are in (plan, or the 3D camera), the selection and the hovered entity, so `get_view_context`, `resolve_reference` and `resolve_direction` answer. Before the app has drawn a frame they say no view has been reported.
 - `resolve_reference` and `resolve_direction` take no camera: the host uses the view the app last reported (`NOT_FOUND` until it reports one).
+- `export_dxf` and `export_scene_package` write nothing by themselves: they return `pending_confirmation`, and the file is written when the user presses Confirm in the "Agent proposals" panel (DEC-30). `commit_proposal` with the same id then reports `exported`.
 - Export destinations are relative paths of new files or folders inside the project folder. Absolute paths, `..`, drive letters, colons, device names and links out of the folder are refused.
 - No tool runs a shell or other code.

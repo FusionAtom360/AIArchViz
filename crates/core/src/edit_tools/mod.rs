@@ -24,7 +24,7 @@ use crate::log::{History, LogEntry};
 use crate::proposal::{
     AmbiguityKind, CommitError, Proposal, ProposeError, ProposedAction, prepare, propose,
 };
-use crate::query::MAX_RESULT_BYTES;
+use crate::query::{MAX_RESULT_BYTES, Untrusted};
 
 #[cfg(test)]
 mod tests;
@@ -87,8 +87,9 @@ pub struct AmbiguityNote {
 pub struct ProposalResult {
     pub proposal_id: Uuid,
     pub base_version: u64,
-    /// The canonical plain-language text (9.4), one entry per command.
-    pub echo: Vec<String>,
+    /// The canonical plain-language text (9.4), one entry per command. It
+    /// quotes stored names, so it is marked (9.6).
+    pub echo: Vec<Untrusted>,
     /// Something stops this proposal from being committed (Q-35).
     pub blocked: bool,
     pub provisional: bool,
@@ -108,7 +109,7 @@ pub enum CommitResult {
     /// The user has not confirmed the echo text; nothing changed.
     PendingConfirmation {
         proposal_id: Uuid,
-        echo: Vec<String>,
+        echo: Vec<Untrusted>,
     },
     Committed {
         sequence: u64,
@@ -238,7 +239,7 @@ impl EditSession {
         if !self.confirmed.contains(&id) {
             return Ok(CommitResult::PendingConfirmation {
                 proposal_id: id,
-                echo: proposal.echo.clone(),
+                echo: marked(&proposal.echo),
             });
         }
         let (entry, staged) =
@@ -273,11 +274,22 @@ impl EditSession {
     }
 }
 
+/// Echo lines as untrusted data, whole: unlike a stored string, the user
+/// confirms this text, so it is never cut short.
+fn marked(echo: &[String]) -> Vec<Untrusted> {
+    echo.iter()
+        .map(|line| Untrusted {
+            untrusted: line.clone(),
+            truncated: false,
+        })
+        .collect()
+}
+
 fn summarize(p: &Proposal) -> ProposalResult {
     ProposalResult {
         proposal_id: p.proposal_id,
         base_version: p.base_version,
-        echo: p.echo.clone(),
+        echo: marked(&p.echo),
         blocked: p.blocked(),
         provisional: p.provisional,
         changed_entities: p.diff.len(),

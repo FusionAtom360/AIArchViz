@@ -26,9 +26,15 @@ fn ok<T, E: std::fmt::Debug>(r: Result<T, E>) -> T {
     r.unwrap_or_else(|e| panic!("{e:?}"))
 }
 
+/// The text of marked echo lines, none of it cut.
+fn lines(echo: &[Untrusted]) -> Vec<String> {
+    assert!(echo.iter().all(|l| !l.truncated));
+    echo.iter().map(|l| l.untrusted.clone()).collect()
+}
+
 fn pending(r: CommitResult) -> Vec<String> {
     match r {
-        CommitResult::PendingConfirmation { echo, .. } => echo,
+        CommitResult::PendingConfirmation { echo, .. } => lines(&echo),
         other => panic!("expected pending_confirmation, got {other:?}"),
     }
 }
@@ -44,7 +50,7 @@ fn propose_edit_returns_the_golden_echo_and_stores_nothing() {
     let mut s = EditSession::new();
     let r = ok(s.propose_edit(&h, vec![node(1, 144)]));
     assert_eq!(
-        r.echo,
+        lines(&r.echo),
         vec![r#"Create a node at (12'-0", 0'-0")"#.to_string()]
     );
     assert!(!r.blocked);
@@ -63,7 +69,7 @@ fn commit_without_confirmation_is_pending_and_changes_nothing() {
     let r = ok(s.propose_edit(&h, vec![node(1, 144)]));
     for _ in 0..3 {
         let echo = pending(ok(s.commit_proposal(&mut h, r.proposal_id, 1, "agent")));
-        assert_eq!(echo, r.echo);
+        assert_eq!(echo, lines(&r.echo));
         assert_eq!(h.version(), 0);
     }
 }
