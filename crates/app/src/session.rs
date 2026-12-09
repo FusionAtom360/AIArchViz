@@ -14,7 +14,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use archviz_agent::HostTools;
 use archviz_cli::host::{Notify, PendingProposal, Server, Shared, serve};
-use archviz_cli::{CliError, ExportFormat, Host, NewRequest, new_project, run_on, store};
+use archviz_cli::{CliError, ExportFormat, Host, NewRequest, new_project, run_on, store, tools};
 use archviz_core::{
     Action, Command, Document, Event, History, ProposedAction, Uuid, ViewContext, propose,
 };
@@ -192,6 +192,17 @@ impl Session {
             return Err("the project changed after it was proposed".to_string());
         }
         shared.edit.confirm(id).map_err(|e| e.to_string())
+    }
+
+    /// Commits a confirmed proposal of the built-in chat, as the
+    /// commit_proposal tool does: core refuses an unconfirmed one.
+    pub fn commit_proposal(&self, id: Uuid) -> Result<(), String> {
+        let args = serde_json::json!({"proposal_id": id.to_string()});
+        let out = tools::call(&mut self.lock(), "commit_proposal", args).map_err(|e| e.message)?;
+        match out["status"].as_str() {
+            Some("committed") => Ok(()),
+            status => Err(status.unwrap_or("no status").to_string()),
+        }
     }
 
     /// Forgets an agent proposal (and any confirmation of it).

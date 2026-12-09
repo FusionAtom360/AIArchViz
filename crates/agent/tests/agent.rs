@@ -246,7 +246,12 @@ fn a_request_that_cannot_fit_is_refused_before_it_is_sent() {
 
 #[test]
 fn the_system_prompt_states_the_rules() {
-    for words in ["never compute coordinates", "ask", "Proposed", "confirm"] {
+    for words in [
+        "never compute coordinates",
+        "ask",
+        "Proposed",
+        "press Confirm",
+    ] {
         assert!(SYSTEM_PROMPT.contains(words), "{words}");
     }
 }

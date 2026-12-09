@@ -3,7 +3,9 @@
 //! the "Agent proposals" panel, where the user confirms them. No business
 //! logic here.
 
+use std::collections::BTreeSet;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::{Arc, Mutex, PoisonError};
 
 use archviz_agent::{
     Agent, AgentBackend, AgentError, DISCLOSURE, HostTools, OpenAi, ToolDef, Tools,
@@ -14,8 +16,12 @@ use crate::App;
 
 type Connect = Box<dyn Fn() -> Result<Box<dyn AgentBackend>, AgentError>>;
 
-/// A request's end: the agent, what was sent and what came back.
-type Done = (Agent, String, Result<String, AgentError>);
+/// A request's end: the agent, the typed message, how many notes went with it
+/// and what came back.
+type Done = (Agent, String, usize, Result<String, AgentError>);
+
+/// The ids of the proposals this conversation made.
+type Mine = Arc<Mutex<BTreeSet<String>>>;
 
 pub(crate) struct Chat {
     /// Makes the backend, when the first message is sent.
@@ -26,18 +32,30 @@ pub(crate) struct Chat {
     /// `None` before the first message and while a request runs.
     agent: Option<Agent>,
     running: Option<Receiver<Done>>,
+    /// Confirm commits these in the app; others are their client's to commit.
+    mine: Mine,
+    /// What the app did that the agent is told with the next message.
+    notes: Vec<String>,
 }
 
-/// The tools, waking the window after each call so a new proposal is drawn.
-struct Repainting(HostTools, egui::Context);
+/// The tools, waking the window after each call so a new proposal is drawn,
+/// and noting which proposals are the chat's.
+struct Watched(HostTools, egui::Context, Mine);
 
-impl Tools for Repainting {
+impl Tools for Watched {
     fn definitions(&self) -> Vec<ToolDef> {
         self.0.definitions()
     }
 
     fn call(&mut self, name: &str, arguments: &str) -> String {
         let result = self.0.call(name, arguments);
+        let id = serde_json::from_str::<serde_json::Value>(&result)
+            .ok()
+            .and_then(|v| v["proposal_id"].as_str().map(str::to_string));
+        if let Some(id) = id {
+            let mut mine = self.2.lock().unwrap_or_else(PoisonError::into_inner);
+            mine.insert(id);
+        }
         self.1.request_repaint();
         result
     }
@@ -53,6 +71,8 @@ impl Default for Chat {
             lines: Vec::new(),
             agent: None,
             running: None,
+            mine: Mine::default(),
+            notes: Vec::new(),
         }
     }
 }
@@ -65,6 +85,23 @@ impl Chat {
         self.lines.clear();
         self.agent = None;
         self.running = None;
+        // A new set: a request left running still holds the old one.
+        self.mine = Mine::default();
+        self.notes.clear();
+    }
+
+    /// Whether this conversation made the proposal.
+    pub(crate) fn owns(&self, id: &str) -> bool {
+        let mine = self.mine.lock().unwrap_or_else(PoisonError::into_inner);
+        mine.contains(id)
+    }
+
+    /// The user confirmed the chat's proposal `id` and the app committed it.
+    pub(crate) fn committed(&mut self, id: &str, echo: &str) {
+        self.lines.push(format!("Committed: {echo}"));
+        self.notes.push(format!(
+            "[From the app: the user confirmed proposal {id} ({echo}) and it is committed.]"
+        ));
     }
 
     /// Whether a request is still running.
@@ -78,10 +115,13 @@ impl Chat {
             return;
         };
         match running.try_recv() {
-            Ok((agent, sent, result)) => {
+            Ok((agent, sent, told, result)) => {
                 self.agent = Some(agent);
                 match result {
-                    Ok(text) => self.lines.push(format!("Assistant: {text}")),
+                    Ok(text) => {
+                        self.notes.drain(..told.min(self.notes.len()));
+                        self.lines.push(format!("Assistant: {text}"));
+                    }
                     Err(e) => {
                         self.lines.push(format!("Not answered: {e}"));
                         // Kept to send again.
@@ -119,13 +159,18 @@ impl Chat {
         };
         self.input.clear();
         self.lines.push(format!("You: {text}"));
+        let told = self.notes.len();
+        let mut parts = self.notes.clone();
+        parts.push(text.clone());
+        let message = parts.join("\n");
         let (done, running) = channel();
         self.running = Some(running);
+        let mine = self.mine.clone();
         std::thread::spawn(move || {
-            let mut tools = Repainting(tools, ctx.clone());
-            let result = agent.send(&text, &mut tools);
+            let mut tools = Watched(tools, ctx.clone(), mine);
+            let result = agent.send(&message, &mut tools);
             // The receiver is gone if the project was closed.
-            let _ = done.send((agent, text, result));
+            let _ = done.send((agent, text, told, result));
             ctx.request_repaint();
         });
     }
@@ -165,10 +210,11 @@ impl App {
 #[cfg(test)]
 mod tests {
     use std::collections::VecDeque;
+    use std::sync::{Arc, Mutex};
     use std::time::{Duration, Instant};
 
-    use archviz_agent::{AgentBackend, AgentError, DISCLOSURE, Request, ToolCall, Turn};
-    use serde_json::json;
+    use archviz_agent::{AgentBackend, AgentError, DISCLOSURE, Message, Request, ToolCall, Turn};
+    use serde_json::{Value, json};
 
     use crate::App;
     use crate::test_support::*;
@@ -191,15 +237,18 @@ mod tests {
         }
     }
 
+    fn node() -> Value {
+        json!({"commands": [{
+            "id": "00000000-0000-4000-8000-000000000001",
+            "idempotency_key": "00000000-0000-4000-9000-000000000001",
+            "kind": "create_node",
+            "args": {"x": 25_400_000, "y": -25_400_000}
+        }]})
+    }
+
     /// A backend that proposes a node and then says so.
     fn proposes_a_node(app: &mut App) {
         app.chat.connect = Box::new(|| {
-            let node = json!({"commands": [{
-                "id": "00000000-0000-4000-8000-000000000001",
-                "idempotency_key": "00000000-0000-4000-9000-000000000001",
-                "kind": "create_node",
-                "args": {"x": 25_400_000, "y": -25_400_000}
-            }]});
             Ok(Box::new(Scripted(
                 [
                     Turn {
@@ -207,7 +256,7 @@ mod tests {
                         calls: vec![ToolCall {
                             id: "c1".to_string(),
                             name: "propose_edit".to_string(),
-                            arguments: node.to_string(),
+                            arguments: node().to_string(),
                         }],
                     },
                     Turn {
@@ -270,6 +319,109 @@ mod tests {
         }
         assert!(app.chat.input.is_empty());
         assert_eq!(version(&app), v, "nothing is committed");
+    }
+
+    /// What the model was last told by the user's side, at each call.
+    type Heard = Arc<Mutex<Vec<String>>>;
+
+    /// Proposes a node on a message and says so after the tool result.
+    struct Proposer(Heard);
+
+    impl AgentBackend for Proposer {
+        fn provider(&self) -> &str {
+            "scripted"
+        }
+
+        fn model(&self) -> &str {
+            "scripted-1"
+        }
+
+        fn complete(&mut self, request: &Request<'_>) -> Result<Turn, AgentError> {
+            let last = request.messages.last();
+            let heard = match last {
+                Some(Message::User(text)) => text.clone(),
+                _ => String::new(),
+            };
+            self.0
+                .lock()
+                .unwrap_or_else(|e| panic!("{e}"))
+                .push(heard.clone());
+            let mut turn = Turn::default();
+            if heard.ends_with("Add a node.") {
+                turn.calls = vec![ToolCall {
+                    id: "c1".to_string(),
+                    name: "propose_edit".to_string(),
+                    arguments: node().to_string(),
+                }];
+            } else {
+                turn.text = "Ready.".to_string();
+            }
+            Ok(turn)
+        }
+    }
+
+    fn proposer(app: &mut App) -> Heard {
+        let heard = Heard::default();
+        let log = heard.clone();
+        app.chat.connect = Box::new(move || Ok(Box::new(Proposer(log.clone()))));
+        heard
+    }
+
+    #[test]
+    fn confirm_commits_a_chat_proposal_without_calling_the_model() {
+        let (ctx, mut app, _) = shop_app("chat-auto-commit");
+        let heard = proposer(&mut app);
+        click_on(&ctx, &mut app, "Assistant");
+        let v = version(&app);
+        say(&ctx, &mut app, "Add a node.");
+        assert_eq!(version(&app), v);
+        let waiting = shown(&ctx, &mut app);
+        assert!(
+            waiting.iter().any(|t| t == "Confirm commits this."),
+            "{waiting:?}"
+        );
+        assert!(
+            !waiting.iter().any(|t| t.contains("does not commit")),
+            "{waiting:?}"
+        );
+        let calls = heard.lock().unwrap_or_else(|e| panic!("{e}")).len();
+        click_on(&ctx, &mut app, "Confirm");
+        finish(&ctx, &mut app);
+        assert_eq!(version(&app), v + 1, "{}", app.status());
+        assert_eq!(heard.lock().unwrap_or_else(|e| panic!("{e}")).len(), calls);
+        let after = shown(&ctx, &mut app);
+        assert!(!after.iter().any(|t| t == "Discard"), "{after:?}");
+        assert!(
+            after.iter().any(|t| t.starts_with("Committed: ")),
+            "{after:?}"
+        );
+        let dir = app.session.as_ref().unwrap_or_else(|| panic!("open")).dir();
+        let log = std::fs::read_to_string(dir.join("log.jsonl")).unwrap_or_default();
+        assert!(log.contains("00000000-0000-4000-9000-000000000001"));
+    }
+
+    #[test]
+    fn the_next_message_tells_the_agent_what_was_committed_once() {
+        let (ctx, mut app, _) = shop_app("chat-auto-note");
+        let heard = proposer(&mut app);
+        click_on(&ctx, &mut app, "Assistant");
+        say(&ctx, &mut app, "Add a node.");
+        click_on(&ctx, &mut app, "Confirm");
+        say(&ctx, &mut app, "Thanks.");
+        say(&ctx, &mut app, "Bye.");
+        let said: Vec<String> = heard
+            .lock()
+            .unwrap_or_else(|e| panic!("{e}"))
+            .iter()
+            .filter(|t| !t.is_empty())
+            .cloned()
+            .collect();
+        assert_eq!(said.len(), 3, "{said:?}");
+        assert!(said[1].contains("committed"), "{said:?}");
+        assert!(said[1].ends_with("Thanks."), "{said:?}");
+        assert_eq!(said[2], "Bye.");
+        let after = shown(&ctx, &mut app);
+        assert!(after.iter().any(|t| t == "You: Thanks."), "{after:?}");
     }
 
     #[test]

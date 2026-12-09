@@ -32,15 +32,19 @@ impl App {
         }
         let mut confirm = None;
         let mut discard = None;
+        let chat = &self.chat;
+        let from_chat = |id: &archviz_core::Uuid| chat.owns(&id.to_string());
         egui::Frame::group(ui.style())
             .stroke(egui::Stroke::new(2.0, crate::plan_view::PROPOSED))
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.strong("Agent proposals (not yet committed)");
-                ui.label(
-                    "Confirming does not commit: the agent still calls commit_proposal \
-                     after you confirm.",
-                );
+                if proposals.iter().any(|p| !from_chat(&p.id)) {
+                    ui.label(
+                        "Confirming does not commit: the agent still calls commit_proposal \
+                         after you confirm.",
+                    );
+                }
                 for p in &proposals {
                     ui.separator();
                     for line in &p.echo {
@@ -48,6 +52,8 @@ impl App {
                     }
                     ui.label(if p.stale {
                         "stale: the project changed after this was proposed; discard it"
+                    } else if from_chat(&p.id) {
+                        "Confirm commits this."
                     } else if p.confirmed {
                         "You confirmed this; the agent can now commit it."
                     } else {
@@ -67,7 +73,20 @@ impl App {
                 }
             });
         if let Some(id) = confirm {
+            let key = id.to_string();
             self.message = match session.confirm_proposal(id) {
+                Ok(()) if self.chat.owns(&key) => match session.commit_proposal(id) {
+                    Ok(()) => {
+                        let echo = proposals
+                            .iter()
+                            .find(|p| p.id == id)
+                            .map(|p| p.echo.join(" "))
+                            .unwrap_or_default();
+                        self.chat.committed(&key, &echo);
+                        "Agent proposal committed.".to_string()
+                    }
+                    Err(e) => format!("Agent proposal not committed: {e}"),
+                },
                 Ok(()) => "Agent proposal confirmed; the agent can commit it.".to_string(),
                 Err(e) => format!("Agent proposal not confirmed: {e}"),
             };

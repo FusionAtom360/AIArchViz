@@ -77,19 +77,26 @@ fn say(agent: &mut Agent, tools: &mut dyn Tools, text: &str) -> String {
     reply
 }
 
-/// Plays the user pressing Confirm on every pending proposal.
-fn confirm_pending(shared: &Arc<Mutex<Shared>>) -> usize {
-    let mut shared = shared.lock().unwrap_or_else(|e| panic!("{e}"));
-    let pending: Vec<_> = shared
-        .pending_proposals()
-        .into_iter()
-        .filter(|p| !p.stale && !p.confirmed)
-        .collect();
-    for p in &pending {
+/// Plays the user pressing Confirm in the app on the one pending proposal:
+/// confirms and commits it, and returns the note the app sends with the next
+/// message.
+fn confirm_pending(shared: &Arc<Mutex<Shared>>, tools: &mut dyn Tools) -> String {
+    let (id, echo) = {
+        let mut shared = shared.lock().unwrap_or_else(|e| panic!("{e}"));
+        let pending: Vec<_> = shared
+            .pending_proposals()
+            .into_iter()
+            .filter(|p| !p.stale)
+            .collect();
+        assert_eq!(pending.len(), 1, "one proposal to confirm: {pending:?}");
+        let p = &pending[0];
         println!("  [user confirms: {}]", p.echo.join(" "));
         shared.edit.confirm(p.id).unwrap_or_else(|e| panic!("{e}"));
-    }
-    pending.len()
+        (p.id.to_string(), p.echo.join(" "))
+    };
+    let out = tools.call("commit_proposal", &format!(r#"{{"proposal_id":"{id}"}}"#));
+    assert!(out.contains("committed"), "{out}");
+    format!("[From the app: the user confirmed proposal {id} ({echo}) and it is committed.]")
 }
 
 #[test]
@@ -108,6 +115,7 @@ fn three_scripted_edits_and_a_question_on_the_ambiguous_one() {
     let mut tools = HostTools::new(&shared);
     let mut agent = Agent::new(Box::new(backend));
 
+    let mut note = String::new();
     for (request, label, dx, dy) in [
         ("Move the lathe 2 feet north.", "EQ-004", 0, 24 * INCH),
         ("Move the workbench 3 feet west.", "EQ-003", -36 * INCH, 0),
@@ -115,10 +123,9 @@ fn three_scripted_edits_and_a_question_on_the_ambiguous_one() {
     ] {
         let before = positions(&shared);
         let v = version(&shared);
-        say(&mut agent, &mut tools, request);
+        say(&mut agent, &mut tools, &format!("{note}\n{request}"));
         assert_eq!(version(&shared), v, "nothing commits without the user");
-        assert_eq!(confirm_pending(&shared), 1, "one proposal to confirm");
-        say(&mut agent, &mut tools, "I pressed Confirm in the app.");
+        note = confirm_pending(&shared, &mut tools);
         assert_eq!(version(&shared), v + 1, "{request} was not committed");
         let mut expected = before;
         let at = expected
@@ -130,7 +137,8 @@ fn three_scripted_edits_and_a_question_on_the_ambiguous_one() {
     }
 
     let v = version(&shared);
-    let reply = say(&mut agent, &mut tools, "Move the shelf unit 1 foot south.");
+    let ambiguous = format!("{note}\nMove the shelf unit 1 foot south.");
+    let reply = say(&mut agent, &mut tools, &ambiguous);
     assert!(reply.contains('?'), "no question: {reply}");
     assert_eq!(version(&shared), v);
     let pending = shared

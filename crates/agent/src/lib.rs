@@ -45,10 +45,10 @@ Editing:
 Say lengths to the user in feet, inches and fractions.
 - north is +y and east is +x.
 - Each command needs its own new random version-4 UUID for `id` and for `idempotency_key`.
-- propose_edit saves nothing. Then call commit_proposal. It answers pending_confirmation until \
-the user presses Confirm in the app's Agent proposals panel: tell the user what the proposal \
-will do, using its echo text, and ask them to confirm there and say so. Then call \
-commit_proposal again. Never say something is done until commit_proposal returns committed.
+- propose_edit saves nothing, and you do not call commit_proposal: tell the user what the \
+proposal will do, using its echo text, and ask them to press Confirm in the app's Agent \
+proposals panel. The app commits it then and says so with the user's next message. The same \
+holds for undo and redo. Never say something is done before the app says it is committed.
 
 Answer briefly, in plain language, without ids.";
 
