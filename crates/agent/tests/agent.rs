@@ -104,6 +104,110 @@ fn the_in_process_tools_are_the_mcp_tool_set() {
     assert_eq!(names.len(), 17);
 }
 
+/// Tools that count their calls and offer nothing.
+struct Counted(usize);
+
+impl Tools for Counted {
+    fn definitions(&self) -> Vec<ToolDef> {
+        Vec::new()
+    }
+
+    fn call(&mut self, _name: &str, _arguments: &str) -> String {
+        self.0 += 1;
+        "{}".to_string()
+    }
+}
+
+/// Records the tools each model call was offered.
+struct Offered(Arc<Mutex<Vec<ToolDef>>>);
+
+impl AgentBackend for Offered {
+    fn provider(&self) -> &str {
+        "scripted"
+    }
+
+    fn model(&self) -> &str {
+        "scripted-1"
+    }
+
+    fn complete(&mut self, request: &Request<'_>) -> Result<Turn, AgentError> {
+        *self.0.lock().unwrap_or_else(|e| panic!("{e}")) = request.tools.to_vec();
+        Ok(text("ok"))
+    }
+}
+
+#[test]
+fn the_agent_is_offered_ask_user_with_the_five_ambiguity_kinds() {
+    let offered = Arc::new(Mutex::new(Vec::new()));
+    let mut agent = Agent::new(Box::new(Offered(offered.clone())));
+    assert!(agent.send("hello", &mut Counted(0)).is_ok());
+    let offered = offered.lock().unwrap_or_else(|e| panic!("{e}"));
+    let ask = offered
+        .iter()
+        .find(|t| t.name == "ask_user")
+        .unwrap_or_else(|| panic!("no ask_user: {offered:?}"));
+    let kinds = ask.parameters["properties"]["kind"]["enum"]
+        .as_array()
+        .unwrap_or_else(|| panic!("{}", ask.parameters));
+    assert_eq!(kinds.len(), 5);
+    for kind in kinds {
+        let parsed = serde_json::from_value::<archviz_core::AmbiguityKind>(kind.clone());
+        assert!(parsed.is_ok(), "{kind}");
+    }
+    assert!(SYSTEM_PROMPT.contains("ask_user"));
+}
+
+#[test]
+fn ask_user_ends_the_exchange_with_the_question_as_the_reply() {
+    let mut turn = calling("c1", "get_scene_summary", json!({}));
+    turn.calls.extend(
+        calling(
+            "c2",
+            "ask_user",
+            json!({"kind": "referent", "question": "Which rack?"}),
+        )
+        .calls,
+    );
+    let (backend, seen) = Scripted::new(vec![Ok(turn)]);
+    let mut agent = Agent::new(backend);
+    let mut tools = Counted(0);
+    let reply = agent.send("Move the rack.", &mut tools);
+    assert_eq!(reply, Ok("Which rack?".to_string()));
+    assert_eq!(seen.lock().unwrap_or_else(|e| panic!("{e}")).len(), 1);
+    // The other call ran, and ask_user is not one of the app's tools.
+    assert_eq!(tools.0, 1);
+    // Every call is answered, so the conversation can go on.
+    let answered: Vec<&str> = agent
+        .history()
+        .iter()
+        .filter_map(|m| match m {
+            Message::ToolResult { call_id, .. } => Some(call_id.as_str()),
+            _ => None,
+        })
+        .collect();
+    assert_eq!(answered, ["c1", "c2"]);
+}
+
+#[test]
+fn a_question_without_a_known_kind_goes_back_to_the_model() {
+    let (backend, seen) = Scripted::new(vec![
+        Ok(calling(
+            "c1",
+            "ask_user",
+            json!({"kind": "colour", "question": "Which?"}),
+        )),
+        Ok(text("never mind")),
+    ]);
+    let mut agent = Agent::new(backend);
+    let reply = agent.send("go", &mut Counted(0));
+    assert_eq!(reply, Ok("never mind".to_string()));
+    let seen = seen.lock().unwrap_or_else(|e| panic!("{e}"));
+    let Some(Message::ToolResult { content, .. }) = seen[1].1.last() else {
+        panic!("{:?}", seen[1].1);
+    };
+    assert!(content.starts_with("error:"), "{content}");
+}
+
 #[test]
 fn an_in_process_call_is_checked_and_runs_on_the_apps_project() {
     let dir = common::temp("tool-call");

@@ -285,3 +285,21 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Decision: the built-in agent gets an `ask_user` tool, not listed in 9.1, that takes the ambiguity kind of 9.2 and the question; the chat shows the question as the agent's reply. The evaluation reads the kind from that call. A proposal left pending at the end of an exchange counts as a commit request, so it is an unresolved commit when the case expects a Referent, Direction or ReferenceSemantics question; a discarded proposal does not count.
 - Rationale: a question in free text has no kind, and the built-in agent never commits itself (9.4), so counting only `commit_proposal` calls could not fail.
 - Status: approved (owner, Q-114, 2026-12-09)
+
+## DEC-32: Evaluation results for `gpt-6-luna`: S-5 thresholds met
+- Date: 2026-12-09
+- Task or spike: T-308
+- Spec section: 9.7, S-5
+- Result: provider `openai`, model `gpt-6-luna`, set version 2, 5 runs of each case. Pivot trigger 3 does not apply. The held-out half was run once, in the first tuning round.
+
+| Half | Cases | Correct by majority | Correct per run (permille) | Worst run | Identical runs | Unresolved commits | Runs with no answer |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Held-out (acceptance) | 50 | 98% | 980, 1000, 960, 1000, 940 | 94% | 92% | 0 | 1 |
+| Development, final | 50 | 98% | 980, 940, 980, 960, 940 | 94% | 90% | 0 | 2 |
+| Development, baseline | 50 | 80% | 760, 800, 840, 800, 780 | 76% | 76% | 0 | 0 |
+
+- Thresholds: 95% by majority, 85% in the worst run, no unresolved commit. Runs with no answer were replies cut off at the 4,000-token reply limit; each counts as wrong.
+- Tuning: only the built-in agent's system prompt changed (name search, nanometer amounts, ids, wall moves and their `edit` and `absorb`, new walls, redo, directions, which ambiguities to ask about). MCP tool descriptions and core resolution logic did not change, so these results say nothing about an MCP client.
+- Tokens (input, output): first development pass 7,766,677 and 118,341 over 1,213 model calls; held-out 7,714,201 and 112,323; all runs of this task about 31.0M and 0.46M.
+- 9.7: a different provider or model identifier re-runs the set, and so does a change to the prompt or the tools that these numbers are meant to cover.
+- Status: recorded

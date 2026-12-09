@@ -25,6 +25,7 @@ pub struct OpenAi {
     base_url: String,
     http: ureq::Agent,
     prompt_tokens: Option<u64>,
+    output_tokens: Option<u64>,
 }
 
 impl OpenAi {
@@ -32,6 +33,11 @@ impl OpenAi {
     /// budget's estimate against.
     pub fn last_prompt_tokens(&self) -> Option<u64> {
         self.prompt_tokens
+    }
+
+    /// The tokens the provider counted in the last reply.
+    pub fn last_output_tokens(&self) -> Option<u64> {
+        self.output_tokens
     }
 
     pub fn new(key: Secret, model: &str) -> Self {
@@ -54,6 +60,7 @@ impl OpenAi {
             base_url: OPENAI_URL.to_string(),
             http: config.new_agent(),
             prompt_tokens: None,
+            output_tokens: None,
         }
     }
 
@@ -211,6 +218,7 @@ impl AgentBackend for OpenAi {
             .send(body.to_string());
         let reply = self.read(response)?;
         self.prompt_tokens = reply["usage"]["input_tokens"].as_u64();
+        self.output_tokens = reply["usage"]["output_tokens"].as_u64();
         if reply["status"] == "incomplete" {
             return Err(self.failed("the reply was cut off at the token limit"));
         }

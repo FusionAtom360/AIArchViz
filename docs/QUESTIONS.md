@@ -1211,3 +1211,9 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - The eval backend is an ignored test in `archviz-agent` (it needs the key and costs money), run by name. A full pass of 100 cases is 500 conversations of several model calls each, against the spending limit set at G-7; the actual token count of a first dev pass is reported before the held-out run.
   - Tuning uses dev results only. The held-out half is run once per tuning round, with at most two rounds before pivot trigger 3, and its replies are not read case by case.
 - Answer: (a) for all three, with the choices listed under them (owner, 2026-12-09). T-307b writes the 60 cases, gate G-16 reviews them, then T-308 runs. DEC-31 records the `ask_user` tool and the scoring rules.
+
+## Q-115: dev-44 expects an approximate width as user_stated (T-308, status: open)
+
+- Context: dev-44 ("Put a window about 4 feet wide in W-004, ...") expects `width` with source `user_stated`. Spec 9.2 says an approximate quantity is a Magnitude ambiguity: the agent proposes one value flagged Proposed. The agent does that, so the case scores wrong in 5 of 5 runs. T-308 did not tune toward the case and did not change it. It passes without a change (DEC-32). The held-out half was not examined for a case of the same shape.
+- Options: (a) correct dev-44, and any case of the same shape in either half, to source `proposed`, raise the set version, and re-run at the next evaluation; (b) leave the set as approved at G-16 and accept one or two cases that a correct agent fails; (c) read 9.2 as covering only the amount of a move, not a size, and have the agent mark such sizes user_stated.
+- Recommendation: (a). The case contradicts 9.2.

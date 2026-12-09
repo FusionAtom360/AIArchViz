@@ -7,7 +7,7 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 
-use archviz_agent::{Agent, AgentBackend, AgentError, HostTools, OpenAi, Secret};
+use archviz_agent::{Agent, AgentBackend, AgentError, HostTools, OpenAi, Request, Secret};
 use serde_json::{Value, json};
 
 const KEY: &str = "sk-test-SENTINEL-0123456789abcdef";
@@ -90,9 +90,24 @@ fn answer(item: Value) -> (u16, Value) {
         json!({
             "status": "completed",
             "output": [{"type": "reasoning", "summary": []}, item],
-            "usage": {"input_tokens": 123}
+            "usage": {"input_tokens": 123, "output_tokens": 45}
         }),
     )
+}
+
+#[test]
+fn the_providers_token_counts_are_kept_for_the_last_call() {
+    let (url, _) = server(vec![tool_request()]);
+    let mut backend = adapter(&url);
+    assert_eq!(backend.last_output_tokens(), None);
+    let request = Request {
+        system: "",
+        tools: &[],
+        messages: &[],
+    };
+    assert!(backend.complete(&request).is_ok());
+    assert_eq!(backend.last_prompt_tokens(), Some(123));
+    assert_eq!(backend.last_output_tokens(), Some(45));
 }
 
 fn tool_request() -> (u16, Value) {
@@ -146,7 +161,8 @@ fn a_tool_round_trip_has_the_responses_shape_and_leaves_no_key_behind() {
         json!([{"role": "user", "content": "Move the rack."}])
     );
     let tools_sent = body["tools"].as_array().cloned().unwrap_or_default();
-    assert_eq!(tools_sent.len(), 17);
+    // The 17 tools of the MCP server and the agent's own ask_user (DEC-31).
+    assert_eq!(tools_sent.len(), 18);
     assert_eq!(tools_sent[0]["type"], "function");
     assert_eq!(tools_sent[0]["name"], "get_scene_summary");
     assert_eq!(tools_sent[0]["parameters"]["type"], "object");
