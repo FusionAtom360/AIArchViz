@@ -9,7 +9,7 @@ cargo build -p archviz-mcp --release
 ```
 
 ```powershell
-claude mcp add archviz -- C:\path\to\AIArchViz\target\release\archviz-mcp.exe --project C:\path\to\project-folder
+claude mcp add archviz -- C:\Users\Joseph\Desktop\Code\AIArchViz\target\release\archviz-mcp.exe --project C:\Users\Joseph\Desktop\G15
 ```
 
 `--max-tier T0|T1|T2` lowers the ceiling (default T2: read, propose, commit and file output). T3 and T4 are not served.
