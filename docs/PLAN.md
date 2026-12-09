@@ -141,7 +141,7 @@ Fifteen points need something only you can do: a licensed program, hardware, a s
 | G-12 | Before T-511 | Provide one material from your purchased library with its physical tile size and its license terms. The material counterpart of G-9. | Files, tile size and source |
 | G-13 | After T-513 | Look at the textured materials in the packaged UE build. | Scale against a known dimension, visible seams, overall look; screenshots |
 | G-14 | During T-515 | Run the material generator benchmark on an NVIDIA machine (can share a sitting with G-10), and provide a photo of a real surface in the shop with one known dimension. The material counterpart of G-10. | Timings, VRAM, quality notes, the photo and its dimension |
-| G-15 | After T-304 (before T-305) | With the app open on a project, add the MCP server to Claude Code with the command in docs/MCP.md, run `/mcp`, and ask Claude Code to list the tools and call each one (Q-110 4 (b)). | Whether all 17 tools listed and answered, and what any call said |
+| G-15 | After T-304b (before T-305) | With the app open on a project, add the MCP server to Claude Code with the command in docs/MCP.md, run `/mcp`, and ask Claude Code to list the tools and call each one (Q-110 4 (b)). | Whether all 17 tools listed and answered, and what any call said |
 
 ## 5. Phase 0: Bootstrap
 
@@ -802,6 +802,11 @@ Phase 3 builds the tool surface first, proves it through an existing harness ove
 
 - Build: a stdio MCP server exposing every tool, with JSON Schema validation, tier gating T0 to T4, no shell execution, and path confinement to the project directory.
 - Done when: an external harness (Claude Code) lists and calls every tool, and a fuzz test shows invalid inputs are rejected before reaching core.
+
+**T-304b App confirms agent proposals and reports the view.** Spec 9.1 (get\_view\_context), 9.3, 9.4, 3.1; DEC-28. Depends on T-304.
+
+- Build: in crates/app, a panel listing the agent's pending proposals (`Shared::pending_proposals`: id, echo text, confirmed or not, stale ones marked) with Confirm (`edit.confirm`, the only place a proposal is confirmed) and Discard; the panel says confirming does not commit, the agent still calls commit\_proposal. The app reports the user's view to `Shared::view` from the plan view (frame plan) and the 3D viewer (camera pose), with the sorted selection and the hovered entity, so get\_view\_context, resolve\_reference and resolve\_direction answer. A commit made through the host refreshes the plan view as a CLI commit does. No business logic in the app.
+- Done when: an agent proposal appears in the panel with its echo; after Confirm, commit\_proposal through `Attached` returns committed and the log holds the entry (tested); Discard removes it; get\_view\_context returns what the app reports in both plan and 3D views (tested); the session says whether it looked at the panel in the running window. Then gate G-15 can show a full propose, confirm, commit round trip from Claude Code.
 
 **T-305 Evaluation harness.** Spec 9.7. Depends on T-304.
 
