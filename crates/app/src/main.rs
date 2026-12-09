@@ -82,6 +82,7 @@
 //! T-208 (Q-101 (5)): a first-run walkthrough (walkthrough.rs) at the left
 //! takes a new user through a small shed; the top bar opens it again.
 
+mod agent_ui;
 mod assertion;
 mod bar_ui;
 mod camera;
@@ -534,6 +535,9 @@ impl App {
             }
         });
         self.note_text_focus(&ui.ctx().clone());
+        // After the views ran, so the pose, selection and hover are this
+        // frame's (T-304b).
+        self.report_view();
     }
 }
 

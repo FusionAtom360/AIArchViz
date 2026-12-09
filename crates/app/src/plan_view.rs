@@ -128,6 +128,8 @@ pub const CALIBRATION: Color32 = Color32::from_rgb(220, 0, 160);
 pub struct PlanView {
     viewport: Option<Viewport>,
     pub selected: Option<Entity>,
+    /// The entity under the pointer, as of the last frame.
+    pub hovered: Option<Entity>,
     drag: Option<Drag>,
     preview: Option<Preview>,
     /// The snapped pointer position, for the status line.
@@ -255,6 +257,7 @@ impl PlanView {
         PlanView {
             viewport: None,
             selected: None,
+            hovered: None,
             drag: None,
             preview: None,
             pointer: None,
@@ -502,6 +505,10 @@ impl PlanView {
         }
         let viewport = viewport.clone();
         self.pointer = response.hover_pos().map(|p| viewport.to_world(screen(p)));
+        // The entity under the pointer, for the view context (9.1).
+        self.hovered = self
+            .pointer
+            .and_then(|w| scene.pick(w, viewport.nm(PICK_PX)));
         let (lt, rb) = (
             viewport.to_world(screen(rect.left_top())),
             viewport.to_world(screen(rect.right_bottom())),

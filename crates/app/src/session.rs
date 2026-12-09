@@ -12,9 +12,11 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
-use archviz_cli::host::{Notify, Server, Shared, serve};
+use archviz_cli::host::{Notify, PendingProposal, Server, Shared, serve};
 use archviz_cli::{CliError, ExportFormat, Host, NewRequest, new_project, run_on, store};
-use archviz_core::{Action, Command, Document, Event, History, ProposedAction, Uuid, propose};
+use archviz_core::{
+    Action, Command, Document, Event, History, ProposedAction, Uuid, ViewContext, propose,
+};
 
 use crate::review::Confirmed;
 
@@ -163,6 +165,43 @@ impl Session {
             version: history.version(),
             collections,
             walls,
+        }
+    }
+
+    /// The agent's proposals waiting for the user (9.4).
+    pub fn proposals(&self) -> Vec<PendingProposal> {
+        self.lock().pending_proposals()
+    }
+
+    /// The user's confirmation of an agent proposal's echo text: the only
+    /// place one is confirmed. It does not commit; the agent still calls
+    /// commit_proposal.
+    pub fn confirm_proposal(&self, id: Uuid) -> Result<(), String> {
+        let mut shared = self.lock();
+        if shared
+            .pending_proposals()
+            .iter()
+            .any(|p| p.id == id && p.stale)
+        {
+            return Err("the project changed after it was proposed".to_string());
+        }
+        shared.edit.confirm(id).map_err(|e| e.to_string())
+    }
+
+    /// Forgets an agent proposal (and any confirmation of it).
+    pub fn discard_proposal(&self, id: Uuid) -> Result<(), String> {
+        self.lock()
+            .edit
+            .discard_proposal(id)
+            .map_err(|e| e.to_string())
+    }
+
+    /// Tells the host what the user's view is, for get_view_context and the
+    /// resolve tools (9.1, 9.3).
+    pub fn report_view(&self, context: ViewContext) {
+        let mut shared = self.lock();
+        if shared.view.as_ref() != Some(&context) {
+            shared.view = Some(context);
         }
     }
 

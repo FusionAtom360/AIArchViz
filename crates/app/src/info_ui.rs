@@ -23,6 +23,7 @@ impl App {
         if pending {
             self.review(ui);
         }
+        self.agent_panel(ui);
         self.wall_tool_panel(ui);
         let Some(session) = &self.session else {
             return;

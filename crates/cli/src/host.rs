@@ -56,15 +56,32 @@ impl Shared {
         }
     }
 
-    /// Pending proposals with their echo text and whether the user has
-    /// confirmed them, for the app's review.
-    pub fn pending_proposals(&self) -> Vec<(Uuid, Vec<String>, bool)> {
+    /// Pending proposals with their echo text, whether the user has
+    /// confirmed them and whether the project has moved on since (stale),
+    /// for the app's review.
+    pub fn pending_proposals(&self) -> Vec<PendingProposal> {
+        let head = self.project.history.version();
         self.edit
             .pending()
             .into_iter()
-            .map(|(id, echo, confirmed)| (id, echo.to_vec(), confirmed))
+            .map(|(id, echo, confirmed)| PendingProposal {
+                id,
+                echo: echo.to_vec(),
+                confirmed,
+                stale: self.edit.base_version(id) != Some(head),
+            })
             .collect()
     }
+}
+
+/// An agent's proposal waiting in the app (9.4).
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingProposal {
+    pub id: Uuid,
+    pub echo: Vec<String>,
+    pub confirmed: bool,
+    /// The history changed after it was proposed; it can no longer commit.
+    pub stale: bool,
 }
 
 /// Called after a request that committed, outside the project's mutex.
@@ -279,11 +296,15 @@ fn handle(
                 let mut guard = shared.lock().unwrap_or_else(PoisonError::into_inner);
                 let state = &mut *guard;
                 let before = state.project.history.version();
+                let waiting = state.pending_proposals();
                 let out = match req.tool {
                     Some(t) => respond(tools::call(state, &t.name, t.arguments)),
                     None => run_on(&mut state.project, &req.args, &req.stdin, &mut *state.host),
                 };
-                let changed = state.project.history.version() != before;
+                // A new or discarded proposal changes the app's panel as a
+                // commit changes its plan.
+                let changed = state.project.history.version() != before
+                    || state.pending_proposals() != waiting;
                 drop(guard);
                 if changed {
                     notify();

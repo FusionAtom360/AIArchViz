@@ -192,6 +192,12 @@ impl EditSession {
             .collect()
     }
 
+    /// The history version a pending proposal was made against; it is stale
+    /// once the history has moved on.
+    pub fn base_version(&self, id: Uuid) -> Option<u64> {
+        self.pending.get(&id).map(|p| p.base_version)
+    }
+
     /// The echo of a pending proposal, for the app's review.
     pub fn echo(&self, id: Uuid) -> Option<&[String]> {
         self.pending.get(&id).map(|p| p.echo.as_slice())

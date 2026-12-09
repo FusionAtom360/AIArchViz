@@ -34,8 +34,8 @@ impl App {
     }
 
     /// The view context (9.1) of the view the user is in: the 3D viewer's,
-    /// or the plan's frame with its selection. The plan tracks no hovered
-    /// entity.
+    /// or the plan's frame with its selection and the entity under the
+    /// pointer.
     pub(crate) fn current_view_context(&self) -> ViewContext {
         if self.view3d {
             return self.viewer.context();
@@ -47,7 +47,7 @@ impl App {
                 .or(self.plan.selected_dimension)
                 .into_iter()
                 .collect(),
-            hovered: None,
+            hovered: self.plan.hovered.map(entity_id),
         }
     }
 
