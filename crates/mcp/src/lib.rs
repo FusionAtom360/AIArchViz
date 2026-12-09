@@ -59,7 +59,8 @@ impl Backend for PipeBackend {
     }
 }
 
-fn failure(e: archviz_cli::CliError) -> ToolFailure {
+/// A host's error as a tool failure.
+pub fn failure(e: archviz_cli::CliError) -> ToolFailure {
     let code = serde_json::to_value(e.code)
         .ok()
         .and_then(|v| v.as_str().map(str::to_string))
@@ -174,19 +175,43 @@ impl Server {
         })
     }
 
-    fn list(&self) -> Value {
-        let tools: Vec<Value> = self
-            .listed
+    /// Each listed tool: its name, its description with the tier, and the
+    /// schema a client is shown. The built-in agent offers the same set.
+    pub fn definitions(&self) -> Vec<(&'static str, String, Value)> {
+        self.listed
             .iter()
             .map(|(spec, schema, _)| {
-                json!({
-                    "name": spec.name,
-                    "description": format!("[{}] {}", spec.tier.label(), spec.description),
-                    "inputSchema": schema,
-                })
+                let description = format!("[{}] {}", spec.tier.label(), spec.description);
+                (spec.name, description, schema.clone())
+            })
+            .collect()
+    }
+
+    fn list(&self) -> Value {
+        let tools: Vec<Value> = self
+            .definitions()
+            .into_iter()
+            .map(|(name, description, schema)| {
+                json!({"name": name, "description": description, "inputSchema": schema})
             })
             .collect();
         json!({"tools": tools})
+    }
+
+    /// Checks and runs one call as `tools/call` does, for a caller in the
+    /// same process. `Ok` is the text for the model and whether it is an
+    /// error; `Err` says why the call names no tool that can be run.
+    pub fn call_tool(
+        &self,
+        name: &str,
+        arguments: Value,
+        backend: &mut dyn Backend,
+    ) -> Result<(bool, String), String> {
+        let result = self
+            .call(&json!({"name": name, "arguments": arguments}), backend)
+            .map_err(|(_, why)| why)?;
+        let text = result["content"][0]["text"].as_str().unwrap_or_default();
+        Ok((result["isError"] == json!(true), text.to_string()))
     }
 
     fn call(&self, params: &Value, backend: &mut dyn Backend) -> Result<Value, (i64, String)> {

@@ -12,6 +12,7 @@ use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{SystemTime, UNIX_EPOCH};
 
+use archviz_agent::HostTools;
 use archviz_cli::host::{Notify, PendingProposal, Server, Shared, serve};
 use archviz_cli::{CliError, ExportFormat, Host, NewRequest, new_project, run_on, store};
 use archviz_core::{
@@ -109,6 +110,11 @@ impl Session {
             shared,
             dir: dir.to_path_buf(),
         })
+    }
+
+    /// The built-in agent's tools on this project (T-306).
+    pub fn tools(&self) -> HostTools {
+        HostTools::new(&self.shared)
     }
 
     /// Creates a project in `dir` (as `archviz new` does) and opens it.

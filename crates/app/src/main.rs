@@ -86,6 +86,7 @@ mod agent_ui;
 mod assertion;
 mod bar_ui;
 mod camera;
+mod chat_ui;
 mod deletion;
 mod diagonal;
 mod dimension;
@@ -291,6 +292,8 @@ struct App {
     reported: Option<(u64, archviz_core::Document)>,
     /// The clearance assertions panel (T-290).
     assertions: assertion::State,
+    /// The built-in agent's conversation (T-306).
+    chat: chat_ui::Chat,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -347,6 +350,7 @@ impl App {
             report: None,
             reported: None,
             assertions: assertion::State::default(),
+            chat: chat_ui::Chat::default(),
         }
     }
 
@@ -382,6 +386,7 @@ impl App {
         self.settings_panel = settings::Panel::default();
         self.report = None;
         self.reported = self.session.as_ref().map(|s| (s.version(), s.document()));
+        self.chat.clear();
     }
 
     /// What the app asks of the user now: open a project, review a

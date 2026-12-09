@@ -1,0 +1,300 @@
+//! The chat panel for the built-in agent (T-306, spec 9.5). The agent
+//! proposes through the same tools as the MCP server; its proposals appear in
+//! the "Agent proposals" panel, where the user confirms them. No business
+//! logic here.
+
+use std::sync::mpsc::{Receiver, TryRecvError, channel};
+
+use archviz_agent::{
+    Agent, AgentBackend, AgentError, DISCLOSURE, HostTools, OpenAi, ToolDef, Tools,
+};
+use eframe::egui;
+
+use crate::App;
+
+type Connect = Box<dyn Fn() -> Result<Box<dyn AgentBackend>, AgentError>>;
+
+/// A request's end: the agent, what was sent and what came back.
+type Done = (Agent, String, Result<String, AgentError>);
+
+pub(crate) struct Chat {
+    /// Makes the backend, when the first message is sent.
+    pub(crate) connect: Connect,
+    pub(crate) input: String,
+    /// The conversation as shown.
+    lines: Vec<String>,
+    /// `None` before the first message and while a request runs.
+    agent: Option<Agent>,
+    running: Option<Receiver<Done>>,
+}
+
+/// The tools, waking the window after each call so a new proposal is drawn.
+struct Repainting(HostTools, egui::Context);
+
+impl Tools for Repainting {
+    fn definitions(&self) -> Vec<ToolDef> {
+        self.0.definitions()
+    }
+
+    fn call(&mut self, name: &str, arguments: &str) -> String {
+        let result = self.0.call(name, arguments);
+        self.1.request_repaint();
+        result
+    }
+}
+
+impl Default for Chat {
+    fn default() -> Self {
+        Chat {
+            connect: Box::new(|| {
+                OpenAi::from_credential_manager().map(|b| Box::new(b) as Box<dyn AgentBackend>)
+            }),
+            input: String::new(),
+            lines: Vec::new(),
+            agent: None,
+            running: None,
+        }
+    }
+}
+
+impl Chat {
+    /// Forgets the conversation: it was about another project. A request
+    /// still running is left to end unheard.
+    pub(crate) fn clear(&mut self) {
+        self.input.clear();
+        self.lines.clear();
+        self.agent = None;
+        self.running = None;
+    }
+
+    /// Whether a request is still running.
+    pub(crate) fn busy(&self) -> bool {
+        self.running.is_some()
+    }
+
+    /// Takes the answer of a finished request.
+    fn poll(&mut self) {
+        let Some(running) = &self.running else {
+            return;
+        };
+        match running.try_recv() {
+            Ok((agent, sent, result)) => {
+                self.agent = Some(agent);
+                match result {
+                    Ok(text) => self.lines.push(format!("Assistant: {text}")),
+                    Err(e) => {
+                        self.lines.push(format!("Not answered: {e}"));
+                        // Kept to send again.
+                        if self.input.is_empty() {
+                            self.input = sent;
+                        }
+                    }
+                }
+            }
+            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Disconnected) => {
+                self.lines
+                    .push("Not answered: the request stopped".to_string());
+            }
+        }
+        self.running = None;
+    }
+
+    /// Runs the typed message on a thread, so the window stays live.
+    fn send(&mut self, tools: HostTools, ctx: egui::Context) {
+        let text = self.input.trim().to_string();
+        if text.is_empty() || self.busy() {
+            return;
+        }
+        let agent = match self.agent.take() {
+            Some(a) => Ok(a),
+            None => (self.connect)().map(Agent::new),
+        };
+        let mut agent = match agent {
+            Ok(a) => a,
+            Err(e) => {
+                self.lines.push(format!("Not sent: {e}"));
+                return;
+            }
+        };
+        self.input.clear();
+        self.lines.push(format!("You: {text}"));
+        let (done, running) = channel();
+        self.running = Some(running);
+        std::thread::spawn(move || {
+            let mut tools = Repainting(tools, ctx.clone());
+            let result = agent.send(&text, &mut tools);
+            // The receiver is gone if the project was closed.
+            let _ = done.send((agent, text, result));
+            ctx.request_repaint();
+        });
+    }
+}
+
+impl App {
+    /// The "Assistant" section of the side panel.
+    pub(crate) fn chat_panel(&mut self, ui: &mut egui::Ui) {
+        self.chat.poll();
+        let Some(session) = &self.session else {
+            return;
+        };
+        let chat = &mut self.chat;
+        egui::CollapsingHeader::new("Assistant").show(ui, |ui| {
+            ui.label(DISCLOSURE);
+            for line in &chat.lines {
+                ui.label(line);
+            }
+            let busy = chat.busy();
+            if busy {
+                ui.label("Thinking...");
+            }
+            let typed = ui.add_enabled(
+                !busy,
+                egui::TextEdit::singleline(&mut chat.input)
+                    .hint_text("Ask for a change")
+                    .desired_width(f32::INFINITY),
+            );
+            let entered = typed.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
+            if ui.add_enabled(!busy, egui::Button::new("Send")).clicked() || entered {
+                chat.send(session.tools(), ui.ctx().clone());
+            }
+        });
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use std::collections::VecDeque;
+    use std::time::{Duration, Instant};
+
+    use archviz_agent::{AgentBackend, AgentError, DISCLOSURE, Request, ToolCall, Turn};
+    use serde_json::json;
+
+    use crate::App;
+    use crate::test_support::*;
+
+    struct Scripted(VecDeque<Turn>);
+
+    impl AgentBackend for Scripted {
+        fn provider(&self) -> &str {
+            "scripted"
+        }
+
+        fn model(&self) -> &str {
+            "scripted-1"
+        }
+
+        fn complete(&mut self, _request: &Request<'_>) -> Result<Turn, AgentError> {
+            self.0
+                .pop_front()
+                .ok_or_else(|| AgentError::Provider("script over".to_string()))
+        }
+    }
+
+    /// A backend that proposes a node and then says so.
+    fn proposes_a_node(app: &mut App) {
+        app.chat.connect = Box::new(|| {
+            let node = json!({"commands": [{
+                "id": "00000000-0000-4000-8000-000000000001",
+                "idempotency_key": "00000000-0000-4000-9000-000000000001",
+                "kind": "create_node",
+                "args": {"x": 25_400_000, "y": -25_400_000}
+            }]});
+            Ok(Box::new(Scripted(
+                [
+                    Turn {
+                        text: String::new(),
+                        calls: vec![ToolCall {
+                            id: "c1".to_string(),
+                            name: "propose_edit".to_string(),
+                            arguments: node.to_string(),
+                        }],
+                    },
+                    Turn {
+                        text: "Press Confirm to add the node.".to_string(),
+                        calls: Vec::new(),
+                    },
+                ]
+                .into(),
+            )))
+        });
+    }
+
+    fn shown(ctx: &eframe::egui::Context, app: &mut App) -> Vec<String> {
+        texts(ctx, app).into_iter().map(|(t, _)| t).collect()
+    }
+
+    /// Runs frames until the request has ended.
+    fn finish(ctx: &eframe::egui::Context, app: &mut App) {
+        let start = Instant::now();
+        loop {
+            let _ = texts(ctx, app);
+            if !app.chat.busy() {
+                return;
+            }
+            assert!(start.elapsed() < Duration::from_secs(30), "no answer");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+    }
+
+    fn say(ctx: &eframe::egui::Context, app: &mut App, text: &str) {
+        app.chat.input = text.to_string();
+        click_on(ctx, app, "Send");
+        finish(ctx, app);
+    }
+
+    #[test]
+    fn the_panel_discloses_what_is_sent_before_anything_can_be_sent() {
+        let (ctx, mut app, _) = shop_app("chat-disclosure");
+        assert!(!shown(&ctx, &mut app).iter().any(|t| t == "Send"));
+        click_on(&ctx, &mut app, "Assistant");
+        let after = shown(&ctx, &mut app);
+        assert!(after.iter().any(|t| t == "Send"), "{after:?}");
+        assert!(after.iter().any(|t| t == DISCLOSURE), "{after:?}");
+    }
+
+    #[test]
+    fn a_message_shows_the_answer_and_the_proposal_to_confirm() {
+        let (ctx, mut app, _) = shop_app("chat-answer");
+        proposes_a_node(&mut app);
+        click_on(&ctx, &mut app, "Assistant");
+        let v = version(&app);
+        say(&ctx, &mut app, "Add a node.");
+        let after = shown(&ctx, &mut app);
+        for want in [
+            "You: Add a node.",
+            "Assistant: Press Confirm to add the node.",
+            "Confirm",
+        ] {
+            assert!(after.iter().any(|t| t == want), "{want} not in {after:?}");
+        }
+        assert!(app.chat.input.is_empty());
+        assert_eq!(version(&app), v, "nothing is committed");
+    }
+
+    #[test]
+    fn a_missing_key_is_said_in_the_panel() {
+        let (ctx, mut app, _) = shop_app("chat-no-key");
+        app.chat.connect = Box::new(|| Err(AgentError::NoKey("add one".to_string())));
+        click_on(&ctx, &mut app, "Assistant");
+        say(&ctx, &mut app, "Hello");
+        let after = shown(&ctx, &mut app);
+        assert!(
+            after.iter().any(|t| t.contains("no API key: add one")),
+            "{after:?}"
+        );
+        assert_eq!(app.chat.input, "Hello", "the message is kept to send again");
+    }
+
+    #[test]
+    fn opening_a_project_forgets_the_conversation() {
+        let (ctx, mut app, _) = shop_app("chat-first");
+        proposes_a_node(&mut app);
+        click_on(&ctx, &mut app, "Assistant");
+        say(&ctx, &mut app, "Add a node.");
+        let (dir, _) = crate::scene::tests::shop("chat-second");
+        app.opened(crate::session::Session::open(&dir, Box::new(|| {})));
+        let after = shown(&ctx, &mut app);
+        assert!(!after.iter().any(|t| t.starts_with("You:")), "{after:?}");
+    }
+}

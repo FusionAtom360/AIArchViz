@@ -10,6 +10,7 @@ license.workspace = true
 workspace = true
 
 [dependencies]
+archviz-agent = { version = "0.1.0", path = "../agent" }
 archviz-cli = { version = "0.1.0", path = "../cli" }
 archviz-core = { version = "0.1.0", path = "../core" }
 archviz-export = { version = "0.1.0", path = "../export" }

@@ -1,0 +1,72 @@
+//! The tool set, in process (9.5): the MCP server's table, schema checks and
+//! tier gate, run against the project the app holds.
+
+use std::sync::{Arc, Mutex, PoisonError, Weak};
+
+use archviz_cli::host::Shared;
+use archviz_cli::tools::{self, Tier};
+use archviz_mcp::{Backend, Server, ToolFailure, failure};
+use serde_json::{Value, json};
+
+use crate::{ToolDef, Tools};
+
+/// Holds the project weakly: a request still running when the user closes a
+/// project does not keep its lock.
+struct InProcess(Weak<Mutex<Shared>>);
+
+impl Backend for InProcess {
+    fn call(&mut self, name: &str, arguments: &Value) -> Result<Value, ToolFailure> {
+        let shared = self.0.upgrade().ok_or_else(|| ToolFailure {
+            code: "NOT_FOUND".to_string(),
+            message: "the project was closed".to_string(),
+        })?;
+        let mut shared = shared.lock().unwrap_or_else(PoisonError::into_inner);
+        tools::call(&mut shared, name, arguments.clone()).map_err(failure)
+    }
+}
+
+pub struct HostTools {
+    server: Server,
+    backend: InProcess,
+}
+
+impl HostTools {
+    /// The tools up to T2: read, propose, commit and file output. Committing
+    /// still waits for the user's confirmation in the app (9.4).
+    pub fn new(shared: &Arc<Mutex<Shared>>) -> Self {
+        HostTools {
+            server: Server::new(Tier::T2),
+            backend: InProcess(Arc::downgrade(shared)),
+        }
+    }
+}
+
+impl Tools for HostTools {
+    fn definitions(&self) -> Vec<ToolDef> {
+        self.server
+            .definitions()
+            .into_iter()
+            .map(|(name, description, parameters)| ToolDef {
+                name: name.to_string(),
+                description,
+                parameters,
+            })
+            .collect()
+    }
+
+    fn call(&mut self, name: &str, arguments: &str) -> String {
+        let arguments = if arguments.trim().is_empty() {
+            json!({})
+        } else {
+            match serde_json::from_str(arguments) {
+                Ok(v) => v,
+                Err(_) => return "error: invalid arguments: not JSON".to_string(),
+            }
+        };
+        match self.server.call_tool(name, arguments, &mut self.backend) {
+            Ok((false, text)) => text,
+            Ok((true, text)) => format!("error: {text}"),
+            Err(why) => format!("error: {why}"),
+        }
+    }
+}
