@@ -112,6 +112,7 @@ mod opening;
 mod opening_ui;
 mod plan_view;
 mod preview;
+mod proposal_state;
 mod recent;
 mod report;
 mod review;

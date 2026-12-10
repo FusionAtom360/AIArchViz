@@ -585,6 +585,28 @@ pub(crate) fn shop_app(tag: &str) -> (Context, App, archviz_core::Document) {
     (ctx, app, doc)
 }
 
+/// A project built from an evaluation scene's script, open in the app and
+/// drawn.
+pub(crate) fn scene_app(tag: &str, script: &str) -> (Context, App, archviz_core::Document) {
+    let dir = std::env::temp_dir().join(format!("archviz-app-{tag}-{}", std::process::id()));
+    let _ = std::fs::remove_dir_all(&dir);
+    for line in script.lines() {
+        if line.trim().is_empty() || line.starts_with('#') {
+            continue;
+        }
+        let (sub, json) = line.split_once(' ').unwrap_or((line, ""));
+        let args = [sub.to_string(), dir.display().to_string()];
+        let (out, status) = archviz_cli::run(&args, json, &mut crate::session::System);
+        assert_eq!(status, 0, "{sub}: {out}");
+    }
+    let ctx = context();
+    let mut app = App::new();
+    app.opened(Session::open(&dir, Box::new(|| {})));
+    let _ = texts(&ctx, &mut app);
+    let doc = document(&app);
+    (ctx, app, doc)
+}
+
 pub(crate) fn wall_id(doc: &archviz_core::Document, label: &str) -> Uuid {
     doc.walls
         .iter()

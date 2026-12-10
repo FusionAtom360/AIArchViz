@@ -81,7 +81,7 @@ pub use echo::describe_reference;
 pub use edit::{Candidate, Case, MoveError, MoveOutcome};
 pub use edit_tools::{
     AmbiguityNote, BaselineResult, CommitResult, DetailItem, DimensionResult, EditSession,
-    EditToolError, MAX_PENDING, Note, OperatorRequest, ProposalPage, ProposalResult,
+    EditToolError, MAX_PENDING, Note, OperatorRequest, ProposalPage, ProposalResult, ProposalState,
 };
 pub use geometry::{
     GeometryError, OpeningProblem, OpeningViolation, Void, WallGeometry, WallProfile, node_joins,

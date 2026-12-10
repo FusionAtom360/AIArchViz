@@ -6,7 +6,7 @@
 //! each frame, so get_view_context and the resolve tools answer (9.1, 9.3).
 //! No business logic here: core and the host decide everything.
 
-use crate::App;
+use crate::{App, proposal_state};
 use archviz_cli::host::Confirmed;
 use eframe::egui;
 
@@ -41,7 +41,10 @@ impl App {
             .show(ui, |ui| {
                 ui.set_width(ui.available_width());
                 ui.strong("Agent proposals (not yet committed)");
-                if proposals.iter().any(|p| !p.export && !from_chat(&p.id)) {
+                if proposals
+                    .iter()
+                    .any(|p| !p.export && !p.blocked && !from_chat(&p.id))
+                {
                     ui.label(
                         "Confirming does not commit: the agent still calls commit_proposal \
                          after you confirm.",
@@ -52,22 +55,35 @@ impl App {
                     for line in &p.echo {
                         ui.label(egui::RichText::new(line).strong());
                     }
+                    let lines = proposal_state::lines(p, || session.document());
+                    if !lines.is_empty() {
+                        // Scrolls, so a long list leaves Confirm in reach.
+                        egui::ScrollArea::vertical()
+                            .id_salt(p.id.to_string())
+                            .max_height(200.0)
+                            .show(ui, |ui| {
+                                for line in &lines {
+                                    ui.label(line);
+                                }
+                            });
+                    }
+                    let refusal = proposal_state::refusal(p);
                     ui.label(if p.stale {
                         "stale: the project changed after this was proposed; discard it"
+                    } else if let Some(why) = &refusal {
+                        why
                     } else if p.export {
                         "Confirm writes this file."
-                    } else if from_chat(&p.id) {
-                        "Confirm commits this."
                     } else if p.confirmed {
                         "You confirmed this; the agent can now commit it."
+                    } else if from_chat(&p.id) {
+                        "Confirm commits this."
                     } else {
                         "not confirmed"
                     });
                     ui.horizontal(|ui| {
-                        if ui
-                            .add_enabled(!p.confirmed && !p.stale, egui::Button::new("Confirm"))
-                            .clicked()
-                        {
+                        let can = !p.confirmed && !p.stale && !p.blocked;
+                        if ui.add_enabled(can, egui::Button::new("Confirm")).clicked() {
                             confirm = Some(p.id);
                         }
                         if ui.button("Discard").clicked() {
@@ -117,6 +133,7 @@ impl App {
 mod tests {
     use crate::scene::Entity;
     use crate::test_support::*;
+    use crate::test_support::{FT, context};
     use archviz_cli::host::Attached;
     use serde_json::{Value, json};
 
@@ -318,6 +335,138 @@ mod tests {
         let _ = shown(&ctx, &mut app);
         let got = call(&app, "get_view_context", json!({})).unwrap_or_else(|e| panic!("{e:?}"));
         assert_eq!(got["frame"], json!("plan"), "{got}");
+    }
+
+    const NAMES: &str = include_str!("../../eval/scenes/names.txt");
+    const DIMS: &str = include_str!("../../eval/scenes/dims.txt");
+
+    /// Proposes one command through the tools, as an agent does.
+    fn propose_command(app: &crate::App, kind: &str, args: Value) -> Value {
+        let command = json!({
+            "id": "00000000-0000-4000-8000-0000000000e1",
+            "idempotency_key": "00000000-0000-4000-9000-0000000000e1",
+            "kind": kind,
+            "args": args,
+        });
+        call(app, "propose_edit", json!({"commands": [command]}))
+            .unwrap_or_else(|e| panic!("{e:?}"))
+    }
+
+    /// The REVIEW-3 H-1 move: EQ-001 ten feet east on the `names` scene.
+    fn blocked_move(app: &crate::App) -> Value {
+        let found =
+            call(app, "get_entity", json!({"label": "EQ-001"})).unwrap_or_else(|e| panic!("{e:?}"));
+        propose_command(
+            app,
+            "move_occurrence",
+            json!({
+                "occurrence": found["id"],
+                "axis": "x",
+                "motion": {"kind": "delta", "delta": 10 * FT},
+                "edit": null,
+                "absorb": [],
+            }),
+        )
+    }
+
+    fn move_wall_east(app: &crate::App, doc: &archviz_core::Document, label: &str) -> Value {
+        let wall = wall_id(doc, label);
+        propose_command(
+            app,
+            "move_wall",
+            json!({
+                "wall": wall,
+                "reference": {"kind": "wall_center", "wall": wall},
+                "motion": {"kind": "delta", "delta": FT},
+                "edit": null,
+                "absorb": [],
+            }),
+        )
+    }
+
+    /// T-381 Done when: a blocked proposal shows its reason, Confirm is
+    /// disabled and `confirm` refuses it.
+    #[test]
+    fn a_blocked_proposal_says_why_and_cannot_be_confirmed() {
+        let (ctx, mut app, _) = scene_app("agent-blocked", NAMES);
+        assert_eq!(blocked_move(&app)["blocked"], true);
+        let panel = shown(&ctx, &mut app);
+        assert!(
+            panel
+                .iter()
+                .any(|t| t.starts_with("Cannot commit: it breaks a validity rule")),
+            "{panel:?}"
+        );
+        assert!(
+            panel
+                .iter()
+                .any(|t| t.starts_with("Violation: occurrence overlap") && t.contains("EQ-001")),
+            "{panel:?}"
+        );
+        assert!(!panel.iter().any(|t| t == "not confirmed"), "{panel:?}");
+
+        let message = app.message.clone();
+        click_on(&ctx, &mut app, "Confirm");
+        assert_eq!(app.message, message, "a disabled button does nothing");
+        let session = app.session.as_ref().unwrap_or_else(|| panic!("open"));
+        let id = session.proposals()[0].id;
+        assert!(!session.proposals()[0].confirmed);
+        assert!(session.confirm_proposal(id).is_err());
+        assert!(!session.proposals()[0].confirmed);
+    }
+
+    /// T-381 Done when: a proposal with a PolicyChoice shows each alternative
+    /// before Confirm.
+    #[test]
+    fn a_policy_choice_shows_each_alternative_before_confirm() {
+        let (ctx, mut app, doc) = scene_app("agent-policy", DIMS);
+        let out = move_wall_east(&app, &doc, "W-002");
+        assert_eq!(out["blocked"], false, "{out}");
+        let candidates: Vec<&Value> = out["details"]
+            .as_array()
+            .map(|d| d.iter().filter(|i| i["type"] == "candidate").collect())
+            .unwrap_or_default();
+        assert!(!candidates.is_empty(), "{out}");
+        let panel = shown(&ctx, &mut app);
+        for c in candidates {
+            let name = c["name"]["untrusted"].as_str().unwrap_or_default();
+            let line = format!("Alternative: {name}");
+            assert!(panel.contains(&line), "{line:?} not in {panel:?}");
+            for d in c["dimensions"].as_array().into_iter().flatten() {
+                let what = d["what"]["untrusted"].as_str().unwrap_or_default();
+                let from = d["from"].as_str().unwrap_or_default();
+                let to = d["to"].as_str().unwrap_or_default();
+                let line = format!("  {what}: {from} to {to}");
+                assert!(panel.contains(&line), "{line:?} not in {panel:?}");
+            }
+        }
+        assert!(
+            panel.iter().any(|t| t.starts_with("Also changes: ")),
+            "{panel:?}"
+        );
+        assert!(panel.iter().any(|t| t == "not confirmed"), "{panel:?}");
+    }
+
+    /// T-381 Done when: a clean proposal looks and commits as now.
+    #[test]
+    fn a_clean_proposal_adds_nothing_to_the_panel() {
+        let mut app = crate::App::new();
+        let ctx = context();
+        fresh_project(&mut app, "agent-clean");
+        let (_, echo) = propose(&app, 5);
+        let panel = shown(&ctx, &mut app);
+        let start = panel
+            .iter()
+            .position(|t| *t == echo[0])
+            .unwrap_or_else(|| panic!("{panel:?}"));
+        assert_eq!(
+            panel[start + 1..start + 4],
+            ["not confirmed", "Confirm", "Discard"],
+            "{panel:?}"
+        );
+        let session = app.session.as_ref().unwrap_or_else(|| panic!("open"));
+        let id = session.proposals()[0].id;
+        assert!(session.confirm_proposal(id).is_ok());
     }
 
     #[test]

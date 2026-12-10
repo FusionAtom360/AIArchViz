@@ -13,6 +13,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
+use std::sync::Arc;
 
 use serde::Serialize;
 
@@ -111,6 +112,18 @@ pub struct ProposalResult {
     pub next: Option<u32>,
 }
 
+/// The state of a pending proposal, whole, for the app's review (9.4). It is
+/// not a tool result, so it is not paged.
+#[derive(Debug, Clone, PartialEq)]
+pub struct ProposalState {
+    /// Something stops this proposal from being committed (Q-35).
+    pub blocked: bool,
+    pub provisional: bool,
+    pub ambiguities: Vec<AmbiguityNote>,
+    /// Candidates, violations, conflicts, flags and consequences.
+    pub details: Arc<Vec<DetailItem>>,
+}
+
 /// What get_proposal returns: a page of a pending proposal's details.
 #[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ProposalPage {
@@ -140,7 +153,8 @@ pub struct EditSession {
     pending: BTreeMap<Uuid, Proposal>,
     /// The details of each pending proposal, made with it: they describe the
     /// version it was made against, even once the history has moved on.
-    details: BTreeMap<Uuid, Vec<DetailItem>>,
+    /// Shared with [`ProposalState`], which the app reads every frame.
+    details: BTreeMap<Uuid, Arc<Vec<DetailItem>>>,
     confirmed: BTreeSet<Uuid>,
 }
 
@@ -224,10 +238,15 @@ impl EditSession {
     }
 
     /// The user's confirmation of the echo text of this proposal. Not a tool:
-    /// the app calls it when the user presses Confirm (9.4).
+    /// the app calls it when the user presses Confirm (9.4). A blocked
+    /// proposal cannot be confirmed.
     pub fn confirm(&mut self, id: Uuid) -> Result<(), EditToolError> {
-        if !self.pending.contains_key(&id) {
-            return Err(EditToolError::UnknownProposal);
+        let proposal = self
+            .pending
+            .get(&id)
+            .ok_or(EditToolError::UnknownProposal)?;
+        if proposal.blocked() {
+            return Err(EditToolError::Commit(CommitError::Blocked));
         }
         self.confirmed.insert(id);
         Ok(())
@@ -240,6 +259,17 @@ impl EditSession {
             .iter()
             .map(|(id, p)| (*id, p.echo.as_slice(), self.confirmed.contains(id)))
             .collect()
+    }
+
+    /// What stands behind a pending proposal's echo, for the app's review.
+    pub fn state(&self, id: Uuid) -> Option<ProposalState> {
+        let proposal = self.pending.get(&id)?;
+        Some(ProposalState {
+            blocked: proposal.blocked(),
+            provisional: proposal.provisional,
+            ambiguities: ambiguity_notes(proposal),
+            details: self.details.get(&id)?.clone(),
+        })
     }
 
     /// The history version a pending proposal was made against; it is stale
@@ -322,7 +352,7 @@ impl EditSession {
         // A proposal made again is a new request: it needs its own confirmation.
         self.confirmed.remove(&id);
         self.pending.insert(id, proposal);
-        self.details.insert(id, details);
+        self.details.insert(id, Arc::new(details));
         Ok(result)
     }
 }
@@ -374,17 +404,20 @@ fn summarize(p: &Proposal) -> ProposalResult {
         unacknowledged_violations: p.violations.iter().filter(|v| !v.acknowledged).count(),
         conflicts: p.conflicts.len(),
         flags: p.flags.len(),
-        ambiguities: p
-            .ambiguities
-            .iter()
-            .map(|a| AmbiguityNote {
-                kind: a.kind,
-                candidates: a.candidates.len(),
-                blocks_commit: a.kind.blocks_commit(),
-            })
-            .collect(),
+        ambiguities: ambiguity_notes(p),
         details: Vec::new(),
         detail_total: 0,
         next: None,
     }
+}
+
+fn ambiguity_notes(p: &Proposal) -> Vec<AmbiguityNote> {
+    p.ambiguities
+        .iter()
+        .map(|a| AmbiguityNote {
+            kind: a.kind,
+            candidates: a.candidates.len(),
+            blocks_commit: a.kind.blocks_commit(),
+        })
+        .collect()
 }

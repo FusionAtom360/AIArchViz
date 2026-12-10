@@ -16,7 +16,7 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use archviz_core::{EditSession, Uuid, ViewContext};
+use archviz_core::{AmbiguityNote, DetailItem, EditSession, EditToolError, Uuid, ViewContext};
 use interprocess::local_socket::{GenericNamespaced, ListenerOptions, Stream, prelude::*};
 use serde::{Deserialize, Serialize};
 
@@ -65,8 +65,8 @@ impl Shared {
     }
 
     /// The user's Confirm of a pending proposal (9.4): an edit may then be
-    /// committed, an export is written now. Only the app calls it. A stale
-    /// proposal is refused, and a failed export stays pending.
+    /// committed, an export is written now. Only the app calls it. A stale or
+    /// blocked proposal is refused, and a failed export stays pending.
     pub fn confirm(&mut self, id: Uuid) -> Result<Confirmed, CliError> {
         let head = self.project.history.version();
         let stale = || {
@@ -83,7 +83,13 @@ impl Shared {
                 .edit
                 .confirm(id)
                 .map(|()| Confirmed::Edit)
-                .map_err(|e| CliError::new(ErrorCode::NotFound, e.to_string()));
+                .map_err(|e| {
+                    let code = match e {
+                        EditToolError::UnknownProposal => ErrorCode::NotFound,
+                        _ => ErrorCode::Blocked,
+                    };
+                    CliError::new(code, e.to_string())
+                });
         };
         if job.written.is_some() {
             return Err(CliError::new(
@@ -115,12 +121,19 @@ impl Shared {
             .edit
             .pending()
             .into_iter()
-            .map(|(id, echo, confirmed)| PendingProposal {
-                id,
-                echo: echo.to_vec(),
-                confirmed,
-                stale: self.edit.base_version(id) != Some(head),
-                export: false,
+            .filter_map(|(id, echo, confirmed)| {
+                let state = self.edit.state(id)?;
+                Some(PendingProposal {
+                    id,
+                    echo: echo.to_vec(),
+                    confirmed,
+                    stale: self.edit.base_version(id) != Some(head),
+                    export: false,
+                    blocked: state.blocked,
+                    provisional: state.provisional,
+                    ambiguities: state.ambiguities,
+                    details: state.details,
+                })
             });
         let exports = self.exports.waiting().map(|(id, job)| PendingProposal {
             id,
@@ -128,6 +141,10 @@ impl Shared {
             confirmed: false,
             stale: job.base_version != head,
             export: true,
+            blocked: false,
+            provisional: false,
+            ambiguities: Vec::new(),
+            details: Arc::default(),
         });
         let mut all: Vec<_> = edits.chain(exports).collect();
         all.sort_by_key(|p| p.id);
@@ -136,7 +153,7 @@ impl Shared {
 }
 
 /// An agent's proposal waiting in the app (9.4).
-#[derive(Debug, Clone, PartialEq, Eq)]
+#[derive(Debug, Clone, PartialEq)]
 pub struct PendingProposal {
     pub id: Uuid,
     pub echo: Vec<String>,
@@ -145,6 +162,13 @@ pub struct PendingProposal {
     pub stale: bool,
     /// Confirm writes an export file (Q-113) instead of allowing a commit.
     pub export: bool,
+    /// It cannot be confirmed or committed (Q-35). Never set for an export.
+    pub blocked: bool,
+    /// The model it would leave still holds Proposed values (7.4).
+    pub provisional: bool,
+    pub ambiguities: Vec<AmbiguityNote>,
+    /// Candidates, violations, conflicts, flags and consequences (T-380).
+    pub details: Arc<Vec<DetailItem>>,
 }
 
 /// What the user's Confirm did.

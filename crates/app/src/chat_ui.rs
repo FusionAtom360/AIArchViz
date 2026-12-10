@@ -416,6 +416,58 @@ mod tests {
         assert!(log.contains("00000000-0000-4000-9000-000000000001"));
     }
 
+    /// T-381: "Confirm commits this." is shown only when it will.
+    #[test]
+    fn a_blocked_chat_proposal_does_not_say_confirm_commits_it() {
+        let (ctx, mut app, doc) = shop_app("chat-blocked");
+        let wall = wall_id(&doc, "W-001");
+        // Ten feet is far enough to carry the wall through what stands on it.
+        let commands = json!({"commands": [{
+            "id": "00000000-0000-4000-8000-000000000002",
+            "idempotency_key": "00000000-0000-4000-9000-000000000002",
+            "kind": "move_wall",
+            "args": {
+                "wall": wall,
+                "reference": {"kind": "wall_center", "wall": wall},
+                "motion": {"kind": "delta", "delta": 100 * FT},
+                "edit": null,
+                "absorb": [],
+            }
+        }]});
+        app.chat.connect = Box::new(move || {
+            Ok(Box::new(Scripted(
+                [
+                    Turn {
+                        text: String::new(),
+                        calls: vec![ToolCall {
+                            id: "c1".to_string(),
+                            name: "propose_edit".to_string(),
+                            arguments: commands.to_string(),
+                        }],
+                    },
+                    Turn {
+                        text: "Proposed.".to_string(),
+                        calls: Vec::new(),
+                    },
+                ]
+                .into(),
+            )))
+        });
+        click_on(&ctx, &mut app, "Assistant");
+        say(&ctx, &mut app, "Move W-001.");
+        let proposals = app.session.as_ref().map(|s| s.proposals());
+        assert_eq!(proposals.map(|p| p.len()), Some(1));
+        let panel = shown(&ctx, &mut app);
+        assert!(
+            panel.iter().any(|t| t.starts_with("Cannot commit: ")),
+            "{panel:?}"
+        );
+        assert!(
+            !panel.iter().any(|t| t == "Confirm commits this."),
+            "{panel:?}"
+        );
+    }
+
     #[test]
     fn the_next_message_tells_the_agent_what_was_committed_once() {
         let (ctx, mut app, _) = shop_app("chat-auto-note");

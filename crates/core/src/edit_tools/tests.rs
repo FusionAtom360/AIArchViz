@@ -362,6 +362,24 @@ fn a_reference_semantics_move_returns_both_candidates() {
     );
 }
 
+/// T-381: `confirm` itself refuses a blocked proposal.
+#[test]
+fn a_blocked_proposal_cannot_be_confirmed() {
+    let mut doc = edit::base();
+    let a = wall_at(&mut doc, 1, 120);
+    dist(&mut doc, 1, datum(WEST), center(a), 120);
+    dist(&mut doc, 4, center(a), datum(EAST), 120);
+    let h = History::new(doc);
+    let mut s = EditSession::new();
+    let r = ok(s.propose_edit(&h, vec![move_of(1, a, None, vec![])]));
+    assert!(r.blocked);
+    assert_eq!(
+        s.confirm(r.proposal_id),
+        Err(EditToolError::Commit(CommitError::Blocked))
+    );
+    assert!(s.pending().iter().all(|(_, _, confirmed)| !confirmed));
+}
+
 /// T-380 Done when: a PolicyChoice move returns each alternative with its
 /// dimensions.
 #[test]
