@@ -130,3 +130,31 @@ No difference found.
 - No `unwrap`, `expect` or `panic!` on a non-test path in the Phase 3 modules; indexing there is on values the code built itself.
 - No unordered map reaches output; results use `BTreeMap`, `BTreeSet` or an explicit sort.
 - The proposal id is derived from its content and base version, so an agent cannot swap the commands behind an echo the user is about to confirm.
+
+## Closure (2026-12-10)
+
+Checked at HEAD ea8f40c (T-390). `cargo xtask check` passes. Closure is taken from the PROGRESS.md rows and the passing check, not from a second full audit.
+
+| Finding | Closed by |
+| --- | --- |
+| H-1 | T-380, T-381 |
+| H-2 | T-382 (Q-117, DEC-34) |
+| H-3 | T-383 (Q-118, DEC-36) |
+| H-4 | T-384 |
+| H-5 | T-385 (Q-119, DEC-37) |
+| H-6 | T-386 |
+| M-1 | T-387 (Q-116, DEC-35) |
+| M-2 | T-388 |
+| M-3 | T-388 |
+| M-4 | T-381 |
+| M-5 | T-390 (set version 4, DEC-38) |
+| M-6 | T-389; T-390 for the thresholds |
+| M-7 | T-380, T-382, T-384, T-385, T-386, T-389 |
+| M-8 | T-388 |
+
+Limits that remain after the fixes:
+
+- M-1: a proposal is held only after an ambiguous resolve call. A model that never calls a resolve tool is not held (T-387).
+- H-3: core parses the text the model wrote, not what the user said. The echo and Confirm are the check (Q-118).
+- M-6: the live and evaluation tests still need the stored key and are ignored. The thresholds are recorded by hand in DEC-38.
+- Several Phase 3 PROGRESS.md rows say the running app window was not looked at.
