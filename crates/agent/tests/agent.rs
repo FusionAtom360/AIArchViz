@@ -364,6 +364,36 @@ fn every_request_fits_the_budget_and_the_oldest_exchanges_go_first() {
     assert!(last.contains(&Message::User("request 28".to_string())));
 }
 
+/// T-385: one exchange whose results do not all fit loses the oldest ones.
+#[test]
+fn within_one_exchange_the_oldest_tool_results_go_first() {
+    let mut tools = Fixed("r".repeat(8_192));
+    let turns = (0..MAX_ROUNDS - 1)
+        .map(|i| Ok(calling(&format!("c{i}"), "find_entities", json!({}))))
+        .collect();
+    let (backend, seen) = Scripted::new(turns);
+    let mut agent = Agent::new(backend);
+    assert_eq!(agent.send("list", &mut tools), Ok("done".to_string()));
+    let seen = seen.lock().unwrap_or_else(|e| panic!("{e}"));
+    for (tokens, _) in seen.iter() {
+        assert!(*tokens <= CONTEXT_TOKENS - REPLY_TOKENS, "{tokens}");
+    }
+    let (_, last) = seen.last().unwrap_or_else(|| panic!("no calls"));
+    let results: Vec<&str> = last
+        .iter()
+        .filter_map(|m| match m {
+            Message::ToolResult { content, .. } => Some(content.as_str()),
+            _ => None,
+        })
+        .collect();
+    // Every call is still answered, the newest in full.
+    assert_eq!(results.len(), MAX_ROUNDS - 1);
+    let dropped = results.iter().take_while(|r| r.len() < 8_192).count();
+    assert!(dropped > 0 && dropped < results.len(), "{dropped}");
+    assert!(results[0].contains("call the tool again"), "{}", results[0]);
+    assert!(results[dropped..].iter().all(|r| r.len() == 8_192));
+}
+
 #[test]
 fn a_request_that_cannot_fit_is_refused_before_it_is_sent() {
     let mut tools = Fixed("{}".to_string());
@@ -382,6 +412,7 @@ fn the_system_prompt_states_the_rules() {
         "ask",
         "Proposed",
         "press Confirm",
+        "find_entities and name",
     ] {
         assert!(SYSTEM_PROMPT.contains(words), "{words}");
     }

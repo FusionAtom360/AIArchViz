@@ -92,7 +92,7 @@ pub const TOOLS: [ToolSpec; 24] = [
         "find_entities",
         Tier::T0,
         true,
-        "Entities by label, type, region or nearness to the selection. Paged by cursor.",
+        "Entities by label, type, part of a name, region or nearness to the selection. `total` is how many matched. Paged by cursor.",
     ),
     tool(
         "get_view_context",

@@ -18,8 +18,12 @@ pub use openai::{OPENAI_MODEL, OPENAI_URL, OpenAi};
 pub const CONTEXT_TOKENS: usize = 32_000;
 /// The part of the context left for the model's reply.
 pub const REPLY_TOKENS: usize = 4_000;
-/// The most model calls one request of the user's may take.
-pub const MAX_ROUNDS: usize = 12;
+/// The most model calls one request of the user's may take. Listing 500 items
+/// takes about 20 of them (Q-119).
+pub const MAX_ROUNDS: usize = 32;
+/// What replaces a tool result that no longer fits the context.
+const DROPPED_RESULT: &str = "Dropped to save context. To see it again, call the tool again if \
+    it only reads. A proposal it made is still pending: do not propose it twice.";
 
 /// Shown wherever a message can be sent (9.5: the data-egress disclosure).
 pub const DISCLOSURE: &str = "What you type here, and data about your project, are sent to \
@@ -55,8 +59,8 @@ amount no source.
 
 Finding things:
 - resolve_reference matches a label or a whole name. People shorten names: if a name matches \
-nothing, list with find_entities (kind occurrence) and compare their type_name before you say \
-it is not there.
+nothing, search with find_entities and name, which matches part of a name, before you say it is \
+not there. Do not list everything to find one thing.
 
 Editing:
 - Write every length in a tool argument as the user said it, as text: \"5 ft 6 in\", \"4'\", \
@@ -327,7 +331,8 @@ impl Agent {
     }
 
     /// Forgets the oldest exchanges (a user message and all that followed it)
-    /// until the next request fits. The exchange in progress is never cut.
+    /// until the next request fits. In the exchange in progress, the oldest
+    /// tool results give way to a note; its other messages are never cut.
     fn fit(&mut self, tools: &[ToolDef]) -> Result<(), AgentError> {
         loop {
             let size = estimate_tokens(&Request {
@@ -342,9 +347,22 @@ impl Agent {
                 .history
                 .iter()
                 .skip(1)
-                .position(|m| matches!(m, Message::User(_)))
+                .position(|m| matches!(m, Message::User(_)));
+            if let Some(next) = next {
+                self.history.drain(..=next);
+                continue;
+            }
+            let oldest = self
+                .history
+                .iter_mut()
+                .find_map(|m| match m {
+                    Message::ToolResult { content, .. } if content.len() > DROPPED_RESULT.len() => {
+                        Some(content)
+                    }
+                    _ => None,
+                })
                 .ok_or(AgentError::TooLarge)?;
-            self.history.drain(..=next);
+            *oldest = DROPPED_RESULT.to_string();
         }
     }
 }

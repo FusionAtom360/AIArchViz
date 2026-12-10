@@ -342,3 +342,12 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Limit: core sees what the model wrote, not what the user said. The echo and Confirm (9.4) are the check on a reworded or invented value. Element type dimensions read from a metric manufacturer sheet cannot be given through the agent.
 - Rationale: P2; the model computed nanometers and had no way to place anything without inventing coordinates (REVIEW-3 H-3).
 - Status: approved (owner, Q-118, 2026-12-09)
+
+## DEC-37: Finding by part of a name, and a long request
+- Date: 2026-12-09
+- Task or spike: T-385 (Q-119)
+- Spec section: 9.8
+- Decision: (1) `find_entities` takes `name`, which matches part of a stored name, ignoring case: the name `get_entity` shows, so an item is found by its type's name and the type matches too unless `kind` leaves it out. `total` is how many matched. `resolve_reference` keeps matching whole names. (2) When earlier exchanges are gone and a request still does not fit, the agent replaces the oldest tool results of the exchange in progress with a note that they can be asked again, and only then refuses it as `TooLarge`. (3) `MAX_ROUNDS` is 32, not 12.
+- Rationale: 9.8 requires a 500-element project to be workable in 32K tokens. Listing 500 items takes about 20 model calls and more tokens than one request holds (REVIEW-3 H-5).
+- Limit: a request that loops can now take 32 model calls, about 0.90M estimated input tokens. A partial name found by `find_entities` opens no question in the host (DEC-35); the prompt's rule to ask when several entities match, and Confirm, are the check. The prompt and a tool description changed, so DEC-32's results do not describe this agent; T-390 measures it.
+- Status: approved (owner, Q-119, 2026-12-09)

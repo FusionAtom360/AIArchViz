@@ -2,7 +2,7 @@
 
 use std::collections::{BTreeMap, BTreeSet};
 
-use super::entity::{all_entities, fields};
+use super::entity::{all_entities, fields, stored_name};
 use super::*;
 use crate::document::{Direction, Point};
 use crate::geometry::{WallGeometry, ring, wall_geometry};
@@ -52,6 +52,9 @@ pub struct FindRequest {
     /// An exact label such as W-007.
     #[serde(default)]
     pub label: Option<String>,
+    /// Part of a stored name, ignoring case. An item has its type's name.
+    #[serde(default)]
+    pub name: Option<String>,
     /// The selected entities (9.1 get_view_context): results are those with a
     /// footprint in plan, nearest to the selection first.
     #[serde(default)]
@@ -360,11 +363,15 @@ pub fn find_entities(doc: &Document, request: &FindRequest) -> Result<FindResult
         .as_ref()
         .map(|r| members(doc, r))
         .transpose()?;
+    let part = request.name.as_ref().map(|n| n.to_lowercase());
     let mut found: Vec<(EntityKind, Option<String>, Uuid)> = all_entities(doc)
         .into_iter()
         .filter(|(kind, id)| {
             request.kind.is_none_or(|k| k == *kind)
                 && region.as_ref().is_none_or(|r| r.contains(id))
+                && part.as_ref().is_none_or(|part| {
+                    stored_name(doc, *kind, *id).is_some_and(|n| n.to_lowercase().contains(part))
+                })
         })
         .map(|(kind, id)| (kind, label_of(doc, id), id))
         .filter(|(_, label, _)| request.label.is_none() || *label == request.label)

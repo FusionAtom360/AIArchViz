@@ -1287,7 +1287,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - The evaluation compares resolved commands, so existing cases keep their expected nanometers. The tool schemas and prompt change, so the DEC-32 result no longer describes this agent. This task adds no paid run; the next evaluation measures it.
 - Answer: 1 (a), 2 (a), 3 (a), 4 (a), with the listed choices (owner, 2026-12-09). DEC-36.
 
-## Q-119: The round limit and listing 500 items (T-385, status: open)
+## Q-119: The round limit and listing 500 items (T-385, status: answered)
 
 - Context: T-383 and T-384, the dependencies, are done. T-385's Done when says the agent, with a scripted backend on a 500-element project, "pages through all 500 items, without TooLarge and with every request within the budget". The agent stops a request after `MAX_ROUNDS` = 12 model calls with `TooManyRounds` (`crates/agent/src/lib.rs`, from T-306; not in the spec or DECISIONS). A page holds at most 8 KB (9.8), the next cursor is only known from the page before it, and REVIEW-3's probe needed 19 pages for 500 occurrences: 19 calls and then the answer. In one exchange the listing therefore fails whatever is dropped from the context. Split over several user messages it passes today, because `fit` already drops whole earlier exchanges, so that reading tests nothing new.
 - Options:
@@ -1298,4 +1298,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Choices that go with it, taken unless you say otherwise:
   - The `find_entities` name filter matches the name `get_entity` shows (for an item, its type's name), so element types themselves match too unless `kind` leaves them out. The result's existing `total` is "how many matched".
   - Within one exchange, tool results are replaced by the note oldest first, including ones from the latest round if nothing older is left.
-- Answer:
+- Answer: (a), with the listed choices (owner, 2026-12-09). DEC-37.

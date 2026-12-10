@@ -101,6 +101,30 @@ fn kind_of(doc: &Document, id: Uuid) -> Option<EntityKind> {
         .map(|(k, _)| k)
 }
 
+/// The whole stored name that [`fields`] shows as `name`, or for an item as
+/// `type_name`.
+pub(super) fn stored_name(doc: &Document, kind: EntityKind, id: Uuid) -> Option<&str> {
+    use EntityKind as K;
+    let type_name = |t: &Uuid| doc.element_types.get(t).map(|t| t.name.as_str());
+    match kind {
+        K::Project => Some(&doc.project.name),
+        K::Building => Some(&doc.building.name),
+        K::Storey => doc.storeys.get(&id).map(|e| e.name.as_str()),
+        K::Space => doc.spaces.get(&id).map(|e| e.name.as_str()),
+        K::Datum => doc.datums.get(&id).map(|e| e.name.as_str()),
+        K::LayerSet => doc.layer_sets.get(&id).map(|e| e.name.as_str()),
+        K::Material => doc.materials.get(&id).map(|e| e.name.as_str()),
+        K::ElementType => type_name(&id),
+        K::Occurrence => doc
+            .occurrences
+            .get(&id)
+            .and_then(|o| type_name(&o.element_type)),
+        K::Underlay => doc.underlays.get(&id).map(|e| e.name.as_str()),
+        K::CameraBookmark => doc.camera_bookmarks.get(&id).map(|e| e.name.as_str()),
+        _ => None,
+    }
+}
+
 /// Collects an entity's fields.
 struct Fields<'a> {
     doc: &'a Document,

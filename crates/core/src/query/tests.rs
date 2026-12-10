@@ -668,6 +668,45 @@ fn find_filters_by_region_type_and_label() {
     assert!(serde_json::from_str::<FindRequest>("{\"nearest\":1}").is_err());
 }
 
+/// T-385: part of a stored name, ignoring case.
+#[test]
+fn find_filters_by_part_of_a_name() {
+    let doc = row(2, 1, 2, "Paint Booth");
+    let found = |name: &str, kind| {
+        ok(find_entities(
+            &doc,
+            &FindRequest {
+                name: Some(name.to_string()),
+                kind,
+                ..FindRequest::default()
+            },
+        ))
+    };
+    let spaces = found("nt bo", Some(EntityKind::Space));
+    assert_eq!(spaces.total, 2);
+    assert_eq!(found("PAINT", Some(EntityKind::Space)).items, spaces.items);
+    // An item is found by its type's name, and so is the type itself.
+    let items = found("paint", Some(EntityKind::Occurrence));
+    assert_eq!(items.total, 4);
+    assert_eq!(found("paint", Some(EntityKind::ElementType)).total, 1);
+    let all = found("paint", None);
+    assert!(all.items.iter().any(|i| i.kind == EntityKind::Occurrence));
+    // A wall has no name.
+    assert_eq!(found("paint", Some(EntityKind::Wall)).total, 0);
+    assert_eq!(found("no such thing", None).total, 0);
+    // The whole count, whatever fits on the page.
+    let many = ok(find_entities(
+        &big("Rolling Cabinet"),
+        &FindRequest {
+            name: Some("cabinet".to_string()),
+            kind: Some(EntityKind::Occurrence),
+            ..FindRequest::default()
+        },
+    ));
+    assert_eq!(many.total, 250);
+    assert!(many.items.len() < 250);
+}
+
 #[test]
 fn nearest_to_selection_orders_by_the_gap_between_footprints() {
     // Items 6 in square centered at x = 10, 19, 28, 37 in.
