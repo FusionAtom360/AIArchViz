@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "split": "held_out",
   "cases": [
     {"id": "ho-01", "tags": ["plain"], "scene": "names", "utterance": "Move the rack 4 feet south.",

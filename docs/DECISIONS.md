@@ -303,3 +303,11 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Tokens (input, output): first development pass 7,766,677 and 118,341 over 1,213 model calls; held-out 7,714,201 and 112,323; all runs of this task about 31.0M and 0.46M.
 - 9.7: a different provider or model identifier re-runs the set, and so does a change to the prompt or the tools that these numbers are meant to cover.
 - Status: recorded
+
+## DEC-33: Evaluation set version 3: an approximate size is expected as Proposed
+- Date: 2026-12-09
+- Task or spike: T-308 (Q-115)
+- Spec section: 9.2, 9.7
+- Decision: dev-44 expects its window width with source `proposed`, not `user_stated`. The set version of both halves is 3; no held-out case changed. The set was not re-run: DEC-32's results are for version 2, and the next evaluation runs version 3.
+- Rationale: 9.2 requires an approximate quantity to be flagged Proposed, so version 2 failed an agent that followed it.
+- Status: approved (owner, Q-115, 2026-12-09)

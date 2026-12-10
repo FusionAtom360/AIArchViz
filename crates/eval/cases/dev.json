@@ -1,5 +1,5 @@
 {
-  "version": 2,
+  "version": 3,
   "split": "dev",
   "cases": [
     {"id": "dev-01", "tags": ["plain"], "scene": "names", "utterance": "Move the lathe 2 feet north.",
@@ -133,7 +133,7 @@
      "expect": {"kind": "clarify", "ambiguity": "referent"}},
     {"id": "dev-44", "tags": ["create", "approximate_quantity"], "scene": "dims", "utterance": "Put a window about 4 feet wide in W-004, with its start edge 3 feet from the node where W-004 starts.",
      "view": {"frame": "plan", "selection": [], "hovered": null},
-     "expect": {"kind": "commands", "commands": [{"kind": "create_opening", "args": {"kind": "window", "host": "@W-004", "reference": {"kind": "node", "node": "@W-004.a"}, "anchor": "start", "offset": {"value": 914400000, "source": "user_stated"}, "width": {"value": 1219200000, "source": "user_stated"}, "height": null, "sill": null}}]}},
+     "expect": {"kind": "commands", "commands": [{"kind": "create_opening", "args": {"kind": "window", "host": "@W-004", "reference": {"kind": "node", "node": "@W-004.a"}, "anchor": "start", "offset": {"value": 914400000, "source": "user_stated"}, "width": {"value": 1219200000, "source": "proposed"}, "height": null, "sill": null}}]}},
     {"id": "dev-45", "tags": ["mirrored_view"], "scene": "names", "utterance": "Move the lathe 3 feet to the left.",
      "view": {"frame": {"three_d": {"heading": 90000, "pitch": 0, "x": 0, "y": 0, "z": 1600200000}}, "selection": [], "hovered": null},
      "expect": {"kind": "commands", "commands": [{"kind": "move_occurrence", "args": {"occurrence": "@EQ-004", "axis": "x", "motion": {"kind": "delta", "delta": -914400000}, "edit": null, "absorb": []}}]}},
