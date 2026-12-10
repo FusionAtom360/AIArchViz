@@ -586,6 +586,8 @@ mod tests {
                 x: len(120 * IN),
                 y: len(140 * IN),
                 join: JoinType::FreeEnd,
+                x_source: None,
+                y_source: None,
             },
         );
         let label = doc.labels.allocate("W").unwrap_or_else(|_| unreachable!());

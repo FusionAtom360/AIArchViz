@@ -2233,6 +2233,17 @@
             "kind": {
               "const": "delta",
               "type": "string"
+            },
+            "source": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Source"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Proposed when the amount is approximate (9.2); absent means the\nuser stated it."
             }
           },
           "required": [
@@ -2247,6 +2258,17 @@
             "kind": {
               "const": "target",
               "type": "string"
+            },
+            "source": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Source"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "As for `delta`."
             },
             "target": {
               "$ref": "#/$defs/Length"
@@ -2975,6 +2997,17 @@
       "additionalProperties": false,
       "description": "Sets one dimension (8.2). Moves resolve to these.",
       "properties": {
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Also sets the value's source: Proposed when the amount is approximate\n(9.2). Absent applies as before: an offset becomes UserStated and\nevery other value keeps its source (DEC-34)."
+        },
         "status": {
           "anyOf": [
             {

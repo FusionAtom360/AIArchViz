@@ -311,3 +311,11 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Decision: dev-44 expects its window width with source `proposed`, not `user_stated`. The set version of both halves is 3; no held-out case changed. The set was not re-run: DEC-32's results are for version 2, and the next evaluation runs version 3.
 - Rationale: 9.2 requires an approximate quantity to be flagged Proposed, so version 2 failed an agent that followed it.
 - Status: approved (owner, Q-115, 2026-12-09)
+
+## DEC-34: The source of a value a move sets
+- Date: 2026-12-09
+- Task or spike: T-382 (Q-117)
+- Spec section: 7.2, 7.4, 8.7, 9.2, 13.2
+- Decision: (1) a node has optional `x_source` and `y_source`, written only when Proposed. A coordinate that a datum or Fixed value determines drops it. (2) A command without `source` applies as before, so old logs replay unchanged. When a new move or set-value overwrites a Proposed value, `propose` writes `source: user_stated` into the resolved command. (3) The inverse of a move is the list of `set_constraint_value` commands that restore each dimension's prior value and source. This replaces the "same move by minus the distance" form of DEC-11 and closes its first exception (offset provenance); the second (pruned acknowledgments) stays.
+- Rationale: 9.2 needs a Proposed value wherever a move can put one; 8.4 and 13.2 need old logs and inverses to stay exact.
+- Status: approved (owner, Q-117, 2026-12-09)

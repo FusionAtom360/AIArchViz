@@ -29,7 +29,9 @@ use crate::units::ProjectUnit;
 pub const SCHEMA_VERSION: u32 = 1;
 
 /// Where a value came from (spec 7.2).
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
 #[serde(rename_all = "snake_case")]
 pub enum Source {
     UserStated,
@@ -374,6 +376,13 @@ pub struct Node {
     pub x: Length,
     pub y: Length,
     pub join: JoinType,
+    /// Proposed while an approximate move set `x` and nothing has stated it
+    /// since; otherwise absent (DEC-34 (1)).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub x_source: Option<Source>,
+    /// As `x_source`, for `y`.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub y_source: Option<Source>,
 }
 
 /// Whether an element exists, is new work, or is to be removed (6.7).

@@ -1234,3 +1234,23 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - A newer resolve of the same kind does not replace an older open question; both hold.
   - The CLI and the app's own editing are unchanged. Nothing is written to the log or the project files.
 - Answer:
+
+## Q-117: Where an approximate move keeps its source (T-382, status: answered)
+
+- Context: T-382 says to stop where the model cannot hold a source for a value a move sets. Three parts of the task cannot be built as written. No code has been written.
+  1. A wall that no constraint fixes moves by setting node coordinates (Q-38; `edit.rs`, `DimensionTarget::NodeCoordinate`). `Node` is `{x, y, join}` and holds no source. An approximate move of such a wall can leave no Proposed value, which the first Done when requires.
+  2. T-382 says an absent `source` means UserStated, so that old logs replay byte for byte. Today that is true only of opening and wall-mounted offsets. Setting a constraint value or a floor or ceiling item's coordinate keeps the old source (`command.rs`, `set_dimension`). Stamping UserStated there would change the replay of any log that retyped a Measured, Proposed or Imported value.
+  3. The inverse of a move is the same move by minus the distance (Q-75, DEC-11). One `source` cannot restore several dimensions that had different sources. Also, the inverse of a chain move with no `absorb` again leaves a PolicyChoice untaken, so under T-382 it would be marked Proposed and the document would not be byte-identical.
+- Options for 1:
+  - (a) `Node` gains optional `x_source` and `y_source`, written only when Proposed and omitted otherwise, so existing documents keep their bytes. `required_parameters` lists them; a later exact move clears them. A build older than this one cannot open a project that holds one (unknown field).
+  - (b) The move adds a Proposed Fixed constraint at the new position. This is the option Q-38 rejected: it adds a dimension the user did not ask for and changes how later moves resolve.
+  - (c) An approximate move of an unconstrained wall is refused, and the user is asked for an exact distance. This contradicts 9.2 and the first Done when for such walls.
+- Options for 2:
+  - (a) Absent means what core does today. When a new exact move sets a dimension whose source is Proposed, `propose` writes `source: user_stated` into the resolved command, so the log is explicit and the value stops being Proposed. Old logs are unaffected.
+  - (b) Absent means UserStated for every target. Old logs that retyped a non-UserStated constraint or floor coordinate replay with different bytes.
+- Options for 3:
+  - (a) The inverse of any move is the list of SetConstraintValue commands that restore each dimension's prior value and prior source. This also closes DEC-11's first exception (offset provenance). It replaces the "same move by minus the distance" form of Q-75.
+  - (b) A move stays its own inverse. An inverse carries an explicit `source: user_stated`, which suppresses the PolicyChoice marking, and the proptest assumes prior sources are UserStated. Absent and explicit `user_stated` then mean different things on a move.
+- Recommendation: 1 (a), 2 (a), 3 (a). Each needs a DEC entry.
+- Not a question, noted for the build: `required_parameters` and the ProposedValue flags only find `{source, value}` objects, so a constraint whose source is Proposed is listed by neither today. T-382 will fix that.
+- Answer: 1 (a), 2 (a), 3 (a) (owner, 2026-12-09). DEC-34.

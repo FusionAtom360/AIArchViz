@@ -146,6 +146,7 @@ impl Drag {
         let delta = i64::try_from(i128::from(snap.value) - i128::from(from)).ok()?;
         let target = Motion::Target {
             target: archviz_core::Length::from_nanometers(snap.value),
+            source: None,
         };
         let action = match (self.entity, self.grip) {
             _ if delta == 0 => None,
@@ -219,7 +220,7 @@ mod tests {
             other => panic!("not a move: {other:?}"),
         };
         match m {
-            Motion::Target { target } => target.nanometers(),
+            Motion::Target { target, .. } => target.nanometers(),
             Motion::Delta { .. } => panic!("a drag sends a target"),
         }
     }

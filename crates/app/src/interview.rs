@@ -200,10 +200,29 @@ fn row(doc: &Document, p: &serde_json::Value) -> Row {
     let entity: Option<Uuid> = p["entity"]
         .as_str()
         .and_then(|s| serde_json::from_value(serde_json::Value::String(s.to_string())).ok());
+    let confirm = if collection == "nodes" {
+        // A node's position has no box to type in: a move states it.
+        "move it an exact distance to confirm it"
+    } else {
+        "type a value to confirm it"
+    };
     let what = match p["proposed_display"].as_str() {
-        Some(shown) => format!("{shown} proposed, type a value to confirm it"),
+        Some(shown) => format!("{shown} proposed, {confirm}"),
         None => "needs a value".to_string(),
     };
+    if let Some(row) = entity.and_then(|id| match collection {
+        "nodes" => node_row(doc, id, field, &what),
+        "constraints" => doc.constraints.get(&id).map(|c| Row {
+            sentence: format!(
+                "{}: {what}",
+                archviz_core::describe_constraint(doc, &c.kind)
+            ),
+            select: None,
+        }),
+        _ => None,
+    }) {
+        return row;
+    }
     let walls: Vec<(String, Uuid)> = match (collection, entity) {
         ("walls", Some(id)) => doc
             .walls
@@ -251,6 +270,24 @@ fn row(doc: &Document, p: &serde_json::Value) -> Row {
         sentence: format!("{name} {part}: {what}"),
         select,
     }
+}
+
+/// "W-001 end position along X" for a node, by the walls that end there.
+fn node_row(doc: &Document, node: Uuid, field: &str, what: &str) -> Option<Row> {
+    let mut walls: Vec<(String, Uuid)> = doc
+        .walls
+        .iter()
+        .filter(|(_, w)| w.node_a == node || w.node_b == node)
+        .map(|(id, w)| (w.label.to_string(), *id))
+        .collect();
+    walls.sort();
+    let select = walls.first().map(|(_, id)| Entity::Wall(*id))?;
+    let names: Vec<&str> = walls.iter().map(|(label, _)| label.as_str()).collect();
+    let axis = if field == "/x" { "X" } else { "Y" };
+    Some(Row {
+        sentence: format!("{} end position along {axis}: {what}", names.join(", ")),
+        select: Some(select),
+    })
 }
 
 /// "layer 2 (core) thickness" for `/layers/1/thickness` of layer set `set`.
@@ -461,6 +498,56 @@ pub(crate) mod tests {
         );
         assert_eq!((left.value, left.source), (l(3 * IN), Source::Derived));
         assert!(catalog_wall(project, l(IN)).is_err());
+    }
+
+    /// T-382: an approximate move leaves a node or a dimension Proposed.
+    #[test]
+    fn a_proposed_node_or_dimension_is_named_by_what_it_is() {
+        let mut doc = four_walls();
+        let w = doc.walls.iter().next().map(|(i, w)| (*i, w.clone()));
+        let (id, wall) = w.unwrap_or_else(|| panic!("a wall"));
+        let constraint = Uuid::from_bytes([77; 16]);
+        let kind = archviz_core::ConstraintKind::Fixed {
+            reference: archviz_core::Reference::WallCenter { wall: id },
+            axis: archviz_core::Axis::X,
+            value: l(12 * IN),
+        };
+        doc.constraints.insert(
+            constraint,
+            archviz_core::Constraint {
+                kind: kind.clone(),
+                status: archviz_core::ConstraintStatus::Driving,
+                source: Source::Proposed,
+                provenance: None,
+            },
+        );
+        let result = serde_json::json!({"parameters": [
+            {"collection": "nodes", "entity": wall.node_a, "label": null,
+             "field": "/x", "proposed_display": "1'-0\""},
+            {"collection": "constraints", "entity": constraint, "label": null,
+             "field": "/kind/value", "proposed_display": "1'-0\""},
+        ]});
+        let rows = items(&doc, &result);
+        let first = rows.first().unwrap_or_else(|| panic!("a row"));
+        assert!(
+            first.sentence.contains(&wall.label.to_string())
+                && first
+                    .sentence
+                    .contains("end position along X: 1'-0\" proposed")
+                && first
+                    .sentence
+                    .ends_with("move it an exact distance to confirm it"),
+            "{}",
+            first.sentence
+        );
+        assert!(matches!(first.select, Some(Entity::Wall(_))));
+        assert_eq!(
+            rows.get(1).map(|r| r.sentence.clone()),
+            Some(format!(
+                "{}: 1'-0\" proposed, type a value to confirm it",
+                archviz_core::describe_constraint(&doc, &kind)
+            ))
+        );
     }
 
     #[test]

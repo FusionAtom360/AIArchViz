@@ -585,6 +585,8 @@ mod tests {
                 x: len(x * IN),
                 y: len(y * IN),
                 join: JoinType::Isolated,
+                x_source: None,
+                y_source: None,
             },
         );
     }

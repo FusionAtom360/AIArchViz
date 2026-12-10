@@ -250,6 +250,8 @@ mod tests {
                     x: len(x * IN),
                     y: len(y * IN),
                     join: JoinType::FreeEnd,
+                    x_source: None,
+                    y_source: None,
                 },
             );
             fix(&mut doc, n, 0, node(n), X, x);
@@ -468,6 +470,8 @@ mod tests {
                 x: len(240 * IN),
                 y: len(160 * IN),
                 join: JoinType::FreeEnd,
+                x_source: None,
+                y_source: None,
             },
         );
         doc.walls
@@ -479,6 +483,8 @@ mod tests {
                 x: len(500 * IN),
                 y: len(0),
                 join: JoinType::FreeEnd,
+                x_source: None,
+                y_source: None,
             },
         );
         doc.nodes.insert(
@@ -487,6 +493,8 @@ mod tests {
                 x: len(600 * IN),
                 y: len(0),
                 join: JoinType::FreeEnd,
+                x_source: None,
+                y_source: None,
             },
         );
         doc.walls

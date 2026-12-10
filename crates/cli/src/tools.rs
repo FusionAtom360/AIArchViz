@@ -138,7 +138,7 @@ pub const TOOLS: [ToolSpec; 24] = [
         "propose_edit",
         Tier::T1,
         true,
-        "Proposes commands. Nothing is saved. Returns the echo text the user will confirm and what is wrong or open: pass a candidate's id as `edit` or in `absorb` to choose it.",
+        "Proposes commands. Nothing is saved. Returns the echo text the user will confirm and what is wrong or open: pass a candidate's id as `edit` or in `absorb` to choose it. If the user's amount is approximate (about, roughly, a couple), add source \"proposed\" to the move's motion or to set_constraint_value.",
     ),
     tool(
         "discard_proposal",

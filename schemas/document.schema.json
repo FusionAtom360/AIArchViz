@@ -946,8 +946,30 @@
         "x": {
           "$ref": "#/$defs/Length"
         },
+        "x_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Proposed while an approximate move set `x` and nothing has stated it\nsince; otherwise absent (DEC-34 (1))."
+        },
         "y": {
           "$ref": "#/$defs/Length"
+        },
+        "y_source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "As `x_source`, for `y`."
         }
       },
       "required": [

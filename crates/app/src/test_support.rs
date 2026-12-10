@@ -627,6 +627,7 @@ pub(crate) fn move_right_face(doc: &archviz_core::Document, label: &str, feet: i
         },
         motion: archviz_core::Motion::Delta {
             delta: Length::from_nanometers(feet * 304_800_000),
+            source: None,
         },
         edit: None,
         absorb: Vec::new(),

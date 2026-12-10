@@ -333,6 +333,8 @@ pub(crate) mod tests {
                     x: len(x * IN),
                     y: len(0),
                     join: JoinType::FreeEnd,
+                    x_source: None,
+                    y_source: None,
                 },
             );
         }

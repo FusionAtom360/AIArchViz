@@ -104,8 +104,28 @@ pub struct CreateOpening {
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
 pub enum Motion {
-    Delta { delta: Length },
-    Target { target: Length },
+    Delta {
+        delta: Length,
+        /// Proposed when the amount is approximate (9.2); absent means the
+        /// user stated it.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source: Option<Source>,
+    },
+    Target {
+        target: Length,
+        /// As for `delta`.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        source: Option<Source>,
+    },
+}
+
+impl Motion {
+    /// The source the command gives, if it gives one.
+    pub fn source(self) -> Option<Source> {
+        match self {
+            Motion::Delta { source, .. } | Motion::Target { source, .. } => source,
+        }
+    }
 }
 
 /// Moves a wall across its axis by editing the dimensions that fix it (8.7).
@@ -174,6 +194,59 @@ impl DimensionTarget {
             DimensionTarget::NodeCoordinate { node, .. } => node,
         }
     }
+
+    /// The value and source `doc` holds for this dimension, if it holds one.
+    /// A node coordinate without a source reads as UserStated.
+    fn held(self, doc: &Document) -> Option<(Length, Source)> {
+        match self {
+            DimensionTarget::Constraint { constraint } => {
+                let c = doc.constraints.get(&constraint)?;
+                match c.kind {
+                    ConstraintKind::Distance { value, .. }
+                    | ConstraintKind::Fixed { value, .. } => Some((value, c.source)),
+                    _ => None,
+                }
+            }
+            DimensionTarget::OpeningOffset { opening } => {
+                let o = &doc.openings.get(&opening)?.offset;
+                Some((o.value, o.source))
+            }
+            DimensionTarget::OccurrenceOffset { occurrence } => {
+                match &doc.occurrences.get(&occurrence)?.placement {
+                    Placement::WallMounted { offset, .. } => Some((offset.value, offset.source)),
+                    _ => None,
+                }
+            }
+            DimensionTarget::NodeCoordinate { node, axis } => {
+                let n = doc.nodes.get(&node)?;
+                let (value, source) = match axis {
+                    Axis::X => (n.x, n.x_source),
+                    Axis::Y => (n.y, n.y_source),
+                };
+                Some((value, source.unwrap_or(Source::UserStated)))
+            }
+            DimensionTarget::OccurrenceCoordinate { occurrence, axis } => {
+                match &doc.occurrences.get(&occurrence)?.placement {
+                    Placement::Floor { x, y, .. } | Placement::CeilingMounted { x, y } => {
+                        let c = match axis {
+                            Axis::X => x,
+                            Axis::Y => y,
+                        };
+                        Some((c.value, c.source))
+                    }
+                    Placement::WallMounted { .. } => None,
+                }
+            }
+        }
+    }
+
+    pub(crate) fn value(self, doc: &Document) -> Option<Length> {
+        self.held(doc).map(|(value, _)| value)
+    }
+
+    pub(crate) fn source(self, doc: &Document) -> Option<Source> {
+        self.held(doc).map(|(_, source)| source)
+    }
 }
 
 /// Sets one dimension (8.2). Moves resolve to these.
@@ -188,6 +261,11 @@ pub struct SetConstraintValue {
     /// DEC-17). Only a constraint target takes it; absent leaves it as is.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub status: Option<ConstraintStatus>,
+    /// Also sets the value's source: Proposed when the amount is approximate
+    /// (9.2). Absent applies as before: an offset becomes UserStated and
+    /// every other value keeps its source (DEC-34).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub source: Option<Source>,
 }
 
 /// Gives a wall exactly these layers and left extent (Q-43). A layer set
@@ -537,7 +615,7 @@ fn set_dimension(doc: &mut Document, args: &SetConstraintValue) -> Result<(), Co
     let stated = |s: &mut Sourced<Length>| {
         *s = Sourced {
             value,
-            source: Source::UserStated,
+            source: args.source.unwrap_or(Source::UserStated),
         };
     };
     match args.target {
@@ -553,6 +631,9 @@ fn set_dimension(doc: &mut Document, args: &SetConstraintValue) -> Result<(), Co
             }
             if let Some(status) = args.status {
                 c.status = status;
+            }
+            if let Some(source) = args.source {
+                c.source = source;
             }
             return Ok(());
         }
@@ -583,9 +664,14 @@ fn set_dimension(doc: &mut Document, args: &SetConstraintValue) -> Result<(), Co
                 .nodes
                 .get_mut(&node)
                 .ok_or(CommandError::UnknownEntity(node))?;
-            match axis {
-                Axis::X => n.x = value,
-                Axis::Y => n.y = value,
+            let (coordinate, source) = match axis {
+                Axis::X => (&mut n.x, &mut n.x_source),
+                Axis::Y => (&mut n.y, &mut n.y_source),
+            };
+            *coordinate = value;
+            // A node holds a source only while it is Proposed (DEC-34 (1)).
+            if let Some(s) = args.source {
+                *source = (s == Source::Proposed).then_some(s);
             }
         }
         DimensionTarget::OccurrenceCoordinate { occurrence, axis } => {
@@ -598,10 +684,14 @@ fn set_dimension(doc: &mut Document, args: &SetConstraintValue) -> Result<(), Co
                 Axis::Y => o.center.y = value,
             }
             match &mut o.placement {
-                Placement::Floor { x, y, .. } | Placement::CeilingMounted { x, y } => match axis {
-                    Axis::X => x.value = value,
-                    Axis::Y => y.value = value,
-                },
+                Placement::Floor { x, y, .. } | Placement::CeilingMounted { x, y } => {
+                    let coordinate = match axis {
+                        Axis::X => x,
+                        Axis::Y => y,
+                    };
+                    coordinate.value = value;
+                    coordinate.source = args.source.unwrap_or(coordinate.source);
+                }
                 Placement::WallMounted { .. } => {
                     return Err(CommandError::NotADimension(occurrence));
                 }
@@ -629,6 +719,8 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
                     x: args.x,
                     y: args.y,
                     join: JoinType::Isolated,
+                    x_source: None,
+                    y_source: None,
                 },
             );
         }
@@ -866,6 +958,8 @@ pub(crate) mod tests {
                 x: Length::from_nanometers(5),
                 y: Length::from_nanometers(-7),
                 join: JoinType::Isolated,
+                x_source: None,
+                y_source: None,
             })
         );
         // The same command again collides with its own earlier result.
@@ -961,6 +1055,8 @@ pub(crate) mod tests {
                 x: ft(0),
                 y: ft(0),
                 join: JoinType::FreeEnd,
+                x_source: None,
+                y_source: None,
             },
         );
         doc.nodes.insert(
@@ -969,6 +1065,8 @@ pub(crate) mod tests {
                 x: ft(20),
                 y: ft(0),
                 join: JoinType::FreeEnd,
+                x_source: None,
+                y_source: None,
             },
         );
         doc.layer_sets.insert(

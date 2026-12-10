@@ -62,8 +62,8 @@ impl Stated {
 
     fn motion(&mut self, m: &Motion) {
         match m {
-            Motion::Delta { delta } => self.always("/args/motion/delta", *delta),
-            Motion::Target { target } => self.always("/args/motion/target", *target),
+            Motion::Delta { delta, .. } => self.always("/args/motion/delta", *delta),
+            Motion::Target { target, .. } => self.always("/args/motion/target", *target),
         }
     }
 

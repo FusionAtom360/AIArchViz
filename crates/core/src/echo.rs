@@ -510,9 +510,10 @@ impl<'a> Names<'a> {
 
     /// `the distance from ... from 10'-0" to 11'-0"`: one dimension and its new value.
     fn dimension_change(&self, e: &SetConstraintValue) -> String {
+        let mark = e.source.map_or("", proposed);
         match self.dimension(e) {
-            (what, Some(old)) => format!("{what} from {} to {}", len(old), len(e.value)),
-            (what, None) => format!("{what} to {}", len(e.value)),
+            (what, Some(old)) => format!("{what} from {} to {}{mark}", len(old), len(e.value)),
+            (what, None) => format!("{what} to {}{mark}", len(e.value)),
         }
     }
 
@@ -620,21 +621,22 @@ impl<'a> Names<'a> {
         let ax = measured.map(|(a, _)| a).or(fallback_axis);
         let mut text = format!("Move {subject}");
         match (motion, measured) {
-            (Motion::Delta { delta }, _) => match ax {
+            (Motion::Delta { delta, .. }, _) => match ax {
                 Some(a) => text.push_str(&format!(" {}", toward(a, delta))),
                 None => text.push_str(&format!(" by {}", len(delta))),
             },
-            (Motion::Target { target }, Some((a, d))) => text.push_str(&format!(
+            (Motion::Target { target, .. }, Some((a, d))) => text.push_str(&format!(
                 " {}, {target_of}to {} = {}",
                 toward(a, d),
                 axis(a),
                 len(target)
             )),
-            (Motion::Target { target }, None) => match ax {
+            (Motion::Target { target, .. }, None) => match ax {
                 Some(a) => text.push_str(&format!(" {target_of}to {} = {}", axis(a), len(target))),
                 None => text.push_str(&format!(" {target_of}to {}", len(target))),
             },
         }
+        text.push_str(motion.source().map_or("", proposed));
         if let Some(e) = edit {
             text.push_str(&format!(", changing {}", self.entity(e, 0)));
         }
@@ -2020,7 +2022,10 @@ pub(crate) mod tests {
                 Action::MoveWall(MoveWall {
                     wall: b,
                     reference: center(b),
-                    motion: Motion::Delta { delta: l(12 * IN) },
+                    motion: Motion::Delta {
+                        delta: l(12 * IN),
+                        source: None,
+                    },
                     edit: None,
                     absorb: vec![],
                 }),
@@ -2032,6 +2037,7 @@ pub(crate) mod tests {
                     reference: center(b),
                     motion: Motion::Target {
                         target: l(228 * IN),
+                        source: None,
                     },
                     edit: None,
                     absorb: vec![c3],
@@ -2054,7 +2060,10 @@ pub(crate) mod tests {
             (
                 Action::MoveOpening(MoveOpening {
                     opening: window,
-                    motion: Motion::Delta { delta: l(-6 * IN) },
+                    motion: Motion::Delta {
+                        delta: l(-6 * IN),
+                        source: None,
+                    },
                     edit: None,
                     absorb: vec![],
                 }),
@@ -2081,7 +2090,10 @@ pub(crate) mod tests {
                 Action::MoveOccurrence(MoveOccurrence {
                     occurrence: SAW,
                     axis: Axis::Y,
-                    motion: Motion::Delta { delta: l(6 * IN) },
+                    motion: Motion::Delta {
+                        delta: l(6 * IN),
+                        source: None,
+                    },
                     edit: None,
                     absorb: vec![],
                 }),
@@ -2125,6 +2137,7 @@ pub(crate) mod tests {
                     target: DimensionTarget::Constraint { constraint: c2 },
                     value: l(108 * IN),
                     status: None,
+                    source: None,
                 }),
                 r#"Set the distance from W-001 center to W-002 center along X from 8'-0" to 9'-0""#,
             ),
@@ -2133,6 +2146,7 @@ pub(crate) mod tests {
                     target: DimensionTarget::Constraint { constraint: c2 },
                     value: l(96 * IN),
                     status: Some(ConstraintStatus::Reference),
+                    source: None,
                 }),
                 r#"Set the distance from W-001 center to W-002 center along X from 8'-0" to 8'-0", as reference"#,
             ),
@@ -2480,6 +2494,7 @@ pub(crate) mod tests {
                 target: DimensionTarget::Constraint { constraint: c2 },
                 value: l(108 * IN + 1),
                 status: None,
+                source: None,
             }),
         );
         assert_eq!(

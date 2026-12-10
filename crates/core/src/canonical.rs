@@ -254,6 +254,8 @@ mod tests {
                 x: len(0),
                 y: len(0),
                 join: JoinType::FreeEnd,
+                x_source: None,
+                y_source: None,
             },
         );
         doc.nodes.insert(
@@ -262,6 +264,8 @@ mod tests {
                 x: len(20 * FT),
                 y: len(0),
                 join: JoinType::FreeEnd,
+                x_source: None,
+                y_source: None,
             },
         );
 

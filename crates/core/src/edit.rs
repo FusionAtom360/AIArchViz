@@ -413,6 +413,7 @@ fn edits_for(
             target,
             value: Length::from_nanometers(new),
             status: None,
+            source: None,
         });
     }
     out.sort();
@@ -521,8 +522,8 @@ fn displacement_on(
     let (rv, rc) = resolve_reference(doc, &req.reference, req.axis).map_err(MoveError::Solve)?;
     let current = g.values.get(rv).copied().unwrap_or(0) + rc;
     let delta = match req.motion {
-        Motion::Delta { delta } => i128::from(delta.nanometers()),
-        Motion::Target { target } => i128::from(target.nanometers()) - current,
+        Motion::Delta { delta, .. } => i128::from(delta.nanometers()),
+        Motion::Target { target, .. } => i128::from(target.nanometers()) - current,
     };
     Ok((rv, delta))
 }
@@ -576,6 +577,7 @@ pub(crate) fn resolve_move(doc: &Document, req: &MoveRequest) -> Result<MoveOutc
                 target,
                 value: Length::from_nanometers(value),
                 status: None,
+                source: None,
             });
         }
         edits.sort();
@@ -819,6 +821,8 @@ pub(crate) mod tests {
                 x: len(x * IN),
                 y: len(0),
                 join: JoinType::FreeEnd,
+                x_source: None,
+                y_source: None,
             },
         );
         doc.nodes.insert(
@@ -827,6 +831,8 @@ pub(crate) mod tests {
                 x: len(x * IN),
                 y: len(96 * IN),
                 join: JoinType::FreeEnd,
+                x_source: None,
+                y_source: None,
             },
         );
         let mut labels = LabelAllocator::new();
@@ -901,6 +907,7 @@ pub(crate) mod tests {
             target,
             value: len(inches * IN),
             status: None,
+            source: None,
         }
     }
 
@@ -920,6 +927,7 @@ pub(crate) mod tests {
             reference: center(wall),
             motion: Motion::Delta {
                 delta: len(delta * IN),
+                source: None,
             },
             edit,
             absorb,
@@ -1138,7 +1146,10 @@ pub(crate) mod tests {
         let action = Action::MoveOccurrence(MoveOccurrence {
             occurrence: column,
             axis: Axis::X,
-            motion: Motion::Delta { delta: len(6 * IN) },
+            motion: Motion::Delta {
+                delta: len(6 * IN),
+                source: None,
+            },
             edit: None,
             absorb: vec![],
         });
@@ -1182,6 +1193,7 @@ pub(crate) mod tests {
             opening: window,
             motion: Motion::Target {
                 target: len(36 * IN),
+                source: None,
             },
             edit: None,
             absorb: vec![],
@@ -1244,6 +1256,7 @@ pub(crate) mod tests {
             axis: Axis::Y,
             motion: Motion::Target {
                 target: len(50 * IN),
+                source: None,
             },
             edit: None,
             absorb: vec![],
@@ -1273,7 +1286,10 @@ pub(crate) mod tests {
         let action = Action::MoveWall(MoveWall {
             wall: a,
             reference: center(b),
-            motion: Motion::Delta { delta: len(IN) },
+            motion: Motion::Delta {
+                delta: len(IN),
+                source: None,
+            },
             edit: None,
             absorb: vec![],
         });

@@ -280,9 +280,10 @@ pub(crate) fn split(
         .nodes
         .get(&end)
         .ok_or(CommandError::UnknownEntity(end))?;
-    let (x, y) = match axis {
-        Axis::X => (length(cut)?, start.y),
-        Axis::Y => (start.x, length(cut)?),
+    // The coordinate across the wall is the wall's, source and all (DEC-34).
+    let (x, y, x_source, y_source) = match axis {
+        Axis::X => (length(cut)?, start.y, None, start.y_source),
+        Axis::Y => (start.x, length(cut)?, start.x_source, None),
     };
     after.nodes.insert(
         node,
@@ -290,6 +291,8 @@ pub(crate) fn split(
             x,
             y,
             join: JoinType::Straight,
+            x_source,
+            y_source,
         },
     );
     // Node positions, read while the hosted elements change.
@@ -734,7 +737,9 @@ mod tests {
             Some(&Node {
                 x: len(288 * IN),
                 y: len(12 * IN),
-                join: JoinType::Straight
+                join: JoinType::Straight,
+                x_source: None,
+                y_source: None,
             })
         );
         assert_eq!(

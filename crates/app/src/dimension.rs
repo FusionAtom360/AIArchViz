@@ -704,6 +704,7 @@ pub fn set_value_action(doc: &Document, constraint: Uuid, typed: Length) -> Resu
         target: DimensionTarget::Constraint { constraint },
         value,
         status: None,
+        source: None,
     }))
 }
 
@@ -725,6 +726,7 @@ pub fn set_status_action(
         target: DimensionTarget::Constraint { constraint },
         value,
         status: Some(status),
+        source: None,
     }))
 }
 
@@ -1277,6 +1279,7 @@ mod tests {
                 target: DimensionTarget::Constraint { constraint: id },
                 value: ten,
                 status: None,
+                source: None,
             }))
         );
         assert_eq!(
@@ -1285,6 +1288,7 @@ mod tests {
                 target: DimensionTarget::Constraint { constraint: id },
                 value,
                 status: Some(ConstraintStatus::Reference),
+                source: None,
             }))
         );
         assert!(set_value_action(&doc, uid(99), ten).is_err());

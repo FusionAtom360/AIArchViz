@@ -70,6 +70,8 @@ pub(crate) fn l_room(with_openings: bool) -> Document {
                 x: len(x * IN),
                 y: len(y * IN),
                 join: JoinType::Isolated,
+                x_source: None,
+                y_source: None,
             },
         );
     }

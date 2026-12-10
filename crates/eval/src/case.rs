@@ -124,6 +124,14 @@ pub fn normalize_commands(commands: &[Value]) -> Result<Vec<Value>, String> {
                 o.remove("id");
                 o.remove("idempotency_key");
             }
+            // An exact amount may say so or say nothing (9.2).
+            for path in ["/args", "/args/motion"] {
+                if let Some(o) = v.pointer_mut(path).and_then(Value::as_object_mut)
+                    && o.get("source").is_some_and(|s| s == "user_stated")
+                {
+                    o.remove("source");
+                }
+            }
             Ok(v)
         })
         .collect()

@@ -133,6 +133,8 @@ mod tests {
                 x: Length::from_nanometers(0),
                 y: far,
                 join: crate::document::JoinType::Isolated,
+                x_source: None,
+                y_source: None,
             },
         );
         assert_eq!(

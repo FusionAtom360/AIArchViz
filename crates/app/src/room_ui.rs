@@ -398,6 +398,7 @@ mod tests {
             },
             motion: archviz_core::Motion::Delta {
                 delta: Length::from_nanometers(FT),
+                source: None,
             },
             edit: None,
             absorb: Vec::new(),

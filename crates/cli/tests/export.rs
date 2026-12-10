@@ -293,6 +293,8 @@ fn a_document_outside_the_limit_exports_as_an_error_and_writes_nothing() {
             x: Length::from_nanometers(i64::MAX),
             y: Length::from_nanometers(0),
             join: JoinType::Isolated,
+            x_source: None,
+            y_source: None,
         },
     );
     let bad = root.join("bad");

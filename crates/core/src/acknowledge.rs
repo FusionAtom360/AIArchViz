@@ -119,6 +119,7 @@ mod tests {
                 axis: Axis::Y,
                 motion: Motion::Delta {
                     delta: Length::from_nanometers(inches * IN),
+                    source: None,
                 },
                 edit: None,
                 absorb: vec![],
@@ -339,6 +340,7 @@ mod tests {
                 target: DimensionTarget::Constraint { constraint },
                 value: Length::from_nanometers(inches * IN),
                 status: Some(status),
+                source: None,
             }),
         )
     }
@@ -424,6 +426,7 @@ mod tests {
                     },
                     value: Length::from_nanometers(96 * IN),
                     status: Some(ConstraintStatus::Reference),
+                    source: None,
                 }),
             )]),
         );

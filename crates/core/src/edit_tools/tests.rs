@@ -314,6 +314,7 @@ fn move_of(n: u8, wall: Uuid, edit: Option<Uuid>, absorb: Vec<Uuid>) -> Command 
             reference: center(wall),
             motion: Motion::Delta {
                 delta: Length::from_nanometers(12 * IN),
+                source: None,
             },
             edit,
             absorb,

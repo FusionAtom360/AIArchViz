@@ -176,6 +176,8 @@ mod tests {
                         x: ft(0),
                         y: ft(0),
                         join: JoinType::Isolated,
+                        x_source: None,
+                        y_source: None,
                     },
                 );
             }

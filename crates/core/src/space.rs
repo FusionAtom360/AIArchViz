@@ -791,6 +791,8 @@ pub(crate) mod tests {
                     x: len(x * IN),
                     y: len(y * IN),
                     join: JoinType::Isolated,
+                    x_source: None,
+                    y_source: None,
                 },
             );
         }
@@ -865,6 +867,8 @@ pub(crate) mod tests {
                     x: len(x * IN),
                     y: len(0),
                     join: JoinType::Isolated,
+                    x_source: None,
+                    y_source: None,
                 },
             );
         }
@@ -963,6 +967,8 @@ pub(crate) mod tests {
                 x: len(100 * IN),
                 y: len(60 * IN),
                 join: JoinType::Isolated,
+                x_source: None,
+                y_source: None,
             },
         );
         doc.nodes.insert(
@@ -971,6 +977,8 @@ pub(crate) mod tests {
                 x: len(150 * IN),
                 y: len(60 * IN),
                 join: JoinType::Isolated,
+                x_source: None,
+                y_source: None,
             },
         );
         let mut labels = LabelAllocator::new();

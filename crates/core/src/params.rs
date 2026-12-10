@@ -67,6 +67,7 @@ pub struct RequiredParameter {
 pub const DEPENDENCY_ORDER: &[&str] = &[
     "storeys",
     "layer_sets",
+    "nodes",
     "walls",
     "openings",
     "spaces",
@@ -75,10 +76,41 @@ pub const DEPENDENCY_ORDER: &[&str] = &[
     "roofs",
     "element_types",
     "occurrences",
+    "constraints",
     "materials",
     "underlays",
     "camera_bookmarks",
 ];
+
+/// The Proposed values of one entity: each as the JSON pointer to it and the
+/// value. A node and a constraint keep the source beside the value, not
+/// around it (DEC-34, 7.2).
+pub(crate) fn proposed_values(collection: &str, entity: &Value) -> Vec<(String, Option<Value>)> {
+    let proposed = |key: &str| entity.get(key).and_then(Value::as_str) == Some("proposed");
+    let at = |path: &str| (path.to_string(), entity.pointer(path).cloned());
+    match collection {
+        "nodes" => [("x_source", "/x"), ("y_source", "/y")]
+            .into_iter()
+            .filter(|(source, _)| proposed(source))
+            .map(|(_, path)| at(path))
+            .collect(),
+        "constraints" => proposed("source")
+            .then(|| at("/kind/value"))
+            .into_iter()
+            .collect(),
+        _ => {
+            let mut paths = Vec::new();
+            proposed_paths(entity, "", &mut paths);
+            paths
+                .into_iter()
+                .map(|path| {
+                    let value = entity.pointer(&path).and_then(|s| s.get("value")).cloned();
+                    (path, value)
+                })
+                .collect()
+        }
+    }
+}
 
 /// JSON pointers, in document order, of every `{source: "proposed", value}`.
 fn proposed_paths(v: &Value, at: &str, out: &mut Vec<String>) {
@@ -123,10 +155,7 @@ pub fn required_parameters(document: &Document) -> Result<Vec<RequiredParameter>
             .collect();
         entities.sort_by(|a, b| (a.0.is_none(), &a.0, a.1).cmp(&(b.0.is_none(), &b.0, b.1)));
         for (label, id, entity) in entities {
-            let mut paths = Vec::new();
-            proposed_paths(entity, "", &mut paths);
-            for field in paths {
-                let value = entity.pointer(&field).and_then(|s| s.get("value")).cloned();
+            for (field, value) in proposed_values(collection, entity) {
                 let unit = value.as_ref().map_or(Unit::None, |v| unit_of(&field, v));
                 let proposed_display = value.as_ref().map(|v| match (unit, v.as_i64()) {
                     (Unit::Length, Some(n)) => format_length(Length::from_nanometers(n)),

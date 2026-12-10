@@ -13,6 +13,8 @@
 )]
 
 mod acknowledge;
+#[cfg(test)]
+mod approximate_tests;
 mod assertion;
 mod canonical;
 mod clearance;

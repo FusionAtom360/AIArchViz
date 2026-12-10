@@ -1,29 +1,24 @@
 //! Inverse deltas of move and set-value commands (spec 13.2, 8.3; Q-75).
 //!
-//! The inverse of a committed MoveWall, MoveOpening or MoveOccurrence is the
-//! same move (same entity, reference, axis, `edit` and `absorb`) by minus
-//! the displacement it made, measured in the document before the commit; a
-//! target becomes the delta that reached it. The inverse of a
-//! SetConstraintValue sets the value its target held before, and the status
+//! The inverse of a committed MoveWall, MoveOpening or MoveOccurrence is one
+//! SetConstraintValue for each dimension the move set, giving it the value
+//! and source it had before (DEC-34 (3)). The inverse of a
+//! SetConstraintValue does the same for its target, and sets the status
 //! too when it set one (DEC-17). A commit of
 //! several commands is inverted command by command, each against the state
 //! the commit had reached when it ran, and the inverses are returned in
 //! reverse order.
 //!
-//! The inverse restores values only (Q-75 (a), DEC-11). A move stamps the
-//! offsets it sets UserStated, and `derive` prunes an acknowledgment whose
-//! violation is gone; the inverse brings back neither. Undo (8.4) is the
-//! exact restore.
+//! `derive` prunes an acknowledgment whose violation is gone, and the inverse
+//! does not bring it back (Q-75 (a), DEC-11). Undo (8.4) is the exact
+//! restore.
 
 use std::fmt;
 
-use crate::command::{
-    Action, Command, CommandError, DimensionTarget, Motion, SetConstraintValue, apply,
-};
-use crate::document::{Axis, ConstraintKind, Document, Placement};
-use crate::edit::{MoveError, MoveOutcome, displacement, request_for, resolve_move};
+use crate::command::{Action, Command, CommandError, DimensionTarget, SetConstraintValue, apply};
+use crate::document::Document;
+use crate::edit::{MoveError, MoveOutcome, request_for, resolve_move};
 use crate::identity::Uuid;
-use crate::length::Length;
 use crate::proposal::{DeriveError, derive};
 
 /// Why a commit's commands have no inverse.
@@ -79,47 +74,17 @@ impl fmt::Display for InverseError {
 
 impl std::error::Error for InverseError {}
 
-/// The value `target` holds in `doc`.
-fn prior_value(doc: &Document, target: DimensionTarget) -> Result<Length, CommandError> {
-    let unknown = CommandError::UnknownEntity(target.id());
-    let not = CommandError::NotADimension(target.id());
-    match target {
-        DimensionTarget::Constraint { constraint } => {
-            match &doc.constraints.get(&constraint).ok_or(unknown)?.kind {
-                ConstraintKind::Distance { value, .. } | ConstraintKind::Fixed { value, .. } => {
-                    Ok(*value)
-                }
-                _ => Err(not),
-            }
-        }
-        DimensionTarget::OpeningOffset { opening } => {
-            Ok(doc.openings.get(&opening).ok_or(unknown)?.offset.value)
-        }
-        DimensionTarget::OccurrenceOffset { occurrence } => {
-            match &doc.occurrences.get(&occurrence).ok_or(unknown)?.placement {
-                Placement::WallMounted { offset, .. } => Ok(offset.value),
-                _ => Err(not),
-            }
-        }
-        DimensionTarget::NodeCoordinate { node, axis } => {
-            let n = doc.nodes.get(&node).ok_or(unknown)?;
-            Ok(match axis {
-                Axis::X => n.x,
-                Axis::Y => n.y,
-            })
-        }
-        DimensionTarget::OccurrenceCoordinate { occurrence, axis } => {
-            match &doc.occurrences.get(&occurrence).ok_or(unknown)?.placement {
-                Placement::Floor { x, y, .. } | Placement::CeilingMounted { x, y } => {
-                    Ok(match axis {
-                        Axis::X => x.value,
-                        Axis::Y => y.value,
-                    })
-                }
-                Placement::WallMounted { .. } => Err(not),
-            }
-        }
-    }
+/// The command that gives `target` back the value and source it has in `doc`.
+fn restore(doc: &Document, target: DimensionTarget) -> Result<SetConstraintValue, CommandError> {
+    let (Some(value), Some(source)) = (target.value(doc), target.source(doc)) else {
+        return Err(CommandError::NotADimension(target.id()));
+    };
+    Ok(SetConstraintValue {
+        target,
+        value,
+        status: None,
+        source: Some(source),
+    })
 }
 
 /// The inverses of `commands`, committed together on `before`, in the order
@@ -131,22 +96,17 @@ pub fn inverse(before: &Document, commands: &[Command]) -> Result<Vec<Command>, 
     for (index, c) in commands.iter().enumerate() {
         let command_error = |error| InverseError::Command { index, error };
         let move_error = |error| InverseError::Move { index, error };
-        let (action, edits) = match &c.action {
+        let (undo, edits) = match &c.action {
             Action::SetConstraintValue(args) => {
-                let value = prior_value(&state, args.target).map_err(command_error)?;
+                let mut undo = restore(&state, args.target).map_err(command_error)?;
                 // A status change comes back too (DEC-17).
-                let status = match (args.status, args.target) {
+                undo.status = match (args.status, args.target) {
                     (Some(_), DimensionTarget::Constraint { constraint }) => {
                         state.constraints.get(&constraint).map(|c| c.status)
                     }
                     _ => None,
                 };
-                let undo = Action::SetConstraintValue(SetConstraintValue {
-                    target: args.target,
-                    value,
-                    status,
-                });
-                (undo, vec![*args])
+                (vec![undo], vec![*args])
             }
             Action::MoveWall(_) | Action::MoveOpening(_) | Action::MoveOccurrence(_) => {
                 let Some(request) = request_for(&state, &c.action) else {
@@ -156,28 +116,29 @@ pub fn inverse(before: &Document, commands: &[Command]) -> Result<Vec<Command>, 
                     });
                 };
                 let request = request.map_err(move_error)?;
-                // Measured as `propose` resolves it: on the solved state (8.7).
+                // Resolved as `propose` resolves it: on the solved state (8.7).
                 let current = derive(state.clone())
                     .map_err(InverseError::Derive)?
                     .document;
-                let back = displacement(&current, &request)
-                    .map_err(move_error)?
-                    .checked_mul(-1)
-                    .map_err(|_| InverseError::Overflow { index })?;
                 let edits = match resolve_move(&current, &request).map_err(move_error)? {
                     MoveOutcome::Edits { edits, .. } => edits,
                     MoveOutcome::Ambiguous { .. } | MoveOutcome::Obstructed { .. } => {
                         return Err(InverseError::NotCommitted { index });
                     }
                 };
-                let motion = Motion::Delta { delta: back };
-                let mut undo = c.action.clone();
-                match &mut undo {
-                    Action::MoveWall(m) => m.motion = motion,
-                    Action::MoveOpening(m) => m.motion = motion,
-                    Action::MoveOccurrence(m) => m.motion = motion,
-                    _ => {}
-                }
+                // Each dimension gets back its own value and source: one
+                // move by minus the distance cannot (DEC-34 (3)). Resolution
+                // leaves the source to `propose`, so state it here too.
+                let undo = edits
+                    .iter()
+                    .map(|e| restore(&state, e.target))
+                    .collect::<Result<Vec<_>, _>>()
+                    .map_err(command_error)?;
+                let source = request.motion.source();
+                let edits = edits
+                    .into_iter()
+                    .map(|e| SetConstraintValue { source, ..e })
+                    .collect();
                 (undo, edits)
             }
             other => {
@@ -196,11 +157,18 @@ pub fn inverse(before: &Document, commands: &[Command]) -> Result<Vec<Command>, 
             };
             state = apply(&state, &edit).map_err(command_error)?;
         }
-        out.push(Command {
-            id: Uuid::derive(c.id, "inverse", ""),
-            idempotency_key: Uuid::derive(c.idempotency_key, "inverse", ""),
-            action,
-        });
+        for (i, args) in undo.into_iter().enumerate() {
+            // The first keeps the names a command's one inverse had.
+            let part = match i {
+                0 => String::new(),
+                i => i.to_string(),
+            };
+            out.push(Command {
+                id: Uuid::derive(c.id, "inverse", &part),
+                idempotency_key: Uuid::derive(c.idempotency_key, "inverse", &part),
+                action: Action::SetConstraintValue(args),
+            });
+        }
     }
     out.reverse();
     Ok(out)
@@ -211,12 +179,13 @@ mod tests {
     use super::*;
     use crate::canonical::to_canonical_json;
     use crate::clearance::{ClearanceRequest, clearance_resolve};
-    use crate::command::{MoveOccurrence, MoveOpening, MoveWall};
+    use crate::command::{Motion, MoveOccurrence, MoveOpening, MoveWall};
     use crate::document::*;
     use crate::edit::tests::{
         EAST, IN, STOREY, WEST, base, center, chain, datum, len, uid, wall_at,
     };
     use crate::identity::Label;
+    use crate::length::Length;
     use crate::log::{Event, History, LogEntry};
     use crate::proposal::{Proposal, ProposedAction, commit, propose};
     use proptest::prelude::*;
@@ -308,7 +277,24 @@ mod tests {
     }
 
     fn delta(nm: i64) -> Motion {
-        Motion::Delta { delta: len(nm) }
+        Motion::Delta {
+            delta: len(nm),
+            source: None,
+        }
+    }
+
+    /// An inverse's command: the dimension gets back `value` as the user's.
+    fn back(target: DimensionTarget, value: i64) -> Action {
+        Action::SetConstraintValue(SetConstraintValue {
+            target,
+            value: len(value),
+            status: None,
+            source: Some(Source::UserStated),
+        })
+    }
+
+    fn constraint(id: Uuid) -> DimensionTarget {
+        DimensionTarget::Constraint { constraint: id }
     }
 
     fn actions(cs: &[Command]) -> Vec<Action> {
@@ -327,18 +313,12 @@ mod tests {
                 target,
                 value: len(100 * IN),
                 status: None,
+                source: None,
             }),
         );
         commit_all(&mut h, vec![forward.clone()])?;
         let undo = inverse(&before, &[forward]).map_err(|e| e.to_string())?;
-        assert_eq!(
-            actions(&undo),
-            vec![Action::SetConstraintValue(SetConstraintValue {
-                target,
-                value: len(96 * IN),
-                status: None,
-            })]
-        );
+        assert_eq!(actions(&undo), vec![back(target, 96 * IN)]);
         commit_all(&mut h, undo)?;
         assert_eq!(bytes(h.document()), bytes(&before));
         Ok(())
@@ -348,7 +328,7 @@ mod tests {
     /// inverse brings all three back.
     #[test]
     fn a_chain_move_and_its_consequences_come_back() -> Result<(), String> {
-        let (doc, [_, b, c], _, window) = chain();
+        let (doc, [_, b, c], [_, c2, _], window) = chain();
         let mut h = history(doc)?;
         let before = h.document().clone();
         let forward = cmd(1, move_wall(b, delta(12 * IN), None, vec![]));
@@ -357,31 +337,26 @@ mod tests {
         moved.sort();
         assert_eq!(p.consequences, moved);
         let undo = inverse(&before, &[forward]).map_err(|e| e.to_string())?;
-        assert_eq!(
-            actions(&undo),
-            vec![move_wall(b, delta(-12 * IN), None, vec![])]
-        );
+        assert_eq!(actions(&undo), vec![back(constraint(c2), 96 * IN)]);
         commit_all(&mut h, undo)?;
         assert_eq!(bytes(h.document()), bytes(&before));
         Ok(())
     }
 
-    /// A target becomes the displacement that reached it.
+    /// A target move's inverse sets the dimension it changed.
     #[test]
-    fn a_target_move_inverts_by_its_measured_displacement() -> Result<(), String> {
-        let (doc, [a, _, _], _, _) = chain();
+    fn a_target_move_inverts_to_the_prior_dimension() -> Result<(), String> {
+        let (doc, [a, _, _], [c1, _, _], _) = chain();
         let mut h = history(doc)?;
         let before = h.document().clone();
         let target = Motion::Target {
             target: len(100 * IN),
+            source: None,
         };
         let forward = cmd(1, move_wall(a, target, None, vec![]));
         commit_all(&mut h, vec![forward.clone()])?;
         let undo = inverse(&before, &[forward]).map_err(|e| e.to_string())?;
-        assert_eq!(
-            actions(&undo),
-            vec![move_wall(a, delta(20 * IN), None, vec![])]
-        );
+        assert_eq!(actions(&undo), vec![back(constraint(c1), 120 * IN)]);
         commit_all(&mut h, undo)?;
         assert_eq!(bytes(h.document()), bytes(&before));
         Ok(())
@@ -449,10 +424,11 @@ mod tests {
         let undo = inverse(&before, forward).map_err(|e| e.to_string())?;
         let mut got = actions(&undo);
         got.sort_by_key(|a| format!("{a:?}"));
-        let mut want = vec![
-            move_occurrence(a, Axis::Y, delta(-4 * IN)),
-            move_occurrence(b, Axis::Y, delta(-2 * IN)),
-        ];
+        let y = |occurrence| DimensionTarget::OccurrenceCoordinate {
+            occurrence,
+            axis: Axis::Y,
+        };
+        let mut want = vec![back(y(a), 10 * IN), back(y(b), 36 * IN)];
         want.sort_by_key(|a| format!("{a:?}"));
         assert_eq!(got, want);
         let q = propose(&h, &commands(undo)).map_err(|e| e.to_string())?;
@@ -469,10 +445,10 @@ mod tests {
         Ok(())
     }
 
-    /// Q-75 exception 1: a Measured offset comes back with its value but
-    /// stated by the user, because a move states the dimension (Q-39).
+    /// A Measured offset comes back Measured (DEC-34 (3), which closes the
+    /// first exception of Q-75).
     #[test]
-    fn a_moved_offset_comes_back_user_stated() -> Result<(), String> {
+    fn a_moved_offset_comes_back_measured() -> Result<(), String> {
         let (mut doc, _, _, window) = chain();
         fix_y(&mut doc, 10, uid(1, 6));
         if let Some(o) = doc.openings.get_mut(&window) {
@@ -492,13 +468,7 @@ mod tests {
         commit_all(&mut h, vec![forward.clone()])?;
         let undo = inverse(&before, &[forward]).map_err(|e| e.to_string())?;
         commit_all(&mut h, undo)?;
-        let mut restored = h.document().clone();
-        let offset = restored.openings.get_mut(&window).map(|o| &mut o.offset);
-        assert_eq!(offset.as_deref(), Some(&sourced(24 * IN)));
-        if let Some(o) = offset {
-            o.source = Source::Measured;
-        }
-        assert_eq!(bytes(&restored), bytes(&before), "only the source differs");
+        assert_eq!(bytes(h.document()), bytes(&before));
         Ok(())
     }
 
@@ -564,6 +534,8 @@ mod tests {
         opening: (usize, i64),
         panel: (usize, i64),
         bench_x: i64,
+        /// The source of every dimension before the command.
+        prior: Source,
     }
 
     const BENCH_Y: i64 = 140 * 16;
@@ -582,9 +554,15 @@ mod tests {
             (0usize..3, 6 * 16..=30 * 16i64),
             (0usize..3, 72 * 16..=80 * 16i64),
             30 * 16..=210 * 16i64,
+            prop_oneof![
+                Just(Source::UserStated),
+                Just(Source::Measured),
+                Just(Source::Proposed)
+            ],
         )
             .prop_map(
-                |(spacings, east_pin, free_wall, fix_y, opening, panel, bench_x)| Plan {
+                |(spacings, east_pin, free_wall, fix_y, opening, panel, bench_x, prior)| Plan {
+                    prior,
                     spacings,
                     east_pin,
                     free_wall,
@@ -738,6 +716,27 @@ mod tests {
         };
         doc.occurrences
             .insert(BENCH, occurrence("EQ-002", bench_type, floor, at)?);
+        for c in doc.constraints.values_mut() {
+            c.source = p.prior;
+        }
+        if let Some(o) = doc.openings.get_mut(&OPENING) {
+            o.offset.source = p.prior;
+        }
+        for o in doc.occurrences.values_mut() {
+            match &mut o.placement {
+                Placement::WallMounted { offset, .. } => offset.source = p.prior,
+                Placement::Floor { x, y, .. } => (x.source, y.source) = (p.prior, p.prior),
+                Placement::CeilingMounted { .. } => {}
+            }
+        }
+        // A node holds a source only while Proposed.
+        if p.free_wall && p.prior == Source::Proposed {
+            for end in [0, 1] {
+                if let Some(n) = doc.nodes.get_mut(&uid(1, 2 * FREE_WALL + end)) {
+                    (n.x_source, n.y_source) = (Some(p.prior), Some(p.prior));
+                }
+            }
+        }
         Ok(doc)
     }
 
@@ -795,6 +794,7 @@ mod tests {
         if target {
             Motion::Target {
                 target: sixteenths(at + d),
+                source: None,
             }
         } else {
             delta(d * SIXTEENTH)
@@ -806,7 +806,25 @@ mod tests {
             target,
             value: sixteenths(s),
             status: None,
+            source: None,
         })
+    }
+
+    /// `action` with its amount said to be approximate.
+    fn approximate(mut action: Action) -> Action {
+        let proposed = |m: &mut Motion| match m {
+            Motion::Delta { source, .. } | Motion::Target { source, .. } => {
+                *source = Some(Source::Proposed);
+            }
+        };
+        match &mut action {
+            Action::MoveWall(m) => proposed(&mut m.motion),
+            Action::MoveOpening(m) => proposed(&mut m.motion),
+            Action::MoveOccurrence(m) => proposed(&mut m.motion),
+            Action::SetConstraintValue(s) => s.source = Some(Source::Proposed),
+            _ => {}
+        }
+        action
     }
 
     fn action(p: &Plan, op: &Op) -> Action {
@@ -898,21 +916,32 @@ mod tests {
     proptest! {
         #![proptest_config(ProptestConfig::with_cases(96))]
 
-        /// 13.2: committing a move or set-value command and then its inverse
-        /// gives back the document byte for byte (offsets UserStated and no
-        /// acknowledgments: Q-75 (a)).
+        /// 13.2, 8.4: committing a move or set-value command, approximate or
+        /// not, and then its inverse or an undo gives back the document byte
+        /// for byte (no acknowledgments: Q-75 (a)).
         #[test]
-        fn a_command_then_its_inverse_is_byte_identical(p in plan(), op in op()) {
+        fn a_command_then_its_inverse_is_byte_identical(
+            p in plan(),
+            op in op(),
+            vague in any::<bool>(),
+        ) {
             let doc = build(&p).map_err(TestCaseError::fail)?;
             let derived = derive(doc).map_err(|e| TestCaseError::fail(e.to_string()))?;
             prop_assume!(derived.violations.is_empty());
             let mut h = History::new(derived.document);
             let before = h.document().clone();
-            let forward = cmd(1, action(&p, &op));
+            let action = action(&p, &op);
+            let forward = cmd(1, if vague { approximate(action) } else { action });
             prop_assume!(commit_all(&mut h, vec![forward.clone()]).is_ok());
+            let mut undone = h.clone();
+            let step = propose(&undone, &ProposedAction::Undo)
+                .map_err(|e| TestCaseError::fail(e.to_string()))?;
+            commit(&mut undone, &step, 0, "user")
+                .map_err(|e| TestCaseError::fail(e.to_string()))?;
+            prop_assert_eq!(bytes(undone.document()), bytes(&before));
             let undo = inverse(&before, std::slice::from_ref(&forward))
                 .map_err(|e| TestCaseError::fail(e.to_string()))?;
-            prop_assert_eq!(actions(&undo).iter().map(Action::kind).collect::<Vec<_>>(), vec![forward.action.kind()]);
+            prop_assert!(undo.iter().all(|c| c.action.kind() == "set_constraint_value"));
             commit_all(&mut h, undo).map_err(TestCaseError::fail)?;
             prop_assert_eq!(bytes(h.document()), bytes(&before));
         }

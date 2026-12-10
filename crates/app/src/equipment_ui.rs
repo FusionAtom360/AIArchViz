@@ -460,6 +460,7 @@ mod tests {
                 axis: Axis::X,
                 motion: archviz_core::Motion::Delta {
                     delta: Length::from_nanometers(6 * inch),
+                    source: None,
                 },
                 edit: None,
                 absorb: Vec::new(),

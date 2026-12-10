@@ -480,7 +480,10 @@ pub fn clearance_resolve(
                 action: Action::MoveOccurrence(MoveOccurrence {
                     occurrence: *id,
                     axis,
-                    motion: Motion::Delta { delta },
+                    motion: Motion::Delta {
+                        delta,
+                        source: None,
+                    },
                     edit: None,
                     absorb: Vec::new(),
                 }),
@@ -652,6 +655,8 @@ mod tests {
                 x: len(0),
                 y: len(-30 * IN),
                 join: JoinType::FreeEnd,
+                x_source: None,
+                y_source: None,
             },
         );
         doc.nodes.insert(
@@ -660,6 +665,8 @@ mod tests {
                 x: len(240 * IN),
                 y: len(-30 * IN),
                 join: JoinType::FreeEnd,
+                x_source: None,
+                y_source: None,
             },
         );
         let mut second = doc

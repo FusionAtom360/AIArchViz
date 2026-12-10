@@ -1628,6 +1628,8 @@ mod tests {
                 x: len(x),
                 y: len(y),
                 join: JoinType::Isolated,
+                x_source: None,
+                y_source: None,
             },
         );
     }

@@ -302,7 +302,7 @@ fn the_shipped_set_has_a_hundred_cases_split_in_halves_and_covers_the_adversaria
     assert_eq!(all.len(), 100);
     for s in &sets {
         assert_eq!(s.cases.len(), 50, "{:?}", s.split);
-        assert_eq!(s.version, 3);
+        assert_eq!(s.version, 4);
     }
     let mut ids: Vec<&str> = all.iter().map(|c| c.id.as_str()).collect();
     ids.sort_unstable();
@@ -393,7 +393,7 @@ fn the_runner_reports_every_metric_against_a_mock_backend() {
     }
     assert!(report.acceptance.majority_ok && report.acceptance.worst_run_ok);
     assert!(report.acceptance.no_unresolved_commits && report.acceptance.set_size_ok);
-    assert_eq!(report.set_version, 3);
+    assert_eq!(report.set_version, 4);
 }
 
 /// 9.2: an approximate quantity is flagged Proposed (Q-115). Where a command
@@ -406,10 +406,34 @@ fn an_approximate_quantity_with_a_recorded_source_is_expected_as_proposed() {
             continue;
         }
         let expect = serde_json::to_string(&case.expect).unwrap_or_else(|e| panic!("{e}"));
-        if expect.contains(r#""source":"#) {
+        // A move and a set value can record one (T-382).
+        let can_record = expect.contains(r#""motion":"#)
+            || expect.contains(r#""set_constraint_value""#)
+            || expect.contains(r#""source":"#);
+        if can_record {
             assert!(expect.contains(r#""source":"proposed""#), "{}", case.id);
         }
     }
+}
+
+/// Saying that the user stated an exact amount changes nothing.
+#[test]
+fn a_stated_source_on_a_move_is_the_same_as_none() -> Result<(), String> {
+    let command = |source: &str| {
+        let id = "00000000-0000-4000-8000-000000000001";
+        serde_json::json!({
+            "kind": "move_occurrence",
+            "args": {"occurrence": id, "axis": "x",
+                "motion": serde_json::from_str::<serde_json::Value>(&format!(
+                    r#"{{"kind":"delta","delta":1{source}}}"#
+                )).unwrap_or_default(),
+                "edit": null, "absorb": []}
+        })
+    };
+    let normalize = |source| archviz_eval::normalize_commands(&[command(source)]);
+    assert_eq!(normalize(r#","source":"user_stated""#)?, normalize("")?);
+    assert_ne!(normalize(r#","source":"proposed""#)?, normalize("")?);
+    Ok(())
 }
 
 /// The directions the mirrored-view cases expect agree with core's own

@@ -19,10 +19,13 @@ use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
 use crate::canonical::{CanonicalError, to_canonical_json};
-use crate::command::{Action, Command, CommandError, CreateOpening, DimensionTarget, apply};
+use crate::command::{
+    Action, Command, CommandError, CreateOpening, DimensionTarget, SetConstraintValue, apply,
+};
 use crate::defaults::{MIN_JAMB_DISTANCE, opening_size};
 use crate::document::{
-    Constraint, ConstraintKind, ConstraintStatus, Document, Function, Placement, Source, Sourced,
+    Axis, Constraint, ConstraintKind, ConstraintStatus, Document, Function, Placement, Source,
+    Sourced,
 };
 use crate::edit::{Candidate, MoveError, MoveOutcome, request_for, resolve_move, shifted};
 use crate::geometry::{GeometryError, update_joins};
@@ -32,7 +35,8 @@ use crate::length::Length;
 use crate::limit::check_command_limit;
 use crate::log::{Event, History, LogEntry, LogError, Staged};
 use crate::solver::{
-    Conflict, ConstraintReport, LayerA, Outcome, Solution, SolveError, Solver, spread_equals,
+    Conflict, ConstraintReport, LayerA, Member, Outcome, Solution, SolveError, Solver,
+    spread_equals,
 };
 use crate::space::space_boundary;
 use crate::text_limit::check_command_text;
@@ -89,6 +93,7 @@ fn derive_proposed(document: Document, added: &[Uuid]) -> Result<Derived, Derive
 fn derive_from(document: Document, solution: Solution) -> Result<Derived, DeriveError> {
     let mut doc = document;
     solution.apply_to(&mut doc);
+    drop_determined_node_sources(&mut doc, &solution);
     // Bad walls make join types underivable; validation reports them.
     let _ = update_joins(&mut doc);
     let spaces: Vec<Uuid> = doc.spaces.keys().copied().collect();
@@ -106,6 +111,56 @@ fn derive_from(document: Document, solution: Solution) -> Result<Derived, Derive
         document: doc,
         solution,
         violations,
+    })
+}
+
+/// A coordinate a datum or Fixed value determines is no longer the one an
+/// approximate move chose, so it drops its Proposed source (DEC-34 (1)).
+fn drop_determined_node_sources(doc: &mut Document, solution: &Solution) {
+    let free = |node: Uuid, axis: Axis| {
+        solution
+            .underconstrained
+            .iter()
+            .filter(|class| class.axis == axis)
+            .flat_map(|class| &class.members)
+            .any(|member| match *member {
+                Member::Node(id) => id == node,
+                Member::Wall(id) => doc
+                    .walls
+                    .get(&id)
+                    .is_some_and(|w| w.node_a == node || w.node_b == node),
+                Member::Opening(_) | Member::Occurrence(_) => false,
+            })
+    };
+    let determined: Vec<(Uuid, bool, bool)> = doc
+        .nodes
+        .iter()
+        .filter(|(_, n)| n.x_source.is_some() || n.y_source.is_some())
+        .map(|(id, _)| (*id, !free(*id, Axis::X), !free(*id, Axis::Y)))
+        .collect();
+    for (id, x, y) in determined {
+        if let Some(n) = doc.nodes.get_mut(&id) {
+            if x {
+                n.x_source = None;
+            }
+            if y {
+                n.y_source = None;
+            }
+        }
+    }
+}
+
+/// The source a new edit writes into its command. `given` is what the move
+/// says, or Proposed for a move that leaves a PolicyChoice untaken (9.2). An
+/// edit that says nothing but overwrites a Proposed value states it, so the
+/// log holds that (DEC-34 (2)).
+fn written_source(
+    doc: &Document,
+    edit: &SetConstraintValue,
+    given: Option<Source>,
+) -> Option<Source> {
+    given.or_else(|| {
+        (edit.target.source(doc) == Some(Source::Proposed)).then_some(Source::UserStated)
     })
 }
 
@@ -479,8 +534,30 @@ pub(crate) fn propose_with_context(
                     echo.push(crate::echo::render(&next, &next, c));
                     continue;
                 }
+                // An approximate amount is for the user to look at (9.2).
+                let approximate = match &c.action {
+                    Action::MoveWall(m) => m.motion.source(),
+                    Action::MoveOpening(m) => m.motion.source(),
+                    Action::MoveOccurrence(m) => m.motion.source(),
+                    Action::SetConstraintValue(args) => args.source,
+                    _ => None,
+                } == Some(Source::Proposed);
+                if approximate {
+                    candidate_picks.push(Vec::new());
+                    ambiguities.push(Ambiguity {
+                        kind: AmbiguityKind::Magnitude,
+                        candidates: Vec::new(),
+                        default: None,
+                    });
+                }
                 let Some(request) = request_for(&next, &c.action) else {
-                    let r = resolve(&next, c);
+                    let mut r = resolve(&next, c);
+                    // A status change alone does not restate the value.
+                    if let Action::SetConstraintValue(args) = &mut r.action
+                        && (args.status.is_none() || args.target.value(&next) != Some(args.value))
+                    {
+                        args.source = written_source(&next, args, args.source);
+                    }
                     let applied =
                         apply(&next, &r).map_err(|error| ProposeError::Command { index, error })?;
                     // A deletion lists what it removes beyond its set (Q-85 (2)(a)).
@@ -513,8 +590,23 @@ pub(crate) fn propose_with_context(
                 let current = derive_proposed(next.clone(), &added)
                     .map_err(ProposeError::Derive)?
                     .document;
-                let outcome = resolve_move(&current, &request)
+                let mut outcome = resolve_move(&current, &request)
                     .map_err(|error| ProposeError::Move { index, error })?;
+                if let MoveOutcome::Edits {
+                    edits,
+                    alternatives,
+                    ..
+                } = &mut outcome
+                {
+                    let given = if alternatives.is_empty() {
+                        request.motion.source()
+                    } else {
+                        Some(Source::Proposed)
+                    };
+                    for e in edits {
+                        e.source = written_source(&next, e, given);
+                    }
+                }
                 echo.push(crate::echo::move_entry(&current, c, &outcome));
                 let edits = match outcome {
                     MoveOutcome::Edits {
@@ -835,7 +927,23 @@ fn flags(
     for d in diff {
         if let (Some(after_value), true) = (&d.after, d.change != Change::Removed) {
             let mut paths = Vec::new();
-            proposed_paths(after_value, "", &mut paths);
+            match d.collection.as_str() {
+                // These keep the source beside the value (DEC-34).
+                "nodes" | "constraints" => {
+                    for (path, _) in crate::params::proposed_values(&d.collection, after_value) {
+                        let source = match path.as_str() {
+                            "/x" => "/x_source",
+                            "/y" => "/y_source",
+                            _ => "/source",
+                        };
+                        let changed = |p: &str| d.changed_paths.iter().any(|c| c == p);
+                        if d.change == Change::Added || changed(source) || changed(&path) {
+                            proposed.insert((d.collection.clone(), d.id, path));
+                        }
+                    }
+                }
+                _ => proposed_paths(after_value, "", &mut paths),
+            }
             for p in paths {
                 let touched = d.change == Change::Added
                     || d.changed_paths
@@ -1125,6 +1233,7 @@ mod tests {
                 reference: Reference::WallCenter { wall },
                 motion: Motion::Delta {
                     delta: Length::from_nanometers(12 * 25_400_000),
+                    source: None,
                 },
                 edit,
                 absorb,
@@ -1146,7 +1255,7 @@ mod tests {
         assert_eq!(
             p.echo,
             vec![
-                r#"Move W-002 center 1'-0" toward +X: set the distance from W-001 center to W-002 center along X from 8'-0" to 9'-0"; W-003, the window in W-003 at 2'-0" from node at (24'-0", 0'-0") move with it"#,
+                r#"Move W-002 center 1'-0" toward +X: set the distance from W-001 center to W-002 center along X from 8'-0" to 9'-0" (Proposed); W-003, the window in W-003 at 2'-0" from node at (24'-0", 0'-0") move with it"#,
                 r#"Create a node at (0'-0", 0'-0")"#,
             ]
         );
@@ -1910,6 +2019,7 @@ mod demotion_tests {
             target: DimensionTarget::Constraint { constraint },
             value: Length::from_nanometers(value),
             status: None,
+            source: None,
         })
     }
 

@@ -146,6 +146,8 @@ pub(super) fn row(rooms: u16, openings: u16, items: u16, text: &str) -> Document
                     x: len(100 * i64::from(i)),
                     y: len(y),
                     join: JoinType::FreeEnd,
+                    x_source: None,
+                    y_source: None,
                 },
             );
         }

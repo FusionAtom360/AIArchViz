@@ -1399,6 +1399,7 @@ mod review_tests {
             },
             motion: Motion::Delta {
                 delta: Length::from_nanometers(FT),
+                source: None,
             },
             edit: None,
             absorb: Vec::new(),
@@ -1575,6 +1576,7 @@ mod review_tests {
             },
             motion: Motion::Delta {
                 delta: Length::from_nanometers(FT),
+                source: None,
             },
             edit: None,
             absorb: Vec::new(),

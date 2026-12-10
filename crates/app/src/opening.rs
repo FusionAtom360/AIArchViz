@@ -560,6 +560,7 @@ pub fn retype_action(doc: &Document, opening: Uuid, typed: Length) -> Result<Act
         opening,
         motion: Motion::Delta {
             delta: Length::from_nanometers(delta),
+            source: None,
         },
         edit: None,
         absorb: Vec::new(),

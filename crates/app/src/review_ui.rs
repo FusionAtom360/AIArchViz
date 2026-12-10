@@ -1601,6 +1601,7 @@ mod tests {
                     target: archviz_core::DimensionTarget::Constraint { constraint: id },
                     value: Length::from_nanometers(INCH),
                     status: None,
+                    source: None,
                 },
             )],
         );
