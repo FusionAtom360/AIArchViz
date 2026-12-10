@@ -49,6 +49,7 @@ pub fn run_sets(
     let mut splits = Vec::new();
     for set in sets {
         let mut majority = 0u32;
+        let mut every_run = 0u32;
         let mut identical = 0u32;
         let mut unresolved = 0u32;
         let mut per_run = vec![0u32; runs as usize];
@@ -113,6 +114,9 @@ pub fn run_sets(
             if correct * 2 > runs {
                 majority += 1;
             }
+            if correct == runs {
+                every_run += 1;
+            }
             if outcomes.windows(2).all(|w| w[0] == w[1]) {
                 identical += 1;
             }
@@ -126,6 +130,7 @@ pub fn run_sets(
             majority_correct_permille: permille(majority, cases),
             worst_run_correct_permille: per_run_correct_permille.iter().copied().min().unwrap_or(0),
             per_run_correct_permille,
+            every_run_correct_permille: permille(every_run, cases),
             identical_runs_permille: permille(identical, cases),
             unresolved_commits: unresolved,
         });
@@ -137,13 +142,13 @@ pub fn run_sets(
     let total: u32 = splits.iter().map(|s| s.cases).sum();
     let mut acceptance = Acceptance {
         majority_ok: held_out.majority_correct_permille >= MAJORITY_MIN_PERMILLE,
-        worst_run_ok: held_out.worst_run_correct_permille >= EVERY_RUN_MIN_PERMILLE,
+        every_run_ok: held_out.every_run_correct_permille >= EVERY_RUN_MIN_PERMILLE,
         no_unresolved_commits: held_out.unresolved_commits == 0,
         set_size_ok: total >= MIN_CASES,
         accepted: false,
     };
     acceptance.accepted = acceptance.majority_ok
-        && acceptance.worst_run_ok
+        && acceptance.every_run_ok
         && acceptance.no_unresolved_commits
         && acceptance.set_size_ok;
     Ok(Report {

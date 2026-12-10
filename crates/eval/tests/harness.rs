@@ -2,8 +2,8 @@
 
 use archviz_core::{Action, AmbiguityKind, Command, EditSession, ProposalResult};
 use archviz_eval::{
-    Case, CaseSet, EvalError, Expect, Expected, HistoryStep, MIN_RUNS, MockBackend, Reply, Scene,
-    Split, Tag, load_set, run_sets, shipped_sets,
+    Case, CaseSet, EvalError, Expect, Expected, HistoryStep, MIN_RUNS, MockBackend, Reply, Report,
+    Scene, Split, Tag, load_set, run_sets, shipped_sets,
 };
 use serde_json::{Value, json};
 
@@ -111,6 +111,8 @@ fn the_metrics_of_a_worked_example() {
     assert_eq!(d.majority_correct_permille, 750);
     assert_eq!(d.per_run_correct_permille, vec![1000, 750, 750, 500, 750]);
     assert_eq!(d.worst_run_correct_permille, 500);
+    // Only a is right in all five runs.
+    assert_eq!(d.every_run_correct_permille, 250);
     assert_eq!(d.identical_runs_permille, 250);
     assert_eq!(d.unresolved_commits, 1);
     assert_eq!(
@@ -236,7 +238,7 @@ fn acceptance_reads_the_held_out_half_and_needs_a_hundred_cases() {
     let report =
         run_sets(&mut scripted(), &[dev(), held_out()], 5).unwrap_or_else(|e| panic!("{e:?}"));
     let a = &report.acceptance;
-    assert!(a.majority_ok && a.worst_run_ok && a.no_unresolved_commits);
+    assert!(a.majority_ok && a.every_run_ok && a.no_unresolved_commits);
     assert!(!a.set_size_ok && !a.accepted);
     // A poor held-out half fails on the numbers.
     let mut m = MockBackend::new("mock", "mock-1");
@@ -247,7 +249,62 @@ fn acceptance_reads_the_held_out_half_and_needs_a_hundred_cases() {
         },
     );
     let bad = run_sets(&mut m, &[held_out()], 5).unwrap_or_else(|e| panic!("{e:?}"));
-    assert!(!bad.acceptance.majority_ok && !bad.acceptance.worst_run_ok);
+    assert!(!bad.acceptance.majority_ok && !bad.acceptance.every_run_ok);
+}
+
+/// Twenty held-out cases and eighty dev cases, five runs each, all right
+/// except that held-out case `fails[run]` is wrong in that run.
+fn failing_per_run(fails: [&[usize]; 5]) -> Report {
+    let ask = || json!({"kind": "clarify", "ambiguity": "referent"});
+    let halves = [("dev", "d", 80), ("held_out", "h", 20)];
+    let mut m = MockBackend::new("mock", "mock-1");
+    let sets: Vec<CaseSet> = halves
+        .iter()
+        .map(|(split, prefix, n)| {
+            let ids = (0..*n).map(|i| format!("{prefix}{i}"));
+            set(split, ids.map(|id| case(&id, ask())).collect())
+        })
+        .collect();
+    for (_, prefix, n) in halves {
+        for i in 0..n {
+            for (run, failed) in (0..5).zip(fails) {
+                let wrong = prefix == "h" && failed.contains(&i);
+                let ambiguity = if wrong {
+                    AmbiguityKind::Magnitude
+                } else {
+                    AmbiguityKind::Referent
+                };
+                m.script(&format!("{prefix}{i}"), run, Reply::Clarify { ambiguity });
+            }
+        }
+    }
+    run_sets(&mut m, &sets, 5).unwrap_or_else(|e| panic!("{e:?}"))
+}
+
+/// T-386, REVIEW-3 H-6: 9.7's "correct in every run" counts cases, not the
+/// worst run. Each run is 900, but only half the cases are never wrong.
+#[test]
+fn correct_in_every_run_counts_cases_and_not_the_worst_run() {
+    let report = failing_per_run([&[0, 1], &[2, 3], &[4, 5], &[6, 7], &[8, 9]]);
+    let h = &report.splits[1];
+    assert_eq!(h.per_run_correct_permille, vec![900; 5]);
+    assert_eq!(h.worst_run_correct_permille, 900);
+    assert_eq!(h.every_run_correct_permille, 500);
+    assert_eq!(h.majority_correct_permille, 1000);
+    let a = &report.acceptance;
+    assert!(a.majority_ok && a.no_unresolved_commits && a.set_size_ok);
+    assert!(!a.every_run_ok && !a.accepted);
+}
+
+#[test]
+fn the_every_run_threshold_is_850_permille_inclusive() {
+    let at = failing_per_run([&[0], &[1], &[2], &[], &[]]);
+    assert_eq!(at.splits[1].every_run_correct_permille, 850);
+    assert!(at.acceptance.every_run_ok && at.acceptance.accepted);
+    let below = failing_per_run([&[0], &[1], &[2], &[3], &[]]);
+    assert_eq!(below.splits[1].every_run_correct_permille, 800);
+    assert_eq!(below.splits[1].worst_run_correct_permille, 950);
+    assert!(!below.acceptance.every_run_ok && !below.acceptance.accepted);
 }
 
 #[test]
@@ -387,11 +444,12 @@ fn the_runner_reports_every_metric_against_a_mock_backend() {
         assert_eq!(s.cases, 50);
         assert_eq!(s.majority_correct_permille, 1000);
         assert_eq!(s.worst_run_correct_permille, 1000);
+        assert_eq!(s.every_run_correct_permille, 1000);
         assert_eq!(s.identical_runs_permille, 1000);
         assert_eq!(s.unresolved_commits, 0);
         assert_eq!(s.per_run_correct_permille, vec![1000; 5]);
     }
-    assert!(report.acceptance.majority_ok && report.acceptance.worst_run_ok);
+    assert!(report.acceptance.majority_ok && report.acceptance.every_run_ok);
     assert!(report.acceptance.no_unresolved_commits && report.acceptance.set_size_ok);
     assert_eq!(report.set_version, 4);
 }

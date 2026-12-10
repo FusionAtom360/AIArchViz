@@ -302,6 +302,7 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Tuning: only the built-in agent's system prompt changed (name search, nanometer amounts, ids, wall moves and their `edit` and `absorb`, new walls, redo, directions, which ambiguities to ask about). MCP tool descriptions and core resolution logic did not change, so these results say nothing about an MCP client.
 - Tokens (input, output): first development pass 7,766,677 and 118,341 over 1,213 model calls; held-out 7,714,201 and 112,323; all runs of this task about 31.0M and 0.46M.
 - 9.7: a different provider or model identifier re-runs the set, and so does a change to the prompt or the tools that these numbers are meant to cover.
+- Note (T-386, REVIEW-3 H-6): "correct in every run" now counts the cases that are correct in all of their runs, not the worst run. This run did not record that figure. The held-out runs failed 1, 0, 2, 0 and 3 cases, so at most 6 of 50 cases were ever wrong and at least 44 of 50 (880 permille) were correct in all five. That lower bound is above the 850 threshold.
 - Status: recorded
 
 ## DEC-33: Evaluation set version 3: an approximate size is expected as Proposed

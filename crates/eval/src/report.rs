@@ -19,8 +19,12 @@ pub struct SplitReport {
     pub majority_correct_permille: u32,
     /// For each run index, the cases correct in that run.
     pub per_run_correct_permille: Vec<u32>,
-    /// The lowest of `per_run_correct_permille`: 9.7's "correct in every run".
+    /// The lowest of `per_run_correct_permille`.
     pub worst_run_correct_permille: u32,
+    /// Cases correct in every one of their runs: 9.7's "correct in every
+    /// run". At most the worst run, since different runs can fail different
+    /// cases.
+    pub every_run_correct_permille: u32,
     /// Cases whose runs all produced the same resolved commands (or the same
     /// clarification, or all failed alike).
     pub identical_runs_permille: u32,
@@ -35,7 +39,7 @@ pub struct Acceptance {
     /// At least 95% of cases correct in a majority of runs.
     pub majority_ok: bool,
     /// At least 85% correct in every run.
-    pub worst_run_ok: bool,
+    pub every_run_ok: bool,
     /// Zero unresolved commits in any run.
     pub no_unresolved_commits: bool,
     /// The whole set has at least 100 cases.
