@@ -131,7 +131,7 @@ fn the_binary_lists_and_calls_every_tool_against_a_running_host() {
         .iter()
         .filter_map(|t| t["name"].as_str().map(str::to_string))
         .collect();
-    assert_eq!(names.len(), 17, "{names:?}");
+    assert_eq!(names.len(), 18, "{names:?}");
 
     // Every listed tool, called once. `ok` says whether this call succeeds
     // on a project this empty; the others must still reach the host and be
@@ -150,6 +150,11 @@ fn the_binary_lists_and_calls_every_tool_against_a_running_host() {
         ),
         ("list_violations", json!({}), true),
         ("required_parameters", json!({}), true),
+        (
+            "get_proposal",
+            json!({"proposal_id": "00000000-0000-4000-8000-0000000000aa"}),
+            false,
+        ),
         ("propose_edit", json!({"commands": [node(1)]}), true),
         (
             "discard_proposal",
@@ -224,10 +229,10 @@ fn the_binary_lists_and_calls_every_tool_against_a_running_host() {
         1
     );
 
-    // Out of range for a ceiling of T0: the stricter server lists nine.
+    // Out of range for a ceiling of T0: the stricter server lists ten.
     let mut strict = Client::start(&dir, &["--max-tier", "T0"]);
     let listed = strict.send("tools/list", json!({}));
-    assert_eq!(listed["result"]["tools"].as_array().map(Vec::len), Some(9));
+    assert_eq!(listed["result"]["tools"].as_array().map(Vec::len), Some(10));
     let denied = strict.send(
         "tools/call",
         json!({"name": "commit_proposal", "arguments": {"proposal_id": id}}),

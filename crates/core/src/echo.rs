@@ -86,6 +86,20 @@ pub(crate) fn move_entry(current: &Document, command: &Command, outcome: &MoveOu
     }
 }
 
+/// Any entity of `before` or `after` as an echo names it; never by id.
+pub(crate) fn name(before: &Document, after: &Document, id: Uuid) -> String {
+    Names { before, after }.entity(id, 0)
+}
+
+/// The dimension `edit` sets, in the echo's words, and its value in `doc`.
+pub(crate) fn dimension(doc: &Document, edit: &SetConstraintValue) -> (String, Option<Length>) {
+    Names {
+        before: doc,
+        after: doc,
+    }
+    .dimension(edit)
+}
+
 /// A constraint of `doc`, or one proposed on it, in the echo's words:
 /// `the distance from W-001 left face to W-003 right face along X` (Q-76).
 pub fn describe_constraint(doc: &Document, kind: &ConstraintKind) -> String {
@@ -496,7 +510,15 @@ impl<'a> Names<'a> {
 
     /// `the distance from ... from 10'-0" to 11'-0"`: one dimension and its new value.
     fn dimension_change(&self, e: &SetConstraintValue) -> String {
-        let (what, old) = match e.target {
+        match self.dimension(e) {
+            (what, Some(old)) => format!("{what} from {} to {}", len(old), len(e.value)),
+            (what, None) => format!("{what} to {}", len(e.value)),
+        }
+    }
+
+    /// The dimension `e` sets, in words, and its value before.
+    fn dimension(&self, e: &SetConstraintValue) -> (String, Option<Length>) {
+        match e.target {
             DimensionTarget::Constraint { constraint } => {
                 match self.get(|x| &x.constraints, constraint) {
                     Some(c) => {
@@ -575,10 +597,6 @@ impl<'a> Names<'a> {
                     old,
                 )
             }
-        };
-        match old {
-            Some(old) => format!("{what} from {} to {}", len(old), len(e.value)),
-            None => format!("{what} to {}", len(e.value)),
         }
     }
 

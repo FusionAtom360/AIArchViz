@@ -101,7 +101,7 @@ fn the_in_process_tools_are_the_mcp_tool_set() {
         .map(|t| t.name.to_string())
         .collect();
     assert_eq!(names, served);
-    assert_eq!(names.len(), 17);
+    assert_eq!(names.len(), 18);
 }
 
 /// Tools that count their calls and offer nothing.

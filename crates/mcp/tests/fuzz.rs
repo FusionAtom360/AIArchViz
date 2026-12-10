@@ -61,7 +61,7 @@ fn tool_names() -> Vec<&'static str> {
 proptest! {
     #[test]
     fn nothing_invalid_reaches_the_backend(
-        index in 0usize..23,
+        index in 0usize..24,
         args in json_value(),
         omit in any::<bool>(),
     ) {

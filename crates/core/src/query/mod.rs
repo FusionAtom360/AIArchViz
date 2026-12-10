@@ -34,6 +34,7 @@ mod scene;
 mod tests;
 
 pub use entity::{EntityRequest, EntityResult, get_entity};
+pub(crate) use report::violation_items;
 pub use report::{
     MeasureRequest, MeasureResult, ParameterItem, ParametersResult, ViolationItem,
     ViolationsResult, list_violations, measure, required_parameters,
@@ -222,7 +223,7 @@ fn label_of(doc: &Document, id: Uuid) -> Option<String> {
         .or_else(|| doc.occurrences.get(&id).map(|o| o.label.to_string()))
 }
 
-fn entity_ref(doc: &Document, id: Uuid) -> EntityRef {
+pub(crate) fn entity_ref(doc: &Document, id: Uuid) -> EntityRef {
     EntityRef {
         id,
         label: label_of(doc, id),
@@ -237,7 +238,7 @@ fn shown(length: Length) -> Value {
     Value::String(format_length(length))
 }
 
-fn size_of<T: Serialize>(v: &T) -> Result<usize, QueryError> {
+pub(crate) fn size_of<T: Serialize>(v: &T) -> Result<usize, QueryError> {
     to_canonical_json(v)
         .map(|s| s.len())
         .map_err(|e| QueryError::Json(e.to_string()))
@@ -245,7 +246,7 @@ fn size_of<T: Serialize>(v: &T) -> Result<usize, QueryError> {
 
 /// The items from `cursor` that fit in one result. `wrap` builds the result
 /// around a page, its total and the next cursor.
-fn page<T: Serialize + Clone, R: Serialize>(
+pub(crate) fn page<T: Serialize + Clone, R: Serialize>(
     all: &[T],
     cursor: Option<u32>,
     wrap: impl Fn(Vec<T>, u32, Option<u32>) -> R,

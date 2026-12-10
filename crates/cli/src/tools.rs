@@ -73,7 +73,7 @@ const fn tool(name: &'static str, tier: Tier, backed: bool, description: &'stati
 }
 
 /// Every tool of 9.1.
-pub const TOOLS: [ToolSpec; 23] = [
+pub const TOOLS: [ToolSpec; 24] = [
     tool(
         "get_scene_summary",
         Tier::T0,
@@ -129,10 +129,16 @@ pub const TOOLS: [ToolSpec; 23] = [
         "Inputs the model still needs. Paged by cursor.",
     ),
     tool(
+        "get_proposal",
+        Tier::T0,
+        true,
+        "More of what is behind a pending proposal's counts: candidates, violations, conflicts, flags and consequences. Paged by cursor.",
+    ),
+    tool(
         "propose_edit",
         Tier::T1,
         true,
-        "Proposes commands. Nothing is saved. Returns the echo text the user will confirm.",
+        "Proposes commands. Nothing is saved. Returns the echo text the user will confirm and what is wrong or open: pass a candidate's id as `edit` or in `absorb` to choose it.",
     ),
     tool(
         "discard_proposal",
@@ -209,6 +215,15 @@ struct ProposalArgs {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct ProposalPageArgs {
+    proposal_id: Uuid,
+    /// The `next` cursor of the proposal or of the previous page.
+    #[serde(default)]
+    cursor: Option<u32>,
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct ProposeArgs {
     commands: Vec<Command>,
 }
@@ -264,6 +279,7 @@ pub fn input_schema(name: &str) -> Option<Value> {
         "resolve_reference" => without_context::<ReferenceRequest>(),
         "resolve_direction" => without_context::<DirectionRequest>(),
         "measure" => schema_of::<MeasureRequest>(),
+        "get_proposal" => schema_of::<ProposalPageArgs>(),
         "propose_edit" => schema_of::<ProposeArgs>(),
         "discard_proposal" | "commit_proposal" => schema_of::<ProposalArgs>(),
         "undo" | "redo" => schema_of::<NoArgs>(),
@@ -683,6 +699,14 @@ pub fn call(shared: &mut Shared, name: &str, args: Value) -> Result<Value, CliEr
             let a: CursorArgs = parse(args)?;
             let doc = shared.project.history.document();
             value(&query::required_parameters(doc, a.cursor).map_err(query_error)?)
+        }
+        "get_proposal" => {
+            let a: ProposalPageArgs = parse(args)?;
+            let page = shared
+                .edit
+                .get_proposal(a.proposal_id, a.cursor)
+                .map_err(edit_error)?;
+            value(&page)
         }
         "propose_edit" => {
             let a: ProposeArgs = parse(args)?;

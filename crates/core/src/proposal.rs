@@ -393,10 +393,60 @@ fn proposal_id(base_version: u64, action: &ProposedAction) -> Result<Uuid, Canon
     ))
 }
 
+/// One candidate of an ambiguity in the echo's words, for a result that says
+/// what a proposal asks (8.7 (b), (c); T-380).
+pub(crate) struct Pick {
+    /// The id the next command takes in `edit` or `absorb`.
+    pub choice: Uuid,
+    /// The dimension as the echo names it when it is picked.
+    pub name: String,
+    /// For a PolicyChoice, the dimensions as that choice would leave them:
+    /// the dimension in words, its old value and its new one.
+    pub dimensions: Vec<(String, Option<Length>, Length)>,
+}
+
+/// What [`propose`] knows and a [`Proposal`] does not carry.
+pub(crate) struct Context {
+    /// The document as the proposal would leave it.
+    pub after: Document,
+    /// The candidates of each ambiguity, in the order of `ambiguities`.
+    pub picks: Vec<Vec<Pick>>,
+}
+
+fn picks(current: &Document, kind: AmbiguityKind, candidates: &[Candidate]) -> Vec<Pick> {
+    candidates
+        .iter()
+        .map(|c| Pick {
+            choice: c.choice,
+            name: crate::echo::name(current, current, c.choice),
+            dimensions: if kind == AmbiguityKind::PolicyChoice {
+                c.edits
+                    .iter()
+                    .map(|e| {
+                        let (what, old) = crate::echo::dimension(current, e);
+                        (what, old, e.value)
+                    })
+                    .collect()
+            } else {
+                Vec::new()
+            },
+        })
+        .collect()
+}
+
 /// Proposes `action` against the head of `history`. Stores nothing.
 pub fn propose(history: &History, action: &ProposedAction) -> Result<Proposal, ProposeError> {
+    propose_with_context(history, action).map(|(proposal, _)| proposal)
+}
+
+/// [`propose`], with what a result needs to describe the proposal.
+pub(crate) fn propose_with_context(
+    history: &History,
+    action: &ProposedAction,
+) -> Result<(Proposal, Context), ProposeError> {
     let base = history.document();
     let mut ambiguities = Vec::new();
+    let mut candidate_picks = Vec::new();
     let mut consequences = BTreeSet::new();
     let mut obstructions = Vec::new();
     let mut echo = Vec::new();
@@ -475,6 +525,11 @@ pub fn propose(history: &History, action: &ProposedAction) -> Result<Proposal, P
                     } => {
                         consequences.extend(moved);
                         if !alternatives.is_empty() {
+                            candidate_picks.push(picks(
+                                &current,
+                                AmbiguityKind::PolicyChoice,
+                                &alternatives,
+                            ));
                             ambiguities.push(Ambiguity {
                                 kind: AmbiguityKind::PolicyChoice,
                                 candidates: alternatives,
@@ -484,6 +539,11 @@ pub fn propose(history: &History, action: &ProposedAction) -> Result<Proposal, P
                         edits
                     }
                     MoveOutcome::Ambiguous { candidates } => {
+                        candidate_picks.push(picks(
+                            &current,
+                            AmbiguityKind::ReferenceSemantics,
+                            &candidates,
+                        ));
                         ambiguities.push(Ambiguity {
                             kind: AmbiguityKind::ReferenceSemantics,
                             candidates,
@@ -567,7 +627,7 @@ pub fn propose(history: &History, action: &ProposedAction) -> Result<Proposal, P
     let flags = flags(base, &after, history.baseline(), &diff)?;
     let mut conflicts = solution.conflicts;
     conflicts.extend(obstructions);
-    Ok(Proposal {
+    let proposal = Proposal {
         proposal_id: proposal_id(history.version(), action).map_err(ProposeError::Json)?,
         base_version: history.version(),
         action: action.clone(),
@@ -581,7 +641,14 @@ pub fn propose(history: &History, action: &ProposedAction) -> Result<Proposal, P
         violations,
         ambiguities,
         flags,
-    })
+    };
+    Ok((
+        proposal,
+        Context {
+            after,
+            picks: candidate_picks,
+        },
+    ))
 }
 
 /// Commits `proposal`, appending one event to `history` (8.4).

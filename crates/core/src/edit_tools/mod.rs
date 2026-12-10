@@ -16,18 +16,21 @@ use std::fmt;
 
 use serde::Serialize;
 
-use crate::canonical::to_canonical_json;
 use crate::clearance::{ClearanceError, ClearanceRequest, clearance_resolve};
 use crate::command::Command;
 use crate::identity::Uuid;
 use crate::log::{History, LogEntry};
 use crate::proposal::{
-    AmbiguityKind, CommitError, Proposal, ProposeError, ProposedAction, prepare, propose,
+    AmbiguityKind, CommitError, Context, Proposal, ProposeError, ProposedAction, prepare,
+    propose_with_context,
 };
-use crate::query::{MAX_RESULT_BYTES, Untrusted};
+use crate::query::{MAX_RESULT_BYTES, Untrusted, page, size_of};
 
+mod details;
 #[cfg(test)]
 mod tests;
+
+pub use details::{BaselineResult, DetailItem, DimensionResult, Note};
 
 /// Proposals a session holds at once; an agent discards before proposing more.
 pub const MAX_PENDING: usize = 64;
@@ -81,9 +84,10 @@ pub struct AmbiguityNote {
 }
 
 /// What propose_edit, undo, redo and apply_operator return: the echo the user
-/// will confirm and the counts that say whether it can be committed. The
-/// full diff stays in core; entities are read with the T0 tools.
-#[derive(Debug, Clone, PartialEq, Eq, Serialize)]
+/// will confirm, the counts that say whether it can be committed, and what is
+/// behind them (8.3). The full diff stays in core; entities are read with the
+/// T0 tools.
+#[derive(Debug, Clone, PartialEq, Serialize)]
 pub struct ProposalResult {
     pub proposal_id: Uuid,
     pub base_version: u64,
@@ -100,6 +104,20 @@ pub struct ProposalResult {
     pub conflicts: usize,
     pub flags: usize,
     pub ambiguities: Vec<AmbiguityNote>,
+    /// The content behind the counts, as much as fits here (9.8).
+    pub details: Vec<DetailItem>,
+    pub detail_total: u32,
+    /// The cursor get_proposal takes for the rest.
+    pub next: Option<u32>,
+}
+
+/// What get_proposal returns: a page of a pending proposal's details.
+#[derive(Debug, Clone, PartialEq, Serialize)]
+pub struct ProposalPage {
+    pub proposal_id: Uuid,
+    pub details: Vec<DetailItem>,
+    pub detail_total: u32,
+    pub next: Option<u32>,
 }
 
 /// The outcome of commit_proposal.
@@ -120,6 +138,9 @@ pub enum CommitResult {
 #[derive(Debug, Clone, Default)]
 pub struct EditSession {
     pending: BTreeMap<Uuid, Proposal>,
+    /// The details of each pending proposal, made with it: they describe the
+    /// version it was made against, even once the history has moved on.
+    details: BTreeMap<Uuid, Vec<DetailItem>>,
     confirmed: BTreeSet<Uuid>,
 }
 
@@ -134,21 +155,27 @@ impl EditSession {
         history: &History,
         commands: Vec<Command>,
     ) -> Result<ProposalResult, EditToolError> {
-        let proposal = propose(history, &ProposedAction::Commands { commands })
-            .map_err(EditToolError::Propose)?;
-        self.keep(proposal)
+        self.propose_action(history, &ProposedAction::Commands { commands })
     }
 
     /// undo (8.4): a proposal to revert the last commit.
     pub fn undo(&mut self, history: &History) -> Result<ProposalResult, EditToolError> {
-        let proposal = propose(history, &ProposedAction::Undo).map_err(EditToolError::Propose)?;
-        self.keep(proposal)
+        self.propose_action(history, &ProposedAction::Undo)
     }
 
     /// redo (8.4): a proposal to reapply the last undone commit.
     pub fn redo(&mut self, history: &History) -> Result<ProposalResult, EditToolError> {
-        let proposal = propose(history, &ProposedAction::Redo).map_err(EditToolError::Propose)?;
-        self.keep(proposal)
+        self.propose_action(history, &ProposedAction::Redo)
+    }
+
+    fn propose_action(
+        &mut self,
+        history: &History,
+        action: &ProposedAction,
+    ) -> Result<ProposalResult, EditToolError> {
+        let (proposal, context) =
+            propose_with_context(history, action).map_err(EditToolError::Propose)?;
+        self.keep(history, proposal, &context)
     }
 
     /// apply_operator (9.1): wraps the operator in a proposal.
@@ -162,12 +189,34 @@ impl EditSession {
                 clearance_resolve(history, r).map_err(EditToolError::Operator)?
             }
         };
-        self.keep(proposal)
+        // The operator returns only the proposal; proposing its action
+        // again, which is deterministic, gives what the details need.
+        self.propose_action(history, &proposal.action)
+    }
+
+    /// get_proposal (9.8): the details of a pending proposal from `cursor`.
+    pub fn get_proposal(
+        &self,
+        id: Uuid,
+        cursor: Option<u32>,
+    ) -> Result<ProposalPage, EditToolError> {
+        let all = self
+            .details
+            .get(&id)
+            .ok_or(EditToolError::UnknownProposal)?;
+        page(all, cursor, |details, detail_total, next| ProposalPage {
+            proposal_id: id,
+            details,
+            detail_total,
+            next,
+        })
+        .map_err(|_| EditToolError::TooLarge)
     }
 
     /// discard_proposal: forgets the proposal and any confirmation of it.
     pub fn discard_proposal(&mut self, id: Uuid) -> Result<(), EditToolError> {
         self.confirmed.remove(&id);
+        self.details.remove(&id);
         self.pending
             .remove(&id)
             .map(|_| ())
@@ -249,27 +298,31 @@ impl EditSession {
             .accept(staged)
             .map_err(|e| EditToolError::Commit(CommitError::Log(e)))?;
         self.pending.remove(&id);
+        self.details.remove(&id);
         self.confirmed.remove(&id);
         Ok(CommitResult::Committed {
             sequence: entry.sequence,
         })
     }
 
-    fn keep(&mut self, proposal: Proposal) -> Result<ProposalResult, EditToolError> {
+    fn keep(
+        &mut self,
+        history: &History,
+        proposal: Proposal,
+        context: &Context,
+    ) -> Result<ProposalResult, EditToolError> {
         let id = proposal.proposal_id;
         if !self.pending.contains_key(&id) && self.pending.len() >= MAX_PENDING {
             return Err(EditToolError::TooManyProposals);
         }
-        let result = summarize(&proposal);
-        let size = to_canonical_json(&result)
-            .map(|t| t.len())
+        let details = details::details(history.document(), &proposal, context)
             .map_err(|_| EditToolError::TooLarge)?;
-        if size > MAX_RESULT_BYTES {
-            return Err(EditToolError::TooLarge);
-        }
+        let mut result = summarize(&proposal);
+        fill(&mut result, &details)?;
         // A proposal made again is a new request: it needs its own confirmation.
         self.confirmed.remove(&id);
         self.pending.insert(id, proposal);
+        self.details.insert(id, details);
         Ok(result)
     }
 }
@@ -283,6 +336,29 @@ fn marked(echo: &[String]) -> Vec<Untrusted> {
             truncated: false,
         })
         .collect()
+}
+
+/// Puts as many of `details` into `result` as fit beside the echo and counts
+/// (9.8); none may, when the echo is long. `next` says where the rest start.
+fn fill(result: &mut ProposalResult, details: &[DetailItem]) -> Result<(), EditToolError> {
+    let sized = |size: Result<usize, _>| size.map_err(|_| EditToolError::TooLarge);
+    result.detail_total = u32::try_from(details.len()).map_err(|_| EditToolError::TooLarge)?;
+    result.next = Some(u32::MAX);
+    let mut size = sized(size_of(result))?;
+    if size > MAX_RESULT_BYTES {
+        return Err(EditToolError::TooLarge);
+    }
+    for item in details {
+        // One byte for the separating comma.
+        size = size.saturating_add(sized(size_of(item))?).saturating_add(1);
+        if size > MAX_RESULT_BYTES {
+            break;
+        }
+        result.details.push(item.clone());
+    }
+    let shown = u32::try_from(result.details.len()).map_err(|_| EditToolError::TooLarge)?;
+    result.next = (shown < result.detail_total).then_some(shown);
+    Ok(())
 }
 
 fn summarize(p: &Proposal) -> ProposalResult {
@@ -307,5 +383,8 @@ fn summarize(p: &Proposal) -> ProposalResult {
                 blocks_commit: a.kind.blocks_commit(),
             })
             .collect(),
+        details: Vec::new(),
+        detail_total: 0,
+        next: None,
     }
 }

@@ -7,7 +7,7 @@ use crate::geometry::{OpeningProblem, wall_geometry};
 use crate::items::{Rect, bounding_rect, footprint, gaps};
 use crate::params::{Reason, Unit};
 use crate::roof::RoofProblem;
-use crate::solver::{LayerA, Solver, reference_coordinate};
+use crate::solver::{Conflict, LayerA, Solver, reference_coordinate};
 use crate::validity::{Detail, Violation, blocks_commit, validate};
 
 /// The most entities one violation or conflict names; the rest are counted.
@@ -204,18 +204,18 @@ fn violation_item(doc: &Document, v: &Violation) -> Result<ViolationItem, QueryE
     })
 }
 
-pub fn list_violations(
+/// `violations`, then `conflicts`, as list_violations shows them, with
+/// entities labelled from `doc`.
+pub(crate) fn violation_items(
     doc: &Document,
-    cursor: Option<u32>,
-) -> Result<ViolationsResult, QueryError> {
-    let violations = validate(doc, MIN_JAMB_DISTANCE)?;
-    let solution = LayerA::default().solve(doc)?;
-    let blocked = blocks_commit(&violations) || !solution.conflicts.is_empty();
+    violations: &[Violation],
+    conflicts: &[Conflict],
+) -> Result<Vec<ViolationItem>, QueryError> {
     let mut items = Vec::new();
-    for v in &violations {
+    for v in violations {
         items.push(violation_item(doc, v)?);
     }
-    for c in &solution.conflicts {
+    for c in conflicts {
         let (ids, with_omitted) = named(&c.with);
         items.push(ViolationItem::Conflict {
             constraint: c.constraint,
@@ -224,6 +224,17 @@ pub fn list_violations(
             residual: c.residual.map(format_length),
         });
     }
+    Ok(items)
+}
+
+pub fn list_violations(
+    doc: &Document,
+    cursor: Option<u32>,
+) -> Result<ViolationsResult, QueryError> {
+    let violations = validate(doc, MIN_JAMB_DISTANCE)?;
+    let solution = LayerA::default().solve(doc)?;
+    let blocked = blocks_commit(&violations) || !solution.conflicts.is_empty();
+    let items = violation_items(doc, &violations, &solution.conflicts)?;
     page(&items, cursor, |items, total, next| ViolationsResult {
         blocks_commit: blocked,
         items,

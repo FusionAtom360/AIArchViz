@@ -62,7 +62,7 @@ fn call(name: &str, arguments: Value) -> (Value, Recorder) {
 #[test]
 fn no_listed_schema_has_a_ref_or_defs_and_every_tool_has_properties() {
     let tools = listed();
-    assert_eq!(tools.len(), 17);
+    assert_eq!(tools.len(), 18);
     for t in &tools {
         let name = t["name"].as_str().unwrap_or("?");
         let schema = &t["inputSchema"];

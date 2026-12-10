@@ -101,7 +101,7 @@ fn tools_list_has_the_backed_tools_with_schemas_and_fixed_descriptions() {
     let listed = names(&r);
     let expected: Vec<&str> = TOOLS.iter().filter(|t| t.backed).map(|t| t.name).collect();
     assert_eq!(listed, expected);
-    assert_eq!(listed.len(), 17);
+    assert_eq!(listed.len(), 18);
     for t in r["result"]["tools"].as_array().cloned().unwrap_or_default() {
         assert_eq!(t["inputSchema"]["type"], "object");
         assert!(t["description"].as_str().is_some_and(|d| !d.is_empty()));
@@ -111,7 +111,7 @@ fn tools_list_has_the_backed_tools_with_schemas_and_fixed_descriptions() {
 
 #[test]
 fn the_tier_gate_hides_and_refuses_tools_above_the_ceiling() {
-    for (ceiling, count) in [(Tier::T0, 9), (Tier::T1, 12), (Tier::T2, 17)] {
+    for (ceiling, count) in [(Tier::T0, 10), (Tier::T1, 13), (Tier::T2, 18)] {
         let mut s = Server::new(ceiling);
         let mut b = Recorder::default();
         let listed = names(&send(&mut s, &mut b, &rpc(1, "tools/list", json!({}))));
