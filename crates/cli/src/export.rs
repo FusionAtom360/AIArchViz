@@ -10,7 +10,7 @@ use std::path::Path;
 
 use archviz_core::{Document, proposed_items};
 use archviz_export::{
-    sha256_hex, write_dxf, write_glb, write_scene_package, write_scene_package_dir,
+    MANIFEST_FILE, sha256_hex, write_dxf, write_glb, write_scene_package, write_scene_package_dir,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -60,6 +60,40 @@ pub struct ExportResult {
     pub proposed_items: usize,
     /// Says so when the export is provisional.
     pub notice: Option<String>,
+}
+
+/// An export as an agent is told it: the file list grows with the project, so
+/// it is counted and summed, not listed (9.8).
+#[derive(Debug, Serialize)]
+pub(crate) struct ExportSummary<'a> {
+    format: ExportFormat,
+    destination: &'a str,
+    file_count: usize,
+    total_bytes: u64,
+    /// Of a Scene Package's manifest, or of the single file.
+    sha256: Option<&'a str>,
+    provisional: bool,
+    proposed_items: usize,
+    notice: Option<&'a str>,
+}
+
+impl ExportResult {
+    pub(crate) fn summary(&self) -> ExportSummary<'_> {
+        let hashed = match self.files.as_slice() {
+            [only] => Some(only),
+            files => files.iter().find(|f| f.path == MANIFEST_FILE),
+        };
+        ExportSummary {
+            format: self.format,
+            destination: &self.destination,
+            file_count: self.files.len(),
+            total_bytes: self.files.iter().map(|f| f.bytes).sum(),
+            sha256: hashed.map(|f| f.sha256.as_str()),
+            provisional: self.provisional,
+            proposed_items: self.proposed_items,
+            notice: self.notice.as_deref(),
+        }
+    }
 }
 
 fn refuse(code: ErrorCode, destination: &Path, why: &str) -> CliError {

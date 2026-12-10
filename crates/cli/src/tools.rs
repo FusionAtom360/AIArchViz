@@ -816,7 +816,7 @@ fn commit_proposal(shared: &mut Shared, client: Client, id: Uuid) -> Result<Valu
         let Some(done) = &job.written else {
             return Ok(pending_export(id, &job.echo()));
         };
-        let mut out = value(done)?;
+        let mut out = value(&done.summary())?;
         if let Some(out) = out.as_object_mut() {
             out.insert("status".to_string(), json!("exported"));
         }
