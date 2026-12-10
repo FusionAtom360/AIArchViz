@@ -1286,3 +1286,16 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - An approximate amount is written as the one value the agent picked ("2 ft") with source `proposed`, as today.
   - The evaluation compares resolved commands, so existing cases keep their expected nanometers. The tool schemas and prompt change, so the DEC-32 result no longer describes this agent. This task adds no paid run; the next evaluation measures it.
 - Answer: 1 (a), 2 (a), 3 (a), 4 (a), with the listed choices (owner, 2026-12-09). DEC-36.
+
+## Q-119: The round limit and listing 500 items (T-385, status: open)
+
+- Context: T-383 and T-384, the dependencies, are done. T-385's Done when says the agent, with a scripted backend on a 500-element project, "pages through all 500 items, without TooLarge and with every request within the budget". The agent stops a request after `MAX_ROUNDS` = 12 model calls with `TooManyRounds` (`crates/agent/src/lib.rs`, from T-306; not in the spec or DECISIONS). A page holds at most 8 KB (9.8), the next cursor is only known from the page before it, and REVIEW-3's probe needed 19 pages for 500 occurrences: 19 calls and then the answer. In one exchange the listing therefore fails whatever is dropped from the context. Split over several user messages it passes today, because `fit` already drops whole earlier exchanges, so that reading tests nothing new.
+- Options:
+  (a) Raise `MAX_ROUNDS` to 32. The listing fits with room for a few other calls. The worst case for a request that loops goes from 12 to 32 model calls, about 0.34M to 0.90M estimated input tokens at the 28,000 limit. The evaluation can change only for a run that ended in `TooManyRounds`.
+  (b) Keep 12 for ordinary calls and do not count a round that only continues a paged listing (every call repeats the one before with its `next` as the cursor), up to 48 calls in all. A looping model still stops at 12. It is more code and a rule to test.
+  (c) Keep 12. Read "pages through all 500 items" as across several user messages ("go on"). Nothing changes in the limit; a user cannot have the whole list in one request.
+- Recommendation: (a). It is one constant and meets the Done when in one exchange, which is what REVIEW-3 H-5 measured.
+- Choices that go with it, taken unless you say otherwise:
+  - The `find_entities` name filter matches the name `get_entity` shows (for an item, its type's name), so element types themselves match too unless `kind` leaves them out. The result's existing `total` is "how many matched".
+  - Within one exchange, tool results are replaced by the note oldest first, including ones from the latest round if nothing older is left.
+- Answer:
