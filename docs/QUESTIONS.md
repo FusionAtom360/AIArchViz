@@ -1218,3 +1218,19 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Options: (a) correct dev-44, and any case of the same shape in either half, to source `proposed`, raise the set version, and re-run at the next evaluation; (b) leave the set as approved at G-16 and accept one or two cases that a correct agent fails; (c) read 9.2 as covering only the amount of a move, not a size, and have the agent mark such sizes user_stated.
 - Recommendation: (a). The case contradicts 9.2.
 - Answer: (a) (owner, 2026-12-09). Only dev-44 has that shape; no held-out case does. DEC-33.
+
+## Q-116: What blocks a commit after an ambiguous resolve (T-387, status: open)
+
+- Context: T-380, the dependency, is done. T-387 says to ask first. `resolve_reference` and `resolve_direction` are read-only queries and nothing records what they answered. `propose_edit` takes only commands, so core cannot tell which phrase a command came from (REVIEW-3 M-1). Two more limits: under MCP the System never sees the user's words, so an answer given in the harness cannot be observed; and a model can skip the resolve tools, or pick a compass direction itself. No rule here catches those. The echo and Confirm (9.4) are the only check on them. No code is written.
+- Options:
+  1. Hold until the user settles it in the app. The host records each ambiguous resolve result as an open question. A proposal made while it is open, and that uses one of its candidates (a command acting on a candidate id, or a move in a candidate direction), is blocked: the panel shows why, Confirm is disabled and `commit_proposal` refuses. A proposal that uses no candidate is not affected. Built-in agent: the user's next chat message closes the question, and the agent proposes again. MCP: the user picks a candidate in the Agent proposals panel, or dismisses the question, and only a proposal that agrees with the pick is unblocked. Cost: an MCP user who already answered in the harness clicks once more; a resolve the agent made only to look around can hold a later edit until the user clicks.
+  2. `resolve_*` returns an id, and `propose_edit` takes the resolutions it used. The model can leave the field out, or declare the user's answer itself, so this does not meet the Done when. It also changes the `propose_edit` schema.
+  3. Warn, do not block. A proposal that uses a candidate of an open question shows "the direction was ambiguous: east or north" under the echo, and Confirm stays enabled. DECISIONS records that Confirm is the safeguard. Smaller than 1 and holds nothing, but a user who does not read the line can commit a guess.
+  4. Record in DECISIONS that the echo and Confirm are the safeguard, and build nothing. Meets the second branch of the Done when. The echo names the object and the direction, but not that the agent guessed. 9.2's MUST NOT then rests on model behaviour.
+- Recommendation: 1. P4 and 9.2 say an unresolved referent or direction blocks the commit, and precision comes first. For MCP the extra click is in the panel where the user already confirms. Its limit, that a model which never calls a resolve tool is not held, goes in the same DECISIONS entry.
+- Choices that go with option 1, taken unless you say otherwise:
+  - A question stays open until the user acts in the app or the host closes. No later tool call closes it, so the model cannot clear it.
+  - Only proposals made after the ambiguous result are held. Questions are shared by all agent clients of the host, as pending proposals are.
+  - A newer resolve of the same kind does not replace an older open question; both hold.
+  - The CLI and the app's own editing are unchanged. Nothing is written to the log or the project files.
+- Answer:
