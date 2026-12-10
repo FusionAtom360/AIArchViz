@@ -1254,3 +1254,35 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Recommendation: 1 (a), 2 (a), 3 (a). Each needs a DEC entry.
 - Not a question, noted for the build: `required_parameters` and the ProposedValue flags only find `{source, value}` objects, so a constraint whose source is Proposed is listed by neither today. T-382 will fix that.
 - Answer: 1 (a), 2 (a), 3 (a) (owner, 2026-12-09). DEC-34.
+
+## Q-118: How the agent states lengths and positions (T-383, status: open)
+
+- Context: T-382, the dependency, is done. T-383 says to ask first. P2 has the agent supply user-stated values verbatim and deterministic code compute every coordinate. Today `propose_edit` takes integer nanometers and the prompt tells the model to convert feet and inches itself. `create_node`, `create_datum`, `create_space`, explicit slab, ceiling and roof boundaries, underlay origins, floor and ceiling placements and a move's `target` all take absolute coordinates, and no tool returns any (REVIEW-3 H-3). Core already parses the user's text (`parse_length`, user context: imperial only, on the 1/16 in grid). A new node's id is derived from its command's idempotency key, which a model cannot compute, so it cannot create two nodes and the wall between them in one proposal. No code is written.
+
+- 1. How a tool takes a length.
+  (a) Every length the agent fills is text ("5 ft 6 in", "-2'"), in `propose_edit` and any other agent tool. Integers are refused. Core parses each one in the user context and the project unit before `propose`, and names the argument when it cannot, for example `commands[0].args.motion.delta`. The resolved commands, the log and the CLI keep integer nanometers.
+  (b) Text or integer. The model can still convert, so this does not meet the Done when.
+  - Recommendation: (a). Its limit: core sees what the model wrote, not what the user said, so a model that writes "66 in" for "5 ft 6 in" is not caught. The echo and Confirm (9.4) check that.
+
+- 2. How something new is placed.
+  (a) Two relative forms, resolved by core into ordinary commands. A point is an anchor plus distances: `{from: <node, datum point or occurrence>, north: "4 ft", east: "0"}`, used wherever the agent's schema takes a point or a floor or ceiling position. A new wall can also be given as `{parallel_to: W-007, side: north, distance: "4 ft"}`: core makes both nodes and the wall in one proposal. A move's `target` leaves the agent's schema; moves are deltas.
+  (b) Only the parallel wall and the point from an anchor for nodes and occurrences. The agent's schema loses every other command that needs a point (datum, space seed, explicit boundaries, underlay origin); slabs and ceilings still work from spaces.
+  - Recommendation: (a). It keeps every command the agent has now. Its cost: more schema in a 32K context, and "move it until it is 3 ft from that wall" stays unsupported, as it is today without computing.
+
+- 3. A coordinate the user states. Seven evaluation cases do this (dev-38, dev-39, dev-50, ho-38, ho-44, ho-50, for example "Create a node at x = 5 feet, y = 36 feet"). The Done when says no argument holds an absolute coordinate.
+  (a) Allowed as the user's own text: `{at: {x: "5 ft", y: "36 ft"}}`, with an echo that says the position was given as coordinates. P2 allows a user-stated value verbatim. The schema test then asserts that every coordinate field is text and sits only under `at`. A model could still invent one; only the echo catches that.
+  (b) Refused. The agent asks for a position relative to something. The Done when holds literally; the seven cases are rewritten (set version 5), and a user cannot place by coordinates in chat.
+  - Recommendation: (a). The number is the user's, not computed.
+
+- 4. What "4 ft north of W-007" measures.
+  (a) The clear distance between the facing faces, which is what a tape reads, unless the user says "on center" or "centerline". The echo says which. This reads the default as settling ReferenceSemantics (9.2); DECISIONS records it.
+  (b) Centerline to centerline unless the user says otherwise.
+  (c) The agent asks every time the user does not say. Strictest reading of 9.2, one more exchange for most new walls.
+  - Recommendation: (a).
+
+- Choices that go with the answers, taken unless you say otherwise:
+  - The new wall covers the same span as the named wall, runs the same direction, is joined to nothing, takes the catalog layers and function new, and adds no constraint (as Q-38). "North" of a wall that runs north to south is refused.
+  - The compass word or the sign on a move delta stays the model's choice, from `resolve_direction` for left, right, forward and back.
+  - An approximate amount is written as the one value the agent picked ("2 ft") with source `proposed`, as today.
+  - The evaluation compares resolved commands, so existing cases keep their expected nanometers. The tool schemas and prompt change, so the DEC-32 result no longer describes this agent. This task adds no paid run; the next evaluation measures it.
+- Answer:
