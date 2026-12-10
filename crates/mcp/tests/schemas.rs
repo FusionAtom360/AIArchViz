@@ -121,14 +121,14 @@ fn a_create_node_command_built_from_the_listed_schema_is_accepted() {
         .as_str()
         .unwrap_or("")
         .to_string();
-    // The description names create_node's fields: x and y, required.
+    // The description names create_node's field: a position, required.
     let line = args
         .lines()
         .find(|l| l.starts_with("create_node"))
         .unwrap_or_else(|| panic!("no create_node line in {args}"));
-    assert!(line.contains("x*") && line.contains("y*"), "{line}");
+    assert!(line.contains("position*"), "{line}");
     let command = json!({"kind": "create_node", "id": ID, "idempotency_key": KEY,
-        "args": {"x": 0, "y": 0}});
+        "args": {"position": {"at": {"x": "0", "y": "0"}}}});
     let (r, backend) = call("propose_edit", json!({"commands": [command]}));
     assert_eq!(r["result"]["isError"], false, "{r}");
     assert_eq!(backend.0.len(), 1);
@@ -136,9 +136,9 @@ fn a_create_node_command_built_from_the_listed_schema_is_accepted() {
 
 #[test]
 fn propose_edit_still_validates_against_the_full_schema() {
-    // y missing: the listed args is only an object, the full schema refuses.
+    // Integers: the listed args is only an object, the full schema refuses.
     let command = json!({"kind": "create_node", "id": ID, "idempotency_key": KEY,
-        "args": {"x": 0}});
+        "args": {"x": 0, "y": 0}});
     let (r, backend) = call("propose_edit", json!({"commands": [command]}));
     assert_eq!(r["result"]["isError"], true, "{r}");
     assert!(backend.0.is_empty());

@@ -13,6 +13,7 @@
 )]
 
 mod acknowledge;
+mod agent_args;
 #[cfg(test)]
 mod approximate_tests;
 mod assertion;
@@ -57,6 +58,7 @@ mod view;
 mod wall_top;
 
 pub use acknowledge::AcknowledgeViolations;
+pub use agent_args::{AgentArgError, AgentCommands, agent_commands, agent_propose_schema};
 pub use assertion::{ClearanceReading, clearance};
 pub use canonical::{
     CanonicalError, document_schema_json, from_canonical_json, to_canonical_json, to_pretty_json,

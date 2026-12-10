@@ -175,6 +175,10 @@ pub struct EditSession {
     questions: BTreeMap<u32, hold::Question>,
     next_question: u32,
     holds: BTreeMap<Uuid, Vec<hold::Hold>>,
+    /// The echo the user is shown for each pending proposal. It may add to
+    /// the proposal's own lines, which stay as core derives them so that
+    /// commit can compare the proposal with a fresh one.
+    shown: BTreeMap<Uuid, Vec<String>>,
 }
 
 impl EditSession {
@@ -189,6 +193,26 @@ impl EditSession {
         commands: Vec<Command>,
     ) -> Result<ProposalResult, EditToolError> {
         self.propose_action(history, &ProposedAction::Commands { commands })
+    }
+
+    /// propose_edit whose echo lines also say how each command was stated.
+    pub fn propose_noted(
+        &mut self,
+        history: &History,
+        commands: Vec<Command>,
+        notes: &[Option<String>],
+    ) -> Result<ProposalResult, EditToolError> {
+        let action = ProposedAction::Commands { commands };
+        let (proposal, context) =
+            propose_with_context(history, &action).map_err(EditToolError::Propose)?;
+        // One echo line per command (9.4).
+        let mut echo = proposal.echo.clone();
+        for (line, note) in echo.iter_mut().zip(notes) {
+            if let Some(note) = note {
+                line.push_str(&format!(" ({note})"));
+            }
+        }
+        self.keep(history, proposal, &context, &[], echo)
     }
 
     /// undo (8.4): a proposal to revert the last commit.
@@ -208,7 +232,8 @@ impl EditSession {
     ) -> Result<ProposalResult, EditToolError> {
         let (proposal, context) =
             propose_with_context(history, action).map_err(EditToolError::Propose)?;
-        self.keep(history, proposal, &context, &[])
+        let echo = proposal.echo.clone();
+        self.keep(history, proposal, &context, &[], echo)
     }
 
     /// apply_operator (9.1): wraps the operator in a proposal.
@@ -227,7 +252,8 @@ impl EditSession {
         let OperatorRequest::ClearanceResolve(r) = request;
         let (proposal, context) =
             propose_with_context(history, &proposal.action).map_err(EditToolError::Propose)?;
-        self.keep(history, proposal, &context, &r.movable)
+        let echo = proposal.echo.clone();
+        self.keep(history, proposal, &context, &r.movable, echo)
     }
 
     /// get_proposal (9.8): the details of a pending proposal from `cursor`.
@@ -254,6 +280,7 @@ impl EditSession {
         self.confirmed.remove(&id);
         self.details.remove(&id);
         self.holds.remove(&id);
+        self.shown.remove(&id);
         self.pending
             .remove(&id)
             .map(|_| ())
@@ -278,9 +305,9 @@ impl EditSession {
     /// The pending proposals in id order with their echo and whether the user
     /// has confirmed them, for the app's review.
     pub fn pending(&self) -> Vec<(Uuid, &[String], bool)> {
-        self.pending
+        self.shown
             .iter()
-            .map(|(id, p)| (*id, p.echo.as_slice(), self.confirmed.contains(id)))
+            .map(|(id, echo)| (*id, echo.as_slice(), self.confirmed.contains(id)))
             .collect()
     }
 
@@ -307,7 +334,7 @@ impl EditSession {
 
     /// The echo of a pending proposal, for the app's review.
     pub fn echo(&self, id: Uuid) -> Option<&[String]> {
-        self.pending.get(&id).map(|p| p.echo.as_slice())
+        self.shown.get(&id).map(Vec::as_slice)
     }
 
     /// commit_proposal (8.4, 9.4): commits only a proposal the user has
@@ -345,7 +372,7 @@ impl EditSession {
         if !self.confirmed.contains(&id) {
             return Ok(CommitResult::PendingConfirmation {
                 proposal_id: id,
-                echo: marked(&proposal.echo),
+                echo: marked(self.echo(id).unwrap_or(&proposal.echo)),
             });
         }
         let (entry, staged) =
@@ -356,6 +383,7 @@ impl EditSession {
             .map_err(|e| EditToolError::Commit(CommitError::Log(e)))?;
         self.pending.remove(&id);
         self.details.remove(&id);
+        self.shown.remove(&id);
         self.confirmed.remove(&id);
         self.holds.remove(&id);
         Ok(CommitResult::Committed {
@@ -369,6 +397,7 @@ impl EditSession {
         proposal: Proposal,
         context: &Context,
         also: &[Uuid],
+        echo: Vec<String>,
     ) -> Result<ProposalResult, EditToolError> {
         let id = proposal.proposal_id;
         if !self.pending.contains_key(&id) && self.pending.len() >= MAX_PENDING {
@@ -378,6 +407,7 @@ impl EditSession {
             .map_err(|_| EditToolError::TooLarge)?;
         let holds = self.holds_on(history, &proposal.action, &context.after, also);
         let mut result = summarize(&proposal);
+        result.echo = marked(&echo);
         // A proposal made again is a new request: it needs its own confirmation.
         self.confirmed.remove(&id);
         if holds.is_empty() {
@@ -392,6 +422,7 @@ impl EditSession {
         fill(&mut result, &details)?;
         self.pending.insert(id, proposal);
         self.details.insert(id, Arc::new(details));
+        self.shown.insert(id, echo);
         Ok(result)
     }
 }

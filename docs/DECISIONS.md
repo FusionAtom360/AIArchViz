@@ -333,3 +333,12 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Limits: a model that never calls a resolve tool, or that creates something at a position it chose, is not held; the echo and Confirm are the check there. The evaluation harness still counts a held proposal as a commit request (DEC-31).
 - Rationale: 9.2 and P4 say an unresolved referent or direction blocks a commit, and the System does not see the user's words under MCP.
 - Status: approved (owner, Q-116, 2026-12-09)
+
+## DEC-36: How the agent states lengths and positions
+- Date: 2026-12-09
+- Task or spike: T-383 (Q-118)
+- Spec section: P2, 5.3, 9.1, 9.2, 9.8
+- Decision: (1) every length in an agent tool argument is the user's text, parsed by core in the user context (5.3) and the project unit; integers are refused. (2) A new position is given from a node, datum or floor or ceiling item (`{from, east, north}`), or a wall `parallel_to` a named wall; core computes the coordinates. A move's `target` is not in the agent's schema. (3) A coordinate the user states is passed as their text under `at`, and the echo says so. (4) A distance to a new parallel wall is the clear distance between facing faces unless the user says on center; the echo says which. This default settles ReferenceSemantics (9.2). The new wall covers the same span and direction as the named one, is joined to nothing, takes the catalog layers with function new, and adds no constraint. An approximate position of a new node is stored with a `set_constraint_value` of source Proposed. The CLI, the log and stored commands keep integer nanometers.
+- Limit: core sees what the model wrote, not what the user said. The echo and Confirm (9.4) are the check on a reworded or invented value. Element type dimensions read from a metric manufacturer sheet cannot be given through the agent.
+- Rationale: P2; the model computed nanometers and had no way to place anything without inventing coordinates (REVIEW-3 H-3).
+- Status: approved (owner, Q-118, 2026-12-09)

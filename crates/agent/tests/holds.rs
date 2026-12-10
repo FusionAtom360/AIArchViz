@@ -12,8 +12,6 @@ use archviz_cli::host::{Attached, Server, Shared, serve};
 use archviz_core::Uuid;
 use serde_json::{Value, json};
 
-const INCH: i64 = 25_400_000;
-
 /// A camera facing north-east: "right" is east or south (9.3).
 fn diagonal() -> archviz_core::ViewContext {
     serde_json::from_value(json!({
@@ -96,7 +94,7 @@ fn nudge(n: u32, id: &str, axis: &str, inches: i64) -> Value {
         "args": {
             "occurrence": id,
             "axis": axis,
-            "motion": {"kind": "delta", "delta": inches * INCH},
+            "motion": {"kind": "delta", "delta": format!("{inches} in")},
             "edit": null,
             "absorb": [],
         },
@@ -108,7 +106,7 @@ fn node(n: u32) -> Value {
         "id": format!("00000000-0000-4000-8000-0000000000{n:02x}"),
         "idempotency_key": format!("00000000-0000-4000-9000-0000000000{n:02x}"),
         "kind": "create_node",
-        "args": {"x": INCH * i64::from(n), "y": -INCH},
+        "args": {"position": {"at": {"x": format!("{n} in"), "y": "-1 in"}}},
     }]})
 }
 

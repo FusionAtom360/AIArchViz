@@ -257,7 +257,7 @@ mod tests {
             "id": "00000000-0000-4000-8000-000000000001",
             "idempotency_key": "00000000-0000-4000-9000-000000000001",
             "kind": "create_node",
-            "args": {"x": 25_400_000, "y": -25_400_000}
+            "args": {"position": {"at": {"x": "1 in", "y": "-1 in"}}}
         }]})
     }
 
@@ -456,7 +456,7 @@ mod tests {
             "args": {
                 "wall": wall,
                 "reference": {"kind": "wall_center", "wall": wall},
-                "motion": {"kind": "delta", "delta": 100 * FT},
+                "motion": {"kind": "delta", "delta": "100 ft"},
                 "edit": null,
                 "absorb": [],
             }

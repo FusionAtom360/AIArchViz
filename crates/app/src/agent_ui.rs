@@ -163,8 +163,8 @@ impl App {
 #[cfg(test)]
 mod tests {
     use crate::scene::Entity;
+    use crate::test_support::context;
     use crate::test_support::*;
-    use crate::test_support::{FT, context};
     use archviz_cli::host::Attached;
     use serde_json::{Value, json};
 
@@ -173,7 +173,7 @@ mod tests {
             "id": format!("00000000-0000-4000-8000-0000000000{n:02x}"),
             "idempotency_key": format!("00000000-0000-4000-9000-0000000000{n:02x}"),
             "kind": "create_node",
-            "args": {"x": 25_400_000 * i64::from(n), "y": -25_400_000}
+            "args": {"position": {"at": {"x": format!("{n} in"), "y": "-1 in"}}}
         })
     }
 
@@ -393,7 +393,7 @@ mod tests {
             json!({
                 "occurrence": found["id"],
                 "axis": "x",
-                "motion": {"kind": "delta", "delta": 10 * FT},
+                "motion": {"kind": "delta", "delta": "10 ft"},
                 "edit": null,
                 "absorb": [],
             }),
@@ -408,7 +408,7 @@ mod tests {
             json!({
                 "wall": wall,
                 "reference": {"kind": "wall_center", "wall": wall},
-                "motion": {"kind": "delta", "delta": FT},
+                "motion": {"kind": "delta", "delta": "1 ft"},
                 "edit": null,
                 "absorb": [],
             }),
@@ -516,7 +516,7 @@ mod tests {
             json!({
                 "occurrence": one["id"],
                 "axis": "x",
-                "motion": {"kind": "delta", "delta": FT / 12},
+                "motion": {"kind": "delta", "delta": "1 in"},
                 "edit": null,
                 "absorb": [],
             }),

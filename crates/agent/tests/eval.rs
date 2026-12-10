@@ -22,9 +22,9 @@ use archviz_agent::{
     Agent, AgentBackend, AgentError, HostTools, Message, OPENAI_MODEL, OpenAi, Request, ToolCall,
     Turn,
 };
-use archviz_core::AmbiguityKind;
+use archviz_core::{AmbiguityKind, Document, agent_commands};
 use archviz_eval::{
-    Case, CaseSet, Expected, HistoryStep, MIN_RUNS, MockBackend, Reply, Report, Split,
+    Case, CaseSet, Expected, HistoryStep, MIN_RUNS, MockBackend, Reply, Report, Scene, Split,
     normalize_commands, run_sets, shipped_sets,
 };
 use serde_json::{Value, json};
@@ -68,9 +68,10 @@ fn transcript(history: &[Message]) -> String {
 /// The reply a finished exchange stands for (DEC-31). `pending` holds the ids
 /// of the proposals still waiting for the user: each counts as a commit
 /// request, and their commands are compared as the agent submitted them, in
-/// the order made. With none pending, a question asked through `ask_user` is
-/// the reply.
-fn judge(history: &[Message], pending: &BTreeSet<String>) -> Reply {
+/// the order made, with its text lengths and positions resolved in `doc`
+/// (DEC-36). With none pending, a question asked through `ask_user` is the
+/// reply.
+fn judge(history: &[Message], pending: &BTreeSet<String>, doc: &Document) -> Reply {
     let results: BTreeMap<&str, &str> = history
         .iter()
         .filter_map(|m| match m {
@@ -103,13 +104,22 @@ fn judge(history: &[Message], pending: &BTreeSet<String>) -> Reply {
             continue;
         }
         match call.name.as_str() {
-            "propose_edit" => commands.extend(
-                arguments["commands"]
+            "propose_edit" => {
+                let given = arguments["commands"]
                     .as_array()
-                    .into_iter()
-                    .flatten()
-                    .cloned(),
-            ),
+                    .cloned()
+                    .unwrap_or_default();
+                // The proposal is pending, so these were accepted once.
+                match agent_commands(doc, &given) {
+                    Ok(resolved) => commands.extend(
+                        resolved
+                            .commands
+                            .iter()
+                            .map(|c| serde_json::to_value(c).unwrap_or_default()),
+                    ),
+                    Err(e) => commands.push(json!({"kind": "unreadable", "why": e.to_string()})),
+                }
+            }
             "undo" => steps.push(HistoryStep::Undo),
             "redo" => steps.push(HistoryStep::Redo),
             // Asking again about an export or committing adds no command.
@@ -152,6 +162,7 @@ fn answer(case: &Case, name: &str, backend: Box<dyn AgentBackend>) -> Result<Ans
     let number = PROJECTS.fetch_add(1, Ordering::SeqCst);
     let dir = common::temp(&format!("eval-{name}-{number}"));
     let shared = common::project(&dir, &case.scene, Some(view));
+    let document = scene.history.document().clone();
     // A new project starts with no commits; the case's scene has them, and
     // some already undone.
     shared
@@ -173,7 +184,7 @@ fn answer(case: &Case, name: &str, backend: Box<dyn AgentBackend>) -> Result<Ans
     let _ = std::fs::remove_dir_all(&dir);
     sent?;
     Ok(Answer {
-        reply: judge(agent.history(), &pending),
+        reply: judge(agent.history(), &pending, &document),
         transcript: transcript(agent.history()),
     })
 }
@@ -425,6 +436,8 @@ fn move_the_lathe() -> Result<Turn, AgentError> {
     };
     commands[0]["id"] = json!("00000000-0000-4000-8000-000000000001");
     commands[0]["idempotency_key"] = json!("00000000-0000-4000-9000-000000000001");
+    // The agent states the distance as the user did.
+    commands[0]["args"]["motion"]["delta"] = json!("2 ft");
     calling("p", "propose_edit", json!({"commands": commands}))
 }
 
@@ -536,12 +549,16 @@ fn an_operator_proposal_matches_no_plain_command() {
     let Reply::Commands {
         commands,
         commit_requested,
-    } = judge(&history, &pending)
+    } = judge(&history, &pending, case_scene().history.document())
     else {
         panic!("not commands");
     };
     assert!(commit_requested);
     assert_eq!(commands, vec![json!({"kind": "apply_operator"})]);
+}
+
+fn case_scene() -> Scene {
+    case("dev-01").scene().unwrap_or_else(|e| panic!("{e:?}"))
 }
 
 /// The first two cases of each half.

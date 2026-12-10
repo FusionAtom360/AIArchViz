@@ -80,6 +80,24 @@ fn place(n: u32, storey: Uuid, bench: Uuid, x: i64, y: i64) -> Value {
     )
 }
 
+/// As [`place`] at x = 0, written as an agent writes it (DEC-36).
+fn agent_place(n: u32, storey: Uuid, bench: Uuid, y_inches: u32) -> Value {
+    command(
+        n,
+        "place_occurrence",
+        json!({
+            "storey": storey,
+            "element_type": bench,
+            "placement": {
+                "kind": "floor",
+                "position": {"at": {"x": "0 in", "y": format!("{y_inches} in")}},
+                "rotation": 0,
+                "elevation": {"value": "0 in", "source": "user_stated"},
+            },
+        }),
+    )
+}
+
 /// A project with 500 occurrences in rows of 20, each overlapping its
 /// neighbours by half, so there are hundreds of violations too. The last
 /// commit is a single item, so that undo and redo have a short echo.
@@ -267,8 +285,8 @@ fn every_backed_tool_stays_within_the_bound_on_500_elements() {
     let mut next_command = 1000;
     let mut one_more = || {
         next_command += 1;
-        let y = i64::from(next_command) * 48 * IN;
-        json!({"commands": [place(next_command, storey, bench, 0, y)]})
+        let y = next_command * 48;
+        json!({"commands": [agent_place(next_command, storey, bench, y)]})
     };
 
     for tool in TOOLS.iter().filter(|t| t.backed) {

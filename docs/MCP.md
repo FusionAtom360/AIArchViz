@@ -21,6 +21,7 @@ The 17 tools of spec 9.1 that have a backend, and get_proposal (T-380): get_scen
 ## Rules it enforces
 
 - Every call is validated against the tool's JSON Schema here, and again by typed parsing in the host. A bad call is refused with an error that names the path, not the value.
+- `propose_edit` takes every length as text, as the user wrote it ("5 ft 6 in"), and refuses numbers. A new position is `{"from": <node, datum or item>, "east": "..", "north": ".."}`, or `{"at": {"x": "..", "y": ".."}}` for coordinates the user stated; a new wall can be `{"parallel_to": <wall>, "side": "north", "distance": "4 ft"}`, clear between faces unless `"measured": "centers"` (DEC-36). Moves take a distance, not a target.
 - `commit_proposal` returns `pending_confirmation` until the user confirms the echo text in the app. No tool confirms. The app lists each proposal in the "Agent proposals" panel at the right, with its echo text; press Confirm there (it does not commit), then have the agent call `commit_proposal` again. Discard removes the proposal. A proposal made before another commit is marked stale and cannot be confirmed.
 - The app reports the view you are in (plan, or the 3D camera), the selection and the hovered entity, so `get_view_context`, `resolve_reference` and `resolve_direction` answer. Before the app has drawn a frame they say no view has been reported.
 - `resolve_reference` and `resolve_direction` take no camera: the host uses the view the app last reported (`NOT_FOUND` until it reports one).

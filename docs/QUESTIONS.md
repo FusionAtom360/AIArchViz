@@ -1255,7 +1255,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Not a question, noted for the build: `required_parameters` and the ProposedValue flags only find `{source, value}` objects, so a constraint whose source is Proposed is listed by neither today. T-382 will fix that.
 - Answer: 1 (a), 2 (a), 3 (a) (owner, 2026-12-09). DEC-34.
 
-## Q-118: How the agent states lengths and positions (T-383, status: open)
+## Q-118: How the agent states lengths and positions (T-383, status: answered)
 
 - Context: T-382, the dependency, is done. T-383 says to ask first. P2 has the agent supply user-stated values verbatim and deterministic code compute every coordinate. Today `propose_edit` takes integer nanometers and the prompt tells the model to convert feet and inches itself. `create_node`, `create_datum`, `create_space`, explicit slab, ceiling and roof boundaries, underlay origins, floor and ceiling placements and a move's `target` all take absolute coordinates, and no tool returns any (REVIEW-3 H-3). Core already parses the user's text (`parse_length`, user context: imperial only, on the 1/16 in grid). A new node's id is derived from its command's idempotency key, which a model cannot compute, so it cannot create two nodes and the wall between them in one proposal. No code is written.
 
@@ -1285,4 +1285,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - The compass word or the sign on a move delta stays the model's choice, from `resolve_direction` for left, right, forward and back.
   - An approximate amount is written as the one value the agent picked ("2 ft") with source `proposed`, as today.
   - The evaluation compares resolved commands, so existing cases keep their expected nanometers. The tool schemas and prompt change, so the DEC-32 result no longer describes this agent. This task adds no paid run; the next evaluation measures it.
-- Answer:
+- Answer: 1 (a), 2 (a), 3 (a), 4 (a), with the listed choices (owner, 2026-12-09). DEC-36.

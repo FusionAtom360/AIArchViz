@@ -25,7 +25,7 @@ struct Case {
 
 const NODE: &str = r#"{"commands":[{"id":"00000000-0000-4000-8000-000000000001",
     "idempotency_key":"00000000-0000-4000-9000-000000000001",
-    "kind":"create_node","args":{"x":25400000,"y":25400000}}]}"#;
+    "kind":"create_node","args":{"position":{"at":{"x":"1 in","y":"1 in"}}}}]}"#;
 
 /// `$last` stands for the id of the last proposal.
 const CASES: [Case; 8] = [

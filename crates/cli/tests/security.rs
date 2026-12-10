@@ -94,7 +94,7 @@ fn node(n: u32) -> Value {
         "id": format!("00000000-0000-4000-8000-{n:012}"),
         "idempotency_key": format!("00000000-0000-4000-9000-{n:012}"),
         "kind": "create_node",
-        "args": {"x": u64::from(n) * 25_400_000, "y": 0}
+        "args": {"position": {"at": {"x": format!("{n} in"), "y": "0"}}}
     })
 }
 

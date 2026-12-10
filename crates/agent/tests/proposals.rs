@@ -29,7 +29,7 @@ fn moving_eq_001_ten_feet_east_returns_the_violation() {
             "args": {
                 "occurrence": occurrence,
                 "axis": "x",
-                "motion": {"kind": "delta", "delta": 3_048_000_000u64},
+                "motion": {"kind": "delta", "delta": "10 ft"},
                 "edit": null,
                 "absorb": [],
             },

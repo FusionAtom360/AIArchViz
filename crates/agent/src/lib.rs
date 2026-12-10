@@ -59,11 +59,15 @@ nothing, list with find_entities (kind occurrence) and compare their type_name b
 it is not there.
 
 Editing:
-- Lengths in tool arguments are integer nanometers. 1 inch is 25400000; 1 foot is 304800000, \
-so 5 feet is 1524000000. Check the proposal's echo against what was asked; if the amount or \
-object differs, discard it and propose again. Say lengths to the user in feet, inches and \
-fractions.
+- Write every length in a tool argument as the user said it, as text: \"5 ft 6 in\", \"4'\", \
+\"-2 ft\". Never convert units or add lengths yourself. Check the proposal's echo against what \
+was asked; if the amount or object differs, discard it and propose again. Say lengths to the \
+user in feet, inches and fractions.
 - north is +y and east is +x.
+- Place new things from something named: `from` a node, datum or item with `east` and `north`, \
+or a new wall `parallel_to` a wall with its `side` and `distance`. A distance to a new wall is \
+clear, face to face, unless the user says on center. Use `at` only for coordinates the user \
+stated.
 - Each command needs its own new random version-4 UUID for `id` and for `idempotency_key`: \
 8-4-4-4-12 hex digits. If a command is refused as invalid arguments, check those digit counts \
 first.

@@ -16,8 +16,8 @@ use archviz_core::query::{
     ReferenceRequest,
 };
 use archviz_core::{
-    Axis, Choices, ClearanceRequest, Command, CommitResult, Document, EditToolError,
-    OperatorRequest, Uuid, ViolationKey,
+    Axis, Choices, ClearanceRequest, CommitResult, Document, EditToolError, OperatorRequest, Uuid,
+    ViolationKey,
 };
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -140,7 +140,7 @@ pub const TOOLS: [ToolSpec; 24] = [
         "propose_edit",
         Tier::T1,
         true,
-        "Proposes commands. Nothing is saved. Returns the echo text the user will confirm and what is wrong or open: pass a candidate's id as `edit` or in `absorb` to choose it. If the user's amount is approximate (about, roughly, a couple), add source \"proposed\" to the move's motion or to set_constraint_value. `held` means it follows an ambiguous resolve_direction or resolve_reference: only the user can settle that, in the app.",
+        "Proposes commands. Nothing is saved. Returns the echo text the user will confirm and what is wrong or open: pass a candidate's id as `edit` or in `absorb` to choose it. Write every length as the user did (\"5 ft 6 in\"); never convert it. Place new things from something named (`from`) or beside a wall (`parallel_to`); use `at` only for coordinates the user stated. If the user's amount is approximate (about, roughly, a couple), add source \"proposed\" to the move's motion or to set_constraint_value. `held` means it follows an ambiguous resolve_direction or resolve_reference: only the user can settle that, in the app.",
     ),
     tool(
         "discard_proposal",
@@ -227,7 +227,8 @@ struct ProposalPageArgs {
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct ProposeArgs {
-    commands: Vec<Command>,
+    /// As the agent states them: [`archviz_core::agent_commands`] reads them.
+    commands: Vec<Value>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -282,7 +283,8 @@ pub fn input_schema(name: &str) -> Option<Value> {
         "resolve_direction" => without_context::<DirectionRequest>(),
         "measure" => schema_of::<MeasureRequest>(),
         "get_proposal" => schema_of::<ProposalPageArgs>(),
-        "propose_edit" => schema_of::<ProposeArgs>(),
+        // Lengths as text and positions from named things (DEC-36).
+        "propose_edit" => archviz_core::agent_propose_schema(),
         "discard_proposal" | "commit_proposal" => schema_of::<ProposalArgs>(),
         "undo" | "redo" => schema_of::<NoArgs>(),
         "apply_operator" => schema_of::<OperatorArgs>(),
@@ -438,7 +440,8 @@ fn describe_def(def: &Value, uses: &mut Vec<String>) -> String {
             .collect::<Vec<_>>()
             .join("|");
     }
-    if let Some(variants) = def.get("oneOf").and_then(Value::as_array) {
+    let variants = def.get("oneOf").or_else(|| def.get("anyOf"));
+    if let Some(variants) = variants.and_then(Value::as_array) {
         return variants
             .iter()
             .map(|v| describe_def(v, uses))
@@ -476,6 +479,8 @@ fn flatten_commands(mut schema: Value, defs: &Value) -> Value {
         let args = variant["properties"]["args"].clone();
         let body = match ref_name(&args).and_then(|n| defs.get(n)) {
             Some(def) if def.get("properties").is_some() => describe_object(def, &mut uses),
+            // A command with two forms (create_wall).
+            Some(def) if def.get("anyOf").is_some() => describe_def(def, &mut uses),
             _ => "{}".to_string(),
         };
         kinds.push(json!(kind));
@@ -748,9 +753,12 @@ pub fn call_from(
         }
         "propose_edit" => {
             let a: ProposeArgs = parse(args)?;
+            let doc = shared.project.history.document();
+            let given = archviz_core::agent_commands(doc, &a.commands)
+                .map_err(|e| bad(format!("invalid arguments: {e}")))?;
             let r = shared
                 .edit
-                .propose_edit(&shared.project.history, a.commands)
+                .propose_noted(&shared.project.history, given.commands, &given.notes)
                 .map_err(edit_error)?;
             value(&r)
         }
