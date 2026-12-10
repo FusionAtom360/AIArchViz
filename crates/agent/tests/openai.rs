@@ -7,7 +7,9 @@ use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;
 use std::sync::{Arc, Mutex};
 
-use archviz_agent::{Agent, AgentBackend, AgentError, HostTools, OpenAi, Request, Secret};
+use archviz_agent::{Agent, AgentBackend, AgentError, HostTools, OpenAi, Request, Secret, Tools};
+use archviz_cli::host::Shared;
+use archviz_core::Uuid;
 use serde_json::{Value, json};
 
 const KEY: &str = "sk-test-SENTINEL-0123456789abcdef";
@@ -193,6 +195,94 @@ fn a_tool_round_trip_has_the_responses_shape_and_leaves_no_key_behind() {
     );
     assert!(!logs.contains(KEY), "{logs}");
     assert!(!logs.contains("SENTINEL"), "{logs}");
+}
+
+fn call_of(name: &str, arguments: Value) -> (u16, Value) {
+    answer(
+        json!({"type": "function_call", "id": "fc", "call_id": "call",
+        "name": name, "arguments": arguments.to_string()}),
+    )
+}
+
+fn said(text: &str) -> (u16, Value) {
+    answer(json!({"type": "message", "role": "assistant",
+        "content": [{"type": "output_text", "text": text}]}))
+}
+
+/// The user's Confirm in the app on the one pending proposal.
+fn confirm(shared: &Arc<Mutex<Shared>>) -> Uuid {
+    let mut shared = shared.lock().unwrap_or_else(|e| panic!("{e}"));
+    let pending = shared.pending_proposals();
+    let waiting: Vec<_> = pending.iter().filter(|p| !p.stale).collect();
+    assert_eq!(waiting.len(), 1, "{pending:?}");
+    let id = waiting[0].id;
+    shared.confirm(id).unwrap_or_else(|e| panic!("{e:?}"));
+    id
+}
+
+fn holds(bytes: &[u8], part: &[u8]) -> bool {
+    bytes.windows(part.len()).any(|w| w == part)
+}
+
+/// 9.5 (T-389, REVIEW-3 M-7): a chat that commits an edit and writes an
+/// export leaves the key in no file of the project.
+#[test]
+fn after_a_chat_with_a_test_key_no_project_file_holds_it() {
+    let node = json!({"commands": [{
+        "id": "00000000-0000-4000-8000-000000000001",
+        "idempotency_key": "00000000-0000-4000-9000-000000000001",
+        "kind": "create_node",
+        "args": {"position": {"at": {"x": "1 in", "y": "-1 in"}}},
+    }]});
+    let (url, received) = server(vec![
+        call_of("propose_edit", node),
+        said("Press Confirm."),
+        call_of("export_dxf", json!({"destination": "plan.dxf"})),
+        said("Press Confirm."),
+    ]);
+    let dir = common::temp("openai-key");
+    let shared = common::project(&dir, "shop", None);
+    let mut tools = HostTools::new(&shared);
+    let mut agent = Agent::new(Box::new(adapter(&url)));
+
+    assert!(agent.send("Add a node.", &mut tools).is_ok());
+    let id = confirm(&shared);
+    let out = tools.call("commit_proposal", &json!({"proposal_id": id}).to_string());
+    assert!(out.contains("committed"), "{out}");
+    assert!(agent.send("Export the plan.", &mut tools).is_ok());
+    confirm(&shared);
+
+    // The key was in use: every request carried it.
+    let received = received.lock().unwrap_or_else(|e| e.into_inner());
+    assert_eq!(received.len(), 4);
+    let header = format!("authorization: bearer {KEY}").to_ascii_lowercase();
+    for (head, _) in received.iter() {
+        assert!(head.to_ascii_lowercase().contains(&header), "no key sent");
+    }
+
+    // Closing the project releases its lock, so every file can be read.
+    drop(tools);
+    drop(shared);
+    let files = common::files(&dir);
+    for name in ["genesis.json", "log.jsonl", "plan.dxf"] {
+        assert!(files.iter().any(|(p, _)| p.ends_with(name)), "no {name}");
+    }
+    // What the chat did is in the files that are searched.
+    assert!(
+        files
+            .iter()
+            .any(|(p, b)| p.ends_with("log.jsonl")
+                && holds(b, b"00000000-0000-4000-9000-000000000001")),
+        "the chat's command is not in the log"
+    );
+    let utf16: Vec<u8> = KEY.encode_utf16().flat_map(u16::to_le_bytes).collect();
+    for (path, bytes) in &files {
+        assert!(
+            !holds(bytes, b"SENTINEL") && !holds(bytes, &utf16),
+            "the key is in {}",
+            path.display()
+        );
+    }
 }
 
 #[test]
