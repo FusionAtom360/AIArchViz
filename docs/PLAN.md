@@ -782,7 +782,7 @@ T-239 to T-244 make `cargo xtask check` faster. Measured on 2026-12-01 with a wa
 
 ## 8. Phase 3: Agent
 
-Phase 3 builds the tool surface first, proves it through an existing harness over MCP, and only then adds the built-in agent. Exit: T-301 to T-308 done and the S-5 thresholds met, or pivot trigger 3 applied.
+Phase 3 builds the tool surface first, proves it through an existing harness over MCP, and only then adds the built-in agent. Exit: T-301 to T-308 done and the S-5 thresholds met, or pivot trigger 3 applied. T-380 to T-390 close the findings of docs/REVIEW-3.md and must be done before the phase-3 tag (section 11).
 
 **T-301 Query tools.** Spec 9.1, 9.8. Depends on T-117.
 
@@ -838,6 +838,61 @@ Phase 3 builds the tool surface first, proves it through an existing harness ove
 
 - Build: the `ask_user` tool of DEC-31 in the built-in agent; an eval backend as an ignored test in archviz-agent, where each run starts a new project and conversation with the case as one user message, and the compared commands are those of the pending proposals in the order made. Then run the set five times per case against the pinned OpenAI model, tuning tool descriptions and resolution logic on development results only, never changing the held-out cases or reading their replies case by case, and record results in docs/DECISIONS.md. Report the token count of the first development pass before the first held-out run. The held-out half runs once per tuning round, at most two rounds.
 - Done when: at least 95% of cases are correct in a majority of runs, at least 85% are correct in every run, and no run commits with an unresolved Referent or Direction ambiguity. Otherwise apply pivot trigger 3 from the spec.
+
+**T-380 A proposal says what is wrong with it.** Spec 8.3, 8.7, 9.2, 9.8; REVIEW-3 H-1. Depends on T-308.
+
+- Build: propose\_edit, apply\_operator, undo and redo return, besides the counts, the content behind them: each violation and conflict as list\_violations shows it, each ambiguity with its candidates (the constraint or opening id, its echo wording, and for a PolicyChoice the resulting dimensions), the flags, and the labels of the consequence entities. Lengths are feet-inches-fractions and stored strings are marked untrusted. The result stays within 8 KB; what does not fit is paged by a read tool for a pending proposal, listed in the tier table at T0. An agent can use a returned candidate id as `edit` or in `absorb`.
+- Done when: the REVIEW-3 H-1 move of EQ-001 returns the violation it causes (tested); a ReferenceSemantics move returns both candidates, and a second call with one of them as `edit` commits after Confirm (tested); a PolicyChoice move returns each alternative with its dimensions (tested); a proposal with 500 violations stays within the bound on every page, and the pages hold each one once (tested); the MCP schema tests still pass.
+
+**T-381 The panel shows the state of a proposal.** Spec 7.4, 8.7, 9.2, 9.4; REVIEW-3 H-1, M-4. Depends on T-380.
+
+- Build: `PendingProposal` carries blocked, provisional, the violations, conflicts, flags, consequences and ambiguities of T-380. The Agent proposals panel shows them under the echo, says why a proposal cannot commit, and disables Confirm on a blocked one. `confirm` itself refuses a blocked proposal. The text "Confirm commits this." is shown only when it will. No business logic in the app.
+- Done when: a blocked proposal shows its reason, Confirm is disabled and `Shared::confirm` refuses it (tested); a proposal with a PolicyChoice shows each alternative before Confirm (tested); a clean proposal looks and commits as now (tested); the session says whether it looked at the panel in the running window.
+
+**T-382 Approximate values are flagged Proposed.** Spec 9.2, 9.4, 8.7, P6; REVIEW-3 H-2. Depends on T-380.
+
+- Build: a motion and set\_constraint\_value take an optional `source`; absent means UserStated, so existing logs replay byte for byte. A Proposed value is stored on the dimension it sets, is echoed with (Proposed), raises a Magnitude ambiguity, is never auto-committed, and is listed by required\_parameters. A move committed with an untaken PolicyChoice marks the values it sets Proposed. The tool schemas and the built-in agent's prompt say when to set it. Evaluation cases with an approximate quantity expect it, and the set version goes up. Where the model cannot hold a source for a value a move sets, stop and write docs/QUESTIONS.md.
+- Done when: an approximate move of a wall, an opening and an occurrence each echo (Proposed) and leave a Proposed value in the document (tested); a PolicyChoice move commits as Proposed (tested); inverse and undo still restore a byte-identical document (proptest); the existing fixtures and logs give unchanged bytes; golden diffs are reviewed by hand.
+
+**T-383 The agent states lengths and positions as the user did.** Spec P2, 5.3, 9.1, 9.8; REVIEW-3 H-3. Depends on T-382.
+
+- Build: first write docs/QUESTIONS.md with options and a recommendation, and stop. The question covers how a tool takes a length (the user's text, for example "5 ft 6 in", parsed by core, instead of nanometers) and how a new wall, node or item is placed without the agent giving coordinates (relative to a named reference, resolved by core). Then build the answered option and record it in docs/DECISIONS.md. The CLI, the log and stored commands keep integer nanometers.
+- Done when: under the answered rule, no tool argument the agent fills holds an absolute coordinate or a converted length (a test over the listed schemas); "a wall 4 ft north of W-007" and a move of "5 ft 6 in" can each be proposed from the user's own words and give the expected geometry (tested); text core cannot parse is refused with a message naming the argument.
+
+**T-384 Export results are bounded.** Spec 9.8; REVIEW-3 H-4. Depends on T-308.
+
+- Build: commit\_proposal on a confirmed export returns the status, destination, format, file count, total bytes, the SHA-256 of the manifest (or of the single file), provisional, proposed\_items and the notice, without the file list. The CLI and the app keep the full result.
+- Done when: the result of a Scene Package export with 500 occurrences is under 8 KB (tested), and every tool in the tier table that has a backend has a bound test on a 500-element project.
+
+**T-385 A 500-element project works within 32K tokens.** Spec 9.8; REVIEW-3 H-5. Depends on T-383 and T-384.
+
+- Build: find\_entities takes a name filter that matches part of a stored name, ignoring case, so a shortened name needs no listing; a result says how many matched. Within one exchange the agent drops the oldest tool results, leaving a note that they can be asked again, before it refuses a request as TooLarge. The prompt searches by name instead of listing. resolve\_reference keeps matching whole names. Record the new filter in docs/DECISIONS.md.
+- Done when: with a scripted backend on a 500-element project, the agent finds an item by part of its name and proposes its move, and also pages through all 500 items, without TooLarge and with every request within the budget (tested).
+
+**T-386 "Correct in every run" counts cases.** Spec 9.7, S-5; REVIEW-3 H-6. Depends on T-308.
+
+- Build: the runner reports the share of cases correct in every one of their runs, and acceptance uses it for the 85% threshold. The per-run figures stay in the report. Add a note to DEC-32 giving the held-out lower bound under this metric.
+- Done when: a mock where each run fails a different set of cases reports the share correct in all runs and is not accepted below 850 permille, although its worst run is above it (tested).
+
+**T-387 An unresolved referent or direction blocks the commit.** Spec 9.2, 9.3, P4; REVIEW-3 M-1. Depends on T-380.
+
+- Build: first write docs/QUESTIONS.md with options and a recommendation, and stop: a proposal does not record which phrase it came from, so core cannot tell today. Options include tying a resolve result to the proposals that follow it, having propose\_edit take the resolution it used, or recording in docs/DECISIONS.md that the echo and Confirm are the safeguard. Then do what was answered.
+- Done when: under the answered rule, a proposal made after an ambiguous resolve\_direction or resolve\_reference, without the user's answer, cannot commit through MCP or the built-in agent (tested), or docs/DECISIONS.md records the owner's decision that it can.
+
+**T-388 Disclosure, actor and export names.** Spec 9.4, 9.5, 9.6, P6; REVIEW-3 M-2, M-3, M-8. Depends on T-381.
+
+- Build: the disclosure also names stored names (project, spaces, datums, materials, element types), asset source addresses and the echo text. A commit records who made it: `mcp` for an MCP client, `agent` for the built-in agent and its confirmed chat proposals. An export destination holding a Unicode format or bidirectional control character is refused.
+- Done when: the panel shows the new text; a log entry from each path holds its actor (tested); a destination with U+202E is refused and nothing is written (tested).
+
+**T-389 Agent requirements are tested without a key.** Spec 9.5; T-306; REVIEW-3 M-6, M-7. Depends on T-385.
+
+- Build: tests that run in `cargo xtask check`: a scripted backend completes three edits through the real tools and asks a clarifying question on an ambiguous one; after a chat with a test key, no file in the project folder holds the key.
+- Done when: both tests pass and neither is ignored or needs the network.
+
+**T-390 Evaluation rerun.** Spec 9.7, S-5; DEC-32, DEC-33; REVIEW-3 M-5, M-6. Depends on T-380 to T-389 and the owner's go-ahead, since the run costs money (the T-308 runs used about 31M input tokens).
+
+- Build: run the current set five times per case against the pinned model with the ignored tests of T-306 and T-308, tune on development results only as T-308 did, and record the results, with the set version, in docs/DECISIONS.md.
+- Done when: the T-308 thresholds are met under the T-386 metric, or pivot trigger 3 is applied.
 
 ## 9. Phase 4: Unreal
 
