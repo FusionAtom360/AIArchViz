@@ -351,3 +351,23 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Rationale: 9.8 requires a 500-element project to be workable in 32K tokens. Listing 500 items takes about 20 model calls and more tokens than one request holds (REVIEW-3 H-5).
 - Limit: a request that loops can now take 32 model calls, about 0.90M estimated input tokens. A partial name found by `find_entities` opens no question in the host (DEC-35); the prompt's rule to ask when several entities match, and Confirm, are the check. The prompt and a tool description changed, so DEC-32's results do not describe this agent; T-390 measures it.
 - Status: approved (owner, Q-119, 2026-12-09)
+
+## DEC-38: Evaluation results for `gpt-6-luna` after the phase-3 review fixes: S-5 thresholds met
+- Date: 2026-12-10
+- Task or spike: T-390
+- Spec section: 9.7, S-5
+- Result: provider `openai`, model `gpt-6-luna`, set version 4, 5 runs of each case, under the T-386 metric. Pivot trigger 3 does not apply. The held-out half was run once, after two tuning rounds. This replaces DEC-32 for the current agent.
+
+| Half | Cases | Correct by majority | Correct in every run | Correct per run (permille) | Identical runs | Unresolved commits | Runs with no answer |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+| Held-out (acceptance) | 50 | 100% | 94% | 1000, 1000, 1000, 960, 980 | 94% | 0 | 0 |
+| Development, final | 50 | 100% | 94% | 980, 1000, 1000, 960, 1000 | 94% | 0 | 0 |
+| Development, after round 1 | 50 | 100% | 94% | 980, 980, 1000, 1000, 980 | 94% | 1 | 0 |
+| Development, baseline | 50 | 100% | 84% | 980, 900, 960, 980, 960 | 84% | 0 | 1 |
+
+- Thresholds: 95% by majority, 85% in every run, no unresolved commit.
+- Tuning: only the built-in agent's system prompt changed. Round 1: a move's `delta` carries a minus toward -x or -y, and a coordinate the user states is from the plan origin. Round 2: ids are copied character for character, and a refused discard is retried. MCP tool descriptions and core logic did not change, so these results say nothing about an MCP client.
+- Seen in development: before round 1 the model often wrote an unsigned distance for west, left or forward, so the proposal went the wrong way, and in one run it told the user that proposal was right. The unresolved commit after round 1 was a blocked proposal that the model failed to discard because it miscopied the id; the app could not have committed it, but the harness counts it (DEC-31, DEC-35). Both are prompt rules only; the echo and Confirm remain the check.
+- Tokens (input, output): held-out 7,958,966 and 92,283 over 1,097 model calls; all runs of this task, including a five-run check of one case, 32,347,030 and 398,259. The owner approved up to 40M input tokens.
+- 9.7: a different provider or model identifier re-runs the set, and so does a change to the prompt or the tools that these numbers are meant to cover.
+- Status: recorded

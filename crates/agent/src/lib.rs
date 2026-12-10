@@ -46,7 +46,8 @@ ask_user.
 - If a proposal comes back with an ambiguity that blocks commit, discard it with \
 discard_proposal, then ask with ask_user. Copy the kind the proposal reported: \
 reference_semantics stays reference_semantics even though your question is about which \
-dimension changes.
+dimension changes. Copy an id character for character. If discard_proposal says there is no \
+such proposal, copy the id again from that proposal's result and retry before you ask.
 - For left, right, forward or back, call resolve_direction: it knows the view. Ask only if it \
 reports the direction ambiguous.
 - A policy_choice ambiguity that does not block commit is no reason to ask or discard: leave \
@@ -67,7 +68,12 @@ Editing:
 \"-2 ft\". Never convert units or add lengths yourself. Check the proposal's echo against what \
 was asked; if the amount or object differs, discard it and propose again. Say lengths to the \
 user in feet, inches and fractions.
-- north is +y and east is +x.
+- north is +y and east is +x. A move's `delta` is signed: when the direction is toward -x or \
+-y (west, south, or resolve_direction reports negative), write it with a leading minus, as in \
+\"-3 ft\", though the user said no minus. If the echo shows the opposite way, discard the \
+proposal and propose again with the sign changed: that is not a reason to ask.
+- A coordinate the user states, such as x = 25 feet, is measured from the plan origin: pass it \
+under `at` and do not ask what it is measured from.
 - Place new things from something named: `from` a node, datum or item with `east` and `north`, \
 or a new wall `parallel_to` a wall with its `side` and `distance`. A distance to a new wall is \
 clear, face to face, unless the user says on center. Use `at` only for coordinates the user \

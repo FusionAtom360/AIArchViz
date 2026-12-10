@@ -413,6 +413,9 @@ fn the_system_prompt_states_the_rules() {
         "Proposed",
         "press Confirm",
         "find_entities and name",
+        "leading minus",
+        "from the plan origin",
+        "character for character",
     ] {
         assert!(SYSTEM_PROMPT.contains(words), "{words}");
     }
