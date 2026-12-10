@@ -1312,3 +1312,37 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - "The fiducials match" is checked without a visual gate: the packaged build, run headless with a package path, logs each fiducial's UE position in centimeters, and the numbers are compared with UE = (x, -y, z).
   - ue/ArchVizHost is MIT, as ue/ArchVizBridge is.
 - Answer: (c), with the listed choices (owner, 2026-12-10; (a) at first, then changed). DEC-39.
+
+## Q-121: What paths A and B load, and what a variant swap swaps (T-402, status: open)
+
+- Context: T-401, the dependency, is done. T-402 asks for paths A (Datasmith Runtime) and B (a glTF runtime plugin) behind path C's loader interface. The Scene Package holds scene.json and one GLB per element (11.3). The facts below come from reading the installed UE 5.8 source. Nothing was built or run.
+  - Datasmith Runtime is an Experimental plugin. `ADatasmithRuntimeActor::LoadFile` lets `.udatasmith`, `.gltf` and `.glb` through, then asks for a registered Datasmith translator for the file. The engine registers translators for `.udatasmith`, CAD, C4D, FBX variants, MVR and DirectLink, and none for glTF. So a package GLB should be refused with "file format is not supported".
+  - No third-party glTF plugin is installed. The engine's own Interchange plugin has a glTF translator in a runtime module. The well-known third-party one is glTFRuntime (github.com/rdeioris/glTFRuntime). I believe it is MIT and supports recent UE versions, but I have not checked either.
+  - scene.json names a material id per slot and option ids per variant slot, but holds no material values (they arrive with T-510) and no mesh for a model option that is not placed.
+
+- 1. Path A.
+  (a) Wire Datasmith Runtime to the loader interface, give it the package GLBs in the packaged build, and record what happens. If it refuses them, its table says so, with the log line, and the other measurements read "not reached". If it loads them, it is measured in full.
+  (b) The plugin first turns scene.json and the GLB buffers into a `.udatasmith` scene on the target machine, which Datasmith Runtime then loads. This uses Epic's exporter module in a packaged build, which I have not checked is possible. Much more work for a path that already needs a second format.
+  (c) The Scene Package writer also writes `.udatasmith` files. This changes 11.3, so it needs a deviation in docs/DECISIONS.md.
+  - Recommendation: (a). It tests the claim at the lowest cost, and S-2 only has to find one path that works.
+
+- 2. Path B's plugin.
+  (a) glTFRuntime, built from source at a pinned commit, fetched into a folder git ignores, listed in docs/DEPENDENCIES.md. Needs your approval to download it; I would state its size and license first.
+  (b) The engine's Interchange runtime import. Nothing to download and no new dependency. Whether it imports in a packaged build is what the spike would find out.
+  (c) Both, as B1 and B2.
+  - Recommendation: (a). It is what 12.1's "glTF runtime plugin" most plainly means, and it is made for packaged builds. Choose (b) if you do not want a third-party plugin in the product.
+
+- 3. The variant swap.
+  (a) The spike swaps material slots only. The loader gives each material id a stand-in color derived from the id, the same for all paths. No schema change. Model variants are not measured.
+  (b) scene.json gets the `materials` table with Proxy values now, pulling part of T-510 forward.
+  - Recommendation: (a). The spike asks whether a path can change a loaded element's material, not what the material looks like.
+
+- 4. Gate G-8. This machine has 31.4 GB RAM and an RTX 4050 Laptop GPU, which looks client-class (Q-7).
+  (a) You run G-8 here. I build everything, take the headless load times and collision checks, and give you one command; you report frame rate, appearance and crashes.
+  (b) You run G-8 on another machine. I build a folder to copy there.
+  - Either way, T-402 is not done until your report is in the table, so it is committed after it. State which.
+
+- Choices that go with the answers, taken unless you say otherwise:
+  - "Reload time" is the time to destroy the loaded scene and load a changed package in the same running build.
+  - MegaLights is measured on and off on the path or paths that load (12.2 SHOULD).
+- Answer:
