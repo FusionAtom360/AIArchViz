@@ -28,10 +28,12 @@ use crate::proposal::{
 use crate::query::{MAX_RESULT_BYTES, Untrusted, page, size_of};
 
 mod details;
+mod hold;
 #[cfg(test)]
 mod tests;
 
 pub use details::{BaselineResult, DetailItem, DimensionResult, Note};
+pub use hold::{Choices, Client, HeldQuestion, MAX_QUESTIONS};
 
 /// Proposals a session holds at once; an agent discards before proposing more.
 pub const MAX_PENDING: usize = 64;
@@ -42,6 +44,9 @@ pub enum EditToolError {
     /// No pending proposal has this id (never made, discarded or committed).
     UnknownProposal,
     TooManyProposals,
+    TooManyQuestions,
+    /// No open question has this id, or it has no such candidate.
+    UnknownQuestion,
     /// The echo and summary do not fit in one result (9.8).
     TooLarge,
     Propose(ProposeError),
@@ -58,6 +63,10 @@ impl fmt::Display for EditToolError {
             EditToolError::TooManyProposals => {
                 f.write_str("too many pending proposals; discard some")
             }
+            EditToolError::TooManyQuestions => {
+                f.write_str("too many open questions; the user answers them in the app")
+            }
+            EditToolError::UnknownQuestion => f.write_str("no such open question"),
             EditToolError::TooLarge => f.write_str("the proposal is too large for a result"),
             EditToolError::Propose(e) => write!(f, "{e}"),
             EditToolError::Operator(e) => write!(f, "operator: {e:?}"),
@@ -97,6 +106,9 @@ pub struct ProposalResult {
     pub echo: Vec<Untrusted>,
     /// Something stops this proposal from being committed (Q-35).
     pub blocked: bool,
+    /// An unanswered question holds it (T-387): only the user releases it.
+    #[serde(skip_serializing_if = "std::ops::Not::not")]
+    pub held: bool,
     pub provisional: bool,
     pub changed_entities: usize,
     pub consequences: usize,
@@ -122,6 +134,8 @@ pub struct ProposalState {
     pub ambiguities: Vec<AmbiguityNote>,
     /// Candidates, violations, conflicts, flags and consequences.
     pub details: Arc<Vec<DetailItem>>,
+    /// The questions that hold it (T-387).
+    pub holds: Vec<HeldQuestion>,
 }
 
 /// What get_proposal returns: a page of a pending proposal's details.
@@ -156,6 +170,11 @@ pub struct EditSession {
     /// Shared with [`ProposalState`], which the app reads every frame.
     details: BTreeMap<Uuid, Arc<Vec<DetailItem>>>,
     confirmed: BTreeSet<Uuid>,
+    /// The questions of T-387, and which hold each pending proposal. A
+    /// proposal nothing holds has no entry.
+    questions: BTreeMap<u32, hold::Question>,
+    next_question: u32,
+    holds: BTreeMap<Uuid, Vec<hold::Hold>>,
 }
 
 impl EditSession {
@@ -189,7 +208,7 @@ impl EditSession {
     ) -> Result<ProposalResult, EditToolError> {
         let (proposal, context) =
             propose_with_context(history, action).map_err(EditToolError::Propose)?;
-        self.keep(history, proposal, &context)
+        self.keep(history, proposal, &context, &[])
     }
 
     /// apply_operator (9.1): wraps the operator in a proposal.
@@ -205,7 +224,10 @@ impl EditSession {
         };
         // The operator returns only the proposal; proposing its action
         // again, which is deterministic, gives what the details need.
-        self.propose_action(history, &proposal.action)
+        let OperatorRequest::ClearanceResolve(r) = request;
+        let (proposal, context) =
+            propose_with_context(history, &proposal.action).map_err(EditToolError::Propose)?;
+        self.keep(history, proposal, &context, &r.movable)
     }
 
     /// get_proposal (9.8): the details of a pending proposal from `cursor`.
@@ -231,6 +253,7 @@ impl EditSession {
     pub fn discard_proposal(&mut self, id: Uuid) -> Result<(), EditToolError> {
         self.confirmed.remove(&id);
         self.details.remove(&id);
+        self.holds.remove(&id);
         self.pending
             .remove(&id)
             .map(|_| ())
@@ -245,7 +268,7 @@ impl EditSession {
             .pending
             .get(&id)
             .ok_or(EditToolError::UnknownProposal)?;
-        if proposal.blocked() {
+        if proposal.blocked() || self.held(id) {
             return Err(EditToolError::Commit(CommitError::Blocked));
         }
         self.confirmed.insert(id);
@@ -264,11 +287,15 @@ impl EditSession {
     /// What stands behind a pending proposal's echo, for the app's review.
     pub fn state(&self, id: Uuid) -> Option<ProposalState> {
         let proposal = self.pending.get(&id)?;
+        let holds = self.held_questions(id);
+        let mut ambiguities = ambiguity_notes(proposal);
+        ambiguities.extend(holds.iter().map(held_note));
         Some(ProposalState {
-            blocked: proposal.blocked(),
+            blocked: proposal.blocked() || !holds.is_empty(),
             provisional: proposal.provisional,
-            ambiguities: ambiguity_notes(proposal),
+            ambiguities,
             details: self.details.get(&id)?.clone(),
+            holds,
         })
     }
 
@@ -312,7 +339,7 @@ impl EditSession {
             .pending
             .get(&id)
             .ok_or(EditToolError::UnknownProposal)?;
-        if proposal.blocked() {
+        if proposal.blocked() || self.held(id) {
             return Err(EditToolError::Commit(CommitError::Blocked));
         }
         if !self.confirmed.contains(&id) {
@@ -330,6 +357,7 @@ impl EditSession {
         self.pending.remove(&id);
         self.details.remove(&id);
         self.confirmed.remove(&id);
+        self.holds.remove(&id);
         Ok(CommitResult::Committed {
             sequence: entry.sequence,
         })
@@ -340,6 +368,7 @@ impl EditSession {
         history: &History,
         proposal: Proposal,
         context: &Context,
+        also: &[Uuid],
     ) -> Result<ProposalResult, EditToolError> {
         let id = proposal.proposal_id;
         if !self.pending.contains_key(&id) && self.pending.len() >= MAX_PENDING {
@@ -347,10 +376,20 @@ impl EditSession {
         }
         let details = details::details(history.document(), &proposal, context)
             .map_err(|_| EditToolError::TooLarge)?;
+        let holds = self.holds_on(history, &proposal.action, &context.after, also);
         let mut result = summarize(&proposal);
-        fill(&mut result, &details)?;
         // A proposal made again is a new request: it needs its own confirmation.
         self.confirmed.remove(&id);
+        if holds.is_empty() {
+            self.holds.remove(&id);
+        } else {
+            self.holds.insert(id, holds);
+            let questions = self.held_questions(id);
+            result.ambiguities.extend(questions.iter().map(held_note));
+            result.blocked = true;
+            result.held = true;
+        }
+        fill(&mut result, &details)?;
         self.pending.insert(id, proposal);
         self.details.insert(id, Arc::new(details));
         Ok(result)
@@ -397,6 +436,7 @@ fn summarize(p: &Proposal) -> ProposalResult {
         base_version: p.base_version,
         echo: marked(&p.echo),
         blocked: p.blocked(),
+        held: false,
         provisional: p.provisional,
         changed_entities: p.diff.len(),
         consequences: p.consequences.len(),
@@ -408,6 +448,14 @@ fn summarize(p: &Proposal) -> ProposalResult {
         details: Vec::new(),
         detail_total: 0,
         next: None,
+    }
+}
+
+fn held_note(q: &HeldQuestion) -> AmbiguityNote {
+    AmbiguityNote {
+        kind: q.kind,
+        candidates: q.names.len(),
+        blocks_commit: true,
     }
 }
 

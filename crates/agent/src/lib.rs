@@ -212,6 +212,8 @@ pub trait Tools {
     fn definitions(&self) -> Vec<ToolDef>;
     /// Runs a call and returns the text the model is given, errors included.
     fn call(&mut self, name: &str, arguments: &str) -> String;
+    /// The user sent a message: it answers what was asked of them (T-387).
+    fn user_spoke(&mut self);
 }
 
 /// An estimate of the tokens a request takes: a third of its bytes, rounded
@@ -262,6 +264,7 @@ impl Agent {
     /// A request that fails leaves the history as it was; proposals its
     /// tool calls already made stay in the app for the user to discard.
     pub fn send(&mut self, text: &str, tools: &mut dyn Tools) -> Result<String, AgentError> {
+        tools.user_spoke();
         let before = self.history.clone();
         self.history.push(Message::User(text.to_string()));
         let result = self.run(tools);

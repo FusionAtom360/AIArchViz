@@ -1219,7 +1219,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Recommendation: (a). The case contradicts 9.2.
 - Answer: (a) (owner, 2026-12-09). Only dev-44 has that shape; no held-out case does. DEC-33.
 
-## Q-116: What blocks a commit after an ambiguous resolve (T-387, status: open)
+## Q-116: What blocks a commit after an ambiguous resolve (T-387, status: answered)
 
 - Context: T-380, the dependency, is done. T-387 says to ask first. `resolve_reference` and `resolve_direction` are read-only queries and nothing records what they answered. `propose_edit` takes only commands, so core cannot tell which phrase a command came from (REVIEW-3 M-1). Two more limits: under MCP the System never sees the user's words, so an answer given in the harness cannot be observed; and a model can skip the resolve tools, or pick a compass direction itself. No rule here catches those. The echo and Confirm (9.4) are the only check on them. No code is written.
 - Options:
@@ -1233,7 +1233,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Only proposals made after the ambiguous result are held. Questions are shared by all agent clients of the host, as pending proposals are.
   - A newer resolve of the same kind does not replace an older open question; both hold.
   - The CLI and the app's own editing are unchanged. Nothing is written to the log or the project files.
-- Answer:
+- Answer: 1, with the choices listed under it (owner, 2026-12-09). DEC-35 records the rule.
 
 ## Q-117: Where an approximate move keeps its source (T-382, status: answered)
 

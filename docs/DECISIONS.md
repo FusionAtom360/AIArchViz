@@ -319,3 +319,16 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Decision: (1) a node has optional `x_source` and `y_source`, written only when Proposed. A coordinate that a datum or Fixed value determines drops it. (2) A command without `source` applies as before, so old logs replay unchanged. When a new move or set-value overwrites a Proposed value, `propose` writes `source: user_stated` into the resolved command. (3) The inverse of a move is the list of `set_constraint_value` commands that restore each dimension's prior value and source. This replaces the "same move by minus the distance" form of DEC-11 and closes its first exception (offset provenance); the second (pruned acknowledgments) stays.
 - Rationale: 9.2 needs a Proposed value wherever a move can put one; 8.4 and 13.2 need old logs and inverses to stay exact.
 - Status: approved (owner, Q-117, 2026-12-09)
+
+## DEC-35: An ambiguous resolve holds the proposals that use a candidate until the user settles it
+- Date: 2026-12-09
+- Task or spike: T-387 (Q-116)
+- Spec section: 9.2, 9.3, 9.4, P4
+- Decision: an ambiguous `resolve_reference` or `resolve_direction` opens a question in the host. A proposal made while it is open that uses one of its candidates is blocked: Confirm is disabled and `commit_proposal` refuses. No tool call closes a question. The user picks a candidate or says "Not a question" in the Agent proposals panel; a pick releases only the proposals that agree with it. For the built-in agent the user's next chat message also closes its questions, and the agent proposes again. Nothing is stored in the log or the project.
+- Details settled in the build:
+  - A proposal uses a referent candidate when a command's arguments name it (a `set_constraint_value` also names what its constraint ties, and an operator names what it moves). It uses a direction candidate when the plan center of something it names moves that way, so a resize that shifts a center counts.
+  - A pick stands until the project next changes: until then a later proposal using another candidate is held, and the same question is not opened again.
+  - A chat message closes only the built-in agent's questions. Until the message after it, the same question is not opened again. A proposal already held stays held.
+- Limits: a model that never calls a resolve tool, or that creates something at a position it chose, is not held; the echo and Confirm are the check there. The evaluation harness still counts a held proposal as a commit request (DEC-31).
+- Rationale: 9.2 and P4 say an unresolved referent or direction blocks a commit, and the System does not see the user's words under MCP.
+- Status: approved (owner, Q-116, 2026-12-09)

@@ -133,6 +133,13 @@ fn name_of(doc: &Document, id: Uuid) -> Option<&str> {
         })
 }
 
+/// How the user would name an entity: its label, else its name.
+pub(crate) fn spoken_name(doc: &Document, id: Uuid) -> String {
+    label_of(doc, id)
+        .or_else(|| name_of(doc, id).map(str::to_string))
+        .unwrap_or_else(|| "unnamed".to_string())
+}
+
 /// The entities the request describes, by kind, then label, then id, and
 /// what they were matched on.
 fn matches(
@@ -223,10 +230,11 @@ fn nearest(
     Ok((near.into_iter().map(|(_, e)| e).collect(), strict))
 }
 
-pub fn resolve_reference(
-    doc: &Document,
-    request: &ReferenceRequest,
-) -> Result<ReferenceResult, QueryError> {
+/// What matched, nearest first when asked, and whether the first is strictly
+/// nearest.
+type Found = (Basis, Vec<(EntityKind, Uuid)>, bool);
+
+fn find(doc: &Document, request: &ReferenceRequest) -> Result<Found, QueryError> {
     let (basis, mut found) = matches(doc, request)?;
     // A label names one entity, whatever else the request says.
     let mut strict = false;
@@ -235,6 +243,24 @@ pub fn resolve_reference(
     {
         (found, strict) = nearest(doc, from, found)?;
     }
+    Ok((basis, found, strict))
+}
+
+/// Every candidate of the request's Referent ambiguity, over every page;
+/// `None` when it has none.
+pub fn referent_candidates(
+    doc: &Document,
+    request: &ReferenceRequest,
+) -> Result<Option<Vec<Uuid>>, QueryError> {
+    let (_, found, strict) = find(doc, request)?;
+    Ok((found.len() > 1 && !strict).then(|| found.into_iter().map(|(_, id)| id).collect()))
+}
+
+pub fn resolve_reference(
+    doc: &Document,
+    request: &ReferenceRequest,
+) -> Result<ReferenceResult, QueryError> {
+    let (basis, found, strict) = find(doc, request)?;
     let certain_first = strict || found.len() == 1;
     let ambiguous = found.len() > 1 && !strict;
     let candidates: Vec<ReferenceCandidate> = found
@@ -307,6 +333,46 @@ impl From<Direction> for AxisSign {
         };
         AxisSign { axis, sign }
     }
+}
+
+impl AxisSign {
+    /// The compass word for it: north is +y and east +x (5.4).
+    pub(crate) fn compass(self) -> &'static str {
+        match (self.axis, self.sign) {
+            (Axis::X, Sign::Positive) => "east",
+            (Axis::X, Sign::Negative) => "west",
+            (Axis::Y, Sign::Positive) => "north",
+            (Axis::Y, Sign::Negative) => "south",
+        }
+    }
+}
+
+/// The directions the center of `id` goes in plan from `base` to `after`;
+/// empty when it does not move or is not in both.
+pub(crate) fn moved(base: &Document, after: &Document, id: Uuid) -> Vec<AxisSign> {
+    let center = |doc: &Document| {
+        let (_, r) = placed(doc, id).ok()?;
+        // Twice the center, so nothing is rounded.
+        let twice = |low: crate::length::Length, high: crate::length::Length| {
+            i128::from(low.nanometers()) + i128::from(high.nanometers())
+        };
+        Some([twice(r.min.x, r.max.x), twice(r.min.y, r.max.y)])
+    };
+    let (Some(from), Some(to)) = (center(base), center(after)) else {
+        return Vec::new();
+    };
+    [Axis::X, Axis::Y]
+        .into_iter()
+        .zip(from.into_iter().zip(to))
+        .filter_map(|(axis, (from, to))| {
+            let sign = match to.cmp(&from) {
+                std::cmp::Ordering::Greater => Sign::Positive,
+                std::cmp::Ordering::Less => Sign::Negative,
+                std::cmp::Ordering::Equal => return None,
+            };
+            Some(AxisSign { axis, sign })
+        })
+        .collect()
 }
 
 /// A Direction ambiguity (9.2).

@@ -9,13 +9,15 @@
 
 use std::path::{Component, Path, PathBuf};
 
+/// Who a tool call is from, for [`call_from`].
+pub use archviz_core::Client;
 use archviz_core::query::{
     self, DirectionRequest, EntityRequest, FindRequest, MeasureRequest, QueryError,
     ReferenceRequest,
 };
 use archviz_core::{
-    Axis, ClearanceRequest, Command, CommitResult, Document, EditToolError, OperatorRequest, Uuid,
-    ViolationKey,
+    Axis, Choices, ClearanceRequest, Command, CommitResult, Document, EditToolError,
+    OperatorRequest, Uuid, ViolationKey,
 };
 use schemars::JsonSchema;
 use serde::Deserialize;
@@ -138,7 +140,7 @@ pub const TOOLS: [ToolSpec; 24] = [
         "propose_edit",
         Tier::T1,
         true,
-        "Proposes commands. Nothing is saved. Returns the echo text the user will confirm and what is wrong or open: pass a candidate's id as `edit` or in `absorb` to choose it. If the user's amount is approximate (about, roughly, a couple), add source \"proposed\" to the move's motion or to set_constraint_value.",
+        "Proposes commands. Nothing is saved. Returns the echo text the user will confirm and what is wrong or open: pass a candidate's id as `edit` or in `absorb` to choose it. If the user's amount is approximate (about, roughly, a couple), add source \"proposed\" to the move's motion or to set_constraint_value. `held` means it follows an ambiguous resolve_direction or resolve_reference: only the user can settle that, in the app.",
     ),
     tool(
         "discard_proposal",
@@ -641,9 +643,21 @@ fn edit_error(e: EditToolError) -> CliError {
     }
 }
 
-/// Runs one tool against the project `shared` holds. Arguments are checked
-/// by their types (unknown fields refused) before core is called.
+/// Runs one tool against the project `shared` holds, for a client of the MCP
+/// server. Arguments are checked by their types (unknown fields refused)
+/// before core is called.
 pub fn call(shared: &mut Shared, name: &str, args: Value) -> Result<Value, CliError> {
+    call_from(shared, Client::Mcp, name, args)
+}
+
+/// As [`call`], saying who asks: it decides who can answer an ambiguous
+/// resolve (T-387).
+pub fn call_from(
+    shared: &mut Shared,
+    client: Client,
+    name: &str,
+    args: Value,
+) -> Result<Value, CliError> {
     let row = spec(name).ok_or_else(|| bad("unknown tool".to_string()))?;
     // A fetch or a purchase needs the user's approval first (9.6), whether
     // or not the tool is built yet.
@@ -677,13 +691,29 @@ pub fn call(shared: &mut Shared, name: &str, args: Value) -> Result<Value, CliEr
         }
         "resolve_reference" => {
             let r: ReferenceRequest = parse(with_view(shared, args)?)?;
-            let doc = shared.project.history.document();
-            value(&query::resolve_reference(doc, &r).map_err(query_error)?)
+            let history = &shared.project.history;
+            let doc = history.document();
+            let result = query::resolve_reference(doc, &r).map_err(query_error)?;
+            if let Some(ids) = query::referent_candidates(doc, &r).map_err(query_error)? {
+                shared
+                    .edit
+                    .raise(history, client, Choices::Referent(ids))
+                    .map_err(edit_error)?;
+            }
+            value(&result)
         }
         "resolve_direction" => {
             let r: DirectionRequest = parse(with_view(shared, args)?)?;
-            let doc = shared.project.history.document();
-            value(&query::resolve_direction(doc, &r).map_err(query_error)?)
+            let history = &shared.project.history;
+            let result = query::resolve_direction(history.document(), &r).map_err(query_error)?;
+            if let Some(ambiguity) = &result.ambiguity {
+                let choices = Choices::Direction(ambiguity.candidates.clone());
+                shared
+                    .edit
+                    .raise(history, client, choices)
+                    .map_err(edit_error)?;
+            }
+            value(&result)
         }
         "measure" => {
             let r: MeasureRequest = parse(args)?;

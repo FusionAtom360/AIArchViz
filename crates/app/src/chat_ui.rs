@@ -47,6 +47,11 @@ impl Tools for Watched {
         self.0.definitions()
     }
 
+    fn user_spoke(&mut self) {
+        self.0.user_spoke();
+        self.1.request_repaint();
+    }
+
     fn call(&mut self, name: &str, arguments: &str) -> String {
         let result = self.0.call(name, arguments);
         let id = serde_json::from_str::<serde_json::Value>(&result)

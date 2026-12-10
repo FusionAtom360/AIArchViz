@@ -4,7 +4,7 @@
 use std::sync::{Arc, Mutex, PoisonError, Weak};
 
 use archviz_cli::host::Shared;
-use archviz_cli::tools::{self, Tier};
+use archviz_cli::tools::{self, Client, Tier};
 use archviz_mcp::{Backend, Server, ToolFailure, failure};
 use serde_json::{Value, json};
 
@@ -21,7 +21,7 @@ impl Backend for InProcess {
             message: "the project was closed".to_string(),
         })?;
         let mut shared = shared.lock().unwrap_or_else(PoisonError::into_inner);
-        tools::call(&mut shared, name, arguments.clone()).map_err(failure)
+        tools::call_from(&mut shared, Client::Agent, name, arguments.clone()).map_err(failure)
     }
 }
 
@@ -42,6 +42,13 @@ impl HostTools {
 }
 
 impl Tools for HostTools {
+    fn user_spoke(&mut self) {
+        if let Some(shared) = self.backend.0.upgrade() {
+            let mut shared = shared.lock().unwrap_or_else(PoisonError::into_inner);
+            shared.edit.user_spoke();
+        }
+    }
+
     fn definitions(&self) -> Vec<ToolDef> {
         self.server
             .definitions()

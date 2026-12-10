@@ -204,6 +204,10 @@ impl Tools for WithPage {
         }
         self.0.call(name, arguments)
     }
+
+    fn user_spoke(&mut self) {
+        self.0.user_spoke();
+    }
 }
 
 /// What must not change without the user.

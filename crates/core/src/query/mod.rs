@@ -42,9 +42,10 @@ pub use report::{
 pub use resolve::{
     AxisSign, Basis, Confidence, DirectionAmbiguity, DirectionFrame, DirectionRequest,
     DirectionResult, DirectionTerm, ReferenceCandidate, ReferenceRequest, ReferenceResult,
-    ReferentAmbiguity, Sign, ViewContextResult, get_view_context, resolve_direction,
-    resolve_reference,
+    ReferentAmbiguity, Sign, ViewContextResult, get_view_context, referent_candidates,
+    resolve_direction, resolve_reference,
 };
+pub(crate) use resolve::{moved, spoken_name};
 pub use scene::{
     FindRequest, FindResult, RegionEntry, RegionQuery, SummaryItem, SummaryResult, find_entities,
     get_scene_summary,

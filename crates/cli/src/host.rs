@@ -16,7 +16,9 @@ use std::sync::{Arc, Mutex, PoisonError, Weak};
 use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
-use archviz_core::{AmbiguityNote, DetailItem, EditSession, EditToolError, Uuid, ViewContext};
+use archviz_core::{
+    AmbiguityNote, DetailItem, EditSession, EditToolError, HeldQuestion, Uuid, ViewContext,
+};
 use interprocess::local_socket::{GenericNamespaced, ListenerOptions, Stream, prelude::*};
 use serde::{Deserialize, Serialize};
 
@@ -112,6 +114,14 @@ impl Shared {
         Ok(Confirmed::Exported(done))
     }
 
+    /// The user's pick of a candidate of the question that holds a proposal,
+    /// or `None` to dismiss it (T-387). Only the app calls it.
+    pub fn answer(&mut self, question: u32, pick: Option<usize>) -> Result<(), CliError> {
+        self.edit
+            .answer(&self.project.history, question, pick)
+            .map_err(|e| CliError::new(ErrorCode::NotFound, e.to_string()))
+    }
+
     /// Pending proposals with their echo text, whether the user has
     /// confirmed them and whether the project has moved on since (stale),
     /// for the app's review.
@@ -133,6 +143,7 @@ impl Shared {
                     provisional: state.provisional,
                     ambiguities: state.ambiguities,
                     details: state.details,
+                    holds: state.holds,
                 })
             });
         let exports = self.exports.waiting().map(|(id, job)| PendingProposal {
@@ -145,6 +156,7 @@ impl Shared {
             provisional: false,
             ambiguities: Vec::new(),
             details: Arc::default(),
+            holds: Vec::new(),
         });
         let mut all: Vec<_> = edits.chain(exports).collect();
         all.sort_by_key(|p| p.id);
@@ -169,6 +181,8 @@ pub struct PendingProposal {
     pub ambiguities: Vec<AmbiguityNote>,
     /// Candidates, violations, conflicts, flags and consequences (T-380).
     pub details: Arc<Vec<DetailItem>>,
+    /// The unanswered questions that hold it (T-387).
+    pub holds: Vec<HeldQuestion>,
 }
 
 /// What the user's Confirm did.

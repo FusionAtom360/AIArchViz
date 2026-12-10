@@ -4,7 +4,8 @@
 
 use archviz_cli::host::PendingProposal;
 use archviz_core::{
-    AmbiguityKind, DetailItem, Document, Note, Uuid, ViolationKind, describe_constraint,
+    AmbiguityKind, DetailItem, Document, HeldQuestion, Note, Uuid, ViolationKind,
+    describe_constraint,
     query::{EntityRef, ViolationItem},
 };
 use serde_json::Value;
@@ -34,13 +35,33 @@ pub(crate) fn refusal(p: &PendingProposal) -> Option<String> {
     if conflict {
         why.push("dimensions or fixed positions conflict");
     }
-    if p.ambiguities.iter().any(|a| a.blocks_commit) {
+    // Held questions are among the ambiguities; they are said separately.
+    if p.ambiguities.iter().filter(|a| a.blocks_commit).count() > p.holds.len() {
         why.push("a question is not answered");
+    }
+    if why.is_empty() && !p.holds.is_empty() {
+        return Some(if p.holds.iter().any(|q| q.open) {
+            "Cannot commit: answer the question above first.".to_string()
+        } else {
+            "Cannot commit: it was proposed before your answer. Discard it and ask again."
+                .to_string()
+        });
     }
     Some(format!(
         "Cannot commit: {}. Discard it and ask for a different change.",
         why.join("; ")
     ))
+}
+
+/// The button that says a question does not apply.
+pub(crate) const DISMISS: &str = "Not a question";
+
+/// The question that holds a proposal, as asked of the user.
+pub(crate) fn ask(q: &HeldQuestion) -> &'static str {
+    match q.kind {
+        AmbiguityKind::Direction => "Which direction did you mean?",
+        _ => "Which one did you mean?",
+    }
 }
 
 /// The lines under the echo: what is open, what is wrong, what is flagged and

@@ -188,6 +188,12 @@ impl Session {
         self.lock().confirm(id).map_err(|e| e.message)
     }
 
+    /// The user's pick of what they meant, or `None` to say the question
+    /// does not apply (T-387).
+    pub fn answer_question(&self, question: u32, pick: Option<usize>) -> Result<(), String> {
+        self.lock().answer(question, pick).map_err(|e| e.message)
+    }
+
     /// Commits a confirmed proposal of the built-in chat, as the
     /// commit_proposal tool does: core refuses an unconfirmed one.
     pub fn commit_proposal(&self, id: Uuid) -> Result<(), String> {

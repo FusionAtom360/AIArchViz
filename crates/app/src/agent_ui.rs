@@ -9,6 +9,7 @@
 use crate::{App, proposal_state};
 use archviz_cli::host::Confirmed;
 use eframe::egui;
+use std::collections::BTreeSet;
 
 impl App {
     /// Sends the view the user is in (the 3D camera when the 3D view is
@@ -34,6 +35,9 @@ impl App {
         }
         let mut confirm = None;
         let mut discard = None;
+        let mut answer = None;
+        // A question can hold several proposals; it is asked under the first.
+        let mut asked = BTreeSet::new();
         let chat = &self.chat;
         let from_chat = |id: &archviz_core::Uuid| chat.owns(&id.to_string());
         egui::Frame::group(ui.style())
@@ -67,6 +71,27 @@ impl App {
                                 }
                             });
                     }
+                    for q in p.holds.iter().filter(|q| q.open) {
+                        if !asked.insert(q.question) {
+                            continue;
+                        }
+                        ui.label(proposal_state::ask(q));
+                        egui::ScrollArea::vertical()
+                            .id_salt(("question", q.question))
+                            .max_height(100.0)
+                            .show(ui, |ui| {
+                                ui.horizontal_wrapped(|ui| {
+                                    for (pick, name) in q.names.iter().enumerate() {
+                                        if ui.button(name).clicked() {
+                                            answer = Some((q.question, Some(pick)));
+                                        }
+                                    }
+                                    if ui.button(proposal_state::DISMISS).clicked() {
+                                        answer = Some((q.question, None));
+                                    }
+                                });
+                            });
+                    }
                     let refusal = proposal_state::refusal(p);
                     ui.label(if p.stale {
                         "stale: the project changed after this was proposed; discard it"
@@ -92,6 +117,12 @@ impl App {
                     });
                 }
             });
+        if let Some((question, pick)) = answer {
+            self.message = match session.answer_question(question, pick) {
+                Ok(()) => "Question answered.".to_string(),
+                Err(e) => format!("Question not answered: {e}"),
+            };
+        }
         if let Some(id) = confirm {
             let key = id.to_string();
             self.message = match session.confirm_proposal(id) {
@@ -467,6 +498,60 @@ mod tests {
         let session = app.session.as_ref().unwrap_or_else(|| panic!("open"));
         let id = session.proposals()[0].id;
         assert!(session.confirm_proposal(id).is_ok());
+    }
+
+    /// T-387: a held proposal asks what was meant; the pick releases it.
+    #[test]
+    fn a_held_proposal_asks_and_the_pick_releases_it() {
+        let (ctx, mut app, _) = scene_app("agent-held", NAMES);
+        // Every item in the scene: which one is a Referent ambiguity.
+        let found = call(&app, "resolve_reference", json!({"kind": "occurrence"}))
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        assert_eq!(found["ambiguity"]["kind"], "referent", "{found}");
+        let one = call(&app, "get_entity", json!({"label": "EQ-001"}))
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        let out = propose_command(
+            &app,
+            "move_occurrence",
+            json!({
+                "occurrence": one["id"],
+                "axis": "x",
+                "motion": {"kind": "delta", "delta": FT / 12},
+                "edit": null,
+                "absorb": [],
+            }),
+        );
+        assert_eq!(out["held"], true, "{out}");
+
+        let panel = shown(&ctx, &mut app);
+        for want in [
+            "Which one did you mean?",
+            "EQ-001",
+            "EQ-002",
+            "Not a question",
+        ] {
+            assert!(panel.iter().any(|t| t == want), "{want} not in {panel:?}");
+        }
+        assert!(
+            panel
+                .iter()
+                .any(|t| t == "Cannot commit: answer the question above first."),
+            "{panel:?}"
+        );
+        click_on(&ctx, &mut app, "Confirm");
+        let session = app.session.as_ref().unwrap_or_else(|| panic!("open"));
+        assert!(!session.proposals()[0].confirmed);
+
+        click_on(&ctx, &mut app, "EQ-001");
+        let panel = shown(&ctx, &mut app);
+        assert!(
+            !panel.iter().any(|t| t == "Which one did you mean?"),
+            "{panel:?}"
+        );
+        assert!(panel.iter().any(|t| t == "not confirmed"), "{panel:?}");
+        click_on(&ctx, &mut app, "Confirm");
+        let session = app.session.as_ref().unwrap_or_else(|| panic!("open"));
+        assert!(session.proposals()[0].confirmed, "{}", app.status());
     }
 
     #[test]

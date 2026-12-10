@@ -87,6 +87,8 @@ impl Tools for Fixed {
     fn call(&mut self, _name: &str, _arguments: &str) -> String {
         self.0.clone()
     }
+
+    fn user_spoke(&mut self) {}
 }
 
 #[test]
@@ -116,6 +118,8 @@ impl Tools for Counted {
         self.0 += 1;
         "{}".to_string()
     }
+
+    fn user_spoke(&mut self) {}
 }
 
 /// Records the tools each model call was offered.
