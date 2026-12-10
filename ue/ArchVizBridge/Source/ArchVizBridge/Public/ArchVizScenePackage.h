@@ -1,0 +1,53 @@
+// SPDX-License-Identifier: MIT
+// Reading a Scene Package (spec 11.3): scene.json and the element GLBs.
+
+#pragma once
+
+#include "CoreMinimal.h"
+
+namespace ArchViz
+{
+	/** A labeled point of scene.json, in UE centimeters. */
+	struct FFiducial
+	{
+		FString Name;
+		FVector Position = FVector::ZeroVector;
+	};
+
+	/** An element of scene.json. */
+	struct FElement
+	{
+		FString Id;
+		FString Kind;
+		/** Path of the element's GLB in the package; empty without a mesh. */
+		FString Mesh;
+		/** Where the mesh's local origin sits, in UE centimeters. */
+		FVector Translation = FVector::ZeroVector;
+	};
+
+	struct FScene
+	{
+		TArray<FFiducial> Fiducials;
+		TArray<FElement> Elements;
+	};
+
+	/** Element-local triangles in UE centimeters. */
+	struct FMesh
+	{
+		TArray<FVector> Positions;
+		TArray<int32> Indices;
+	};
+
+	/** A world point in nanometers as UE centimeters: (x, -y, z) (spec 5.4). */
+	ARCHVIZBRIDGE_API FVector WorldNmToUe(double X, double Y, double Z);
+
+	/** Parses scene.json. A mesh path that leaves the package is an error. */
+	ARCHVIZBRIDGE_API bool ParseScene(const FString& Json, FScene& Out, FString& Error);
+
+	/**
+	 * Reads the vertex and index buffers of an element GLB. glTF is
+	 * (x, z, -y) in meters, so UE = (x, z, y) * 100. Winding is kept: the
+	 * mirror to UE's left-handed frame already gives UE's front faces.
+	 */
+	ARCHVIZBRIDGE_API bool ReadGlb(TConstArrayView<uint8> Bytes, FMesh& Out, FString& Error);
+}

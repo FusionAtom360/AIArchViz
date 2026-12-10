@@ -43,3 +43,4 @@ Every third-party dependency, with license and reason. Allowed licenses are list
 | windows-sys | 0.61.2 (`Win32_Foundation`, `Win32_Security_Credentials`) | MIT OR Apache-2.0 | archviz-agent | CredReadW, to read the API key from Windows Credential Manager (spec 9.5). Already in the lock file. |
 | archviz-core, archviz-eval | (workspace) | GPL-3.0-or-later | archviz-agent (dev) | The evaluation scenes as test projects. |
 | archviz-agent | (workspace) | GPL-3.0-or-later | archviz-app | The chat panel (T-306). |
+| Unreal Engine (ProceduralMeshComponent and Json modules) | 5.8 | Unreal Engine EULA | ue/ArchVizBridge, ue/ArchVizHost | The runtime target (spec D-15, T-401). Installed separately, not in the Cargo graph, so cargo deny does not see it. Not GPL-compatible: both folders are MIT and share no code with the GPL crates (D-19). |

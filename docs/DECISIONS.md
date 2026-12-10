@@ -371,3 +371,11 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Tokens (input, output): held-out 7,958,966 and 92,283 over 1,097 model calls; all runs of this task, including a five-run check of one case, 32,347,030 and 398,259. The owner approved up to 40M input tokens.
 - 9.7: a different provider or model identifier re-runs the set, and so does a change to the prompt or the tools that these numbers are meant to cover.
 - Status: recorded
+
+## DEC-39: Unreal C++ builds with Visual Studio 2026
+- Date: 2026-12-10
+- Task or spike: T-401 (Q-120)
+- Spec section: none; the Phase 4 preamble of docs/PLAN.md
+- Decision: Unreal C++ builds with Visual Studio 2026 and its MSVC 14.50 toolset instead of Visual Studio 2022 (Q-120 (c); the owner first chose (a), MSVC 14.52, and changed it the same day). Both targets of ue/ArchVizHost pin 14.50, and 14.50 with its ATL libraries is installed beside 14.52 (cl 19.50.35740; UE 5.8 bans 14.50 below 35723). "The fiducials match" is checked by the packaged build, run headless with a package path, reporting each fiducial position in UE centimeters, compared with UE = (x, -y, z). ue/ArchVizHost is MIT.
+- Rationale: Visual Studio 2022 is not installed. UE 5.8.4 accepts Visual Studio 2026, and 14.50 is in its preferred compiler range, which 14.52 is not.
+- Status: approved (owner, 2026-12-10)

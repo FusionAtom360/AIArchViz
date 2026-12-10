@@ -1,0 +1,247 @@
+// SPDX-License-Identifier: MIT
+
+#include "ArchVizScenePackage.h"
+
+#include "Dom/JsonObject.h"
+#include "Misc/Paths.h"
+#include "Serialization/JsonReader.h"
+#include "Serialization/JsonSerializer.h"
+
+namespace ArchViz
+{
+	namespace
+	{
+		constexpr double NmPerCm = 1e7;
+		constexpr double CmPerM = 100;
+
+		using FObjects = TArray<TSharedPtr<FJsonObject>>;
+
+		bool Fail(FString& Error, const FString& Why)
+		{
+			Error = Why;
+			return false;
+		}
+
+		bool ParseObject(const FString& Json, TSharedPtr<FJsonObject>& Out)
+		{
+			const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(Json);
+			return FJsonSerializer::Deserialize(Reader, Out) && Out.IsValid();
+		}
+
+		/** The array `Field` of `Object`, every member an object. */
+		bool Objects(const FJsonObject& Object, const TCHAR* Field, FObjects& Out)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Values = nullptr;
+			if (!Object.TryGetArrayField(Field, Values))
+			{
+				return false;
+			}
+			for (const TSharedPtr<FJsonValue>& Value : *Values)
+			{
+				const TSharedPtr<FJsonObject>* Member = nullptr;
+				if (!Value->TryGetObject(Member))
+				{
+					return false;
+				}
+				Out.Add(*Member);
+			}
+			return true;
+		}
+
+		/** Whether a path names a file inside the package folder. */
+		bool Inside(const FString& Path)
+		{
+			return !Path.IsEmpty() && FPaths::IsRelative(Path) && !Path.StartsWith(TEXT("/")) &&
+				!Path.StartsWith(TEXT("\\")) && !Path.Contains(TEXT(":")) && !Path.Contains(TEXT(".."));
+		}
+
+		/** A whole number from 0 up to 2^31 - 1; `Fallback` when absent. */
+		bool Count(const FJsonObject& Object, const TCHAR* Field, int64& Out, int64 Fallback = -1)
+		{
+			double Value = static_cast<double>(Fallback);
+			if (!Object.TryGetNumberField(Field, Value) && Fallback < 0)
+			{
+				return false;
+			}
+			if (!(Value >= 0 && Value <= MAX_int32) || Value != FMath::FloorToDouble(Value))
+			{
+				return false;
+			}
+			Out = static_cast<int64>(Value);
+			return true;
+		}
+
+		/** The bytes of accessor `Index`, tightly packed items of `ItemSize`. */
+		bool AccessorBytes(const FObjects& Accessors, const FObjects& Views, TConstArrayView<uint8> Bin,
+			int64 Index, const TCHAR* Type, int32 ComponentType, int64 ItemSize,
+			const uint8*& Out, int64& OutCount)
+		{
+			if (!Accessors.IsValidIndex(static_cast<int32>(Index)))
+			{
+				return false;
+			}
+			const FJsonObject& Accessor = *Accessors[static_cast<int32>(Index)];
+			FString FoundType;
+			int64 FoundComponent = 0, View = 0, Offset = 0;
+			if (!Accessor.TryGetStringField(TEXT("type"), FoundType) || FoundType != Type ||
+				!Count(Accessor, TEXT("componentType"), FoundComponent) || FoundComponent != ComponentType ||
+				!Count(Accessor, TEXT("count"), OutCount) || !Count(Accessor, TEXT("bufferView"), View) ||
+				!Count(Accessor, TEXT("byteOffset"), Offset, 0) || !Views.IsValidIndex(static_cast<int32>(View)))
+			{
+				return false;
+			}
+			const FJsonObject& BufferView = *Views[static_cast<int32>(View)];
+			int64 Start = 0, Length = 0;
+			if (BufferView.HasField(TEXT("byteStride")) || !Count(BufferView, TEXT("byteOffset"), Start, 0) ||
+				!Count(BufferView, TEXT("byteLength"), Length) || Start + Length > Bin.Num() ||
+				Offset + OutCount * ItemSize > Length)
+			{
+				return false;
+			}
+			Out = Bin.GetData() + Start + Offset;
+			return true;
+		}
+
+		uint32 ReadU32(const uint8* At)
+		{
+			return At[0] | (At[1] << 8) | (At[2] << 16) | (static_cast<uint32>(At[3]) << 24);
+		}
+	}
+
+	FVector WorldNmToUe(double X, double Y, double Z)
+	{
+		return FVector(X / NmPerCm, -Y / NmPerCm, Z / NmPerCm);
+	}
+
+	bool ParseScene(const FString& Json, FScene& Out, FString& Error)
+	{
+		Out = FScene();
+		TSharedPtr<FJsonObject> Root;
+		if (!ParseObject(Json, Root))
+		{
+			return Fail(Error, TEXT("scene.json is not a JSON object"));
+		}
+		double Version = 0;
+		FString Unit;
+		const TSharedPtr<FJsonObject>* Frame = nullptr;
+		FString Handedness;
+		if (!Root->TryGetNumberField(TEXT("schema_version"), Version) || Version != 1)
+		{
+			return Fail(Error, TEXT("scene.json: schema_version is not 1"));
+		}
+		if (!Root->TryGetStringField(TEXT("unit"), Unit) || Unit != TEXT("nanometer") ||
+			!Root->TryGetObjectField(TEXT("coordinate_system"), Frame) ||
+			!(*Frame)->TryGetStringField(TEXT("handedness"), Handedness) || Handedness != TEXT("right"))
+		{
+			return Fail(Error, TEXT("scene.json: not right-handed nanometers"));
+		}
+
+		FObjects Fiducials, Elements;
+		if (!Objects(*Root, TEXT("fiducials"), Fiducials) || !Objects(*Root, TEXT("elements"), Elements))
+		{
+			return Fail(Error, TEXT("scene.json: fiducials or elements is missing"));
+		}
+		for (const TSharedPtr<FJsonObject>& F : Fiducials)
+		{
+			FFiducial Fiducial;
+			double X = 0, Y = 0, Z = 0;
+			if (!F->TryGetStringField(TEXT("name"), Fiducial.Name) || !F->TryGetNumberField(TEXT("x"), X) ||
+				!F->TryGetNumberField(TEXT("y"), Y) || !F->TryGetNumberField(TEXT("z"), Z))
+			{
+				return Fail(Error, TEXT("scene.json: a fiducial is incomplete"));
+			}
+			Fiducial.Position = WorldNmToUe(X, Y, Z);
+			Out.Fiducials.Add(MoveTemp(Fiducial));
+		}
+		for (const TSharedPtr<FJsonObject>& E : Elements)
+		{
+			FElement Element;
+			const TArray<TSharedPtr<FJsonValue>>* At = nullptr;
+			double X = 0, Y = 0, Z = 0;
+			if (!E->TryGetStringField(TEXT("id"), Element.Id) || !E->TryGetStringField(TEXT("kind"), Element.Kind) ||
+				!E->TryGetArrayField(TEXT("translation"), At) || At->Num() != 3 || !(*At)[0]->TryGetNumber(X) ||
+				!(*At)[1]->TryGetNumber(Y) || !(*At)[2]->TryGetNumber(Z))
+			{
+				return Fail(Error, TEXT("scene.json: an element is incomplete"));
+			}
+			// "mesh" is null for an element with nothing to draw.
+			if (E->TryGetStringField(TEXT("mesh"), Element.Mesh) && !Inside(Element.Mesh))
+			{
+				return Fail(Error, FString::Printf(TEXT("scene.json: mesh path '%s' leaves the package"), *Element.Mesh));
+			}
+			Element.Translation = WorldNmToUe(X, Y, Z);
+			Out.Elements.Add(MoveTemp(Element));
+		}
+		return true;
+	}
+
+	bool ReadGlb(TConstArrayView<uint8> Bytes, FMesh& Out, FString& Error)
+	{
+		Out = FMesh();
+		const int64 Size = Bytes.Num();
+		const uint8* Data = Bytes.GetData();
+		if (Size < 20 || FMemory::Memcmp(Data, "glTF", 4) != 0 || ReadU32(Data + 4) != 2 ||
+			ReadU32(Data + 8) != Size || FMemory::Memcmp(Data + 16, "JSON", 4) != 0)
+		{
+			return Fail(Error, TEXT("not a glTF 2.0 binary file"));
+		}
+		const int64 JsonLength = ReadU32(Data + 12);
+		const int64 BinHeader = 20 + JsonLength;
+		if (BinHeader + 8 > Size || FMemory::Memcmp(Data + BinHeader + 4, "BIN\0", 4) != 0 ||
+			BinHeader + 8 + ReadU32(Data + BinHeader) > Size)
+		{
+			return Fail(Error, TEXT("GLB chunks do not fit the file"));
+		}
+		const TConstArrayView<uint8> Bin(Data + BinHeader + 8, static_cast<int32>(ReadU32(Data + BinHeader)));
+
+		const FUTF8ToTCHAR Text(reinterpret_cast<const ANSICHAR*>(Data + 20), static_cast<int32>(JsonLength));
+		TSharedPtr<FJsonObject> Root;
+		FObjects Meshes, Accessors, Views;
+		if (!ParseObject(FString(Text.Length(), Text.Get()), Root) || !Objects(*Root, TEXT("meshes"), Meshes) ||
+			!Objects(*Root, TEXT("accessors"), Accessors) || !Objects(*Root, TEXT("bufferViews"), Views))
+		{
+			return Fail(Error, TEXT("GLB JSON has no meshes, accessors or bufferViews"));
+		}
+
+		for (const TSharedPtr<FJsonObject>& Mesh : Meshes)
+		{
+			FObjects Primitives;
+			if (!Objects(*Mesh, TEXT("primitives"), Primitives))
+			{
+				return Fail(Error, TEXT("GLB mesh has no primitives"));
+			}
+			for (const TSharedPtr<FJsonObject>& Primitive : Primitives)
+			{
+				const TSharedPtr<FJsonObject>* Attributes = nullptr;
+				int64 Position = 0, Index = 0, VertexCount = 0, IndexCount = 0;
+				const uint8* Vertices = nullptr;
+				const uint8* Indices = nullptr;
+				if (!Primitive->TryGetObjectField(TEXT("attributes"), Attributes) ||
+					!Count(**Attributes, TEXT("POSITION"), Position) || !Count(*Primitive, TEXT("indices"), Index) ||
+					!AccessorBytes(Accessors, Views, Bin, Position, TEXT("VEC3"), 5126, 12, Vertices, VertexCount) ||
+					!AccessorBytes(Accessors, Views, Bin, Index, TEXT("SCALAR"), 5125, 4, Indices, IndexCount) ||
+					IndexCount % 3 != 0)
+				{
+					return Fail(Error, TEXT("GLB primitive is not float positions with uint32 triangle indices"));
+				}
+				const int32 First = Out.Positions.Num();
+				for (int64 I = 0; I < VertexCount; ++I)
+				{
+					float P[3];
+					FMemory::Memcpy(P, Vertices + I * 12, sizeof(P));
+					Out.Positions.Add(FVector(P[0], P[2], P[1]) * CmPerM);
+				}
+				for (int64 I = 0; I < IndexCount; ++I)
+				{
+					const uint32 V = ReadU32(Indices + I * 4);
+					if (V >= VertexCount)
+					{
+						return Fail(Error, TEXT("GLB index is past the vertices"));
+					}
+					Out.Indices.Add(First + static_cast<int32>(V));
+				}
+			}
+		}
+		return true;
+	}
+}

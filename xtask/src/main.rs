@@ -6,14 +6,16 @@ mod overflow;
 mod release;
 mod slice;
 mod timing;
+mod ue_build;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-const USAGE: &str = "usage: cargo xtask <check | golden | slice>
-  check   float lint, fmt, cargo deny, clippy, tests, one release build, release solver timing, release overflow check, wasm32 build of core
+const USAGE: &str = "usage: cargo xtask <check | golden | slice | ue-build>
+  check  float lint, fmt, cargo deny, clippy, tests, one release build, release solver timing, release overflow check, wasm32 build of core
   golden  regenerate schemas/ (document and cli), fixtures/*/commands.txt and the insta snapshots
-  slice   replay fixtures/shop and fixtures/l-room and write their DXF, GLB and Scene Package to target/slice";
+  slice   replay fixtures/shop and fixtures/l-room and write their DXF, GLB and Scene Package to target/slice
+  ue-build  package ue/ArchVizHost for Win64 with UE 5.8 (ARCHVIZ_UE_DIR) into target/ue";
 
 fn workspace_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -28,6 +30,7 @@ fn main() -> ExitCode {
         Some("check") => check(),
         Some("golden") => golden(),
         Some("slice") => slice_step(),
+        Some("ue-build") => ue_build_step(),
         _ => Err(USAGE.to_string()),
     };
     match result {
@@ -199,6 +202,18 @@ fn slice_step() -> Result<(), String> {
     let report = slice::slice(&root, &out)?;
     print!("{report}");
     println!("xtask slice: outputs in {}", out.display());
+    Ok(())
+}
+
+/// Packages the Unreal host project for Win64 (T-401).
+fn ue_build_step() -> Result<(), String> {
+    let root = workspace_root();
+    let engine = ue_build::engine_dir(std::env::var_os(ue_build::ENGINE_ENV));
+    ue_build::build(&root, &engine)?;
+    println!(
+        "xtask ue-build: packaged build in {}",
+        ue_build::archive_dir(&root).display()
+    );
     Ok(())
 }
 

@@ -1,5 +1,14 @@
 /target/
 **/*.rs.bk
 
+# Unreal build output
+/ue/**/Binaries/
+/ue/**/Intermediate/
+/ue/**/Saved/
+/ue/**/DerivedDataCache/
+/ue/**/Build/
+# Junction to ue/ArchVizBridge, made by `cargo xtask ue-build`
+/ue/ArchVizHost/Plugins/
+
 # Local Claude Code settings
 .claude/settings.local.json

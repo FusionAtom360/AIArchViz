@@ -1,0 +1,22 @@
+{
+	"FileVersion": 3,
+	"Version": 1,
+	"VersionName": "0.1.0",
+	"FriendlyName": "ArchViz Bridge",
+	"Description": "Loads an ArchViz Scene Package at run time.",
+	"Category": "ArchViz",
+	"CanContainContent": false,
+	"Modules": [
+		{
+			"Name": "ArchVizBridge",
+			"Type": "Runtime",
+			"LoadingPhase": "Default"
+		}
+	],
+	"Plugins": [
+		{
+			"Name": "ProceduralMeshComponent",
+			"Enabled": true
+		}
+	]
+}

@@ -1300,7 +1300,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Within one exchange, tool results are replaced by the note oldest first, including ones from the latest round if nothing older is left.
 - Answer: (a), with the listed choices (owner, 2026-12-09). DEC-37.
 
-## Q-120: Visual Studio 2022 is not installed (T-401, status: open)
+## Q-120: Visual Studio 2022 is not installed (T-401, status: answered)
 
 - Context: the Phase 4 preamble in docs/PLAN.md says "Unreal C++ must build with Visual Studio 2022 and UE 5.8". This machine has no Visual Studio 2022: `vswhere -all` lists only Visual Studio Community 2026 (18.12), with MSVC 14.43.34808 and 14.52.37025 and Windows SDK 10.0.26100. UE 5.8.4 (`Engine/Config/Windows/Windows_SDK.json`) bans MSVC 14.40 to 14.43, accepts Visual Studio 2026 from 18.0, and prefers MSVC 14.50.35717+ or 14.44.35207+. So 14.52 is allowed but outside the preferred ranges, and nothing has been built with it here. The spec (D-15) names only UE 5.8.
 - Options:
@@ -1311,4 +1311,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Choices that go with (a) to (c), taken unless you say otherwise:
   - "The fiducials match" is checked without a visual gate: the packaged build, run headless with a package path, logs each fiducial's UE position in centimeters, and the numbers are compared with UE = (x, -y, z).
   - ue/ArchVizHost is MIT, as ue/ArchVizBridge is.
-- Answer:
+- Answer: (c), with the listed choices (owner, 2026-12-10; (a) at first, then changed). DEC-39.
