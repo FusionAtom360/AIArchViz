@@ -22,8 +22,10 @@ pub const REPLY_TOKENS: usize = 4_000;
 pub const MAX_ROUNDS: usize = 12;
 
 /// Shown wherever a message can be sent (9.5: the data-egress disclosure).
-pub const DISCLOSURE: &str = "What you type here, and summaries of the scene (labels, types, \
-    dimensions, selection and view), are sent to OpenAI under your own API key.";
+pub const DISCLOSURE: &str = "What you type here, and data about your project, are sent to \
+    OpenAI under your own API key: summaries of the scene (labels, types, dimensions, selection \
+    and view), stored names (including project, space, datum, material and element type names), \
+    asset source addresses and the echo text of proposals.";
 
 /// The fixed instructions. Stored strings never appear here (9.6).
 pub const SYSTEM_PROMPT: &str = "\

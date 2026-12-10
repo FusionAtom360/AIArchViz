@@ -643,6 +643,14 @@ fn edit_error(e: EditToolError) -> CliError {
     }
 }
 
+/// The actor a commit by `client` is logged with (P6).
+fn actor(client: Client) -> &'static str {
+    match client {
+        Client::Mcp => "mcp",
+        Client::Agent => "agent",
+    }
+}
+
 /// Runs one tool against the project `shared` holds, for a client of the MCP
 /// server. Arguments are checked by their types (unknown fields refused)
 /// before core is called.
@@ -651,7 +659,7 @@ pub fn call(shared: &mut Shared, name: &str, args: Value) -> Result<Value, CliEr
 }
 
 /// As [`call`], saying who asks: it decides who can answer an ambiguous
-/// resolve (T-387).
+/// resolve (T-387) and who a commit is logged as.
 pub fn call_from(
     shared: &mut Shared,
     client: Client,
@@ -793,7 +801,7 @@ pub fn call_from(
         }
         "commit_proposal" => {
             let a: ProposalArgs = parse(args)?;
-            commit_proposal(shared, a.proposal_id)
+            commit_proposal(shared, client, a.proposal_id)
         }
         "export_dxf" => export_tool(shared, args, ExportFormat::Dxf),
         "export_scene_package" => export_tool(shared, args, ExportFormat::ScenePackage),
@@ -803,7 +811,7 @@ pub fn call_from(
 
 /// commit_proposal (9.4): the entry is appended to log.jsonl before the
 /// history moves, as every other commit is (T-280).
-fn commit_proposal(shared: &mut Shared, id: Uuid) -> Result<Value, CliError> {
+fn commit_proposal(shared: &mut Shared, client: Client, id: Uuid) -> Result<Value, CliError> {
     if let Some(job) = shared.exports.get(id) {
         let Some(done) = &job.written else {
             return Ok(pending_export(id, &job.echo()));
@@ -820,7 +828,7 @@ fn commit_proposal(shared: &mut Shared, id: Uuid) -> Result<Value, CliError> {
     // needs its history, so the history is taken out for the call.
     let mut history = project.history.clone();
     let result = edit
-        .commit_proposal_recorded(&mut history, id, timestamp_ms, "mcp", |entry| {
+        .commit_proposal_recorded(&mut history, id, timestamp_ms, actor(client), |entry| {
             project.append(entry).map_err(|e| e.message)
         })
         .map_err(edit_error)?;
@@ -889,7 +897,9 @@ fn is_device(component: &str) -> bool {
         .next()
         .unwrap_or("")
         .to_ascii_lowercase();
-    let (head, digit) = stem.split_at(stem.len().saturating_sub(1));
+    // Split before the last character, which need not be one byte long.
+    let last = stem.char_indices().next_back().map_or(0, |(at, _)| at);
+    let (head, digit) = stem.split_at(last);
     let numbered = !head.is_empty() && digit.chars().all(|c| c.is_ascii_digit());
     DEVICES.contains(&stem.as_str()) || (numbered && DEVICES.contains(&head))
 }
@@ -901,9 +911,41 @@ fn refuse_path(why: &str) -> CliError {
     )
 }
 
+/// The code points of Unicode's general category Cf (format), which holds
+/// every bidirectional control. They are invisible, and some reorder the text
+/// around them.
+const FORMAT: [(char, char); 21] = [
+    ('\u{00ad}', '\u{00ad}'),
+    ('\u{0600}', '\u{0605}'),
+    ('\u{061c}', '\u{061c}'),
+    ('\u{06dd}', '\u{06dd}'),
+    ('\u{070f}', '\u{070f}'),
+    ('\u{0890}', '\u{0891}'),
+    ('\u{08e2}', '\u{08e2}'),
+    ('\u{180e}', '\u{180e}'),
+    ('\u{200b}', '\u{200f}'),
+    ('\u{202a}', '\u{202e}'),
+    ('\u{2060}', '\u{2064}'),
+    ('\u{2066}', '\u{206f}'),
+    ('\u{feff}', '\u{feff}'),
+    ('\u{fff9}', '\u{fffb}'),
+    ('\u{110bd}', '\u{110bd}'),
+    ('\u{110cd}', '\u{110cd}'),
+    ('\u{13430}', '\u{1343f}'),
+    ('\u{1bca0}', '\u{1bca3}'),
+    ('\u{1d173}', '\u{1d17a}'),
+    ('\u{e0001}', '\u{e0001}'),
+    ('\u{e0020}', '\u{e007f}'),
+];
+
+fn is_format(c: char) -> bool {
+    FORMAT.iter().any(|&(low, high)| (low..=high).contains(&c))
+}
+
 /// `rel` resolved under `dir` (9.6): relative, no `..`, no drive or colon, no
-/// empty, dotted or device-named components, not a project file, and no
-/// existing part of it a link that leaves the project folder.
+/// empty, dotted or device-named components, no format character, not a
+/// project file, and no existing part of it a link that leaves the project
+/// folder.
 fn confine(dir: &Path, rel: &str) -> Result<PathBuf, CliError> {
     if rel.is_empty() || rel.len() > 200 {
         return Err(refuse_path("empty or too long"));
@@ -915,7 +957,7 @@ fn confine(dir: &Path, rel: &str) -> Result<PathBuf, CliError> {
             || part == "."
             || part == ".."
             || part.contains(['\\', ':', '*', '?', '"', '<', '>', '|'])
-            || part.chars().any(char::is_control)
+            || part.chars().any(|c| c.is_control() || is_format(c))
             || part.ends_with('.')
             || part.ends_with(' ')
             || is_device(part);
@@ -948,4 +990,25 @@ fn confine(dir: &Path, rel: &str) -> Result<PathBuf, CliError> {
         return Err(refuse_path("it leaves the project folder"));
     }
     Ok(out)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::is_format;
+
+    /// Unicode 16 has 170 code points of category Cf.
+    #[test]
+    fn the_format_table_is_category_cf() {
+        let all = ('\0'..=char::MAX).filter(|&c| is_format(c)).count();
+        assert_eq!(all, 170);
+        // The Bidi_Control property.
+        for c in ['\u{061c}', '\u{200e}', '\u{200f}']
+            .into_iter()
+            .chain('\u{202a}'..='\u{202e}')
+            .chain('\u{2066}'..='\u{2069}')
+        {
+            assert!(is_format(c), "{c:?}");
+        }
+        assert!(!is_format('a') && !is_format('é') && !is_format('\u{2028}'));
+    }
 }

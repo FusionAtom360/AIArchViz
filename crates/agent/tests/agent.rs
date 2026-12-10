@@ -230,6 +230,29 @@ fn an_in_process_call_is_checked_and_runs_on_the_apps_project() {
     assert!(closed.contains("closed"), "{closed}");
 }
 
+/// T-388 (P6): what the built-in agent commits is logged as `agent`.
+#[test]
+fn an_in_process_commit_is_logged_as_the_agent() {
+    let dir = common::temp("actor");
+    let shared = common::project(&dir, "shop", None);
+    let mut tools = HostTools::new(&shared);
+    let proposed: Value = serde_json::from_str(&tools.call("propose_edit", &node().to_string()))
+        .unwrap_or_else(|e| panic!("{e}"));
+    let id = proposed["proposal_id"].clone();
+    let uuid = serde_json::from_value(id.clone()).unwrap_or_else(|e| panic!("{e}"));
+    shared
+        .lock()
+        .unwrap_or_else(|e| panic!("{e}"))
+        .confirm(uuid)
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    let out = tools.call("commit_proposal", &json!({"proposal_id": id}).to_string());
+    assert!(out.contains("committed"), "{out}");
+    let log = std::fs::read_to_string(dir.join("log.jsonl")).unwrap_or_default();
+    let last: Value =
+        serde_json::from_str(log.lines().last().unwrap_or_default()).unwrap_or_default();
+    assert_eq!(last["actor"], "agent", "{log}");
+}
+
 #[test]
 fn the_loop_runs_tool_calls_and_returns_the_answer_without_committing() {
     let dir = common::temp("loop");

@@ -335,6 +335,72 @@ fn exports_stay_inside_the_project_directory() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
+/// T-388 (REVIEW-3 M-8): a format or bidirectional control character would
+/// show the confirmed path in another order than the file's.
+#[test]
+fn a_destination_with_a_format_or_bidi_character_is_refused() {
+    let (dir, mut shared) = fresh("bidi");
+    let listing = |dir: &Path| -> BTreeSet<PathBuf> {
+        std::fs::read_dir(dir)
+            .unwrap_or_else(|e| panic!("{e}"))
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .collect()
+    };
+    let before = listing(&dir);
+    for c in [
+        '\u{202e}',
+        '\u{202a}',
+        '\u{2066}',
+        '\u{2069}',
+        '\u{200e}',
+        '\u{061c}',
+        '\u{200b}',
+        '\u{00ad}',
+        '\u{feff}',
+        '\u{e0001}',
+    ] {
+        for (tool, to) in [
+            ("export_dxf", format!("plan{c}fxd.dxf")),
+            ("export_dxf", format!("ou{c}t/plan.dxf")),
+            ("export_scene_package", format!("pack{c}age")),
+        ] {
+            let out = call(&mut shared, tool, json!({"destination": to}));
+            assert_eq!(code(out), ErrorCode::BadRequest, "{tool} {to:?}");
+        }
+    }
+    assert!(shared.pending_proposals().is_empty(), "nothing to confirm");
+    assert_eq!(listing(&dir), before, "nothing is written");
+    // Other letters outside ASCII are still names.
+    ok(dxf_in(&mut shared, "pläne/平面.dxf"));
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// T-388 (P6): what an MCP client commits is logged as `mcp`.
+#[test]
+fn a_commit_over_the_pipe_is_logged_as_mcp() {
+    let (dir, shared) = fresh("actor");
+    let shared = Arc::new(Mutex::new(shared));
+    let server = serve(&shared, &dir, Box::new(|| {})).unwrap_or_else(|e| panic!("{e:?}"));
+    let attached = Attached::open(&dir).unwrap_or_else(|e| panic!("{e:?}"));
+    let p = ok(attached.call("propose_edit", &json!({"commands": [node(1)]})));
+    let id = p["proposal_id"].clone();
+    let uuid: Uuid = serde_json::from_value(id.clone()).unwrap_or_else(|e| panic!("{e}"));
+    shared
+        .lock()
+        .unwrap_or_else(|e| panic!("{e}"))
+        .confirm(uuid)
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    let out = ok(attached.call("commit_proposal", &json!({"proposal_id": id})));
+    assert_eq!(out["status"], "committed");
+    let log = std::fs::read_to_string(dir.join("log.jsonl")).unwrap_or_default();
+    let last: Value =
+        serde_json::from_str(log.lines().last().unwrap_or_default()).unwrap_or_default();
+    assert_eq!(last["actor"], "mcp", "{log}");
+    drop(attached);
+    drop(server);
+    let _ = std::fs::remove_dir_all(&dir);
+}
+
 /// The wire: the MCP server reaches the host over its pipe with a token.
 #[test]
 fn a_client_calls_tools_through_the_host_pipe() {

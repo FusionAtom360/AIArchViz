@@ -315,6 +315,24 @@ mod tests {
         let after = shown(&ctx, &mut app);
         assert!(after.iter().any(|t| t == "Send"), "{after:?}");
         assert!(after.iter().any(|t| t == DISCLOSURE), "{after:?}");
+        // T-388 (REVIEW-3 M-2): everything of the project's that is sent.
+        for sent in [
+            "labels",
+            "types",
+            "dimensions",
+            "selection",
+            "view",
+            "stored names",
+            "project",
+            "space",
+            "datum",
+            "material",
+            "element type",
+            "asset source addresses",
+            "echo text",
+        ] {
+            assert!(DISCLOSURE.contains(sent), "{sent:?} not in {DISCLOSURE:?}");
+        }
     }
 
     #[test]
@@ -419,6 +437,10 @@ mod tests {
         let dir = app.session.as_ref().unwrap_or_else(|| panic!("open")).dir();
         let log = std::fs::read_to_string(dir.join("log.jsonl")).unwrap_or_default();
         assert!(log.contains("00000000-0000-4000-9000-000000000001"));
+        // T-388 (P6): the chat's proposal is the built-in agent's.
+        let last: Value =
+            serde_json::from_str(log.lines().last().unwrap_or_default()).unwrap_or_default();
+        assert_eq!(last["actor"], "agent", "{log}");
     }
 
     /// T-381: "Confirm commits this." is shown only when it will.
