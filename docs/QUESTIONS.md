@@ -1299,3 +1299,16 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - The `find_entities` name filter matches the name `get_entity` shows (for an item, its type's name), so element types themselves match too unless `kind` leaves them out. The result's existing `total` is "how many matched".
   - Within one exchange, tool results are replaced by the note oldest first, including ones from the latest round if nothing older is left.
 - Answer: (a), with the listed choices (owner, 2026-12-09). DEC-37.
+
+## Q-120: Visual Studio 2022 is not installed (T-401, status: open)
+
+- Context: the Phase 4 preamble in docs/PLAN.md says "Unreal C++ must build with Visual Studio 2022 and UE 5.8". This machine has no Visual Studio 2022: `vswhere -all` lists only Visual Studio Community 2026 (18.12), with MSVC 14.43.34808 and 14.52.37025 and Windows SDK 10.0.26100. UE 5.8.4 (`Engine/Config/Windows/Windows_SDK.json`) bans MSVC 14.40 to 14.43, accepts Visual Studio 2026 from 18.0, and prefers MSVC 14.50.35717+ or 14.44.35207+. So 14.52 is allowed but outside the preferred ranges, and nothing has been built with it here. The spec (D-15) names only UE 5.8.
+- Options:
+  (a) Build with the installed Visual Studio 2026 and MSVC 14.52, and record the deviation from the plan in docs/DECISIONS.md. Nothing to install. If 14.52 fails to compile or package, fall back to (b).
+  (b) You install Visual Studio 2022 17.14 (or its Build Tools) with the "Desktop development with C++" workload and MSVC 14.44, then T-401 runs as the plan is written.
+  (c) Stay on Visual Studio 2026 and add its MSVC 14.50 toolset, which is in UE's preferred range. A smaller install than (b), and still a deviation from the plan.
+- Recommendation: (a). UE 5.8 supports Visual Studio 2026, and the first `cargo xtask ue-build` shows at once whether 14.52 works.
+- Choices that go with (a) to (c), taken unless you say otherwise:
+  - "The fiducials match" is checked without a visual gate: the packaged build, run headless with a package path, logs each fiducial's UE position in centimeters, and the numbers are compared with UE = (x, -y, z).
+  - ue/ArchVizHost is MIT, as ue/ArchVizBridge is.
+- Answer:
