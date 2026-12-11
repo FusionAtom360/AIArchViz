@@ -16,17 +16,24 @@ namespace ArchViz
 {
 	struct FScene;
 
+	/** The side of a master material tile until materials hold one (Q-122). */
+	constexpr float TileSizeCm = 30.48f;
+
 	/**
 	 * One hidden collision component per element that has collision prisms,
 	 * by element id: a triangle mesh of the prisms' faces, so a concave
-	 * outline keeps its notch.
+	 * outline keeps its notch. Each goes on the element's actor in `Actors`,
+	 * or on `Owner` when it has none there.
 	 */
 	ARCHVIZBRIDGE_API void AddCollision(AActor& Owner, const FScene& Scene,
-		TMap<FString, UPrimitiveComponent*>& Out);
+		TMap<FString, UPrimitiveComponent*>& Out, const TMap<FString, AActor*>& Actors = {});
 
-	/** One light component per light of the scene, by fixture id. */
+	/**
+	 * One light component per light of the scene, by fixture id, on the
+	 * fixture's actor in `Actors`, or on `Owner` when it has none there.
+	 */
 	ARCHVIZBRIDGE_API void AddLights(AActor& Owner, const FScene& Scene,
-		TMap<FString, ULightComponent*>& Out);
+		TMap<FString, ULightComponent*>& Out, const TMap<FString, AActor*>& Actors = {});
 
 	/**
 	 * Stops each light's own fixture casting shadows: the light sits on one of
@@ -35,9 +42,15 @@ namespace ArchViz
 	ARCHVIZBRIDGE_API void StopFixtureShadows(const FScene& Scene,
 		const TMap<FString, USceneComponent*>& Elements);
 
-	/** A color that depends only on the material id; materials hold no values yet. */
+	/**
+	 * A color that depends only on the material id; materials hold no values
+	 * yet. Gray for the empty id, of an element with no material slot.
+	 */
 	ARCHVIZBRIDGE_API FLinearColor StandInColor(const FString& MaterialId);
 
-	/** Gives every section of a mesh component the material id's stand-in color. */
+	/**
+	 * Gives every section of a mesh component an instance of the world-aligned
+	 * master material in the material id's stand-in color.
+	 */
 	ARCHVIZBRIDGE_API bool SetStandInMaterial(UPrimitiveComponent& Component, const FString& MaterialId);
 }

@@ -94,23 +94,14 @@ bool AArchVizSpike::Load(const FString& PackageDir)
 	const TUniquePtr<ArchViz::ISceneLoader> Loader = ArchViz::MakeBufferLoader();
 	Scene = GetWorld()->SpawnActor<AActor>();
 	Loaded = ArchViz::FLoadResult();
-	Solids.Reset();
-	Lights.Reset();
 	if (!Loader->Load(PackageDir, *Scene, Loaded, Error))
 	{
 		return false;
 	}
-	// Collision and lights are built from scene.json alone.
+	// What the checks expect, read from scene.json alone.
 	FString Json;
-	if (!FFileHelper::LoadFileToString(Json, *(PackageDir / TEXT("scene.json"))) ||
-		!ArchViz::ParseScene(Json, Parsed, Error))
-	{
-		return false;
-	}
-	ArchViz::AddCollision(*Scene, Parsed, Solids);
-	ArchViz::AddLights(*Scene, Parsed, Lights);
-	ArchViz::StopFixtureShadows(Parsed, Loaded.Elements);
-	return true;
+	return FFileHelper::LoadFileToString(Json, *(PackageDir / TEXT("scene.json"))) &&
+		ArchViz::ParseScene(Json, Parsed, Error);
 }
 
 void AArchVizSpike::CheckCollision()
@@ -118,7 +109,7 @@ void AArchVizSpike::CheckCollision()
 	int32 Hit = 0, Total = 0, Clear = 0, Openings = 0;
 	for (const ArchViz::FElement& Element : Parsed.Elements)
 	{
-		UPrimitiveComponent* Solid = Solids.FindRef(Element.Id);
+		UPrimitiveComponent* Solid = Loaded.Solids.FindRef(Element.Id);
 		for (const ArchViz::FPrism& Prism : Element.Collision)
 		{
 			const FVector2D P = Inside(Prism.Outline);
@@ -170,7 +161,7 @@ void AArchVizSpike::CheckLights()
 	int32 Right = 0;
 	for (const ArchViz::FLight& Light : Parsed.Lights)
 	{
-		const ULocalLightComponent* Made = Cast<ULocalLightComponent>(Lights.FindRef(Light.Id));
+		const ULocalLightComponent* Made = Cast<ULocalLightComponent>(Loaded.Lights.FindRef(Light.Id));
 		if (Made && Made->IsRegistered() && FMath::IsNearlyEqual(Made->Intensity, Light.Lumens, 0.01) &&
 			FMath::IsNearlyEqual(Made->Temperature, Light.Kelvin, 0.01) &&
 			Made->GetComponentLocation().Equals(Light.Position, 0.01))
@@ -234,7 +225,7 @@ void AArchVizSpike::Reload()
 		Before.Add(Element.Key, Element.Value->GetComponentLocation());
 	}
 	const double Start = FPlatformTime::Seconds();
-	Scene->Destroy();
+	ArchViz::DestroyScene(*Scene);
 	const bool bLoaded = Load(Changed);
 	Report->SetNumberField(TEXT("reload_ms"), (FPlatformTime::Seconds() - Start) * 1000);
 	if (!bLoaded)

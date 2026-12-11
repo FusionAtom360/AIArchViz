@@ -186,6 +186,9 @@ namespace ArchViz
 				return false;
 			}
 			Out.Position = WorldNmToUe(X, Y, Z);
+			// null without a profile.
+			const TSharedPtr<FJsonObject>* Ies = nullptr;
+			Out.bIes = Object.TryGetObjectField(TEXT("ies"), Ies);
 			return true;
 		}
 
@@ -257,6 +260,12 @@ namespace ArchViz
 				return Fail(Error, FString::Printf(TEXT("scene.json: mesh path '%s' leaves the package"), *Element.Mesh));
 			}
 			Element.Translation = WorldNmToUe(X, Y, Z);
+			// Both null for most elements.
+			E->TryGetStringField(TEXT("label"), Element.Label);
+			const TSharedPtr<FJsonObject>* Occurrence = nullptr;
+			FString Fidelity;
+			Element.bGenerated = E->TryGetObjectField(TEXT("occurrence"), Occurrence) &&
+				(*Occurrence)->TryGetStringField(TEXT("fidelity"), Fidelity) && Fidelity == TEXT("generated");
 			if (!ParseSolids(*E, Element))
 			{
 				return Fail(Error, TEXT("scene.json: an element's material slots or collision are malformed"));
@@ -277,7 +286,57 @@ namespace ArchViz
 			}
 			Out.Lights.Add(MoveTemp(Light));
 		}
+		FObjects Proposed;
+		if (Root->HasField(TEXT("proposed_items")) && !Objects(*Root, TEXT("proposed_items"), Proposed))
+		{
+			return Fail(Error, TEXT("scene.json: proposed_items is not a list"));
+		}
+		for (const TSharedPtr<FJsonObject>& P : Proposed)
+		{
+			FProposed Item;
+			if (!P->TryGetStringField(TEXT("field"), Item.Field) ||
+				(!P->TryGetStringField(TEXT("label"), Item.Subject) &&
+					!P->TryGetStringField(TEXT("collection"), Item.Subject)))
+			{
+				return Fail(Error, TEXT("scene.json: a Proposed item is incomplete"));
+			}
+			// null for a value with no default.
+			P->TryGetStringField(TEXT("proposed_display"), Item.Display);
+			Out.Proposed.Add(MoveTemp(Item));
+		}
 		return true;
+	}
+
+	TArray<FString> ProposedList(const FScene& Scene)
+	{
+		TArray<FString> Out;
+		for (const FProposed& Item : Scene.Proposed)
+		{
+			const FString Field = Item.Field.RightChop(1).Replace(TEXT("/"), TEXT(" ")).Replace(TEXT("_"), TEXT(" "));
+			Out.Add(FString::Printf(TEXT("%s %s: %s"), *Item.Subject, *Field,
+				Item.Display.IsEmpty() ? TEXT("not set") : *Item.Display));
+		}
+		const auto Name = [](const FElement& Element) -> const FString& {
+			return Element.Label.IsEmpty() ? Element.Id : Element.Label;
+		};
+		for (const FElement& Element : Scene.Elements)
+		{
+			if (Element.bGenerated)
+			{
+				Out.Add(FString::Printf(TEXT("%s model: Generated"), *Name(Element)));
+			}
+		}
+		for (const FLight& Light : Scene.Lights)
+		{
+			if (!Light.bIes)
+			{
+				continue;
+			}
+			const FElement* Fixture = Scene.Elements.FindByPredicate(
+				[&](const FElement& Element) { return Element.Id == Light.Id; });
+			Out.Add(FString::Printf(TEXT("%s IES profile: not applied"), Fixture ? *Name(*Fixture) : *Light.Id));
+		}
+		return Out;
 	}
 
 	bool ReadGlb(TConstArrayView<uint8> Bytes, FMesh& Out, FString& Error)

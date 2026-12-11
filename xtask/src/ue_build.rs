@@ -8,6 +8,9 @@
 //!
 //! The packaged build is checked against the L-room by an ignored test:
 //! `cargo test -p archviz-xtask -- --ignored ue_packaged --nocapture`.
+//! The plugin's automation tests, the L-room in the editor among them, run
+//! from another (T-404):
+//! `cargo test -p archviz-xtask -- --ignored ue_automation --nocapture`.
 
 use std::ffi::OsString;
 use std::path::{Path, PathBuf};
@@ -361,6 +364,126 @@ mod tests {
         );
         assert_eq!(report["error"], Value::Null);
         assert_eq!(mismatches(&report, &scene), Vec::<String>::new());
+        std::fs::remove_dir_all(&out).map_err(|e| e.to_string())
+    }
+
+    /// T-404: the master material is an asset of the plugin, and the packaged
+    /// build cooks it although only code names it.
+    #[test]
+    fn the_master_material_is_in_the_plugin_and_cooked() -> Result<(), String> {
+        let ue = crate::workspace_root().join("ue");
+        let bridge = ue.join("ArchVizBridge");
+        let read =
+            |p: PathBuf| std::fs::read_to_string(&p).map_err(|e| format!("{}: {e}", p.display()));
+        assert!(
+            bridge
+                .join("Content")
+                .join("M_ArchVizWorldAligned.uasset")
+                .is_file(),
+            "no master material asset"
+        );
+        assert!(
+            read(bridge.join("ArchVizBridge.uplugin"))?.contains(r#""CanContainContent": true"#),
+            "the plugin holds no content"
+        );
+        assert!(
+            read(
+                ue.join("ArchVizHost")
+                    .join("Config")
+                    .join("DefaultGame.ini")
+            )?
+            .contains(r#"+DirectoriesToAlwaysCook=(Path="/ArchVizBridge")"#),
+            "the material is not cooked"
+        );
+        Ok(())
+    }
+
+    /// Runs `command` to the end, killing it after `limit`.
+    fn finish_within(command: &mut Command, limit: Duration) -> Result<(), String> {
+        let mut child = command.spawn().map_err(|e| e.to_string())?;
+        let start = Instant::now();
+        loop {
+            match child.try_wait().map_err(|e| e.to_string())? {
+                Some(status) if status.success() => return Ok(()),
+                Some(status) => return Err(format!("exited with {status}")),
+                None if start.elapsed() > limit => {
+                    let _ = child.kill();
+                    let _ = child.wait();
+                    return Err(format!("did not exit within {} s", limit.as_secs()));
+                }
+                None => std::thread::sleep(Duration::from_millis(200)),
+            }
+        }
+    }
+
+    /// T-404 Done when: the plugin's automation tests pass in the editor, the
+    /// L-room's fiducials and dimensions among them. Builds the editor target
+    /// first. `cargo test -p archviz-xtask -- --ignored ue_automation --nocapture`.
+    #[cfg(windows)]
+    #[test]
+    #[ignore = "needs UE 5.8"]
+    fn ue_automation_tests_pass_on_the_l_room() -> Result<(), String> {
+        use std::os::windows::process::CommandExt;
+
+        let root = crate::workspace_root();
+        let engine = engine_dir(std::env::var_os(ENGINE_ENV));
+        let binaries = engine.join("Engine");
+        let project = root
+            .join("ue")
+            .join("ArchVizHost")
+            .join("ArchVizHost.uproject");
+        link_plugin(&root)?;
+        finish_within(
+            Command::new(binaries.join("Build").join("BatchFiles").join("Build.bat"))
+                .args(["ArchVizHostEditor", "Win64", "Development"])
+                .arg(format!("-project={}", project.display()))
+                .arg("-waitmutex"),
+            Duration::from_secs(900),
+        )
+        .map_err(|e| format!("editor build {e}"))?;
+
+        let out = std::env::temp_dir().join(format!("archviz-ue-auto-{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&out);
+        crate::slice::slice(&root, &out)?;
+        let results = out.join("results");
+        // Unreal reads the raw command line: quote the values, not the arguments.
+        let ran = finish_within(
+            Command::new(
+                binaries
+                    .join("Binaries")
+                    .join("Win64")
+                    .join("UnrealEditor-Cmd.exe"),
+            )
+            .arg(&project)
+            .raw_arg(r#"-ExecCmds="Automation RunTests ArchViz;Quit""#)
+            .raw_arg(format!(r#"-ReportExportPath="{}""#, results.display()))
+            .raw_arg(format!(
+                r#"-ArchVizLRoom="{}""#,
+                out.join("l-room").join("scene").display()
+            ))
+            .args(["-unattended", "-nullrhi", "-nosound", "-nop4"]),
+            Duration::from_secs(600),
+        );
+        let index = results.join("index.json");
+        let text = std::fs::read_to_string(&index)
+            .map_err(|e| format!("{}: {e} (editor: {ran:?})", index.display()))?;
+        let report: Value = serde_json::from_str(text.trim_start_matches('\u{feff}'))
+            .map_err(|e| format!("{}: {e}", index.display()))?;
+        let tests = report["tests"].as_array().cloned().unwrap_or_default();
+        for test in &tests {
+            let name = test["fullTestPath"].as_str().unwrap_or_default();
+            let state = test["state"].as_str().unwrap_or_default();
+            println!("{state} {name}");
+            for entry in test["entries"].as_array().into_iter().flatten() {
+                if entry["event"]["type"] == "Error" {
+                    println!("  {}", entry["event"]["message"]);
+                }
+            }
+        }
+        assert!(tests.iter().any(|t| t["fullTestPath"] == "ArchViz.LRoom"));
+        let failed: Vec<&Value> = tests.iter().filter(|t| t["state"] != "Success").collect();
+        assert!(failed.is_empty(), "{} tests did not pass", failed.len());
+        ran?;
         std::fs::remove_dir_all(&out).map_err(|e| e.to_string())
     }
 

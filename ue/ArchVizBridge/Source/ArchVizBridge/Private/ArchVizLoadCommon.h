@@ -14,6 +14,12 @@ namespace ArchViz
 	/** Places `Component` under the owner's root at a world position. */
 	void Attach(AActor& Owner, USceneComponent& Component, const FVector& At);
 
+	/**
+	 * An actor for an element, at its translation, attached to `Owner` and
+	 * tagged with the element's id.
+	 */
+	AActor* SpawnElementActor(AActor& Owner, const FElement& Element);
+
 	/** Gives the owner a root and one component per fiducial. */
 	void PlaceFiducials(AActor& Owner, const FScene& Scene, FLoadResult& Out);
 }

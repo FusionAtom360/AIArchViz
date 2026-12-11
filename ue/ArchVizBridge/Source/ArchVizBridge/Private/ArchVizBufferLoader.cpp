@@ -4,6 +4,7 @@
 // these meshes (12.1).
 
 #include "ArchVizLoadCommon.h"
+#include "ArchVizRuntime.h"
 #include "GameFramework/Actor.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -71,15 +72,34 @@ namespace ArchViz
 				PlaceFiducials(Owner, Scene, Out);
 				for (int32 I = 0; I < Scene.Elements.Num(); ++I)
 				{
-					if (Scene.Elements[I].Mesh.IsEmpty())
+					const FElement& Element = Scene.Elements[I];
+					AActor* Actor = SpawnElementActor(Owner, Element);
+					Out.Actors.Add(Element.Id, Actor);
+					if (Element.Mesh.IsEmpty())
 					{
 						continue;
 					}
-					UProceduralMeshComponent* Component = NewObject<UProceduralMeshComponent>(&Owner);
-					Attach(Owner, *Component, Scene.Elements[I].Translation);
+					UProceduralMeshComponent* Component = NewObject<UProceduralMeshComponent>(Actor);
+					Attach(*Actor, *Component, Element.Translation);
 					FillSection(*Component, Meshes[I]);
-					Out.Elements.Add(Scene.Elements[I].Id, Component);
+					Out.Elements.Add(Element.Id, Component);
+
+					// A mesh has no slot per face yet: it takes the color of
+					// its first slot by name.
+					TArray<FString> Slots;
+					Element.MaterialSlots.GetKeys(Slots);
+					Slots.Sort();
+					if (!SetStandInMaterial(*Component,
+							Slots.IsEmpty() ? FString() : Element.MaterialSlots[Slots[0]]))
+					{
+						Error = TEXT("the master material is missing from this build");
+						return false;
+					}
 				}
+				AddCollision(Owner, Scene, Out.Solids, Out.Actors);
+				AddLights(Owner, Scene, Out.Lights, Out.Actors);
+				StopFixtureShadows(Scene, Out.Elements);
+				Out.Proposed = ProposedList(Scene);
 				return true;
 			}
 		};

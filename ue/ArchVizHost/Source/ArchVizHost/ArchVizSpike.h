@@ -8,9 +8,6 @@
 #include "GameFramework/Actor.h"
 #include "ArchVizSpike.generated.h"
 
-class ULightComponent;
-class UPrimitiveComponent;
-
 /**
  * One run of the S-2 ingest spike (T-402): `-ArchVizSpike=C` loads the
  * package of `-ArchVizPackage=`, checks it, replaces it with the one of
@@ -41,8 +38,6 @@ private:
 
 	ArchViz::FScene Parsed;
 	ArchViz::FLoadResult Loaded;
-	TMap<FString, UPrimitiveComponent*> Solids;
-	TMap<FString, ULightComponent*> Lights;
 	TSharedPtr<class FJsonObject> Report;
 	FString Error;
 	/** Where each element was before the reload, by id. */

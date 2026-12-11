@@ -16,7 +16,18 @@
 
 namespace ArchViz
 {
-	void AddCollision(AActor& Owner, const FScene& Scene, TMap<FString, UPrimitiveComponent*>& Out)
+	namespace
+	{
+		/** The element's own actor, or `Owner` when it has none. */
+		AActor& Holder(AActor& Owner, const TMap<FString, AActor*>& Actors, const FString& Id)
+		{
+			AActor* Actor = Actors.FindRef(Id);
+			return Actor ? *Actor : Owner;
+		}
+	}
+
+	void AddCollision(AActor& Owner, const FScene& Scene, TMap<FString, UPrimitiveComponent*>& Out,
+		const TMap<FString, AActor*>& Actors)
 	{
 		for (const FElement& Element : Scene.Elements)
 		{
@@ -68,11 +79,12 @@ namespace ArchViz
 			{
 				continue;
 			}
-			UProceduralMeshComponent* Component = NewObject<UProceduralMeshComponent>(&Owner);
+			AActor& Actor = Holder(Owner, Actors, Element.Id);
+			UProceduralMeshComponent* Component = NewObject<UProceduralMeshComponent>(&Actor);
 			Component->bUseComplexAsSimpleCollision = true;
 			Component->SetCollisionProfileName(UCollisionProfile::BlockAll_ProfileName);
 			Component->SetVisibility(false);
-			Attach(Owner, *Component, Element.Translation);
+			Attach(Actor, *Component, Element.Translation);
 			Component->CreateMeshSection_LinearColor(0, Corners, Faces, TArray<FVector>(), TArray<FVector2D>(),
 				TArray<FLinearColor>(), TArray<FProcMeshTangent>(), true);
 			Out.Add(Element.Id, Component);
@@ -90,21 +102,23 @@ namespace ArchViz
 		}
 	}
 
-	void AddLights(AActor& Owner,const FScene& Scene, TMap<FString, ULightComponent*>& Out)
+	void AddLights(AActor& Owner, const FScene& Scene, TMap<FString, ULightComponent*>& Out,
+		const TMap<FString, AActor*>& Actors)
 	{
 		for (const FLight& Light : Scene.Lights)
 		{
+			AActor& Actor = Holder(Owner, Actors, Light.Id);
 			ULocalLightComponent* Component = nullptr;
 			switch (Light.Kind)
 			{
 			case ELight::Point:
-				Component = NewObject<UPointLightComponent>(&Owner);
+				Component = NewObject<UPointLightComponent>(&Actor);
 				break;
 			case ELight::Spot:
-				Component = NewObject<USpotLightComponent>(&Owner);
+				Component = NewObject<USpotLightComponent>(&Actor);
 				break;
 			case ELight::Rect:
-				Component = NewObject<URectLightComponent>(&Owner);
+				Component = NewObject<URectLightComponent>(&Actor);
 				break;
 			}
 			// A light component looks along +X.
@@ -116,13 +130,17 @@ namespace ArchViz
 			Component->Intensity = static_cast<float>(Light.Lumens);
 			Component->bUseTemperature = true;
 			Component->Temperature = static_cast<float>(Light.Kelvin);
-			Attach(Owner, *Component, Light.Position);
+			Attach(Actor, *Component, Light.Position);
 			Out.Add(Light.Id, Component);
 		}
 	}
 
 	FLinearColor StandInColor(const FString& MaterialId)
 	{
+		if (MaterialId.IsEmpty())
+		{
+			return FLinearColor(0.5f, 0.5f, 0.5f);
+		}
 		const uint32 Hash = FCrc::StrCrc32(*MaterialId);
 		return FLinearColor::MakeFromHSV8(static_cast<uint8>(Hash), static_cast<uint8>(128 + (Hash >> 8) % 100), 220);
 	}
@@ -130,12 +148,13 @@ namespace ArchViz
 	bool SetStandInMaterial(UPrimitiveComponent& Component, const FString& MaterialId)
 	{
 		UMaterialInterface* Base = LoadObject<UMaterialInterface>(
-			nullptr, TEXT("/Engine/BasicShapes/BasicShapeMaterial.BasicShapeMaterial"));
+			nullptr, TEXT("/ArchVizBridge/M_ArchVizWorldAligned.M_ArchVizWorldAligned"));
 		if (!Base)
 		{
 			return false;
 		}
 		UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Base, &Component);
+		Material->SetScalarParameterValue(TEXT("TileSize"), TileSizeCm);
 		Material->SetVectorParameterValue(TEXT("Color"), StandInColor(MaterialId));
 		for (int32 I = 0; I < FMath::Max(1, Component.GetNumMaterials()); ++I)
 		{

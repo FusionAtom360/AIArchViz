@@ -1346,3 +1346,16 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - "Reload time" is the time to destroy the loaded scene and load a changed package in the same running build.
   - MegaLights is measured on and off on the path or paths that load (12.2 SHOULD).
 - Answer: 1 (a), 2 (a), 3 (a), 4 (a), with the listed choices (owner, 2026-12-10).
+
+## Q-122: The Scene Package holds no IES files (T-404, status: answered)
+
+- Context: T-403, the dependency, is done, and the Done when (fiducials and a known dimension within 1 mm) can be met. The Build line also asks for "physical lights (lumens, Kelvin, optional IES)". A light in scene.json names its IES profile by asset id and content hash only. The package holds no IES file, 11.3 names no place for one, and no asset store exists yet to copy it from (Q-57). So the loader has no profile to apply.
+- Options:
+  (a) T-404 sets lumens and Kelvin only. A light with an IES reference loads without it, and the on-screen list says its IES profile is not applied. IES files join the package with the asset store, in a task you name (Phase 5).
+  (b) T-404 also defines `assets/<sha256 hex>.ies` in the package. The loader applies the file when it is there and lists it as not applied when it is not, tested with a hand-made package. The writer copies no file until the asset store exists, and 11.3 needs a deviation in docs/DECISIONS.md.
+- Recommendation: (a). No project can supply an IES file today, so (b) fixes a file layout before the code that fills it exists.
+- Choices that go with the answer, taken unless you say otherwise:
+  - scene.json has no material values until T-510, so the master material's tile size is a parameter, 12 in for now, shown as a checker in each material's stand-in color. T-513 sets it from scene.json.
+  - The master material is an asset in the plugin, made by an editor Python script kept in the repo (12.2 allows this as developer tooling).
+  - The Unreal automation test runs in the editor on an L-room package that an ignored xtask test writes first, as the packaged check does now.
+- Answer: (a), with the listed choices (owner, 2026-12-11).

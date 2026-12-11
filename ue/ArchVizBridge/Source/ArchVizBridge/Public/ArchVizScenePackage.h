@@ -27,6 +27,10 @@ namespace ArchViz
 	{
 		FString Id;
 		FString Kind;
+		/** The human label (W-007, EQ-012); empty without one. */
+		FString Label;
+		/** An occurrence's model is Generated (spec 12.4). */
+		bool bGenerated = false;
 		/** Path of the element's GLB in the package; empty without a mesh. */
 		FString Mesh;
 		/** Where the mesh's local origin sits, in UE centimeters. */
@@ -52,6 +56,19 @@ namespace ArchViz
 		double Lumens = 0;
 		double Kelvin = 0;
 		FVector Position = FVector::ZeroVector;
+		/** The light names an IES profile; the package holds none (Q-122). */
+		bool bIes = false;
+	};
+
+	/** A value of scene.json still at its Proposed default, or missing. */
+	struct FProposed
+	{
+		/** The entity's label, or the document field holding it. */
+		FString Subject;
+		/** JSON pointer to the value within the entity. */
+		FString Field;
+		/** The default as the user reads it; empty when there is none. */
+		FString Display;
 	};
 
 	struct FScene
@@ -59,6 +76,7 @@ namespace ArchViz
 		TArray<FFiducial> Fiducials;
 		TArray<FElement> Elements;
 		TArray<FLight> Lights;
+		TArray<FProposed> Proposed;
 	};
 
 	/** Element-local triangles in UE centimeters. */
@@ -73,6 +91,12 @@ namespace ArchViz
 
 	/** Parses scene.json. A mesh path that leaves the package is an error. */
 	ARCHVIZBRIDGE_API bool ParseScene(const FString& Json, FScene& Out, FString& Error);
+
+	/**
+	 * The lines of the on-screen Proposed list (spec 12.4): each Proposed
+	 * item, then each Generated model, then each IES profile left out.
+	 */
+	ARCHVIZBRIDGE_API TArray<FString> ProposedList(const FScene& Scene);
 
 	/**
 	 * Reads the vertex and index buffers of an element GLB. glTF is

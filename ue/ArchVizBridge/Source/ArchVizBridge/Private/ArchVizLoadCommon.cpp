@@ -21,19 +21,51 @@ namespace ArchViz
 		return ParseScene(Json, Out, Error);
 	}
 
+	namespace
+	{
+		/** Gives an actor without a root a movable one at `At`. */
+		void EnsureRoot(AActor& Owner, const FVector& At = FVector::ZeroVector)
+		{
+			if (!Owner.GetRootComponent())
+			{
+				USceneComponent* Root = NewObject<USceneComponent>(&Owner);
+				Root->SetMobility(EComponentMobility::Movable);
+				Owner.SetRootComponent(Root);
+				Root->RegisterComponent();
+				Root->SetWorldLocation(At);
+			}
+		}
+	}
+
 	void Attach(AActor& Owner, USceneComponent& Component, const FVector& At)
 	{
-		if (!Owner.GetRootComponent())
-		{
-			USceneComponent* Root = NewObject<USceneComponent>(&Owner);
-			Owner.SetRootComponent(Root);
-			Root->RegisterComponent();
-		}
+		EnsureRoot(Owner);
 		Component.SetMobility(EComponentMobility::Movable);
 		Component.SetupAttachment(Owner.GetRootComponent());
-		Component.SetRelativeLocation(At);
 		Component.RegisterComponent();
+		Component.SetWorldLocation(At);
 		Owner.AddInstanceComponent(&Component);
+	}
+
+	AActor* SpawnElementActor(AActor& Owner, const FElement& Element)
+	{
+		EnsureRoot(Owner);
+		AActor* Actor = Owner.GetWorld()->SpawnActor<AActor>();
+		EnsureRoot(*Actor, Element.Translation);
+		Actor->Tags.Add(FName(*Element.Id));
+		Actor->AttachToActor(&Owner, FAttachmentTransformRules::KeepWorldTransform);
+		return Actor;
+	}
+
+	void DestroyScene(AActor& Owner)
+	{
+		TArray<AActor*> Elements;
+		Owner.GetAttachedActors(Elements);
+		for (AActor* Element : Elements)
+		{
+			Element->Destroy();
+		}
+		Owner.Destroy();
 	}
 
 	void PlaceFiducials(AActor& Owner, const FScene& Scene, FLoadResult& Out)

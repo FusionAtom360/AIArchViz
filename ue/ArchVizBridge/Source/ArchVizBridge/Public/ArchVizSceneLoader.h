@@ -6,18 +6,35 @@
 #include "CoreMinimal.h"
 
 class AActor;
+class ULightComponent;
+class UPrimitiveComponent;
 class USceneComponent;
 
 namespace ArchViz
 {
-	/** What a load made. The components belong to the owner actor. */
+	/**
+	 * What a load made: the fiducials on the owner actor, and an actor per
+	 * element, attached to it and tagged with the element's id, that holds the
+	 * element's mesh, collision and light.
+	 */
 	struct FLoadResult
 	{
 		/** One component per fiducial, by name. */
 		TMap<FString, USceneComponent*> Fiducials;
+		/** One actor per element, by element id. */
+		TMap<FString, AActor*> Actors;
 		/** One mesh component per element with a mesh, by element id. */
 		TMap<FString, USceneComponent*> Elements;
+		/** One collision component per element with prisms, by element id. */
+		TMap<FString, UPrimitiveComponent*> Solids;
+		/** One light component per light, by fixture id. */
+		TMap<FString, ULightComponent*> Lights;
+		/** The lines of the on-screen Proposed list (spec 12.4). */
+		TArray<FString> Proposed;
 	};
+
+	/** Destroys `Owner` and every element actor a load attached to it. */
+	ARCHVIZBRIDGE_API void DestroyScene(AActor& Owner);
 
 	class ISceneLoader
 	{

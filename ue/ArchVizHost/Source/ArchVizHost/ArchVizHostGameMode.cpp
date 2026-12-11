@@ -2,7 +2,9 @@
 
 #include "ArchVizHostGameMode.h"
 
+#include "ArchVizHud.h"
 #include "ArchVizSceneLoader.h"
+#include "GameFramework/PlayerController.h"
 #include "ArchVizSpike.h"
 #include "Components/SceneComponent.h"
 #include "Dom/JsonObject.h"
@@ -61,6 +63,11 @@ namespace
 	}
 }
 
+AArchVizHostGameMode::AArchVizHostGameMode()
+{
+	HUDClass = AArchVizHud::StaticClass();
+}
+
 void AArchVizHostGameMode::BeginPlay()
 {
 	Super::BeginPlay();
@@ -84,6 +91,15 @@ void AArchVizHostGameMode::BeginPlay()
 	{
 		UE_LOG(LogArchVizHost, Display, TEXT("Loaded %d elements and %d fiducials from %s"),
 			Loaded.Elements.Num(), Loaded.Fiducials.Num(), *Package);
+		const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+		if (AArchVizHud* Hud = Player ? Player->GetHUD<AArchVizHud>() : nullptr)
+		{
+			Hud->Proposed = Loaded.Proposed;
+		}
+		else
+		{
+			UE_LOG(LogArchVizHost, Warning, TEXT("no HUD to list %d Proposed items"), Loaded.Proposed.Num());
+		}
 	}
 	else
 	{

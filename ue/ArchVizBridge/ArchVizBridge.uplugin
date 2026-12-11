@@ -5,7 +5,7 @@
 	"FriendlyName": "ArchViz Bridge",
 	"Description": "Loads an ArchViz Scene Package at run time.",
 	"Category": "ArchViz",
-	"CanContainContent": false,
+	"CanContainContent": true,
 	"Modules": [
 		{
 			"Name": "ArchVizBridge",

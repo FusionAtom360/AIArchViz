@@ -44,4 +44,5 @@ Every third-party dependency, with license and reason. Allowed licenses are list
 | archviz-core, archviz-eval | (workspace) | GPL-3.0-or-later | archviz-agent (dev) | The evaluation scenes as test projects. |
 | archviz-agent | (workspace) | GPL-3.0-or-later | archviz-app | The chat panel (T-306). |
 | Unreal Engine (ProceduralMeshComponent and Json modules) | 5.8 | Unreal Engine EULA | ue/ArchVizBridge, ue/ArchVizHost | The runtime target (spec D-15, T-401). Installed separately, not in the Cargo graph, so cargo deny does not see it. Not GPL-compatible: both folders are MIT and share no code with the GPL crates (D-19). |
+| Unreal Engine (PythonScriptPlugin) | 5.8 | Unreal Engine EULA | ue/ArchVizBridge/Scripts | Developer tooling only: the editor script that creates the master material (T-404, spec 12.2). Enabled on its command line, not by the plugin or the host, so the packaged build does not hold it. |
 | Unreal Engine (GeometryProcessing) | 5.8 | Unreal Engine EULA | ue/ArchVizBridge | The constrained Delaunay triangulation of collision outlines (T-402). Installed with the engine. |
