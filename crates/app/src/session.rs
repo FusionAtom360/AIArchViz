@@ -593,7 +593,7 @@ mod draw_tests {
         // First use: one proposal adds the storey and the origin datum, and
         // commits once its echo is confirmed.
         let setup = setup_actions(&session.document());
-        assert_eq!(setup.len(), 2);
+        assert_eq!(setup.len(), 1, "the storey only; the datum exists (T-320)");
         let commands: Vec<Command> = setup
             .into_iter()
             .map(|action| {
@@ -608,7 +608,7 @@ mod draw_tests {
         let pending = session
             .propose_commands(commands)
             .unwrap_or_else(|e| panic!("{e}"));
-        assert_eq!(pending.echo().len(), 2, "{:?}", pending.echo());
+        assert_eq!(pending.echo().len(), 1, "{:?}", pending.echo());
         assert_eq!(session.version(), 0, "proposing commits nothing");
         assert_eq!(session.commit(&confirmed(&session, pending.clone())), Ok(1));
         let doc = session.document();

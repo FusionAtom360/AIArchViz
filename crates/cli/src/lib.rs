@@ -20,10 +20,10 @@ pub use export::{ExportFormat, ExportRequest, ExportResult, ExportedFile};
 use std::path::Path;
 
 use archviz_core::{
-    Building, CommitError, Document, LayerA, LogEntry, MIN_JAMB_DISTANCE, Project as ProjectInfo,
-    ProjectUnit, Proposal, ProposeError, ProposedAction, RequiredParameter, Solution, Solver, Uuid,
-    Violation, blocks_commit, prepare, propose, required_parameters, to_canonical_json,
-    to_pretty_json, validate,
+    Building, CommitError, Datum, DatumGeometry, Document, LayerA, Length, LogEntry,
+    MIN_JAMB_DISTANCE, Project as ProjectInfo, ProjectUnit, Proposal, ProposeError, ProposedAction,
+    RequiredParameter, Solution, Solver, Uuid, Violation, blocks_commit, prepare, propose,
+    required_parameters, to_canonical_json, to_pretty_json, validate,
 };
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
@@ -372,7 +372,7 @@ pub fn new_project(
 ) -> Result<NewResult, CliError> {
     let project_id = req.project_id.unwrap_or_else(|| host.new_uuid());
     let building_id = req.building_id.unwrap_or_else(|| host.new_uuid());
-    let genesis = Document::new(
+    let mut genesis = Document::new(
         ProjectInfo {
             id: project_id,
             name: req.name,
@@ -381,6 +381,18 @@ pub fn new_project(
         Building {
             id: building_id,
             name: req.building,
+        },
+    );
+    // One origin Point datum anchors both axes, so the solver has an anchor
+    // before any wall exists (6.1, T-320, Q-125). Only new projects get it
+    // (Q-124 item 3). Its id comes from the project id, so the same request
+    // gives the same genesis whatever the host.
+    let zero = Length::from_nanometers(0);
+    genesis.datums.insert(
+        Uuid::derive(project_id, "origin_datum", "Origin"),
+        Datum {
+            name: "Origin".to_string(),
+            geometry: DatumGeometry::Point { x: zero, y: zero },
         },
     );
     store::create(dir, &genesis)?;

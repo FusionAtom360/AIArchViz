@@ -72,6 +72,20 @@ const WARNING: Color32 = Color32::from_rgb(215, 125, 0);
 const DIMENSION_GAP: f64 = 28.0;
 const DIMENSION_ROW: f64 = 26.0;
 
+/// The view a plan opens with: the drawing fitted into the canvas.
+fn initial_viewport(
+    bounds: Option<(World, World)>,
+    size: (f64, f64),
+    margin: f64,
+    origin: Screen,
+) -> Viewport {
+    match bounds {
+        // A lone point (a new project's origin datum) has nothing to fit.
+        Some((min, max)) if min != max => Viewport::fit(min, max, size, margin, origin),
+        _ => Viewport::new((0, 0), 1.0 / 25_400_000.0, origin),
+    }
+}
+
 /// What the widget reports to the app after a frame.
 pub enum Event {
     None,
@@ -465,15 +479,13 @@ impl PlanView {
             + rows.map_or(0.0, |n| {
                 DIMENSION_GAP + DIMENSION_ROW * f64::from(u32::try_from(n).unwrap_or(u32::MAX))
             });
-        let viewport = self.viewport.get_or_insert_with(|| match scene.bounds() {
-            Some((min, max)) => Viewport::fit(
-                min,
-                max,
+        let viewport = self.viewport.get_or_insert_with(|| {
+            initial_viewport(
+                scene.bounds(),
                 (f64::from(rect.width()), f64::from(rect.height())),
                 margin,
                 origin,
-            ),
-            None => Viewport::new((0, 0), 1.0 / 25_400_000.0, origin),
+            )
         });
         viewport.set_origin(origin);
         if std::mem::take(&mut self.framing)
@@ -1637,6 +1649,29 @@ pub(crate) mod tests {
     use eframe::egui::{Context, RawInput, Rect, epaint::ClippedShape, vec2};
     use proptest::prelude::*;
     use std::sync::OnceLock;
+
+    /// T-320: a new project holds only its origin datum, a single point. The
+    /// first view must stay at the default scale, not zoom in on that point,
+    /// so the first wall can be drawn.
+    #[test]
+    fn a_scene_of_one_point_opens_at_the_default_scale() {
+        let origin = Screen { x: 400.0, y: 300.0 };
+        let default = 1.0 / 25_400_000.0;
+        let point = initial_viewport(Some(((0, 0), (0, 0))), (800.0, 600.0), 40.0, origin);
+        assert_eq!(point.scale(), default);
+        let none = initial_viewport(None, (800.0, 600.0), 40.0, origin);
+        assert_eq!(none.scale(), default);
+        // A real extent is still fitted.
+        let ft = 12 * 25_400_000;
+        let room = initial_viewport(
+            Some(((0, 0), (16 * ft, 12 * ft))),
+            (800.0, 600.0),
+            40.0,
+            origin,
+        );
+        // Height is the tighter axis: 520 px over 144 in, not the default 1 px.
+        assert!((room.scale() * 25_400_000.0 - 520.0 / 144.0).abs() < 1e-9);
+    }
 
     /// The shop fixture and the T-203 room, built once.
     fn scenes() -> &'static [Scene; 2] {

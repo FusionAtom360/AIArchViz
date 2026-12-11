@@ -284,7 +284,8 @@ mod tests {
 
     /// T-191 (S-3, spec 5.4): the slice's L-room DXF, read back as group
     /// pairs, has a POINT on DATUMS at each fiducial and a TEXT naming it at
-    /// the same point, exact to the nanometer.
+    /// the same point, exact to the nanometer (the origin datum of a new
+    /// project comes with them, T-320).
     #[test]
     fn l_room_dxf_fiducials_read_back_exactly() -> Result<(), String> {
         let root = crate::workspace_root();
@@ -333,7 +334,9 @@ mod tests {
             }
         }
         let i = |n: i64| Some(n * 25_400_000);
+        // The project's own origin datum (T-320) is exported beside them.
         let expected = BTreeMap::from([
+            ("Origin", (i(0), i(0))),
             ("F-A", (i(0), i(0))),
             ("F-B", (i(240), i(0))),
             ("F-C", (i(240), i(96))),

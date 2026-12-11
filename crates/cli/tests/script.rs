@@ -229,6 +229,7 @@ fn a_script_of_cli_commands_builds_a_room_that_solves() {
         "occurrences",
     ]
     .map(count);
-    assert_eq!(counts, [1, 4, 1, 5, 1, 1, 1, 1, 1]);
+    // Datums: the origin of a new project (T-320) and the script's own.
+    assert_eq!(counts, [2, 4, 1, 5, 1, 1, 1, 1, 1]);
     let _ = std::fs::remove_dir_all(&s.dir);
 }

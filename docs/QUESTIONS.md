@@ -1404,3 +1404,14 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) Only new projects get them.
   - Recommendation: (b); spec 6.1 already requires a datum per axis, and migration touches the log.
 - Answer: 1 (b), with run grouping from (c) as T-323; 2 (a); 3 (b) (owner, 2026-12-11). DEC-42.
+
+## Q-125: What are the origin datums of a new project (T-320, status: answered)
+
+- Context: T-320 says a new project gets "an origin datum on each axis" and its Done when says the new project "holds both datums". Spec 6.1 allows a datum to be a named point or a line, and core treats a Point datum as anchoring both axes (`delete.rs` anchors check; `draw.rs` setup used one Point "Origin" at 0,0 until now). I tried two lines (an XLine at x=0 and a YLine at y=0) in genesis. Result: `cargo test -p archviz-cli` passes, but 69 of 373 `archviz-app` tests fail. `dimension::pick` gives datums priority over walls, so any dimension pick within 8 px of x=0 or y=0 returns the datum line instead of the wall or corner there (for example the second pick at (-56356250, 1524000000) in `report::tests::a_deletion_names_what_it_removes_without_ids`). In the running app this makes every wall that starts at the origin hard to pick for a dimension. A Point datum only catches a pick at the exact origin, which is what the app does today.
+- 1. Which datums does a new project hold?
+  (a) One Point datum "Origin" at (0, 0). It anchors both axes, so it meets spec 6.1 and is what Draw walls created before. "Both datums" is read as both axes.
+  (b) Two line datums (XLine x=0, YLine y=0). Needs a change to pick priority (walls and nodes before datum lines, or a smaller tolerance for lines) and edits to about 69 app tests, all outside T-320's Build.
+  (c) Both: a Point and the two lines. Same pick problem as (b).
+  - Recommendation: (a). It keeps the behavior the owner already has, changes no picking, and gives the solver the same anchor. If the owner wants visible axis lines, make that a separate task with the pick change.
+- 2. Datum ids. Genesis is not a commit, so ids are not host-minted (the fixture replays in crates/cli/tests/fixtures.rs compare genesis byte for byte). I derive them with `Uuid::derive(project_id, "origin_datum", name)`. Recommendation: keep this.
+- Answer: 1 (a), one Point datum "Origin" at (0, 0); 2 as recommended (owner, 2026-12-11).

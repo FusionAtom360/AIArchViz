@@ -13,9 +13,8 @@
 //! the tool proposes a storey and an origin datum first, as one proposal.
 
 use archviz_core::{
-    Action, Axis, CEILING_HEIGHT, Command, CreateDatum, CreateNode, CreateWall, DatumGeometry,
-    Direction, Document, FLOOR_TO_FLOOR, Function, Layer, Length, SetStorey, Sourced, Uuid,
-    proposed,
+    Action, Axis, CEILING_HEIGHT, Command, CreateNode, CreateWall, Direction, Document,
+    FLOOR_TO_FLOOR, Function, Layer, Length, SetStorey, Sourced, Uuid, proposed,
 };
 
 use crate::scene::Scene;
@@ -228,8 +227,9 @@ pub fn storey_for(doc: &Document) -> Option<Uuid> {
 }
 
 /// What the project needs before walls can be drawn: a storey if it has
-/// none, and an origin datum if an axis has no datum (6). Empty when ready.
-/// Every value is a catalog default, Proposed (6.4).
+/// none. The origin datum comes with a new project (T-320) and is never added
+/// here, so an older project is not changed. Empty when ready. Every value
+/// is a catalog default, Proposed (6.4).
 pub fn setup_actions(doc: &Document) -> Vec<Action> {
     let mut out = Vec::new();
     if doc.storeys.is_empty() {
@@ -239,25 +239,6 @@ pub fn setup_actions(doc: &Document) -> Vec<Action> {
             elevation: proposed(Length::from_nanometers(0)),
             floor_to_floor: proposed(FLOOR_TO_FLOOR),
             default_ceiling_height: proposed(CEILING_HEIGHT),
-        }));
-    }
-    let anchors = |axis: Axis| {
-        doc.datums.values().any(|d| {
-            matches!(
-                (d.geometry, axis),
-                (DatumGeometry::Point { .. }, _)
-                    | (DatumGeometry::XLine { .. }, Axis::X)
-                    | (DatumGeometry::YLine { .. }, Axis::Y)
-            )
-        })
-    };
-    if !anchors(Axis::X) || !anchors(Axis::Y) {
-        out.push(Action::CreateDatum(CreateDatum {
-            name: "Origin".to_string(),
-            geometry: DatumGeometry::Point {
-                x: Length::from_nanometers(0),
-                y: Length::from_nanometers(0),
-            },
         }));
     }
     out
@@ -582,38 +563,23 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn setup_adds_a_storey_and_an_origin_datum_only_where_missing() {
+    fn setup_adds_only_a_storey_and_never_a_datum() {
+        // A new project already holds its origin datum (T-320).
         let mut doc = empty_project("draw-setup").1;
+        assert_eq!(doc.datums.len(), 1, "the origin datum exists by default");
         let actions = setup_actions(&doc);
         let kinds: Vec<&str> = actions.iter().map(Action::kind).collect();
-        assert_eq!(kinds, ["set_storey", "create_datum"]);
+        assert_eq!(kinds, ["set_storey"]);
         let Some(Action::SetStorey(s)) = actions.first() else {
             panic!()
         };
         for v in [&s.elevation, &s.floor_to_floor, &s.default_ceiling_height] {
             assert_eq!(v.source, Source::Proposed);
         }
-        // An X line alone leaves Y unanchored.
-        doc.datums.insert(
-            Uuid::from_bytes([1; 16]),
-            archviz_core::Datum {
-                name: "A".to_string(),
-                geometry: DatumGeometry::XLine {
-                    x: Length::from_nanometers(0),
-                },
-            },
-        );
-        assert_eq!(setup_actions(&doc).len(), 2);
-        doc.datums.insert(
-            Uuid::from_bytes([2; 16]),
-            archviz_core::Datum {
-                name: "B".to_string(),
-                geometry: DatumGeometry::YLine {
-                    y: Length::from_nanometers(0),
-                },
-            },
-        );
-        assert_eq!(setup_actions(&doc).len(), 1, "only the storey");
+        // An existing project without datums is not changed by drawing.
+        doc.datums.clear();
+        let kinds: Vec<&str> = setup_actions(&doc).iter().map(Action::kind).collect();
+        assert_eq!(kinds, ["set_storey"]);
     }
 
     #[test]
