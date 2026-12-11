@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: MIT
-// The on-screen list of Proposed items (spec 12.4).
+// The on-screen text: the Proposed items (spec 12.4) and what the last key
+// did (12.3).
 
 #pragma once
 
@@ -8,14 +9,19 @@
 
 #include "ArchVizHud.generated.h"
 
-/** Draws a load's Proposed lines at the top left; nothing when there are none. */
+/**
+ * Draws the Proposed lines of its pawn's package at the top left, and the
+ * pawn's status line at the bottom; nothing when there are none.
+ */
 UCLASS()
 class ARCHVIZBRIDGE_API AArchVizHud : public AHUD
 {
 	GENERATED_BODY()
 
 public:
-	TArray<FString> Proposed;
-
 	virtual void DrawHUD() override;
+
+private:
+	/** Text lines on a dark box with its top left corner at (X, Y). */
+	void DrawLines(const TArray<FString>& Lines, float X, float Y, float Scale);
 };

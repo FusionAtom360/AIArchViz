@@ -1360,7 +1360,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - The Unreal automation test runs in the editor on an L-room package that an ignored xtask test writes first, as the packaged check does now.
 - Answer: (a), with the listed choices (owner, 2026-12-11).
 
-## Q-123: What cycling each kind of variant slot changes (T-405, status: open)
+## Q-123: What cycling each kind of variant slot changes (T-405, status: answered)
 
 - Context: T-404, the dependency, is done. The Done when asks that an automation test cycle each slot type and that selections.json match, which a stored selection alone satisfies. The Build line asks the interact key to cycle "materials, lighting presets, pre-imported variants", and the project does not say what that changes. A VariantSlot is {owner, kind, options: ids, selected: id} (spec 6), and scene.json copies it as is. No command creates one (T-510b asks how), and nothing validates the owner or the options.
 - 1. A material slot does not name a surface. A wall has `left` and `right` materials and a roof may have several. Until T-517 gives meshes a section per material, the loader colors a whole mesh by its first slot.
@@ -1385,3 +1385,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - The viewer never reads it back: a load or reload shows scene.json's selections, since the document is authoritative, and the next change overwrites the file. A selection not yet imported (T-406) is lost then.
   - Keys: E interact, Q next slot (with 4 (b)), R reload, P screenshot (to the project's Saved/Screenshots), 1 to 9 camera bookmarks in name order, WASD and mouse to walk.
   - The pawn starts at `default_walk_start`; without one, at the world origin with the catalog eye height, 5'-4".
+- Answer: 1 (a), 2 (a), 3 (a), 4 (b), with the listed choices (owner, 2026-12-11). The task that 2 (a) calls for is T-518 in docs/PLAN.md.

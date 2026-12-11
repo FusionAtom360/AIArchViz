@@ -1,0 +1,190 @@
+// SPDX-License-Identifier: MIT
+
+#include "ArchVizViewer.h"
+
+#include "ArchVizRuntime.h"
+#include "Components/PrimitiveComponent.h"
+#include "Engine/World.h"
+#include "HAL/FileManager.h"
+#include "Misc/FileHelper.h"
+#include "Misc/Paths.h"
+#include "ProceduralMeshComponent.h"
+#include "Serialization/JsonWriter.h"
+
+namespace
+{
+	const ArchViz::FElement* FindElement(const ArchViz::FScene& Scene, const FString& Id)
+	{
+		return Scene.Elements.FindByPredicate([&](const ArchViz::FElement& E) { return E.Id == Id; });
+	}
+
+	/** A slot's owner is an element, or the type of occurrences (Q-123 4). */
+	bool Owns(const ArchViz::FVariantSlot& Slot, const ArchViz::FElement& Element)
+	{
+		return Slot.Owner == Element.Id || (!Element.ElementType.IsEmpty() && Slot.Owner == Element.ElementType);
+	}
+
+	/** Recolors what a material slot owns; other kinds show nothing (Q-123). */
+	void Show(const ArchViz::FLoadResult& Loaded, const ArchViz::FVariantSlot& Slot)
+	{
+		if (Slot.Kind != TEXT("material"))
+		{
+			return;
+		}
+		for (const ArchViz::FElement& Element : Loaded.Scene.Elements)
+		{
+			UPrimitiveComponent* Mesh = Cast<UPrimitiveComponent>(Loaded.Elements.FindRef(Element.Id));
+			if (Mesh && Owns(Slot, Element))
+			{
+				ArchViz::SetStandInMaterial(*Mesh, Slot.Selected);
+			}
+		}
+	}
+
+	/** Every slot's selection, by slot id (Q-123). */
+	FString SelectionsJson(const ArchViz::FScene& Scene)
+	{
+		FString Out;
+		const TSharedRef<TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>> Writer =
+			TJsonWriterFactory<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>::Create(&Out);
+		Writer->WriteObjectStart();
+		Writer->WriteValue(TEXT("schema_version"), 1);
+		Writer->WriteValue(TEXT("project"), Scene.ProjectId);
+		Writer->WriteArrayStart(TEXT("selections"));
+		for (const ArchViz::FVariantSlot& Slot : Scene.VariantSlots)
+		{
+			Writer->WriteObjectStart();
+			Writer->WriteValue(TEXT("slot"), Slot.Id);
+			Writer->WriteValue(TEXT("selected"), Slot.Selected);
+			Writer->WriteObjectEnd();
+		}
+		Writer->WriteArrayEnd();
+		Writer->WriteObjectEnd();
+		Writer->Close();
+		return Out;
+	}
+}
+
+bool AArchVizViewer::Open(const FString& PackageDir, FString& Error)
+{
+	Dir = PackageDir;
+	return Reload(Error);
+}
+
+bool AArchVizViewer::Reload(FString& Error)
+{
+	// The new scene is made beside the old one, which stays if it fails.
+	AActor* Next = GetWorld()->SpawnActor<AActor>();
+	ArchViz::FLoadResult Loading;
+	if (!ArchViz::MakeBufferLoader()->Load(Dir, *Next, Loading, Error))
+	{
+		ArchViz::DestroyScene(*Next);
+		return false;
+	}
+	if (SceneOwner)
+	{
+		ArchViz::DestroyScene(*SceneOwner);
+	}
+	SceneOwner = Next;
+	Result = MoveTemp(Loading);
+	for (const ArchViz::FVariantSlot& Slot : Result.Scene.VariantSlots)
+	{
+		Show(Result, Slot);
+	}
+	return true;
+}
+
+FString AArchVizViewer::ElementAt(const FVector& Start, const FVector& End) const
+{
+	// Against the meshes drawn, not the collision, which doors and windows
+	// have none of.
+	FString Nearest;
+	double Best = TNumericLimits<double>::Max();
+	for (const TPair<FString, USceneComponent*>& Pair : Result.Elements)
+	{
+		UProceduralMeshComponent* Mesh = Cast<UProceduralMeshComponent>(Pair.Value);
+		if (!Mesh || !FMath::LineBoxIntersection(Mesh->Bounds.GetBox().ExpandBy(1), Start, End, End - Start))
+		{
+			continue;
+		}
+		const FVector Origin = Mesh->GetComponentLocation();
+		for (int32 S = 0; S < Mesh->GetNumSections(); ++S)
+		{
+			const FProcMeshSection* Section = Mesh->GetProcMeshSection(S);
+			for (int32 I = 0; Section && I + 2 < Section->ProcIndexBuffer.Num(); I += 3)
+			{
+				const auto Corner = [&](int32 K) {
+					return Origin + Section->ProcVertexBuffer[Section->ProcIndexBuffer[I + K]].Position;
+				};
+				FVector At, Normal;
+				if (FMath::SegmentTriangleIntersection(Start, End, Corner(0), Corner(1), Corner(2), At, Normal))
+				{
+					const double Distance = FVector::DistSquared(Start, At);
+					// A tie goes to the lower id, so the answer never depends on order.
+					if (Distance < Best || (Distance == Best && Pair.Key < Nearest))
+					{
+						Best = Distance;
+						Nearest = Pair.Key;
+					}
+				}
+			}
+		}
+	}
+	return Nearest;
+}
+
+TArray<FString> AArchVizViewer::SlotsOf(const FString& ElementId) const
+{
+	TArray<FString> Out;
+	if (const ArchViz::FElement* Element = FindElement(Result.Scene, ElementId))
+	{
+		// The scene's slots are sorted by id.
+		for (const ArchViz::FVariantSlot& Slot : Result.Scene.VariantSlots)
+		{
+			if (Owns(Slot, *Element))
+			{
+				Out.Add(Slot.Id);
+			}
+		}
+	}
+	return Out;
+}
+
+bool AArchVizViewer::Cycle(const FString& SlotId, FString& Status)
+{
+	ArchViz::FVariantSlot* Slot = Result.Scene.VariantSlots.FindByPredicate(
+		[&](const ArchViz::FVariantSlot& S) { return S.Id == SlotId; });
+	if (!Slot)
+	{
+		return false;
+	}
+	Slot->Selected = Slot->Options[(Slot->Options.Find(Slot->Selected) + 1) % Slot->Options.Num()];
+	Show(Result, *Slot);
+
+	// Written aside and moved over, so a reader never finds half a file.
+	const FString File = Dir / TEXT("selections.json");
+	const FString Aside = File + TEXT(".tmp");
+	if (!FFileHelper::SaveStringToFile(SelectionsJson(Result.Scene), *Aside,
+			FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) ||
+		!IFileManager::Get().Move(*File, *Aside))
+	{
+		Status = FString::Printf(TEXT("cannot write %s"), *File);
+		return false;
+	}
+	return true;
+}
+
+FString AArchVizViewer::Describe(const FString& SlotId, const FString& ElementId) const
+{
+	const ArchViz::FVariantSlot* Slot = Result.Scene.VariantSlots.FindByPredicate(
+		[&](const ArchViz::FVariantSlot& S) { return S.Id == SlotId; });
+	const ArchViz::FElement* Element = FindElement(Result.Scene, ElementId);
+	if (!Slot || !Element)
+	{
+		return FString();
+	}
+	// Doors, slabs and the like have no label: their kind names them.
+	return FString::Printf(TEXT("%s %s option %d of %d"),
+		Element->Label.IsEmpty() ? *Element->Kind : *Element->Label, *Slot->Kind,
+		Slot->Options.Find(Slot->Selected) + 1, Slot->Options.Num());
+}

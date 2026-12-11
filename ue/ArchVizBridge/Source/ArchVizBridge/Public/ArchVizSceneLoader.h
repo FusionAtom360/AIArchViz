@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "ArchVizScenePackage.h"
 #include "CoreMinimal.h"
 
 class AActor;
@@ -31,6 +32,8 @@ namespace ArchViz
 		TMap<FString, ULightComponent*> Lights;
 		/** The lines of the on-screen Proposed list (spec 12.4). */
 		TArray<FString> Proposed;
+		/** The scene.json the load read. */
+		FScene Scene;
 	};
 
 	/** Destroys `Owner` and every element actor a load attached to it. */

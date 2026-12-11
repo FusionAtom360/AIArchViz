@@ -100,6 +100,7 @@ namespace ArchViz
 				AddLights(Owner, Scene, Out.Lights, Out.Actors);
 				StopFixtureShadows(Scene, Out.Elements);
 				Out.Proposed = ProposedList(Scene);
+				Out.Scene = MoveTemp(Scene);
 				return true;
 			}
 		};

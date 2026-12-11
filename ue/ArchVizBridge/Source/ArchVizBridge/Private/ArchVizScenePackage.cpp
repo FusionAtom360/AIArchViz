@@ -192,6 +192,90 @@ namespace ArchViz
 			return true;
 		}
 
+		/** The variant slots, bookmarks and walk start; all may be absent. */
+		bool ParseInteraction(const FJsonObject& Root, FScene& Out, FString& Error)
+		{
+			const TSharedPtr<FJsonObject>* Project = nullptr;
+			if (Root.TryGetObjectField(TEXT("project"), Project))
+			{
+				(*Project)->TryGetStringField(TEXT("id"), Out.ProjectId);
+			}
+
+			FObjects Slots, Storeys, Bookmarks;
+			if ((Root.HasField(TEXT("variant_slots")) && !Objects(Root, TEXT("variant_slots"), Slots)) ||
+				(Root.HasField(TEXT("storeys")) && !Objects(Root, TEXT("storeys"), Storeys)) ||
+				(Root.HasField(TEXT("camera_bookmarks")) && !Objects(Root, TEXT("camera_bookmarks"), Bookmarks)))
+			{
+				return Fail(Error, TEXT("scene.json: variant_slots, storeys or camera_bookmarks is not a list"));
+			}
+			for (const TSharedPtr<FJsonObject>& S : Slots)
+			{
+				FVariantSlot Slot;
+				const TArray<TSharedPtr<FJsonValue>>* Options = nullptr;
+				if (!S->TryGetStringField(TEXT("id"), Slot.Id) || !S->TryGetStringField(TEXT("owner"), Slot.Owner) ||
+					!S->TryGetStringField(TEXT("kind"), Slot.Kind) ||
+					!S->TryGetStringField(TEXT("selected"), Slot.Selected) ||
+					!S->TryGetArrayField(TEXT("options"), Options))
+				{
+					return Fail(Error, TEXT("scene.json: a variant slot is incomplete"));
+				}
+				for (const TSharedPtr<FJsonValue>& Value : *Options)
+				{
+					FString Option;
+					if (!Value->TryGetString(Option))
+					{
+						return Fail(Error, TEXT("scene.json: a variant option is not an id"));
+					}
+					Slot.Options.Add(MoveTemp(Option));
+				}
+				if ((Slot.Kind != TEXT("material") && Slot.Kind != TEXT("model") && Slot.Kind != TEXT("lighting")) ||
+					!Slot.Options.Contains(Slot.Selected))
+				{
+					return Fail(Error, TEXT("scene.json: a variant slot's kind or selection is wrong"));
+				}
+				Out.VariantSlots.Add(MoveTemp(Slot));
+			}
+			Out.VariantSlots.Sort([](const FVariantSlot& A, const FVariantSlot& B) { return A.Id < B.Id; });
+
+			TMap<FString, double> Elevations;
+			for (const TSharedPtr<FJsonObject>& S : Storeys)
+			{
+				FString Id;
+				double Elevation = 0;
+				if (!S->TryGetStringField(TEXT("id"), Id) || !S->TryGetNumberField(TEXT("elevation"), Elevation))
+				{
+					return Fail(Error, TEXT("scene.json: a storey is incomplete"));
+				}
+				Elevations.Add(Id, Elevation);
+			}
+			for (const TSharedPtr<FJsonObject>& B : Bookmarks)
+			{
+				FBookmark Bookmark;
+				FString Storey;
+				double X = 0, Y = 0, Z = 0, Heading = 0;
+				if (!B->TryGetStringField(TEXT("id"), Bookmark.Id) ||
+					!B->TryGetStringField(TEXT("name"), Bookmark.Name) ||
+					!B->TryGetStringField(TEXT("storey"), Storey) || !B->TryGetNumberField(TEXT("x"), X) ||
+					!B->TryGetNumberField(TEXT("y"), Y) || !B->TryGetNumberField(TEXT("z"), Z) ||
+					!B->TryGetNumberField(TEXT("heading_millidegrees"), Heading) || !Elevations.Contains(Storey))
+				{
+					return Fail(Error, TEXT("scene.json: a camera bookmark is incomplete"));
+				}
+				Bookmark.Eye = WorldNmToUe(X, Y, Z);
+				Bookmark.FloorZ = WorldNmToUe(0, 0, Elevations[Storey]).Z;
+				// Counterclockwise from east in plan; UE's yaw turns the other way.
+				Bookmark.Yaw = -Heading / 1000;
+				Out.Bookmarks.Add(MoveTemp(Bookmark));
+			}
+			Out.Bookmarks.Sort([](const FBookmark& A, const FBookmark& B) {
+				const int32 Names = A.Name.Compare(B.Name, ESearchCase::CaseSensitive);
+				return Names != 0 ? Names < 0 : A.Id < B.Id;
+			});
+			// null without one.
+			Root.TryGetStringField(TEXT("default_walk_start"), Out.WalkStart);
+			return true;
+		}
+
 		uint32 ReadU32(const uint8* At)
 		{
 			return At[0] | (At[1] << 8) | (At[2] << 16) | (static_cast<uint32>(At[3]) << 24);
@@ -264,8 +348,12 @@ namespace ArchViz
 			E->TryGetStringField(TEXT("label"), Element.Label);
 			const TSharedPtr<FJsonObject>* Occurrence = nullptr;
 			FString Fidelity;
-			Element.bGenerated = E->TryGetObjectField(TEXT("occurrence"), Occurrence) &&
-				(*Occurrence)->TryGetStringField(TEXT("fidelity"), Fidelity) && Fidelity == TEXT("generated");
+			if (E->TryGetObjectField(TEXT("occurrence"), Occurrence))
+			{
+				Element.bGenerated =
+					(*Occurrence)->TryGetStringField(TEXT("fidelity"), Fidelity) && Fidelity == TEXT("generated");
+				(*Occurrence)->TryGetStringField(TEXT("element_type"), Element.ElementType);
+			}
 			if (!ParseSolids(*E, Element))
 			{
 				return Fail(Error, TEXT("scene.json: an element's material slots or collision are malformed"));
@@ -304,7 +392,7 @@ namespace ArchViz
 			P->TryGetStringField(TEXT("proposed_display"), Item.Display);
 			Out.Proposed.Add(MoveTemp(Item));
 		}
-		return true;
+		return ParseInteraction(*Root, Out, Error);
 	}
 
 	TArray<FString> ProposedList(const FScene& Scene)

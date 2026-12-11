@@ -9,7 +9,7 @@
 /**
  * Loads the Scene Package named by `-ArchVizPackage=<folder>`. With
  * `-ArchVizReport=<file>` it also writes what it loaded, in UE centimeters,
- * and exits. The load's Proposed items are listed on screen.
+ * and exits. The player walks the loaded package as `AArchVizPawn`.
  */
 UCLASS()
 class AArchVizHostGameMode : public AGameModeBase
@@ -18,6 +18,8 @@ class AArchVizHostGameMode : public AGameModeBase
 
 public:
 	AArchVizHostGameMode();
+
+	virtual void InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage) override;
 
 protected:
 	virtual void BeginPlay() override;

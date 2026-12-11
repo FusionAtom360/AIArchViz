@@ -1,0 +1,48 @@
+// SPDX-License-Identifier: MIT
+// The loaded package a player looks around: look-at, variant cycling,
+// selections.json and reload (spec 12.3, Q-123).
+
+#pragma once
+
+#include "ArchVizSceneLoader.h"
+#include "CoreMinimal.h"
+#include "GameFramework/Actor.h"
+
+#include "ArchVizViewer.generated.h"
+
+UCLASS()
+class ARCHVIZBRIDGE_API AArchVizViewer : public AActor
+{
+	GENERATED_BODY()
+
+public:
+	/** Loads the package folder; `Error` says why it cannot. */
+	bool Open(const FString& PackageDir, FString& Error);
+
+	/** Loads the folder again; on failure the scene stays as it is. */
+	bool Reload(FString& Error);
+
+	const ArchViz::FLoadResult& Loaded() const { return Result; }
+
+	/** The id of the element whose mesh the segment meets first, or empty. */
+	FString ElementAt(const FVector& Start, const FVector& End) const;
+
+	/** The ids of the slots reached through an element (Q-123 4), sorted. */
+	TArray<FString> SlotsOf(const FString& ElementId) const;
+
+	/**
+	 * Selects a slot's next option, shows it, and writes selections.json.
+	 * `Status` is the line for the screen.
+	 */
+	bool Cycle(const FString& SlotId, FString& Status);
+
+	/** "<element> <kind> option 2 of 3". */
+	FString Describe(const FString& SlotId, const FString& ElementId) const;
+
+private:
+	UPROPERTY()
+	TObjectPtr<AActor> SceneOwner;
+
+	ArchViz::FLoadResult Result;
+	FString Dir;
+};

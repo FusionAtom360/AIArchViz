@@ -1,0 +1,68 @@
+// SPDX-License-Identifier: MIT
+// The first-person player (spec 12.3, 12.6): walks with collision, and holds
+// the keys of Q-123.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "GameFramework/Character.h"
+
+#include "ArchVizPawn.generated.h"
+
+class AArchVizViewer;
+class UCameraComponent;
+
+UCLASS()
+class ARCHVIZBRIDGE_API AArchVizPawn : public ACharacter
+{
+	GENERATED_BODY()
+
+public:
+	AArchVizPawn();
+
+	void SetViewer(AArchVizViewer* InViewer) { Viewer = InViewer; }
+	const AArchVizViewer* GetViewer() const { return Viewer; }
+
+	/** Puts the eye at `Eye`, over a floor at `FloorZ`, facing `Yaw`. */
+	void Stand(const FVector& Eye, double FloorZ, double Yaw);
+
+	/** The walk start of the package, or the world origin without one. */
+	void GoToStart();
+
+	/** Goes to the bookmark `Number`, 1 being the first by name. */
+	bool GoToBookmark(int32 Number);
+
+	/** E: cycles the picked slot of the element looked at. */
+	void Interact();
+	/** Q: picks the next slot of the element looked at. */
+	void NextSlot();
+	/** R: loads the package again. */
+	void ReloadScene();
+	/** P: saves a screenshot under Saved/Screenshots. */
+	void TakeScreenshot();
+
+	/** The line on screen for the last key; empty when there is nothing to say. */
+	const FString& GetStatus() const { return Status; }
+
+	FVector EyeLocation() const;
+
+	virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
+	virtual void Tick(float DeltaSeconds) override;
+
+private:
+	/** Picks the element looked at; false when it has no slot. */
+	bool Focus(TArray<FString>& Slots);
+
+	void Turn(float Value);
+	void LookUp(float Value);
+
+	UPROPERTY()
+	TObjectPtr<UCameraComponent> Camera;
+
+	UPROPERTY()
+	TObjectPtr<AArchVizViewer> Viewer;
+
+	FString Status;
+	FString Focused;
+	int32 Picked = 0;
+};

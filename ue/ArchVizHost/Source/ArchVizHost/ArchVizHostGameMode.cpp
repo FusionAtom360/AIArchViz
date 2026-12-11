@@ -3,7 +3,8 @@
 #include "ArchVizHostGameMode.h"
 
 #include "ArchVizHud.h"
-#include "ArchVizSceneLoader.h"
+#include "ArchVizPawn.h"
+#include "ArchVizViewer.h"
 #include "GameFramework/PlayerController.h"
 #include "ArchVizSpike.h"
 #include "Components/SceneComponent.h"
@@ -68,6 +69,18 @@ AArchVizHostGameMode::AArchVizHostGameMode()
 	HUDClass = AArchVizHud::StaticClass();
 }
 
+void AArchVizHostGameMode::InitGame(const FString& MapName, const FString& Options, FString& ErrorMessage)
+{
+	Super::InitGame(MapName, Options, ErrorMessage);
+	// The spike keeps its own camera, and checks collision where a player at
+	// the origin would stand in the way.
+	FString Spike;
+	if (!FParse::Value(FCommandLine::Get(), TEXT("ArchVizSpike="), Spike))
+	{
+		DefaultPawnClass = AArchVizPawn::StaticClass();
+	}
+}
+
 void AArchVizHostGameMode::BeginPlay()
 {
 	Super::BeginPlay();
@@ -84,26 +97,29 @@ void AArchVizHostGameMode::BeginPlay()
 	{
 		return;
 	}
-	AActor* Scene = GetWorld()->SpawnActor<AActor>();
-	ArchViz::FLoadResult Loaded;
+	AArchVizViewer* Viewer = GetWorld()->SpawnActor<AArchVizViewer>();
 	FString Error;
-	if (ArchViz::MakeBufferLoader()->Load(Package, *Scene, Loaded, Error))
+	const bool Opened = Viewer->Open(Package, Error);
+	const ArchViz::FLoadResult& Loaded = Viewer->Loaded();
+	if (Opened)
 	{
 		UE_LOG(LogArchVizHost, Display, TEXT("Loaded %d elements and %d fiducials from %s"),
 			Loaded.Elements.Num(), Loaded.Fiducials.Num(), *Package);
-		const APlayerController* Player = GetWorld()->GetFirstPlayerController();
-		if (AArchVizHud* Hud = Player ? Player->GetHUD<AArchVizHud>() : nullptr)
-		{
-			Hud->Proposed = Loaded.Proposed;
-		}
-		else
-		{
-			UE_LOG(LogArchVizHost, Warning, TEXT("no HUD to list %d Proposed items"), Loaded.Proposed.Num());
-		}
 	}
 	else
 	{
 		UE_LOG(LogArchVizHost, Error, TEXT("%s"), *Error);
+	}
+	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
+	if (AArchVizPawn* Pawn = Player ? Player->GetPawn<AArchVizPawn>() : nullptr)
+	{
+		// A package that failed to load can be fixed and loaded with R.
+		Pawn->SetViewer(Viewer);
+		Pawn->GoToStart();
+	}
+	else
+	{
+		UE_LOG(LogArchVizHost, Error, TEXT("no player to walk the scene"));
 	}
 
 	FString ReportFile;

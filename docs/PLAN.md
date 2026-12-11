@@ -1045,6 +1045,11 @@ T-501 runs first. After it, the model tasks, the material tasks (in the order of
 - Build: path C reads the T-516 stored form: normals and texture coordinates, one section per material, each material using the model's own texture coordinates and textures (walls, floors and ceilings stay world-aligned); model variant slots swap the mesh; elements that name the same file share its mesh data and are drawn as instances, building static meshes where a procedural mesh component cannot share; collision stays from scene.json footprints.
 - Done when: an Unreal automation test loads the T-516 fixture model and finds its sections, normals, texture coordinates and textures, with bounds matching its declared dimensions within the 10.2 tolerance; cycling a model variant slot writes the expected selections.json; docs/DECISIONS.md holds load time, frame time and memory for 50 placements of a 100,000-triangle model; then gate G-17.
 
+**T-518 Lighting presets.** Spec 6, 12.3, 12.4; Q-123 (2). Depends on T-405, T-510b. Added by Q-123.
+
+- Build: what a lighting slot's option stands for, starting with a QUESTIONS.md entry on what a preset holds; its stored form in the document and scene.json; cycling a lighting slot in UE changes the lights.
+- Done when: an Unreal automation test cycles a lighting slot, finds the lights at the preset's values and the written selections.json matching.
+
 **T-508 Hardening and documentation.** Depends on every other Phase 5 task; runs last.
 
 - Build: a 500-element performance test covering solve, export and load; a non-technical user guide for the client with screenshots; a developer README.

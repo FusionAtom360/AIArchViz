@@ -33,6 +33,8 @@ namespace ArchViz
 		bool bGenerated = false;
 		/** Path of the element's GLB in the package; empty without a mesh. */
 		FString Mesh;
+		/** An occurrence's element type id; empty otherwise. */
+		FString ElementType;
 		/** Where the mesh's local origin sits, in UE centimeters. */
 		FVector Translation = FVector::ZeroVector;
 		/** Material id per slot name. */
@@ -71,8 +73,38 @@ namespace ArchViz
 		FString Display;
 	};
 
+	/** A set of interchangeable options on an element or element type. */
+	struct FVariantSlot
+	{
+		FString Id;
+		FString Owner;
+		/** "material", "model" or "lighting". */
+		FString Kind;
+		TArray<FString> Options;
+		/** One of Options. */
+		FString Selected;
+	};
+
+	/** A named viewpoint (spec 12.6), in UE centimeters. */
+	struct FBookmark
+	{
+		FString Id;
+		FString Name;
+		FVector Eye = FVector::ZeroVector;
+		/** The elevation of its storey: the floor stood on. */
+		double FloorZ = 0;
+		/** UE yaw in degrees. */
+		double Yaw = 0;
+	};
+
 	struct FScene
 	{
+		FString ProjectId;
+		TArray<FVariantSlot> VariantSlots;
+		/** By name, then id. */
+		TArray<FBookmark> Bookmarks;
+		/** A bookmark id; empty without one. */
+		FString WalkStart;
 		TArray<FFiducial> Fiducials;
 		TArray<FElement> Elements;
 		TArray<FLight> Lights;
