@@ -1359,3 +1359,29 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - The master material is an asset in the plugin, made by an editor Python script kept in the repo (12.2 allows this as developer tooling).
   - The Unreal automation test runs in the editor on an L-room package that an ignored xtask test writes first, as the packaged check does now.
 - Answer: (a), with the listed choices (owner, 2026-12-11).
+
+## Q-123: What cycling each kind of variant slot changes (T-405, status: open)
+
+- Context: T-404, the dependency, is done. The Done when asks that an automation test cycle each slot type and that selections.json match, which a stored selection alone satisfies. The Build line asks the interact key to cycle "materials, lighting presets, pre-imported variants", and the project does not say what that changes. A VariantSlot is {owner, kind, options: ids, selected: id} (spec 6), and scene.json copies it as is. No command creates one (T-510b asks how), and nothing validates the owner or the options.
+- 1. A material slot does not name a surface. A wall has `left` and `right` materials and a roof may have several. Until T-517 gives meshes a section per material, the loader colors a whole mesh by its first slot.
+  (a) A material slot recolors the owner's whole mesh with the selected option's stand-in color, from load on. Which surface a slot drives is decided where slots are first created (T-510b).
+  (b) Add a surface name to VariantSlot now: a change to core, scene.json and their schemas.
+  - Recommendation: (a). Today's mesh can show only one color, and no project holds a slot yet.
+- 2. A lighting preset has no definition. No entity, field or scene.json entry says what a lighting option id stands for.
+  (a) T-405 cycles the id and records it. No light changes, and the screen says "lighting option 2 of 3". A new task defines presets and makes them change the lights.
+  (b) The options are light fixture occurrence ids: the selected fixture's light is on and the other options' lights are off. No schema change.
+  (c) Define a preset entity (lumens and Kelvin per light) in core and scene.json now, with a deviation in docs/DECISIONS.md.
+  - Recommendation: (a). (b) is not what "preset" usually means, and (c) designs a document entity inside a UE task.
+- 3. A model variant has no mesh to show. The package holds meshes for placed elements only (Q-121); T-516 adds variant models and T-517 says "model variant slots swap the mesh".
+  (a) T-405 cycles the id and records it, with the same on-screen line. T-517 swaps the mesh.
+  (b) Move T-405 after T-516 and T-517.
+  - Recommendation: (a). The plan already puts the mesh swap in T-517.
+- 4. Which entity a slot is reached through. Spec 6 puts variant slots on element types as well as in a table of their own.
+  (a) A slot whose owner is an element is cycled by looking at it. A slot whose owner is an element type is cycled by looking at any occurrence of the type, and all of them change, since the document holds one selection. A slot with any other owner is not offered. When an entity has several slots, E cycles the one with the lowest id and the others are not reachable yet.
+  (b) As (a), with a second key that picks which of the entity's slots E cycles.
+  - Recommendation: (b). Otherwise a wall with a material and a lighting slot has one that cannot be used.
+- Choices that go with the answers, taken unless you say otherwise:
+  - selections.json is written in the package folder: `{"schema_version":1,"project":<id>,"selections":[{"slot":<id>,"selected":<id>}]}`, every slot, sorted by slot id. T-406 reads this.
+  - The viewer never reads it back: a load or reload shows scene.json's selections, since the document is authoritative, and the next change overwrites the file. A selection not yet imported (T-406) is lost then.
+  - Keys: E interact, Q next slot (with 4 (b)), R reload, P screenshot (to the project's Saved/Screenshots), 1 to 9 camera bookmarks in name order, WASD and mouse to walk.
+  - The pawn starts at `default_walk_start`; without one, at the world origin with the catalog eye height, 5'-4".
