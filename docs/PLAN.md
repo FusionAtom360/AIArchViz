@@ -783,7 +783,7 @@ T-239 to T-244 make `cargo xtask check` faster. Measured on 2026-12-01 with a wa
 
 ## 8. Phase 3: Agent
 
-Phase 3 builds the tool surface first, proves it through an existing harness over MCP, and only then adds the built-in agent. Exit: T-301 to T-308 done and the S-5 thresholds met, or pivot trigger 3 applied. T-380 to T-390 close the findings of docs/REVIEW-3.md and must be done before the phase-3 tag (section 11).
+Phase 3 builds the tool surface first, proves it through an existing harness over MCP, and only then adds the built-in agent. Exit: T-301 to T-308 done and the S-5 thresholds met, or pivot trigger 3 applied. T-380 to T-390 close the findings of docs/REVIEW-3.md and must be done before the phase-3 tag (section 11). T-320 to T-332 act on the owner feedback in docs/FEEDBACK-3.md and Q-124; T-320 to T-331 are also done before the tag, and T-332 is an owner gate that does not block it.
 
 **T-301 Query tools.** Spec 9.1, 9.8. Depends on T-117.
 
@@ -894,6 +894,71 @@ Phase 3 builds the tool surface first, proves it through an existing harness ove
 
 - Build: run the current set five times per case against the pinned model with the ignored tests of T-306 and T-308, tune on development results only as T-308 did, and record the results, with the set version, in docs/DECISIONS.md.
 - Done when: the T-308 thresholds are met under the T-386 metric, or pivot trigger 3 is applied.
+
+**T-320 Origin datums exist by default.** Spec 6.1, 6.2; FEEDBACK-3 item 1; Q-124 (3). Depends on T-390.
+
+- Build: a new project is created with an origin datum on each axis, so the solver has an anchor before any wall exists. Draw walls no longer creates one. An existing project is not changed.
+- Done when: a new project's first commit-free state holds both datums (tested); a wall drawn in an empty new project is anchored without a datum command; opening an old project adds nothing (tested).
+
+**T-321 The plan view shows pending proposals.** Spec 9.4, 8.3; DEC-28; FEEDBACK-3 item 2. Depends on T-390.
+
+- Build: in crates/app, the plan view draws the selected or newest pending proposal's diff as an overlay: new entities dashed, moved entities at both positions, removed entities struck through, Proposed values in the Proposed style. Selecting a proposal in the Agent proposals panel selects it in the view. The overlay is derived from the proposal's `diff`; the app computes no geometry of its own.
+- Done when: offscreen tests show a pending create, move and removal each drawn, and that a discarded or committed proposal leaves no overlay; the session says whether it looked at the running window.
+
+**T-322 Auto-commit levels.** Spec 9.4, 9.2, P4; DEC-28; DEC-42; Q-124 (1). Depends on T-390.
+
+- Build: a per-project setting `auto_commit` with levels off (default), unambiguous (today's `auto_commit_unambiguous`) and all\_but\_blocked. At all\_but\_blocked a proposal commits without a user confirm, including Proposed values and consequence moves; a blocked proposal (unresolved Referent, Direction or ReferenceSemantics, a held question, a Conflict) never does. Each such commit is logged with its actor and lists its Proposed values and consequences, and the app shows them in the chat panel and the plan view as Proposed. The setting is changed only in the app. A project file written before this reads as off.
+- Done when: at each level a table test covers an unambiguous, a Proposed, a consequence-move and a blocked proposal; no level lets a blocked proposal commit; the setting cannot be changed through any tool (tested); the default is off.
+
+**T-323 An agent run is one undo step.** Spec 8.4, 9.4; DEC-42; Q-124 (1). Depends on T-322.
+
+- Build: commits made by one agent exchange with auto-commit on share a group id; undo reverses the whole group and redo restores it. The panel says how many commits an undo will reverse.
+- Done when: three dependent commits in one exchange undo in one step and redo in one step (tested); a commit in a later exchange is a separate step; a user edit between two agent commits splits the group.
+
+**T-324 The agent learns of a confirm without being told.** Spec 8.4, 9.4; FEEDBACK-3 item 4. Depends on T-322.
+
+- Build: with auto-commit off, `commit_proposal` waits a bounded time (default 60 s, a setting) for the user to confirm in the app and then returns committed or still pending; the built-in agent's panel keeps the exchange open meanwhile. The agent may queue proposals that depend on a pending one; each is checked against the state after the earlier ones, and the panel offers Confirm all, which confirms them in order and stops at the first that fails.
+- Done when: a scripted backend completes a propose, confirm, dependent propose, confirm sequence without a user message (tested); a timeout returns pending and leaves the proposal intact; a failed link stops Confirm all and leaves later proposals pending.
+
+**T-325 Under-constraint is reported and minimally fixed.** Spec 7.3, 8.3, 9.1, P2; FEEDBACK-3 items 5, 6. Depends on T-390.
+
+- Build: in core, `constraint_status` of a proposal lists the Underconstrained classes the proposal introduces, each with its members. A query returns the smallest set of driving dimensions that fixes every free class given the existing ones, chosen by a stated deterministic rule (fewest, then shortest, then lowest id) and independent of insertion order. `required_parameters` lists the under-dimensioned classes.
+- Done when: for a drawn rectangle with no dimensions the set has two dimensions and an anchor, not four (tested); proptest shows adding the set leaves no free class and removing any member leaves one; the result is independent of constraint order; golden tests cover the output.
+
+**T-326 The agent dimensions what it draws.** Spec 7.3, 8.6, P1; FEEDBACK-3 items 5, 6. Depends on T-325, T-320.
+
+- Build: the agent's prompt and tool descriptions say that dimensions drive a plan and that new geometry is to be left determined; after it proposes geometry it calls the T-325 query and proposes the minimal set, with the drawn lengths as values, in the same exchange. It states a remaining free class to the user as under-dimensioned, with how to fix it.
+- Done when: the scripted backend's room-drawing test ends with a determined plan and two dimensions plus an anchor for a rectangle; new evaluation cases (T-331) expect it; no dimension is added to a class already determined.
+
+**T-327 Centered openings resolve.** Spec 6.2, 7.3, 8.2; FEEDBACK-3 item 7. Depends on T-390.
+
+- Build: first reproduce the failure in a core test: a door and a window "centered on" a wall in the L-shaped and 12 by 14 ft rooms, with and without dimensions and anchor. Then fix the cause so `WallCenter` as an opening's reference resolves to the offset in core. If the cause is a spec ambiguity, stop and write docs/QUESTIONS.md.
+- Done when: the failing tests of the reproduction pass; a centered opening is placed by the agent with no offset from the user (scripted test); the opening stays centered when the wall is resized by its driving dimension.
+
+**T-328 Semantic placement.** Spec 6.2, 8.2, 8.6, P2; DEC-36; FEEDBACK-3 items 7, 8. Depends on T-327.
+
+- Build: `propose_edit` placement arguments resolved in core: `against` (a wall face or item edge, with side), `gap_from` (a face or edge, with distance as the user's text), `centered_on`, and a corner or edge of the item as the anchor. The agent never sends a coordinate for them. Echo text says how each was given. A placement that overlaps a wall or item is refused with the clearance found.
+- Done when: "a 4 by 6 by 2 ft bed against W-004, 3 ft from the north wall" resolves to commands with no coordinates from the agent and passes the overlap check (tested on the 12 by 14 ft room); echo goldens cover each argument; the user's earlier failing placement (corner anchor) is a test.
+
+**T-329 Proposed defaults are proposed, not asked.** Spec 9.2, 8.6, P6; Q-124 (2). Depends on T-322.
+
+- Build: the agent's prompt and tools propose wall layers, door height and sill, slab and ceiling thickness and storey heights as Proposed values without a question; it asks only for Referent, Direction, ReferenceSemantics and Magnitude it cannot propose. Every Proposed value is listed by `required_parameters` and marked in the plan view.
+- Done when: the scripted room conversation completes with no question about defaults (tested); the evaluation cases for asking when the answer is obvious (T-331) expect no question; an ambiguous referent still asks.
+
+**T-330 Copy transcript.** FEEDBACK-3 item 10. Depends on T-390.
+
+- Build: a button in the chat panel copies the conversation as plain text: speaker, message, and each committed echo. The disclosure and any key are not included.
+- Done when: a test shows the copied text for a short exchange; it holds no key (tested).
+
+**T-331 Evaluation set 5 and rerun.** Spec 9.7, S-5; DEC-32, DEC-38; FEEDBACK-3. Depends on T-320 to T-330 and the owner's go-ahead, since the run costs money.
+
+- Build: add cases from the owner's 12 by 14 ft session: dimension and anchor on creation, minimal dimensions, centered openings, semantic placement, defaults without questions, and a dependent chain in one run. Keep the development and held-out split; tune on development only as in T-390. Run five times per case and record the set version and results in docs/DECISIONS.md.
+- Done when: the S-5 thresholds are met under the T-386 metric, or pivot trigger 3 is applied.
+
+**T-332 UI and UX redesign mockup.** FEEDBACK-3 item 11. Depends on T-331. Owner gate.
+
+- Build: mockups of the app's main views (plan, 3D, chat and proposals, constraints) for the owner to review, using the functions that exist by then. No product code.
+- Done when: the owner approves a direction, recorded in docs/DECISIONS.md, and its implementation tasks are written into this plan.
 
 ## 9. Phase 4: Unreal
 

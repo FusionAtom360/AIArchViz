@@ -453,3 +453,12 @@ MegaLights on
 - Not covered by S-2: imported models, their normals, texture coordinates and textures, and model variant swaps. T-516 and T-517 build and measure these on path C.
 - A checkout that ran `ue-build` before this keeps `ue/ArchVizHost/Plugins/glTFRuntime`, which UE would still build. Delete that folder.
 - Status: approved (owner, 2026-12-11)
+
+## DEC-42: Auto-commit levels for agent proposals
+- Date: 2026-12-11
+- Task or spike: T-322 (Q-124, docs/FEEDBACK-3.md)
+- Spec section: 9.4, 9.2, P4; DEC-28
+- Decision: a per-project setting `auto_commit` has three levels: off (default), unambiguous (spec 9.4's `auto_commit_unambiguous`) and all_but_blocked. At all_but_blocked a proposal with Proposed values or consequence moves commits without a user confirm. A blocked proposal (unresolved Referent, Direction or ReferenceSemantics, a held question, a Conflict) never commits at any level. The setting is changed only in the app. Proposed values and consequences of an auto-committed proposal are logged and shown as Proposed. Agent commits in one exchange undo as one step (T-323).
+- Rationale: undo is cheap, and the owner finds confirmation round trips costlier than reviewing Proposed values afterward. Every ambiguity rule of 9.2 is kept.
+- Deviation: spec 9.4 limits auto-commit to proposals without Proposed values or consequence moves, and DEC-28 makes the app the only place a proposal is confirmed. This adds a setting the user chooses in the app; the default is the spec's.
+- Status: approved (owner, 2026-12-11)

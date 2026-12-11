@@ -1387,7 +1387,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - The pawn starts at `default_walk_start`; without one, at the world origin with the catalog eye height, 5'-4".
 - Answer: 1 (a), 2 (a), 3 (a), 4 (b), with the listed choices (owner, 2026-12-11). The task that 2 (a) calls for is T-518 in docs/PLAN.md.
 
-## Q-124: Auto-confirm, chained proposals and defaults (docs/FEEDBACK-3.md items 3, 4, 9, status: open)
+## Q-124: Auto-confirm, chained proposals and defaults (docs/FEEDBACK-3.md items 3, 4, 9, status: answered)
 
 - Context: spec 9.4 requires explicit confirmation in the app by default; its only escape, `auto_commit_unambiguous`, excludes proposals with Proposed values and consequence moves, which is nearly every proposal in the owner's session. The owner finds undo cheap and wants fewer round trips and several dependent changes per agent run.
 - 1. When may a commit skip the user's confirm?
@@ -1403,4 +1403,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (a) Add the origin datums on next open as one logged commit.
   (b) Only new projects get them.
   - Recommendation: (b); spec 6.1 already requires a datum per axis, and migration touches the log.
-- Answer:
+- Answer: 1 (b), with run grouping from (c) as T-323; 2 (a); 3 (b) (owner, 2026-12-11). DEC-42.
