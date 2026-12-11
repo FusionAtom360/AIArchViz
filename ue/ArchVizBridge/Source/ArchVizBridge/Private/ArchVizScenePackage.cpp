@@ -102,6 +102,93 @@ namespace ArchViz
 			return true;
 		}
 
+		bool Pair(const TSharedPtr<FJsonValue>& Value, double& X, double& Y)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* At = nullptr;
+			return Value->TryGetArray(At) && At->Num() == 2 && (*At)[0]->TryGetNumber(X) && (*At)[1]->TryGetNumber(Y);
+		}
+
+		/** `material_slots` and `collision` of an element; both may be absent. */
+		bool ParseSolids(const FJsonObject& Object, FElement& Out)
+		{
+			const TSharedPtr<FJsonObject>* Slots = nullptr;
+			if (Object.TryGetObjectField(TEXT("material_slots"), Slots))
+			{
+				for (const auto& Slot : (*Slots)->Values)
+				{
+					FString Material;
+					if (!Slot.Value->TryGetString(Material))
+					{
+						return false;
+					}
+					Out.MaterialSlots.Add(FString(Slot.Key), Material);
+				}
+			}
+			FObjects Prisms;
+			if (Object.HasField(TEXT("collision")) && !Objects(Object, TEXT("collision"), Prisms))
+			{
+				return false;
+			}
+			for (const TSharedPtr<FJsonObject>& P : Prisms)
+			{
+				FPrism Prism;
+				const TArray<TSharedPtr<FJsonValue>>* Outline = nullptr;
+				double ZMin = 0, ZMax = 0;
+				if (!P->TryGetArrayField(TEXT("outline"), Outline) || Outline->Num() < 3 ||
+					!P->TryGetNumberField(TEXT("z_min"), ZMin) || !P->TryGetNumberField(TEXT("z_max"), ZMax))
+				{
+					return false;
+				}
+				for (const TSharedPtr<FJsonValue>& Corner : *Outline)
+				{
+					double X = 0, Y = 0;
+					if (!Pair(Corner, X, Y))
+					{
+						return false;
+					}
+					const FVector At = WorldNmToUe(X, Y, 0);
+					Prism.Outline.Add(FVector2D(At.X, At.Y));
+				}
+				Prism.ZMin = WorldNmToUe(0, 0, ZMin).Z;
+				Prism.ZMax = WorldNmToUe(0, 0, ZMax).Z;
+				Out.Collision.Add(MoveTemp(Prism));
+			}
+			return true;
+		}
+
+		bool ParseLight(const FJsonObject& Object, FLight& Out)
+		{
+			FString Kind;
+			const TArray<TSharedPtr<FJsonValue>>* At = nullptr;
+			double X = 0, Y = 0, Z = 0;
+			if (!Object.TryGetStringField(TEXT("id"), Out.Id) || !Object.TryGetStringField(TEXT("kind"), Kind) ||
+				!Object.TryGetNumberField(TEXT("lumens"), Out.Lumens) ||
+				!Object.TryGetNumberField(TEXT("kelvin"), Out.Kelvin) ||
+				!Object.TryGetArrayField(TEXT("position"), At) || At->Num() != 3 || !(*At)[0]->TryGetNumber(X) ||
+				!(*At)[1]->TryGetNumber(Y) || !(*At)[2]->TryGetNumber(Z))
+			{
+				return false;
+			}
+			if (Kind == TEXT("point"))
+			{
+				Out.Kind = ELight::Point;
+			}
+			else if (Kind == TEXT("spot"))
+			{
+				Out.Kind = ELight::Spot;
+			}
+			else if (Kind == TEXT("rect"))
+			{
+				Out.Kind = ELight::Rect;
+			}
+			else
+			{
+				return false;
+			}
+			Out.Position = WorldNmToUe(X, Y, Z);
+			return true;
+		}
+
 		uint32 ReadU32(const uint8* At)
 		{
 			return At[0] | (At[1] << 8) | (At[2] << 16) | (static_cast<uint32>(At[3]) << 24);
@@ -170,7 +257,25 @@ namespace ArchViz
 				return Fail(Error, FString::Printf(TEXT("scene.json: mesh path '%s' leaves the package"), *Element.Mesh));
 			}
 			Element.Translation = WorldNmToUe(X, Y, Z);
+			if (!ParseSolids(*E, Element))
+			{
+				return Fail(Error, TEXT("scene.json: an element's material slots or collision are malformed"));
+			}
 			Out.Elements.Add(MoveTemp(Element));
+		}
+		FObjects Lights;
+		if (Root->HasField(TEXT("lights")) && !Objects(*Root, TEXT("lights"), Lights))
+		{
+			return Fail(Error, TEXT("scene.json: lights is not a list"));
+		}
+		for (const TSharedPtr<FJsonObject>& L : Lights)
+		{
+			FLight Light;
+			if (!ParseLight(*L, Light))
+			{
+				return Fail(Error, TEXT("scene.json: a light is incomplete"));
+			}
+			Out.Lights.Add(MoveTemp(Light));
 		}
 		return true;
 	}

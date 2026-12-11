@@ -3,6 +3,7 @@
 #include "ArchVizHostGameMode.h"
 
 #include "ArchVizSceneLoader.h"
+#include "ArchVizSpike.h"
 #include "Components/SceneComponent.h"
 #include "Dom/JsonObject.h"
 #include "Engine/World.h"
@@ -63,6 +64,13 @@ namespace
 void AArchVizHostGameMode::BeginPlay()
 {
 	Super::BeginPlay();
+
+	FString Spike;
+	if (FParse::Value(FCommandLine::Get(), TEXT("ArchVizSpike="), Spike))
+	{
+		GetWorld()->SpawnActor<AArchVizSpike>();
+		return;
+	}
 
 	FString Package;
 	if (!FParse::Value(FCommandLine::Get(), TEXT("ArchVizPackage="), Package))

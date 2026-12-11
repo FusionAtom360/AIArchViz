@@ -13,11 +13,9 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
-namespace
+// Shared with ArchVizSpikeTests.cpp.
+namespace ArchViz::Tests
 {
-	constexpr EAutomationTestFlags TestFlags =
-		EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter;
-
 	void AppendU32(TArray<uint8>& Out, uint32 Value)
 	{
 		for (int32 Shift = 0; Shift < 32; Shift += 8)
@@ -71,6 +69,15 @@ namespace
 			TEXT("\"translation\":[1000000000,2000000000,0]}]}"),
 			Mesh);
 	}
+}
+
+namespace
+{
+	using ArchViz::Tests::SceneJson;
+	using ArchViz::Tests::TetrahedronGlb;
+
+	constexpr EAutomationTestFlags TestFlags =
+		EAutomationTestFlags_ApplicationContextMask | EAutomationTestFlags::EngineFilter;
 
 	/** Six times the enclosed volume by the right-hand rule on the numbers. */
 	double SignedVolume(const ArchViz::FMesh& Mesh)

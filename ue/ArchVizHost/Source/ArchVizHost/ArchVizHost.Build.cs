@@ -8,6 +8,6 @@ public class ArchVizHost : ModuleRules
 	{
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine" });
-		PrivateDependencyModuleNames.AddRange(new string[] { "ArchVizBridge", "Json" });
+		PrivateDependencyModuleNames.AddRange(new string[] { "ArchVizBridge", "Json", "RHI" });
 	}
 }

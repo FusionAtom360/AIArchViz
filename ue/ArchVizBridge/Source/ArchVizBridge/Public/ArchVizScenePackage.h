@@ -14,6 +14,14 @@ namespace ArchViz
 		FVector Position = FVector::ZeroVector;
 	};
 
+	/** A plan outline between two heights, in UE world centimeters. */
+	struct FPrism
+	{
+		TArray<FVector2D> Outline;
+		double ZMin = 0;
+		double ZMax = 0;
+	};
+
 	/** An element of scene.json. */
 	struct FElement
 	{
@@ -23,12 +31,34 @@ namespace ArchViz
 		FString Mesh;
 		/** Where the mesh's local origin sits, in UE centimeters. */
 		FVector Translation = FVector::ZeroVector;
+		/** Material id per slot name. */
+		TMap<FString, FString> MaterialSlots;
+		/** Solids to build collision from, in UE world centimeters. */
+		TArray<FPrism> Collision;
+	};
+
+	enum class ELight : uint8
+	{
+		Point,
+		Spot,
+		Rect
+	};
+
+	/** A light of scene.json; spot and rect lights point down. */
+	struct FLight
+	{
+		FString Id;
+		ELight Kind = ELight::Point;
+		double Lumens = 0;
+		double Kelvin = 0;
+		FVector Position = FVector::ZeroVector;
 	};
 
 	struct FScene
 	{
 		TArray<FFiducial> Fiducials;
 		TArray<FElement> Elements;
+		TArray<FLight> Lights;
 	};
 
 	/** Element-local triangles in UE centimeters. */

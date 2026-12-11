@@ -3,9 +3,7 @@
 // Nothing is derived from profiles or parameters. Collision is not made from
 // these meshes (12.1).
 
-#include "ArchVizSceneLoader.h"
-
-#include "ArchVizScenePackage.h"
+#include "ArchVizLoadCommon.h"
 #include "GameFramework/Actor.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -15,16 +13,6 @@ namespace ArchViz
 {
 	namespace
 	{
-		/** Places `Component` under the owner's root at a world position. */
-		void Attach(AActor& Owner, USceneComponent& Component, const FVector& At)
-		{
-			Component.SetMobility(EComponentMobility::Movable);
-			Component.SetupAttachment(Owner.GetRootComponent());
-			Component.SetRelativeLocation(At);
-			Component.RegisterComponent();
-			Owner.AddInstanceComponent(&Component);
-		}
-
 		/** One section with a vertex per triangle corner, so faces shade flat. */
 		void FillSection(UProceduralMeshComponent& Component, const FMesh& Mesh)
 		{
@@ -52,15 +40,8 @@ namespace ArchViz
 		public:
 			virtual bool Load(const FString& PackageDir, AActor& Owner, FLoadResult& Out, FString& Error) override
 			{
-				const FString SceneFile = PackageDir / TEXT("scene.json");
-				FString Json;
-				if (!FFileHelper::LoadFileToString(Json, *SceneFile))
-				{
-					Error = FString::Printf(TEXT("cannot read %s"), *SceneFile);
-					return false;
-				}
 				FScene Scene;
-				if (!ParseScene(Json, Scene, Error))
+				if (!ReadScene(PackageDir, Scene, Error))
 				{
 					return false;
 				}
@@ -87,18 +68,7 @@ namespace ArchViz
 					}
 				}
 
-				if (!Owner.GetRootComponent())
-				{
-					USceneComponent* Root = NewObject<USceneComponent>(&Owner);
-					Owner.SetRootComponent(Root);
-					Root->RegisterComponent();
-				}
-				for (const FFiducial& Fiducial : Scene.Fiducials)
-				{
-					USceneComponent* Component = NewObject<USceneComponent>(&Owner);
-					Attach(Owner, *Component, Fiducial.Position);
-					Out.Fiducials.Add(Fiducial.Name, Component);
-				}
+				PlaceFiducials(Owner, Scene, Out);
 				for (int32 I = 0; I < Scene.Elements.Num(); ++I)
 				{
 					if (Scene.Elements[I].Mesh.IsEmpty())

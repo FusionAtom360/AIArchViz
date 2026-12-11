@@ -379,3 +379,66 @@ Spike results and approved deviations from docs/SPEC.md. Claude Code drafts; the
 - Decision: Unreal C++ builds with Visual Studio 2026 and its MSVC 14.50 toolset instead of Visual Studio 2022 (Q-120 (c); the owner first chose (a), MSVC 14.52, and changed it the same day). Both targets of ue/ArchVizHost pin 14.50, and 14.50 with its ATL libraries is installed beside 14.52 (cl 19.50.35740; UE 5.8 bans 14.50 below 35723). "The fiducials match" is checked by the packaged build, run headless with a package path, reporting each fiducial position in UE centimeters, compared with UE = (x, -y, z). ue/ArchVizHost is MIT.
 - Rationale: Visual Studio 2022 is not installed. UE 5.8.4 accepts Visual Studio 2026, and 14.50 is in its preferred compiler range, which 14.52 is not.
 - Status: approved (owner, 2026-12-10)
+
+## DEC-40: Ingest spike (S-2): results for paths A, B and C
+- Date: 2026-12-10
+- Task or spike: T-402 (Q-121)
+- Spec section: 12.1, 12.2, S-2
+- Setup: packaged Win64 build, UE 5.8, D3D12 shader model 6 with ray tracing, on this machine (Core Ultra 7 155H, 31.4 GB, RTX 4050 Laptop 6 GB). `cargo xtask ue-spike` writes two synthetic packages of 500 elements (48 lights, 20 windows, 20 doors, 386 boxes; the second moves the boxes 6 in) and runs the build once per path. Collision and lights are built from scene.json alone and are the same code for every path. Reload is destroying the loaded scene and loading the changed package in the same running build. Material swaps set a stand-in color on a slot (Q-121 3); model variants are not measured.
+- Result, headless (rendered off screen), one run each:
+
+MegaLights off
+
+| Measure | A | B | C |
+| --- | --- | --- | --- |
+| Elements loaded | not reached | 500 | 500 |
+| Load (ms) | not reached | 715 | 422 |
+| Reload changed data (ms) | not reached | 600 | 476 |
+| Elements moved by the reload | not reached | 386 | 386 |
+| Points inside solids hit | not reached | 560 of 560 | 560 of 560 |
+| Openings passable | not reached | 40 of 40 | 40 of 40 |
+| Lights | not reached | 48 of 48 | 48 of 48 |
+| Material swaps | not reached | 26 of 26 in 5.9 ms | 26 of 26 in 9.1 ms |
+| Error | assets/015babcd-3788-50b7-9f94-da67c599139f.glb: glb file format is not supported | none | none |
+
+MegaLights on
+
+| Measure | A | B | C |
+| --- | --- | --- | --- |
+| Elements loaded | not reached | 500 | 500 |
+| Load (ms) | not reached | 642 | 443 |
+| Reload changed data (ms) | not reached | 534 | 488 |
+| Elements moved by the reload | not reached | 386 | 386 |
+| Points inside solids hit | not reached | 560 of 560 | 560 of 560 |
+| Openings passable | not reached | 40 of 40 | 40 of 40 |
+| Lights | not reached | 48 of 48 | 48 of 48 |
+| Material swaps | not reached | 26 of 26 in 7.3 ms | 26 of 26 in 7.7 ms |
+| Error | assets/015babcd-3788-50b7-9f94-da67c599139f.glb: glb file format is not supported | none | none |
+
+- Path A: Datasmith Runtime packages, but refuses the package's GLB files, so nothing else could be measured. Using it would need the core to write a Datasmith format.
+- Path B (glTFRuntime) needs its content folder named for cooking, and a renderer: a packaged build started with -nullrhi asserts when it creates a static mesh.
+- Collision: convex solids on a procedural mesh component were not found by world traces; triangle-mesh collision is, so the plugin builds each footprint prism as triangles (ends by constrained Delaunay triangulation, because the engine's ear clipper filled the notch of an L-shaped outline).
+- The shader model 6 and ray tracing settings were added for MegaLights; packages built before them ran at shader model 5.
+- The package GLBs have no normals. Both loaders that load them give each triangle its face's normal; before path B did, glTFRuntime wrote one triangle's normal onto shared corners and shaded faces black.
+- Gate G-8, first run (owner, 2026-12-10), windowed, no crash. It ran before the path B normals fix, so what it saw of B is that bug. Seen: A opens and closes at once; B looked poor, with odd lights and black lower halves of the boxes; C looked decently good, with some flickering; no windows noticed, and about half the ceiling lights looked off. Frame time, mean / p99 (ms):
+
+| MegaLights | B | C |
+| --- | --- | --- |
+| off | 14.0 / 16.4 | 21.1 / 24.8 |
+| on | 12.0 / 16.1 | 13.8 / 19.1 |
+
+- Gate G-8, second run (owner, 2026-12-10), after the normals fix, windowed. B and C loaded and passed every check in both settings. Seen: with MegaLights on, very odd lighting and much flickering; off looked somewhat better; lights dark in places, lighting one face of their boxes, with harsh shadows and angular banding. The owner suspected the lights intersect the boxes. Frame time, mean / p99 (ms):
+
+| MegaLights | B | C |
+| --- | --- | --- |
+| off | 13.7 / 15.8 | 21.7 / 28.7 |
+| on | 12.8 / 17.6 | 11.9 / 13.5 |
+
+- Cause found: each light sits on the bottom face of its fixture's box (the position scene.json gives it), so the fixture shadowed its own light in ragged patches on the ceiling. The plugin now stops a light's own fixture casting shadows; the later loader needs the same. After the fix the patches are gone from screenshots with MegaLights off and on. Flicker is not visible in a screenshot and has not been checked.
+- Gate G-8, run after the shadow fix (owner, 2026-12-11), moving through path C with `--look C`, MegaLights off and on: lighting looks better, some flickering far away in both settings, no crashes. The owner thinks the flicker may be the engine's; its cause was not investigated. Measured on the same machine with `--render` after the fix, frame time, mean / p99 (ms). With MegaLights off these vary widely between runs (path B from about 11 to 21 ms across builds), so they do not rank B against C:
+
+| MegaLights | B | C |
+| --- | --- | --- |
+| off | 20.8 / 25.9 | 20.2 / 23.4 |
+| on | 12.0 / 13.6 | 13.3 / 17.7 |
+- Status: recorded

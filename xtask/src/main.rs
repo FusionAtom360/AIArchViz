@@ -5,17 +5,20 @@ mod float_lint;
 mod overflow;
 mod release;
 mod slice;
+mod spike;
+mod synth;
 mod timing;
 mod ue_build;
 
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-const USAGE: &str = "usage: cargo xtask <check | golden | slice | ue-build>
+const USAGE: &str = "usage: cargo xtask <check | golden | slice | ue-build | ue-spike [--render] [--megalights] [--look A|B|C]>
   check  float lint, fmt, cargo deny, clippy, tests, one release build, release solver timing, release overflow check, wasm32 build of core
   golden  regenerate schemas/ (document and cli), fixtures/*/commands.txt and the insta snapshots
   slice   replay fixtures/shop and fixtures/l-room and write their DXF, GLB and Scene Package to target/slice
-  ue-build  package ue/ArchVizHost for Win64 with UE 5.8 (ARCHVIZ_UE_DIR) into target/ue";
+  ue-build  package ue/ArchVizHost for Win64 with UE 5.8 (ARCHVIZ_UE_DIR) into target/ue
+  ue-spike  run the packaged build on the 500-element packages with ingest paths A, B and C and print the table (T-402); --render opens a window and measures frame times; --look stays open in one path with the performance overlay";
 
 fn workspace_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))
@@ -31,6 +34,7 @@ fn main() -> ExitCode {
         Some("golden") => golden(),
         Some("slice") => slice_step(),
         Some("ue-build") => ue_build_step(),
+        Some("ue-spike") => ue_spike_step(args.get(1..).unwrap_or_default()),
         _ => Err(USAGE.to_string()),
     };
     match result {
@@ -206,6 +210,24 @@ fn slice_step() -> Result<(), String> {
 }
 
 /// Packages the Unreal host project for Win64 (T-401).
+fn ue_spike_step(flags: &[String]) -> Result<(), String> {
+    let mut options = spike::Options::default();
+    let mut flags = flags.iter();
+    while let Some(flag) = flags.next() {
+        match flag.as_str() {
+            "--look" => {
+                let wanted = flags.next().ok_or(USAGE)?;
+                let path = spike::PATHS.iter().find(|(p, _)| p == wanted);
+                options.look = Some(path.ok_or(USAGE)?.0);
+            }
+            "--render" => options.render = true,
+            "--megalights" => options.megalights = true,
+            _ => return Err(USAGE.to_string()),
+        }
+    }
+    spike::run(&workspace_root(), options)
+}
+
 fn ue_build_step() -> Result<(), String> {
     let root = workspace_root();
     let engine = ue_build::engine_dir(std::env::var_os(ue_build::ENGINE_ENV));

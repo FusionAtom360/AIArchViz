@@ -1313,7 +1313,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - ue/ArchVizHost is MIT, as ue/ArchVizBridge is.
 - Answer: (c), with the listed choices (owner, 2026-12-10; (a) at first, then changed). DEC-39.
 
-## Q-121: What paths A and B load, and what a variant swap swaps (T-402, status: open)
+## Q-121: What paths A and B load, and what a variant swap swaps (T-402, status: answered)
 
 - Context: T-401, the dependency, is done. T-402 asks for paths A (Datasmith Runtime) and B (a glTF runtime plugin) behind path C's loader interface. The Scene Package holds scene.json and one GLB per element (11.3). The facts below come from reading the installed UE 5.8 source. Nothing was built or run.
   - Datasmith Runtime is an Experimental plugin. `ADatasmithRuntimeActor::LoadFile` lets `.udatasmith`, `.gltf` and `.glb` through, then asks for a registered Datasmith translator for the file. The engine registers translators for `.udatasmith`, CAD, C4D, FBX variants, MVR and DirectLink, and none for glTF. So a package GLB should be refused with "file format is not supported".
@@ -1345,4 +1345,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Choices that go with the answers, taken unless you say otherwise:
   - "Reload time" is the time to destroy the loaded scene and load a changed package in the same running build.
   - MegaLights is measured on and off on the path or paths that load (12.2 SHOULD).
-- Answer:
+- Answer: 1 (a), 2 (a), 3 (a), 4 (a), with the listed choices (owner, 2026-12-10).
