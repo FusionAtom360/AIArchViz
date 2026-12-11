@@ -1,5 +1,6 @@
-//! `cargo xtask ue-spike` (T-402, S-2): runs the packaged build once per
-//! ingest path on the synthetic packages and prints the result table.
+//! `cargo xtask ue-spike` (T-402, S-2): runs the packaged build on the
+//! synthetic packages and prints the result table. DEC-41 chose path C; the
+//! other two are gone.
 
 use std::path::Path;
 use std::process::Command;
@@ -10,12 +11,8 @@ use serde_json::{Value, json};
 /// The longest one run may take.
 const RUN_LIMIT: Duration = Duration::from_secs(300);
 
-/// The ingest paths of S-2, by the letter the build takes.
-pub const PATHS: [(&str, &str); 3] = [
-    ("A", "Datasmith Runtime"),
-    ("B", "glTFRuntime"),
-    ("C", "Buffer loader"),
-];
+/// The ingest path that is run, by the letter the build takes.
+pub const PATHS: [(&str, &str); 1] = [("C", "Buffer loader")];
 
 /// How one run is made.
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
@@ -162,7 +159,7 @@ fn run_once(exe: &Path, args: &[String], report: &Path) -> Result<Value, String>
     serde_json::from_str(&text).map_err(|e| format!("{}: {e}", report.display()))
 }
 
-/// Writes the synthetic packages, runs every path on them and prints the
+/// Writes the synthetic packages, runs the path on them and prints the
 /// table. Reports are kept in `target/spike`.
 pub fn run(root: &Path, options: Options) -> Result<(), String> {
     let exe = crate::ue_build::packaged_exe(root);
@@ -205,9 +202,9 @@ mod tests {
 
     #[test]
     fn a_headless_run_names_the_path_the_packages_and_the_report() {
-        let args = run_args("B", Path::new("p"), Path::new("r.json"), Options::default());
+        let args = run_args("C", Path::new("p"), Path::new("r.json"), Options::default());
         for expected in [
-            "-ArchVizSpike=B".to_string(),
+            "-ArchVizSpike=C".to_string(),
             format!("-ArchVizPackage={}", Path::new("p").join("base").display()),
             format!(
                 "-ArchVizChanged={}",
@@ -215,8 +212,8 @@ mod tests {
             ),
             "-ArchVizReport=r.json".to_string(),
             "-ArchVizMegaLights=0".to_string(),
-            // Not -nullrhi: a packaged build with no renderer asserts when
-            // a static mesh is created, which path B does.
+            // Rendered off screen, not -nullrhi, so lights and meshes are
+            // made as in a real run.
             "-RenderOffscreen".to_string(),
             "-unattended".to_string(),
         ] {
@@ -228,6 +225,12 @@ mod tests {
                 .any(|a| a == "-nullrhi" || a == "-ArchVizFrames"),
             "{args:?}"
         );
+    }
+
+    /// T-403: the paths not chosen are no longer run.
+    #[test]
+    fn only_the_chosen_path_is_run() {
+        assert_eq!(PATHS.map(|(path, _)| path).as_slice(), ["C"]);
     }
 
     #[test]
@@ -253,10 +256,10 @@ mod tests {
     #[test]
     fn a_look_run_stays_open_with_the_performance_overlay() {
         let options = Options {
-            look: Some("B"),
+            look: Some("C"),
             ..Options::default()
         };
-        let args = run_args("B", Path::new("p"), Path::new("r.json"), options);
+        let args = run_args("C", Path::new("p"), Path::new("r.json"), options);
         for expected in ["-windowed", "-ArchVizStay", "-ExecCmds=stat fps,stat unit"] {
             assert!(args.iter().any(|a| a == expected), "{expected}: {args:?}");
         }

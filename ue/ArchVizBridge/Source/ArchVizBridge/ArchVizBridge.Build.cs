@@ -9,7 +9,7 @@ public class ArchVizBridge : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine" });
 		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "ProceduralMeshComponent",
-			// Paths A and B of the ingest spike (T-402), and polygon triangulation.
-			"DatasmithRuntime", "glTFRuntime", "GeometryCore", "GeometryAlgorithms" });
+			// Polygon triangulation, for the collision outlines.
+			"GeometryCore", "GeometryAlgorithms" });
 	}
 }

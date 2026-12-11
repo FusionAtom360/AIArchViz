@@ -13,12 +13,12 @@ mod ue_build;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-const USAGE: &str = "usage: cargo xtask <check | golden | slice | ue-build | ue-spike [--render] [--megalights] [--look A|B|C]>
+const USAGE: &str = "usage: cargo xtask <check | golden | slice | ue-build | ue-spike [--render] [--megalights] [--look C]>
   check  float lint, fmt, cargo deny, clippy, tests, one release build, release solver timing, release overflow check, wasm32 build of core
   golden  regenerate schemas/ (document and cli), fixtures/*/commands.txt and the insta snapshots
   slice   replay fixtures/shop and fixtures/l-room and write their DXF, GLB and Scene Package to target/slice
   ue-build  package ue/ArchVizHost for Win64 with UE 5.8 (ARCHVIZ_UE_DIR) into target/ue
-  ue-spike  run the packaged build on the 500-element packages with ingest paths A, B and C and print the table (T-402); --render opens a window and measures frame times; --look stays open in one path with the performance overlay";
+  ue-spike  run the packaged build on the 500-element packages with ingest path C (DEC-41) and print the table (T-402); --render opens a window and measures frame times; --look stays open with the performance overlay";
 
 fn workspace_root() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR"))

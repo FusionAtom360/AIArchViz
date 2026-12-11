@@ -91,9 +91,7 @@ AArchVizSpike::AArchVizSpike()
 
 bool AArchVizSpike::Load(const FString& PackageDir)
 {
-	const TUniquePtr<ArchViz::ISceneLoader> Loader = Path == TEXT("A") ? ArchViz::MakeDatasmithLoader()
-		: Path == TEXT("B")                                            ? ArchViz::MakeGltfLoader()
-																	   : ArchViz::MakeBufferLoader();
+	const TUniquePtr<ArchViz::ISceneLoader> Loader = ArchViz::MakeBufferLoader();
 	Scene = GetWorld()->SpawnActor<AActor>();
 	Loaded = ArchViz::FLoadResult();
 	Solids.Reset();
@@ -102,7 +100,7 @@ bool AArchVizSpike::Load(const FString& PackageDir)
 	{
 		return false;
 	}
-	// What every path shares is built from scene.json alone.
+	// Collision and lights are built from scene.json alone.
 	FString Json;
 	if (!FFileHelper::LoadFileToString(Json, *(PackageDir / TEXT("scene.json"))) ||
 		!ArchViz::ParseScene(Json, Parsed, Error))
@@ -334,7 +332,6 @@ void AArchVizSpike::Tick(float DeltaSeconds)
 
 	if (Frame == LoadAt)
 	{
-		FParse::Value(FCommandLine::Get(), TEXT("ArchVizSpike="), Path);
 		Report = MakeShared<FJsonObject>();
 		int32 MegaLights = 0;
 		FParse::Value(FCommandLine::Get(), TEXT("ArchVizMegaLights="), MegaLights);

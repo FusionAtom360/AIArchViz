@@ -11,7 +11,6 @@
 #include "Components/SpotLightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
-#include "Engine/StaticMesh.h"
 #include "Engine/World.h"
 #include "GameFramework/Actor.h"
 #include "HAL/FileManager.h"
@@ -20,7 +19,6 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
-#include "StaticMeshResources.h"
 
 namespace ArchViz::Tests
 {
@@ -262,84 +260,6 @@ bool FArchVizSwapTest::RunTest(const FString&)
 			TestTrue(TEXT("color of the id"), Color.Equals(ArchViz::StandInColor(Id)));
 		}
 	}
-	return true;
-}
-
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArchVizGltfLoaderTest, "ArchViz.GltfLoader", SpikeFlags)
-
-bool FArchVizGltfLoaderTest::RunTest(const FString&)
-{
-	FTestWorld Test;
-	const FString Dir = FPaths::ProjectSavedDir() / TEXT("ArchVizGltfTest");
-	ArchViz::FLoadResult Loaded;
-	FString Error;
-	if (!TestTrue(TEXT("writes"), WritePackage(Dir)))
-	{
-		return false;
-	}
-	const bool bLoaded = ArchViz::MakeGltfLoader()->Load(Dir, *Test.Owner, Loaded, Error);
-	TestTrue(*FString::Printf(TEXT("loads: %s"), *Error), bLoaded);
-	UStaticMeshComponent* Mesh = Cast<UStaticMeshComponent>(Loaded.Elements.FindRef(TEXT("e1")));
-	if (!TestNotNull(TEXT("static mesh component"), Mesh) || !TestNotNull(TEXT("mesh"), Mesh->GetStaticMesh().Get()))
-	{
-		return false;
-	}
-	// The same place as path C puts it.
-	const FBox Box = Mesh->Bounds.GetBox();
-	TestEqual(TEXT("min"), Box.Min, FVector(100, -400, 0), 1e-2f);
-	TestEqual(TEXT("max"), Box.Max, FVector(200, -200, 300), 1e-2f);
-	TestTrue(TEXT("no collision from the mesh"), !Mesh->IsCollisionEnabled());
-
-	// Front faces out: a negative signed volume of 1 * 2 * 3 m.
-	const FStaticMeshLODResources& Lod = Mesh->GetStaticMesh()->GetRenderData()->LODResources[0];
-	const FIndexArrayView Indices = Lod.IndexBuffer.GetArrayView();
-	double Volume = 0;
-	for (int32 I = 0; I + 2 < Indices.Num(); I += 3)
-	{
-		const auto At = [&](int32 K) {
-			return FVector(Lod.VertexBuffers.PositionVertexBuffer.VertexPosition(Indices[K]));
-		};
-		Volume += FVector::DotProduct(At(I), FVector::CrossProduct(At(I + 1), At(I + 2)));
-	}
-	TestEqual(TEXT("front faces point out"), Volume, -6.0e6, 100.0);
-	// The package has no normals, so each corner carries its own face's, as
-	// in path C. A normal shared between faces shades them black.
-	int32 Wrong = 0;
-	for (int32 I = 0; I + 2 < Indices.Num(); I += 3)
-	{
-		const auto At = [&](int32 K) {
-			return FVector(Lod.VertexBuffers.PositionVertexBuffer.VertexPosition(Indices[K]));
-		};
-		const FVector Face = -FVector::CrossProduct(At(I + 1) - At(I), At(I + 2) - At(I)).GetSafeNormal();
-		for (int32 K = I; K < I + 3; ++K)
-		{
-			const FVector4f Normal = Lod.VertexBuffers.StaticMeshVertexBuffer.VertexTangentZ(Indices[K]);
-			Wrong += FVector::DotProduct(Face, FVector(Normal.X, Normal.Y, Normal.Z)) < 0.99 ? 1 : 0;
-		}
-	}
-	TestEqual(TEXT("corners without their face's normal"), Wrong, 0);
-	TestEqual(TEXT("fiducial"), Loaded.Fiducials.Num(), 1);
-	return true;
-}
-
-/**
- * Path A on a package GLB (Q-121 1). UE 5.8 registers no Datasmith translator
- * for glTF, so the load is expected to be refused, with the reason.
- */
-IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArchVizDatasmithLoaderTest, "ArchViz.DatasmithLoader", SpikeFlags)
-
-bool FArchVizDatasmithLoaderTest::RunTest(const FString&)
-{
-	FTestWorld Test;
-	const FString Dir = FPaths::ProjectSavedDir() / TEXT("ArchVizDatasmithTest");
-	ArchViz::FLoadResult Loaded;
-	FString Error;
-	if (!TestTrue(TEXT("writes"), WritePackage(Dir)))
-	{
-		return false;
-	}
-	TestFalse(TEXT("refused"), ArchViz::MakeDatasmithLoader()->Load(Dir, *Test.Owner, Loaded, Error));
-	TestTrue(*FString::Printf(TEXT("says why: %s"), *Error), Error.Contains(TEXT("not supported")));
 	return true;
 }
 

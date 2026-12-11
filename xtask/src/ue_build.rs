@@ -98,62 +98,6 @@ pub fn link_plugin(root: &Path) -> Result<(), String> {
     }
 }
 
-/// glTFRuntime (MIT), path B of the ingest spike (Q-121 2), at the commit the
-/// owner approved. It is built from source and git ignores its folder.
-pub const GLTF_RUNTIME_URL: &str = "https://github.com/rdeioris/glTFRuntime.git";
-pub const GLTF_RUNTIME_COMMIT: &str = "622006c68134c3aab1d022fa1a00483350d9f52c";
-
-/// Runs git in `dir` and returns its standard output.
-fn git(dir: &Path, args: &[&str]) -> Result<String, String> {
-    let output = Command::new("git")
-        .arg("-C")
-        .arg(dir)
-        .args(args)
-        .output()
-        .map_err(|e| format!("could not run git: {e}"))?;
-    if output.status.success() {
-        Ok(String::from_utf8_lossy(&output.stdout).trim().to_string())
-    } else {
-        Err(format!(
-            "git {} failed: {}",
-            args.join(" "),
-            String::from_utf8_lossy(&output.stderr).trim()
-        ))
-    }
-}
-
-/// Fetches glTFRuntime into the host project's plugins when it is not there,
-/// and refuses a copy at any other commit.
-pub fn ensure_gltf_runtime(root: &Path) -> Result<(), String> {
-    let dir = ["ue", "ArchVizHost", "Plugins", "glTFRuntime"]
-        .iter()
-        .fold(root.to_path_buf(), |p, s| p.join(s));
-    if !dir.exists() {
-        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        git(&dir, &["init", "-q"])?;
-        git(&dir, &["remote", "add", "origin", GLTF_RUNTIME_URL])?;
-        git(
-            &dir,
-            &["fetch", "-q", "--depth", "1", "origin", GLTF_RUNTIME_COMMIT],
-        )?;
-        git(&dir, &["checkout", "-q", "FETCH_HEAD"])?;
-    }
-    // Without its own .git, git would answer for the repository around it.
-    let head = if dir.join(".git").exists() {
-        git(&dir, &["rev-parse", "HEAD"]).ok()
-    } else {
-        None
-    };
-    if head.as_deref() == Some(GLTF_RUNTIME_COMMIT) {
-        Ok(())
-    } else {
-        Err(format!(
-            "{} is not glTFRuntime at {GLTF_RUNTIME_COMMIT}; remove it and run again",
-            dir.display()
-        ))
-    }
-}
-
 /// The game executable of the packaged build.
 pub fn packaged_exe(root: &Path) -> PathBuf {
     [
@@ -177,7 +121,6 @@ pub fn build(root: &Path, engine: &Path) -> Result<(), String> {
         ));
     }
     link_plugin(root)?;
-    ensure_gltf_runtime(root)?;
     let status = Command::new(&uat)
         .args(uat_args(root))
         .current_dir(root)
@@ -326,46 +269,30 @@ mod tests {
         std::fs::remove_dir_all(&root).map_err(|e| e.to_string())
     }
 
-    /// A copy of glTFRuntime at another commit is not built.
+    /// T-403: path C was chosen, so neither the module, the plugin, the cook
+    /// settings nor the sources name paths A and B.
     #[test]
-    fn another_commit_of_gltf_runtime_is_refused() -> Result<(), String> {
-        let root = std::env::temp_dir().join(format!("archviz-gltf-{}", std::process::id()));
-        let _ = std::fs::remove_dir_all(&root);
-        let dir = ["ue", "ArchVizHost", "Plugins", "glTFRuntime"]
-            .iter()
-            .fold(root.clone(), |p, s| p.join(s));
-        std::fs::create_dir_all(&dir).map_err(|e| e.to_string())?;
-        // A folder that is not a checkout of the commit.
-        std::fs::write(dir.join("glTFRuntime.uplugin"), "{}").map_err(|e| e.to_string())?;
-        let error = ensure_gltf_runtime(&root).err().unwrap_or_default();
-        assert!(error.contains(GLTF_RUNTIME_COMMIT), "{error}");
-
-        for args in [
-            vec!["init", "-q"],
-            vec![
-                "-c",
-                "user.name=t",
-                "-c",
-                "user.email=t@t",
-                "commit",
-                "-q",
-                "--allow-empty",
-                "-m",
-                "x",
-            ],
+    fn only_the_chosen_ingest_path_is_built() -> Result<(), String> {
+        let ue = crate::workspace_root().join("ue");
+        let bridge = ue.join("ArchVizBridge");
+        let module = bridge.join("Source").join("ArchVizBridge");
+        for file in [
+            bridge.join("ArchVizBridge.uplugin"),
+            module.join("ArchVizBridge.Build.cs"),
+            module.join("Public").join("ArchVizSceneLoader.h"),
+            ue.join("ArchVizHost")
+                .join("Config")
+                .join("DefaultGame.ini"),
         ] {
-            let status = Command::new("git")
-                .arg("-C")
-                .arg(&dir)
-                .args(args)
-                .status()
-                .map_err(|e| e.to_string())?;
-            assert!(status.success());
+            let text =
+                std::fs::read_to_string(&file).map_err(|e| format!("{}: {e}", file.display()))?;
+            for name in ["Datasmith", "glTFRuntime", "MakeGltfLoader"] {
+                assert!(!text.contains(name), "{} names {name}", file.display());
+            }
         }
-        let error = ensure_gltf_runtime(&root).err().unwrap_or_default();
-        assert!(error.contains(GLTF_RUNTIME_COMMIT), "{error}");
-        // git marks its objects read-only, which stops a plain removal.
-        let _ = std::fs::remove_dir_all(&root);
+        for source in ["ArchVizDatasmithLoader.cpp", "ArchVizGltfLoader.cpp"] {
+            assert!(!module.join("Private").join(source).exists(), "{source}");
+        }
         Ok(())
     }
 

@@ -12,7 +12,7 @@ class ULightComponent;
 class UPrimitiveComponent;
 
 /**
- * One run of the S-2 ingest spike (T-402): `-ArchVizSpike=A|B|C` loads the
+ * One run of the S-2 ingest spike (T-402): `-ArchVizSpike=C` loads the
  * package of `-ArchVizPackage=`, checks it, replaces it with the one of
  * `-ArchVizChanged=`, writes `-ArchVizReport=` and exits. With a window it
  * also samples frame times.
@@ -44,7 +44,6 @@ private:
 	TMap<FString, UPrimitiveComponent*> Solids;
 	TMap<FString, ULightComponent*> Lights;
 	TSharedPtr<class FJsonObject> Report;
-	FString Path;
 	FString Error;
 	/** Where each element was before the reload, by id. */
 	TMap<FString, FVector> Before;

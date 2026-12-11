@@ -442,3 +442,14 @@ MegaLights on
 | off | 20.8 / 25.9 | 20.2 / 23.4 |
 | on | 12.0 / 13.6 | 13.3 / 17.7 |
 - Status: recorded
+
+## DEC-41: Ingest path C, our own loader
+- Date: 2026-12-11
+- Task or spike: T-403 (S-2, DEC-40)
+- Spec section: 12.1, 12.2, S-2, 15
+- Decision: the ArchVizBridge plugin loads the Scene Package with its own loader (path C), which builds mesh components from the GLB vertex and index buffers, for generated geometry and imported models alike. Paths A (Datasmith Runtime) and B (glTFRuntime) are removed, not kept behind a feature flag: their loaders, plugin references, cook setting, tests and the glTFRuntime fetch in `cargo xtask ue-build`. They stay in git at the T-402 commit. `cargo xtask ue-spike` stays and runs path C only.
+- Rationale: A refused the package's GLB files. B and C both passed load, collision, lights, material swap and reload on 500 elements, and gate G-8 ran with no crashes (DEC-40). C needs no third-party plugin. The measured frame times do not rank B against C.
+- Fallback chain (spec 15, "S-2 fails"): (1) the plugin mesh builder, which is path C; (2) automated repackaging per project on the developer machine; (3) editor play on the developer machine (also spec 12.2). Each step is slower and keeps the owner in the loop. Steps 2 and 3 are not built. If every ingest path fails, pivot trigger 2 applies: adopt the repackaging fallback and reconsider the promise that the client never touches UE.
+- Not covered by S-2: imported models, their normals, texture coordinates and textures, and model variant swaps. T-516 and T-517 build and measure these on path C.
+- A checkout that ran `ue-build` before this keeps `ue/ArchVizHost/Plugins/glTFRuntime`, which UE would still build. Delete that folder.
+- Status: approved (owner, 2026-12-11)
