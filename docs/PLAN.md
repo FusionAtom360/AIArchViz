@@ -143,6 +143,7 @@ Fifteen points need something only you can do: a licensed program, hardware, a s
 | G-14 | During T-515 | Run the material generator benchmark on an NVIDIA machine (can share a sitting with G-10), and provide a photo of a real surface in the shop with one known dimension. The material counterpart of G-10. | Timings, VRAM, quality notes, the photo and its dimension |
 | G-15 | After T-304c (before T-305) | With the app open on a project, add the MCP server to Claude Code with the command in docs/MCP.md, run `/mcp`, and ask Claude Code to list the tools and call each one (Q-110 4 (b)). | Whether all 17 tools listed and answered, and what any call said |
 | G-16 | After T-307b (before T-308) | Review the 60 added evaluation cases, as at G-6. | Approved or corrected set |
+| G-17 | After T-517 | Look at imported equipment models in the packaged UE build. | Size against a known dimension, shading and textures, frame rate with many copies; screenshots |
 
 ## 5. Phase 0: Bootstrap
 
@@ -910,18 +911,19 @@ Phase 4 proves runtime ingest first, then builds the loader, interaction and ins
 
 **T-403 Ingest decision.** Depends on T-402.
 
+- Decided by the owner (2026-12-11): path C, our own loader, for generated geometry and imported models alike. This task records it. T-404, T-513 and T-517 build on it.
 - Build: record the chosen path and the fallback chain from the spec risk table in docs/DECISIONS.md; remove unchosen paths or keep them behind a feature flag with a note.
 - Done when: you approve the decision.
 
 **T-404 Full loader.** Spec 5.4, 12.1, 12.4. Depends on T-403.
 
-- Build: actors tagged with entity ids; a world-aligned parametric master material with tile size in real-world units; physical lights (lumens, Kelvin, optional IES); collision generated from scene.json footprints, never from imported meshes; the mapping UE = (x, -y, z) in centimeters; an on-screen list of Proposed items.
+- Build: actors tagged with entity ids; a world-aligned parametric master material with tile size in real-world units; physical lights (lumens, Kelvin, optional IES); a light's own fixture casts no shadow, since the light sits on its face (DEC-40); collision generated from scene.json footprints, never from imported meshes; the mapping UE = (x, -y, z) in centimeters; an on-screen list of Proposed items.
 - Done when: an Unreal automation test shows the fiducials and a known dimension match the document within 1 mm.
 
 **T-405 Interaction.** Spec 12.3, 12.6. Depends on T-404.
 
-- Build: a first-person pawn with collision; a look-at trace; an interact key (default E) that cycles the focused entity's variant slot (materials, lighting presets, pre-imported variants); camera bookmarks; a screenshot key; selections.json written on every change.
-- Done when: an automation test cycles each slot type and the written selections.json matches.
+- Build: a first-person pawn with collision; a look-at trace; an interact key (default E) that cycles the focused entity's variant slot (materials, lighting presets, pre-imported variants); camera bookmarks; a screenshot key; selections.json written on every change; a reload key that loads the current Scene Package again in the running packaged build, without repackaging (spec 12.2, 12.5).
+- Done when: an automation test cycles each slot type and the written selections.json matches, and another changes the package on disk, reloads, and finds the change in the scene.
 
 **T-406 Selection round trip.** Spec 12.3. Depends on T-405, T-117.
 
@@ -947,11 +949,11 @@ Phase 5 adds real equipment models and materials, finishing operators and IFC ex
 | Model, authority and normalization | T-501 | T-509 |
 | Parametric fallback | T-502 templates | T-510 Proxy materials |
 | Converters | T-503 (gate G-9) | T-511 (gate G-12) |
-| Into the Scene Package and UE | T-119, T-120, T-404 (earlier phases) | T-512, T-513 (gate G-13) |
+| Into the Scene Package and UE | T-516, T-517 (gate G-17) | T-512, T-513 (gate G-13) |
 | Acquisition tools | T-504 | T-514 |
 | Generator adapter | T-505 (gate G-10, S-6) | T-515 (gate G-14, S-8) |
 
-T-501 runs first. After it, the model tasks, the material tasks (in the order of the table, each after its model counterpart where it says so), T-506 (then T-506b) and T-507 can run in any order; T-510b follows T-510. T-508 runs last. Exit: T-501 to T-515, T-506b and T-510b done and gates G-9, G-10, G-12, G-13 and G-14 passed.
+T-501 runs first. After it, the model tasks, the material tasks (in the order of the table, each after its model counterpart where it says so), T-506 (then T-506b) and T-507 can run in any order; T-510b follows T-510. T-516 follows T-512, and T-517 follows T-516. T-508 runs last. Exit: T-501 to T-517, T-506b and T-510b done and gates G-9, G-10, G-12, G-13, G-14 and G-17 passed.
 
 **T-501 Asset model and normalization.** Spec 10.1, 10.2, 10.4. Depends on T-111.
 
@@ -1033,6 +1035,16 @@ T-501 runs first. After it, the model tasks, the material tasks (in the order of
 - Build: an adapter interface shared in shape with T-505; a local runner for the model chosen after researching and benchmarking candidates whose licenses permit commercial use of their output, on an NVIDIA GPU under Windows or WSL2; a hosted-adapter stub; two input modes, a photo of a real sample plus one known dimension, and a text prompt plus a stated tile size; output marked fidelity Generated with model id and version, seed and input hash recorded; output passes T-511.
 - Done when: docs/DECISIONS.md holds a benchmark table (time, VRAM, seam score, quality, license), and your photo from gate G-14 with its known dimension yields a material whose tile size equals that dimension exactly.
 
+**T-516 Models in the Scene Package.** Spec 10.2 to 10.5, 11.3, 12.3. Depends on T-501, T-503, T-512.
+
+- Build: one stored form for every library model, the only form the plugin has to read: a GLB with node transforms applied, no compression or extensions, indexed triangles with positions, normals and one set of texture coordinates, one primitive per material, and textures as files within the T-511 limits. The T-503 cleanup produces it from STEP and from user glTF, and T-502 templates are written in it. The Scene Package writer copies each model an element or model variant uses, and its textures, byte for byte, named by content hash and listed in manifest.sha256; scene.json says which file each element and variant option draws; a model that may not be packaged is written as its Proxy box and listed in Proposed items; schemas/scene.schema.json updated.
+- Done when: a CC0 fixture model with two materials and a node hierarchy is converted to the stored form at its declared size; the same document gives identical bytes on repeat; the schema validates the output and the manifest hashes verify; two occurrences of one model name one file; a model variant's file is in the package; a non-packageable model appears as a Proxy box and in Proposed items.
+
+**T-517 Imported models in UE.** Spec 12.1, 12.3, 12.4. Depends on T-516, T-513, T-405.
+
+- Build: path C reads the T-516 stored form: normals and texture coordinates, one section per material, each material using the model's own texture coordinates and textures (walls, floors and ceilings stay world-aligned); model variant slots swap the mesh; elements that name the same file share its mesh data and are drawn as instances, building static meshes where a procedural mesh component cannot share; collision stays from scene.json footprints.
+- Done when: an Unreal automation test loads the T-516 fixture model and finds its sections, normals, texture coordinates and textures, with bounds matching its declared dimensions within the 10.2 tolerance; cycling a model variant slot writes the expected selections.json; docs/DECISIONS.md holds load time, frame time and memory for 50 placements of a 100,000-triangle model; then gate G-17.
+
 **T-508 Hardening and documentation.** Depends on every other Phase 5 task; runs last.
 
 - Build: a 500-element performance test covering solve, export and load; a non-technical user guide for the client with screenshots; a developer README.
@@ -1051,7 +1063,7 @@ After the last task of each phase, a fresh /review-phase session audits the work
 
 **Release checklist for v1**
 
-- [ ] Every task is in docs/PROGRESS.md and every gate G-1 to G-15 has a recorded outcome.
+- [ ] Every task is in docs/PROGRESS.md and every gate G-1 to G-17 has a recorded outcome.
 - [ ] `cargo xtask check` is green on a fresh clone.
 - [ ] `cargo deny check` is clean and docs/DEPENDENCIES.md is complete.
 - [ ] Spikes S-1 to S-8 have results in docs/DECISIONS.md.
