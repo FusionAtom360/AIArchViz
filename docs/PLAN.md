@@ -783,7 +783,7 @@ T-239 to T-244 make `cargo xtask check` faster. Measured on 2026-12-01 with a wa
 
 ## 8. Phase 3: Agent
 
-Phase 3 builds the tool surface first, proves it through an existing harness over MCP, and only then adds the built-in agent. Exit: T-301 to T-308 done and the S-5 thresholds met, or pivot trigger 3 applied. T-380 to T-390 close the findings of docs/REVIEW-3.md and must be done before the phase-3 tag (section 11). T-320 to T-332 act on the owner feedback in docs/FEEDBACK-3.md and Q-124; T-320 to T-331 are also done before the tag, and T-332 is an owner gate that does not block it.
+Phase 3 builds the tool surface first, proves it through an existing harness over MCP, and only then adds the built-in agent. Exit: T-301 to T-308 done and the S-5 thresholds met, or pivot trigger 3 applied. T-380 to T-390 close the findings of docs/REVIEW-3.md and must be done before the phase-3 tag (section 11). T-320 to T-333 act on the owner feedback in docs/FEEDBACK-3.md and Q-124; T-320 to T-332 are also done before the tag, and T-333 is an owner gate that does not block it.
 
 **T-301 Query tools.** Spec 9.1, 9.8. Depends on T-117.
 
@@ -955,7 +955,14 @@ Phase 3 builds the tool surface first, proves it through an existing harness ove
 - Build: add cases from the owner's 12 by 14 ft session: dimension and anchor on creation, minimal dimensions, centered openings, semantic placement, defaults without questions, and a dependent chain in one run. Keep the development and held-out split; tune on development only as in T-390. Run five times per case and record the set version and results in docs/DECISIONS.md.
 - Done when: the S-5 thresholds are met under the T-386 metric, or pivot trigger 3 is applied.
 
-**T-332 UI and UX redesign mockup.** FEEDBACK-3 item 11. Depends on T-331. Owner gate.
+**T-332 Scripted usability runs.** Spec 9, P1 to P4, S-5; FEEDBACK-3. Depends on T-320 to T-331 and the owner's go-ahead, since the runs cost money.
+
+- Build: a few scenarios in `crates/eval` (new `usability` folder, versioned), each a goal an unskilled user would state ("a 10 by 12 shop with a door and two windows", "add a workbench against the north wall", "make the room 2 feet longer"). A mock user is a second backend with a fixed persona: it knows what it wants in everyday words, gives no coordinates unless asked in terms it understands, does not know the tool's vocabulary, answers a question only with what a person could know, and says "I confirmed" only when the panel asks it to. The agent runs on the pinned model through the real tools and the app's confirm; each scenario is run several times at the T-331 settings. Every run is written as a transcript with its commits and final project. Alongside, each scenario's manual cost is counted: the commands and clicks a skilled user needs for the same result through the CLI or app.
+- Checks that fail a run, whatever its usability: a commit holding an unresolved Referent, Direction or ReferenceSemantics ambiguity; a value the user did not state that is not Proposed; any length or coordinate computed outside core; a final project that differs from the one the same resolved commands give when replayed (determinism); a final plan that is not determined or has a Conflict; a length off by any amount from what the user stated.
+- Evaluation, by Claude, written to docs/USABILITY-1.md: for each scenario the user turns, questions asked, how many were needed, confirms the user had to give, commits, time to a determined plan, and the manual cost beside them. The goal is that the agent needs fewer user actions than doing it by hand and that no avoidable question or repeated request occurs; a finding names the transcript turn, the cause (prompt, tool, core, app) and a proposed fix that keeps no ambiguity, determinism and precision. Findings become new tasks for the owner to approve; this task changes no product code.
+- Done when: the scenarios and the mock user are in the repository with tests that run without a key (scripted mock user and backend); the invariant checks fail on a planted violation of each kind (tested); docs/USABILITY-1.md holds the results and proposed tasks; the owner has read it.
+
+**T-333 UI and UX redesign mockup.** FEEDBACK-3 item 11. Depends on T-332. Owner gate.
 
 - Build: mockups of the app's main views (plan, 3D, chat and proposals, constraints) for the owner to review, using the functions that exist by then. No product code.
 - Done when: the owner approves a direction, recorded in docs/DECISIONS.md, and its implementation tasks are written into this plan.
