@@ -1386,3 +1386,21 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Keys: E interact, Q next slot (with 4 (b)), R reload, P screenshot (to the project's Saved/Screenshots), 1 to 9 camera bookmarks in name order, WASD and mouse to walk.
   - The pawn starts at `default_walk_start`; without one, at the world origin with the catalog eye height, 5'-4".
 - Answer: 1 (a), 2 (a), 3 (a), 4 (b), with the listed choices (owner, 2026-12-11). The task that 2 (a) calls for is T-518 in docs/PLAN.md.
+
+## Q-124: Auto-confirm, chained proposals and defaults (docs/FEEDBACK-3.md items 3, 4, 9, status: open)
+
+- Context: spec 9.4 requires explicit confirmation in the app by default; its only escape, `auto_commit_unambiguous`, excludes proposals with Proposed values and consequence moves, which is nearly every proposal in the owner's session. The owner finds undo cheap and wants fewer round trips and several dependent changes per agent run.
+- 1. When may a commit skip the user's confirm?
+  (a) Keep 9.4 as written; only make the agent notice a confirm without being told (host wakes it) and allow it to queue dependent proposals that the user confirms in one click ("Confirm all").
+  (b) A per-project setting `auto_commit` with levels: off, unambiguous (today), and all-but-blocked. At the third level Proposed values and consequence moves commit, each listed in the log and undoable as one group per agent run. Blocked proposals (unresolved Referent, Direction or ReferenceSemantics, held questions, Conflicts) never commit. Needs a deviation in docs/DECISIONS.md because 9.4 and DEC-28 say the app is the only place a proposal is confirmed.
+  (c) As (b), and the whole agent run is one undo step.
+  - Recommendation: (b) with run grouping from (c) as a later task. It keeps every ambiguity rule of 9.2 and P4 while removing the confirm round trips; (a) alone does not meet the owner's request for dependent changes in one run.
+- 2. Defaults and questions. 9.2 lets PolicyChoice be committed as Proposed after user review.
+  (a) The agent asks only for Referent, Direction, ReferenceSemantics and Magnitude it cannot propose; Proposed defaults for wall layers, door height and slab thickness are proposed without a question, flagged Proposed, and listed in `required_parameters`.
+  (b) As now.
+  - Recommendation: (a). It matches 9.2 and removes the "use the defaults?" turns.
+- 3. Existing projects without an origin datum (item 1).
+  (a) Add the origin datums on next open as one logged commit.
+  (b) Only new projects get them.
+  - Recommendation: (b); spec 6.1 already requires a datum per axis, and migration touches the log.
+- Answer:
