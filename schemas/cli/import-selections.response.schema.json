@@ -1,0 +1,5059 @@
+{
+  "$defs": {
+    "AcknowledgeViolations": {
+      "additionalProperties": false,
+      "description": "Marks violations Acknowledged, or withdraws the marks (Q-86 (1)(a)).",
+      "properties": {
+        "acknowledged": {
+          "description": "True adds the marks; false removes them.",
+          "type": "boolean"
+        },
+        "keys": {
+          "description": "The violations, each by kind and sorted entity ids (Q-28). Not empty.",
+          "items": {
+            "$ref": "#/$defs/ViolationKey"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "keys",
+        "acknowledged"
+      ],
+      "type": "object"
+    },
+    "AddConstraint": {
+      "additionalProperties": false,
+      "description": "Adds a constraint (7.1, Q-66).",
+      "properties": {
+        "kind": {
+          "$ref": "#/$defs/ConstraintKind"
+        },
+        "provenance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Provenance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConstraintStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Null is driving."
+        }
+      },
+      "required": [
+        "kind",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Ambiguity": {
+      "description": "An unresolved choice (9.2): {kind, candidates, default if any}. Each\ncandidate names the dimension it is about, with its resulting edits and\nwhat moves.",
+      "properties": {
+        "candidates": {
+          "items": {
+            "$ref": "#/$defs/Candidate"
+          },
+          "type": "array"
+        },
+        "default": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kind": {
+          "$ref": "#/$defs/AmbiguityKind"
+        }
+      },
+      "required": [
+        "kind",
+        "candidates"
+      ],
+      "type": "object"
+    },
+    "AmbiguityKind": {
+      "description": "Ambiguity kinds (9.2).",
+      "enum": [
+        "referent",
+        "direction",
+        "magnitude",
+        "reference_semantics",
+        "policy_choice"
+      ],
+      "type": "string"
+    },
+    "Authority": {
+      "description": "Dimension authority, highest first (D-11).",
+      "enum": [
+        "user_stated_exact",
+        "manufacturer_spec",
+        "cad_derived",
+        "measured_with_tolerance",
+        "proposed_default",
+        "mesh_derived"
+      ],
+      "type": "string"
+    },
+    "Axis": {
+      "description": "A plan axis.",
+      "enum": [
+        "x",
+        "y"
+      ],
+      "type": "string"
+    },
+    "BaselineValue": {
+      "description": "The value at one path of an entity in the baseline snapshot (6.7).",
+      "properties": {
+        "display": {
+          "description": "The same value with every Length shown in feet-inches-fractions."
+        },
+        "path": {
+          "description": "The JSON pointer within the entity, as in `DiffEntry::changed_paths`.",
+          "type": "string"
+        },
+        "value": {
+          "description": "The baseline value in nanometers; none if the path did not exist."
+        }
+      },
+      "required": [
+        "path"
+      ],
+      "type": "object"
+    },
+    "Boundary": {
+      "description": "A rectilinear boundary given explicitly or taken from spaces.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "explicit",
+              "type": "string"
+            },
+            "points": {
+              "items": {
+                "$ref": "#/$defs/Point"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "points"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The space's outline: its walls' inner faces.",
+          "properties": {
+            "kind": {
+              "const": "from_space",
+              "type": "string"
+            },
+            "space": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "space"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The union of the spaces and the walls bounding them, out to each\nbounding wall's far face (DEC-5).",
+          "properties": {
+            "kind": {
+              "const": "from_spaces",
+              "type": "string"
+            },
+            "spaces": {
+              "items": {
+                "$ref": "#/$defs/Uuid"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "spaces"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Candidate": {
+      "description": "One way to resolve a move, with its resulting dimensions.",
+      "properties": {
+        "choice": {
+          "$ref": "#/$defs/Uuid",
+          "description": "The dimension this option is about (a constraint, opening or occurrence id)."
+        },
+        "edits": {
+          "items": {
+            "$ref": "#/$defs/SetConstraintValue"
+          },
+          "type": "array"
+        },
+        "moved": {
+          "description": "Entities other than the moved one that move under this option.",
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "choice",
+        "edits",
+        "moved"
+      ],
+      "type": "object"
+    },
+    "Change": {
+      "description": "How an entity changes.",
+      "enum": [
+        "added",
+        "removed",
+        "changed"
+      ],
+      "type": "string"
+    },
+    "Clearance": {
+      "additionalProperties": false,
+      "description": "Clearance zone extents around a footprint (Q-8).",
+      "properties": {
+        "back": {
+          "$ref": "#/$defs/Sourced"
+        },
+        "front": {
+          "$ref": "#/$defs/Sourced"
+        },
+        "left": {
+          "$ref": "#/$defs/Sourced"
+        },
+        "right": {
+          "$ref": "#/$defs/Sourced"
+        }
+      },
+      "required": [
+        "front",
+        "back",
+        "left",
+        "right"
+      ],
+      "type": "object"
+    },
+    "CliError": {
+      "description": "A failed request.",
+      "properties": {
+        "code": {
+          "$ref": "#/$defs/ErrorCode"
+        },
+        "details": true,
+        "message": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "code",
+        "message"
+      ],
+      "type": "object"
+    },
+    "Command": {
+      "description": "One command (8.1): {id, kind, args, idempotency_key}.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/CreateNode"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "create_node",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/CreateWall"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "create_wall",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SplitWall"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "split_wall",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/MergeWalls"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "merge_walls",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetWallLayers"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_wall_layers",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/MoveWall"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "move_wall",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/CreateOpening"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "create_opening",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/MoveOpening"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "move_opening",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/PlaceOccurrence"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "place_occurrence",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/MoveOccurrence"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "move_occurrence",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/RotateOccurrence"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "rotate_occurrence",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/DeleteEntity"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "delete_entity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/AddConstraint"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "add_constraint",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/RemoveConstraint"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "remove_constraint",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetConstraintValue"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_constraint_value",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetStorey"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_storey",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/NoArgs"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "apply_operator",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/NoArgs"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "remove_operator",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetVariantSelection"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_variant_selection",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetProjectUnits"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_project_units",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/CreateDatum"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "create_datum",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/CreateMaterial"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "create_material",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/CreateSpace"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "create_space",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/CreateSlab"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "create_slab",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/CreateCeiling"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "create_ceiling",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/CreateRoof"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "create_roof",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/CreateElementType"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "create_element_type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/CreateUnderlay"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "create_underlay",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetUnderlayCalibration"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_underlay_calibration",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetWallFunction"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_wall_function",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/AcknowledgeViolations"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "acknowledge_violations",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetOpeningSize"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_opening_size",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetSpace"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_space",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetSlab"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_slab",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetCeiling"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_ceiling",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetWallTop"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_wall_top",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetRoof"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_roof",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CommitResult": {
+      "properties": {
+        "entry": {
+          "$ref": "#/$defs/LogEntry"
+        },
+        "proposal": {
+          "$ref": "#/$defs/Proposal"
+        },
+        "version": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "entry",
+        "version",
+        "proposal"
+      ],
+      "type": "object"
+    },
+    "Conflict": {
+      "description": "A redundant constraint that disagrees (7.5).",
+      "properties": {
+        "constraint": {
+          "$ref": "#/$defs/Uuid",
+          "description": "The constraint later in processing order."
+        },
+        "residual": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How far it is from agreeing, when it has a value."
+        },
+        "with": {
+          "description": "The constraints it disagrees with: every one on the path it closes, sorted.",
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "constraint",
+        "with"
+      ],
+      "type": "object"
+    },
+    "ConstraintKind": {
+      "description": "Constraint kinds (7.1).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "coordinate(b) - coordinate(a) = value along `axis` (signed, Q-13).",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/Reference"
+            },
+            "axis": {
+              "$ref": "#/$defs/Axis"
+            },
+            "b": {
+              "$ref": "#/$defs/Reference"
+            },
+            "kind": {
+              "const": "distance",
+              "type": "string"
+            },
+            "tolerance": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Length"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "value": {
+              "$ref": "#/$defs/Length"
+            }
+          },
+          "required": [
+            "kind",
+            "a",
+            "b",
+            "axis",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/Reference"
+            },
+            "axis": {
+              "$ref": "#/$defs/Axis"
+            },
+            "b": {
+              "$ref": "#/$defs/Reference"
+            },
+            "kind": {
+              "const": "align",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "a",
+            "b",
+            "axis"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Two Distance constraints, by id, have equal values.",
+          "properties": {
+            "first": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "equal",
+              "type": "string"
+            },
+            "second": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "first",
+            "second"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The reference's coordinate on `axis` equals `value` (Q-13).",
+          "properties": {
+            "axis": {
+              "$ref": "#/$defs/Axis"
+            },
+            "kind": {
+              "const": "fixed",
+              "type": "string"
+            },
+            "reference": {
+              "$ref": "#/$defs/Reference"
+            },
+            "value": {
+              "$ref": "#/$defs/Length"
+            }
+          },
+          "required": [
+            "kind",
+            "reference",
+            "axis",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Checked after solving, not solved (7.1).",
+          "properties": {
+            "kind": {
+              "const": "min_clearance",
+              "type": "string"
+            },
+            "object": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "other": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "value": {
+              "$ref": "#/$defs/Length"
+            }
+          },
+          "required": [
+            "kind",
+            "object",
+            "other",
+            "value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The straight-line distance between two points of the plan, always\nReference status: it reports a residual and constrains nothing (7.8,\nDEC-diagonal). `tolerance` absent means the solver default.\n`true_faces` is the user's answer to which wall faces are true.",
+          "properties": {
+            "a": {
+              "$ref": "#/$defs/PointRef"
+            },
+            "b": {
+              "$ref": "#/$defs/PointRef"
+            },
+            "kind": {
+              "const": "diagonal",
+              "type": "string"
+            },
+            "tolerance": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Length"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "true_faces": {
+              "items": {
+                "$ref": "#/$defs/Reference"
+              },
+              "type": "array"
+            },
+            "value": {
+              "$ref": "#/$defs/Length"
+            }
+          },
+          "required": [
+            "kind",
+            "a",
+            "b",
+            "value"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ConstraintReport": {
+      "description": "The solver's report for one constraint.",
+      "properties": {
+        "computed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The value the solved geometry gives, when both references are related."
+        },
+        "copied_from": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The Distance whose value this one takes through an Equal (Q-14)."
+        },
+        "outcome": {
+          "$ref": "#/$defs/Outcome"
+        },
+        "residual": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "`computed - value`, when both are known."
+        },
+        "value": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The value in force: the stored value, or the value copied by Equal."
+        },
+        "with": {
+          "description": "What a Demoted constraint disagrees with: every one on the path it\ncloses, sorted, as [`Conflict::with`]. Empty for every other outcome,\nand when only wall layers relate its references.",
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "outcome"
+      ],
+      "type": "object"
+    },
+    "ConstraintStatus": {
+      "description": "Driving or Reference (7.2).",
+      "enum": [
+        "driving",
+        "reference"
+      ],
+      "type": "string"
+    },
+    "ContentHash": {
+      "pattern": "^sha256:[0-9a-f]{64}$",
+      "type": "string"
+    },
+    "CreateCeiling": {
+      "additionalProperties": false,
+      "description": "Creates a ceiling (DEC-3).",
+      "properties": {
+        "boundary": {
+          "$ref": "#/$defs/Boundary"
+        },
+        "elevation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Null is the storey's default ceiling height."
+        },
+        "storey": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "thickness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "storey",
+        "boundary"
+      ],
+      "type": "object"
+    },
+    "CreateDatum": {
+      "additionalProperties": false,
+      "description": "Creates a datum (DEC-3).",
+      "properties": {
+        "geometry": {
+          "$ref": "#/$defs/DatumGeometry"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "geometry"
+      ],
+      "type": "object"
+    },
+    "CreateElementType": {
+      "additionalProperties": false,
+      "description": "Creates an element type without a model (DEC-3).",
+      "properties": {
+        "declared_dimensions": {
+          "$ref": "#/$defs/DeclaredDimensions"
+        },
+        "fidelity": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Fidelity"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Null is proxy."
+        },
+        "license": {
+          "type": "string"
+        },
+        "name": {
+          "type": "string"
+        },
+        "properties": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PropertyValue"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "source": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "declared_dimensions",
+        "source",
+        "license"
+      ],
+      "type": "object"
+    },
+    "CreateMaterial": {
+      "additionalProperties": false,
+      "description": "Creates a material (DEC-3).",
+      "properties": {
+        "name": {
+          "type": "string"
+        },
+        "properties": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PropertyValue"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "tile_size": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "name"
+      ],
+      "type": "object"
+    },
+    "CreateNode": {
+      "additionalProperties": false,
+      "description": "Creates an isolated node. Its position is provisional until solved.",
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/Length"
+        },
+        "y": {
+          "$ref": "#/$defs/Length"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "type": "object"
+    },
+    "CreateOpening": {
+      "additionalProperties": false,
+      "description": "Creates an opening, door or window in a host wall (Q-23). Null sizes take\nthe defaults catalog value with source Proposed (6.4).",
+      "properties": {
+        "anchor": {
+          "$ref": "#/$defs/OpeningEdge"
+        },
+        "height": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "host": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "kind": {
+          "$ref": "#/$defs/OpeningKind"
+        },
+        "offset": {
+          "$ref": "#/$defs/Sourced"
+        },
+        "reference": {
+          "$ref": "#/$defs/Reference"
+        },
+        "sill": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "width": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "kind",
+        "host",
+        "reference",
+        "anchor",
+        "offset"
+      ],
+      "type": "object"
+    },
+    "CreateRoof": {
+      "additionalProperties": false,
+      "description": "Creates a shed roof (6.5, DEC-3).",
+      "properties": {
+        "fascia_depth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "footprint": {
+          "$ref": "#/$defs/Boundary"
+        },
+        "high_edge_height": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "The underside at the high edge (Q-68). Null with a pitch and a low\nedge height: then derived from them."
+        },
+        "ledger": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Reference"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "low_edge_height": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "material_slots": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "default": {},
+          "type": "object"
+        },
+        "overhang": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Overhang"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "pitch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced3"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "slope_direction": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Direction"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Required without a ledger; derived with one, so then null."
+        },
+        "storey": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "thickness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "storey",
+        "footprint"
+      ],
+      "type": "object"
+    },
+    "CreateSlab": {
+      "additionalProperties": false,
+      "description": "Creates a floor slab (DEC-3).",
+      "properties": {
+        "boundary": {
+          "$ref": "#/$defs/Boundary"
+        },
+        "elevation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Null is 0: the slab top at the storey floor."
+        },
+        "storey": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "thickness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        }
+      },
+      "required": [
+        "storey",
+        "boundary"
+      ],
+      "type": "object"
+    },
+    "CreateSpace": {
+      "additionalProperties": false,
+      "description": "Creates a space; its boundary is derived at commit (Q-24, DEC-3).",
+      "properties": {
+        "finishes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Finishes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "name": {
+          "type": "string"
+        },
+        "seed": {
+          "$ref": "#/$defs/Point"
+        },
+        "storey": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "storey",
+        "name",
+        "seed"
+      ],
+      "type": "object"
+    },
+    "CreateUnderlay": {
+      "additionalProperties": false,
+      "description": "Creates an underlay and the Asset of its image (DEC-14).",
+      "properties": {
+        "calibration": {
+          "$ref": "#/$defs/KnownDistance",
+          "description": "Sets the scale."
+        },
+        "check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KnownDistance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A second known distance; its residual is derived and stored."
+        },
+        "heading": {
+          "$ref": "#/$defs/Direction",
+          "description": "The world direction of `calibration.pixel_a` to `pixel_b`."
+        },
+        "image": {
+          "$ref": "#/$defs/ContentHash",
+          "description": "SHA-256 of the image file the app copied into the project."
+        },
+        "name": {
+          "type": "string"
+        },
+        "origin": {
+          "$ref": "#/$defs/Point",
+          "description": "Where `calibration.pixel_a` lies in the world."
+        },
+        "storey": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "name",
+        "storey",
+        "image",
+        "calibration",
+        "origin",
+        "heading"
+      ],
+      "type": "object"
+    },
+    "CreateWall": {
+      "additionalProperties": false,
+      "description": "Creates a wall between two existing nodes (6.1, Q-66).",
+      "properties": {
+        "base_offset": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "direction": {
+          "$ref": "#/$defs/Direction",
+          "description": "From node_a to node_b (Q-12)."
+        },
+        "function": {
+          "$ref": "#/$defs/Function"
+        },
+        "join_priority": {
+          "default": null,
+          "description": "Null is 0; ties go to the lowest wall id.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "layers": {
+          "default": null,
+          "description": "Left to right; null takes the catalog interior stud wall.",
+          "items": {
+            "$ref": "#/$defs/Layer"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "left_extent": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Required with `layers`; null with the catalog wall takes its value."
+        },
+        "node_a": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "node_b": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "storey": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "top": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WallTop"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Null is the storey's floor-to-floor height."
+        }
+      },
+      "required": [
+        "storey",
+        "node_a",
+        "node_b",
+        "direction",
+        "function"
+      ],
+      "type": "object"
+    },
+    "DatumGeometry": {
+      "description": "The shape of a datum.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A point; anchors both axes.",
+          "properties": {
+            "kind": {
+              "const": "point",
+              "type": "string"
+            },
+            "x": {
+              "$ref": "#/$defs/Length"
+            },
+            "y": {
+              "$ref": "#/$defs/Length"
+            }
+          },
+          "required": [
+            "kind",
+            "x",
+            "y"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The line x = constant; anchors the X axis.",
+          "properties": {
+            "kind": {
+              "const": "x_line",
+              "type": "string"
+            },
+            "x": {
+              "$ref": "#/$defs/Length"
+            }
+          },
+          "required": [
+            "kind",
+            "x"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The line y = constant; anchors the Y axis.",
+          "properties": {
+            "kind": {
+              "const": "y_line",
+              "type": "string"
+            },
+            "y": {
+              "$ref": "#/$defs/Length"
+            }
+          },
+          "required": [
+            "kind",
+            "y"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DeclaredDimensions": {
+      "additionalProperties": false,
+      "description": "Declared footprint and height of an element type (10.2).",
+      "properties": {
+        "authority": {
+          "$ref": "#/$defs/Authority"
+        },
+        "depth": {
+          "$ref": "#/$defs/Length"
+        },
+        "height": {
+          "$ref": "#/$defs/Length"
+        },
+        "width": {
+          "$ref": "#/$defs/Length"
+        }
+      },
+      "required": [
+        "width",
+        "depth",
+        "height",
+        "authority"
+      ],
+      "type": "object"
+    },
+    "DeleteEntity": {
+      "additionalProperties": false,
+      "description": "Deletes entities and what they own (Q-85 (1)(a), (2)(a)).",
+      "properties": {
+        "entities": {
+          "$ref": "#/$defs/EntitySet"
+        }
+      },
+      "required": [
+        "entities"
+      ],
+      "type": "object"
+    },
+    "Detail": {
+      "description": "What exactly is wrong.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "node_b is `length` from node_a along the wall's direction (zero or less).",
+          "properties": {
+            "non_positive_length": {
+              "properties": {
+                "length": {
+                  "$ref": "#/$defs/Length"
+                }
+              },
+              "required": [
+                "length"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "non_positive_length"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The nodes are `offset` apart across the wall's direction.",
+          "properties": {
+            "not_on_one_line": {
+              "properties": {
+                "offset": {
+                  "$ref": "#/$defs/Length"
+                }
+              },
+              "required": [
+                "offset"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "not_on_one_line"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "overlap",
+          "description": "The two walls' footprints share area.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Every problem with one opening.",
+          "properties": {
+            "opening": {
+              "items": {
+                "$ref": "#/$defs/OpeningProblem"
+              },
+              "type": "array"
+            }
+          },
+          "required": [
+            "opening"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Why the outline is not a simple rectilinear polygon.",
+          "properties": {
+            "outline": {
+              "$ref": "#/$defs/SpaceError"
+            }
+          },
+          "required": [
+            "outline"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "blocked",
+          "description": "A clearance zone is entered by a wall or another occurrence.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Why a roof is not well defined.",
+          "properties": {
+            "roof": {
+              "$ref": "#/$defs/RoofProblem"
+            }
+          },
+          "required": [
+            "roof"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "What is wrong with a wall that follows a roof (DEC-6).",
+          "properties": {
+            "wall_top": {
+              "$ref": "#/$defs/WallTopProblem"
+            }
+          },
+          "required": [
+            "wall_top"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The footprints are `dx` and `dy` apart, closer than `required` (Q-32).",
+          "properties": {
+            "too_close": {
+              "properties": {
+                "dx": {
+                  "$ref": "#/$defs/Length"
+                },
+                "dy": {
+                  "$ref": "#/$defs/Length"
+                },
+                "required": {
+                  "$ref": "#/$defs/Length"
+                }
+              },
+              "required": [
+                "dx",
+                "dy",
+                "required"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "too_close"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "DiffEntry": {
+      "description": "One changed entity, before and after, in nanometers and display units.",
+      "properties": {
+        "after": true,
+        "after_display": true,
+        "before": true,
+        "before_display": {
+          "description": "The same values with every Length shown in feet-inches-fractions."
+        },
+        "change": {
+          "$ref": "#/$defs/Change"
+        },
+        "changed_paths": {
+          "description": "JSON pointers, within the entity, of every value that differs.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "collection": {
+          "description": "The document field, e.g. \"walls\"; singletons such as \"project\" have no id.",
+          "type": "string"
+        },
+        "id": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "collection",
+        "change",
+        "changed_paths"
+      ],
+      "type": "object"
+    },
+    "DimensionTarget": {
+      "description": "A dimension a move can change (Q-39).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The value of a Distance or Fixed constraint.",
+          "properties": {
+            "constraint": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "constraint",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "constraint"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An opening's offset from its reference.",
+          "properties": {
+            "kind": {
+              "const": "opening_offset",
+              "type": "string"
+            },
+            "opening": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "opening"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A wall-mounted occurrence's offset from its reference.",
+          "properties": {
+            "kind": {
+              "const": "occurrence_offset",
+              "type": "string"
+            },
+            "occurrence": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "occurrence"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A node's stored coordinate (free classes, Q-38).",
+          "properties": {
+            "axis": {
+              "$ref": "#/$defs/Axis"
+            },
+            "kind": {
+              "const": "node_coordinate",
+              "type": "string"
+            },
+            "node": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "node",
+            "axis"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A floor or ceiling occurrence's stored center coordinate (Q-38).",
+          "properties": {
+            "axis": {
+              "$ref": "#/$defs/Axis"
+            },
+            "kind": {
+              "const": "occurrence_coordinate",
+              "type": "string"
+            },
+            "occurrence": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "occurrence",
+            "axis"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Direction": {
+      "description": "A compass direction along a plan axis.",
+      "enum": [
+        "pos_x",
+        "neg_x",
+        "pos_y",
+        "neg_y"
+      ],
+      "type": "string"
+    },
+    "EntitySet": {
+      "description": "A non-empty set of entity ids; duplicates are dropped and order does not matter.",
+      "items": {
+        "$ref": "#/$defs/Uuid"
+      },
+      "minItems": 1,
+      "type": "array"
+    },
+    "ErrorCode": {
+      "description": "Stable error codes (Q-50). Never change a code's meaning once released.",
+      "enum": [
+        "BAD_REQUEST",
+        "NOT_A_PROJECT",
+        "PROJECT_EXISTS",
+        "LOCKED",
+        "CORRUPT_PROJECT",
+        "COMMAND_FAILED",
+        "STALE",
+        "ALTERED",
+        "BLOCKED",
+        "NOTHING_TO_UNDO",
+        "NOT_FOUND",
+        "IO",
+        "UNAUTHORIZED"
+      ],
+      "type": "string"
+    },
+    "Event": {
+      "description": "What happened.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "Commands applied atomically, in order (8.4).",
+          "properties": {
+            "commands": {
+              "items": {
+                "$ref": "#/$defs/Command"
+              },
+              "type": "array"
+            },
+            "demoted": {
+              "description": "The constraints the proposal demoted to Reference (7.5, Q-106),\nsorted. Which of two that disagree is demoted is decided when\nproposing, from what the commit adds, so replay reads it here\nrather than choosing again.",
+              "items": {
+                "$ref": "#/$defs/Uuid"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "commit",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "commands"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "undo",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "redo",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Fidelity": {
+      "description": "Asset fidelity tiers (10.1).",
+      "enum": [
+        "exact",
+        "library",
+        "generated",
+        "proxy"
+      ],
+      "type": "string"
+    },
+    "Finishes": {
+      "additionalProperties": false,
+      "description": "Finish materials of a space.",
+      "properties": {
+        "ceiling": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "floor": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "walls": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "type": "object"
+    },
+    "Flag": {
+      "description": "Something the user should notice before confirming (Q-36).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "An added or changed value with source Proposed (6.4, 7.4).",
+          "properties": {
+            "proposed_value": {
+              "properties": {
+                "collection": {
+                  "type": "string"
+                },
+                "id": {
+                  "anyOf": [
+                    {
+                      "$ref": "#/$defs/Uuid"
+                    },
+                    {
+                      "type": "null"
+                    }
+                  ]
+                },
+                "path": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "collection",
+                "path"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "proposed_value"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An existing element, one hosted on an existing wall, or a node that\nends an existing wall changes (6.7).",
+          "properties": {
+            "existing_condition_edit": {
+              "properties": {
+                "baseline": {
+                  "description": "For each changed path of the entity, its baseline value.",
+                  "items": {
+                    "$ref": "#/$defs/BaselineValue"
+                  },
+                  "type": "array"
+                },
+                "collection": {
+                  "type": "string"
+                },
+                "id": {
+                  "$ref": "#/$defs/Uuid"
+                }
+              },
+              "required": [
+                "collection",
+                "id",
+                "baseline"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "existing_condition_edit"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Function": {
+      "description": "Whether an element exists, is new work, or is to be removed (6.7).",
+      "enum": [
+        "existing",
+        "new",
+        "demolished"
+      ],
+      "type": "string"
+    },
+    "GeometryError": {
+      "description": "Why wall geometry cannot be built.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "unknown_entity": {
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/Uuid"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "unknown_entity"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The wall's nodes are not on one line in its direction, or it has no length.",
+          "properties": {
+            "bad_wall": {
+              "properties": {
+                "wall": {
+                  "$ref": "#/$defs/Uuid"
+                }
+              },
+              "required": [
+                "wall"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "bad_wall"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Two walls leave this node in the same direction (Q-19).",
+          "properties": {
+            "same_direction": {
+              "properties": {
+                "node": {
+                  "$ref": "#/$defs/Uuid"
+                }
+              },
+              "required": [
+                "node"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "same_direction"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "overflow",
+          "description": "A coordinate is outside the Length range.",
+          "type": "string"
+        }
+      ]
+    },
+    "ImportSelectionsResult": {
+      "properties": {
+        "changed": {
+          "description": "In slot order.",
+          "items": {
+            "$ref": "#/$defs/SelectionChange"
+          },
+          "type": "array"
+        },
+        "commit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/CommitResult"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The commit, or null when nothing differed."
+        },
+        "unchanged": {
+          "description": "Slots in the file that already held that option.",
+          "format": "uint",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "changed",
+        "unchanged"
+      ],
+      "type": "object"
+    },
+    "ItemSide": {
+      "description": "A side of an occurrence footprint, in the occurrence's own frame.",
+      "enum": [
+        "front",
+        "back",
+        "left",
+        "right"
+      ],
+      "type": "string"
+    },
+    "KnownDistance": {
+      "additionalProperties": false,
+      "description": "Two image points and the real distance between them.",
+      "properties": {
+        "distance": {
+          "$ref": "#/$defs/Sourced"
+        },
+        "pixel_a": {
+          "$ref": "#/$defs/PixelPoint"
+        },
+        "pixel_b": {
+          "$ref": "#/$defs/PixelPoint"
+        }
+      },
+      "required": [
+        "pixel_a",
+        "pixel_b",
+        "distance"
+      ],
+      "type": "object"
+    },
+    "Layer": {
+      "additionalProperties": false,
+      "description": "One material layer.",
+      "properties": {
+        "core": {
+          "type": "boolean"
+        },
+        "material": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "thickness": {
+          "$ref": "#/$defs/Sourced"
+        }
+      },
+      "required": [
+        "material",
+        "thickness",
+        "core"
+      ],
+      "type": "object"
+    },
+    "Length": {
+      "description": "A length in nanometers.",
+      "format": "int64",
+      "type": "integer"
+    },
+    "Light": {
+      "additionalProperties": false,
+      "description": "Light data of a light-fixture occurrence (Q-6, 11.3, 12.4).",
+      "properties": {
+        "ies": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "kelvin": {
+          "$ref": "#/$defs/Sourced2"
+        },
+        "kind": {
+          "$ref": "#/$defs/LightKind"
+        },
+        "lumens": {
+          "$ref": "#/$defs/Sourced2"
+        }
+      },
+      "required": [
+        "kind",
+        "lumens",
+        "kelvin"
+      ],
+      "type": "object"
+    },
+    "LightKind": {
+      "description": "Light emitter kinds (11.3).",
+      "enum": [
+        "point",
+        "spot",
+        "rect"
+      ],
+      "type": "string"
+    },
+    "LogEntry": {
+      "additionalProperties": false,
+      "description": "One log line: the event and its session metadata.",
+      "properties": {
+        "actor": {
+          "description": "Who acted, e.g. \"user\" or an agent session id.",
+          "type": "string"
+        },
+        "event": {
+          "$ref": "#/$defs/Event"
+        },
+        "sequence": {
+          "description": "1 for the first event, then consecutive.",
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "timestamp_ms": {
+          "description": "Milliseconds since the Unix epoch, supplied by the caller.",
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "sequence",
+        "timestamp_ms",
+        "actor",
+        "event"
+      ],
+      "type": "object"
+    },
+    "MergeWalls": {
+      "additionalProperties": false,
+      "description": "Merges two walls that meet end to end (Q-85 (5)(a)).",
+      "properties": {
+        "walls": {
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": "array"
+        }
+      },
+      "required": [
+        "walls"
+      ],
+      "type": "object"
+    },
+    "Motion": {
+      "description": "How far a move goes: a signed delta along the axis, or the target\ncoordinate of the moved reference (Q-39).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "delta": {
+              "$ref": "#/$defs/Length"
+            },
+            "kind": {
+              "const": "delta",
+              "type": "string"
+            },
+            "source": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Source"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "Proposed when the amount is approximate (9.2); absent means the\nuser stated it."
+            }
+          },
+          "required": [
+            "kind",
+            "delta"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "target",
+              "type": "string"
+            },
+            "source": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Source"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "As for `delta`."
+            },
+            "target": {
+              "$ref": "#/$defs/Length"
+            }
+          },
+          "required": [
+            "kind",
+            "target"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "MoveOccurrence": {
+      "additionalProperties": false,
+      "description": "Moves an occurrence's center along one axis (a wall-mounted item only\nalong its host).",
+      "properties": {
+        "absorb": {
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": "array"
+        },
+        "axis": {
+          "$ref": "#/$defs/Axis"
+        },
+        "edit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "motion": {
+          "$ref": "#/$defs/Motion"
+        },
+        "occurrence": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "occurrence",
+        "axis",
+        "motion",
+        "absorb"
+      ],
+      "type": "object"
+    },
+    "MoveOpening": {
+      "additionalProperties": false,
+      "description": "Moves an opening along its host; `motion` names its start edge.",
+      "properties": {
+        "absorb": {
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": "array"
+        },
+        "edit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "motion": {
+          "$ref": "#/$defs/Motion"
+        },
+        "opening": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "opening",
+        "motion",
+        "absorb"
+      ],
+      "type": "object"
+    },
+    "MoveWall": {
+      "additionalProperties": false,
+      "description": "Moves a wall across its axis by editing the dimensions that fix it (8.7).",
+      "properties": {
+        "absorb": {
+          "description": "PolicyChoices taken: dimensions that absorb the move (8.7 (b)).",
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": "array"
+        },
+        "edit": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The constraint the user picked for a ReferenceSemantics ambiguity."
+        },
+        "motion": {
+          "$ref": "#/$defs/Motion"
+        },
+        "reference": {
+          "$ref": "#/$defs/Reference",
+          "description": "The wall's own face or center whose coordinate `motion` names."
+        },
+        "wall": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "wall",
+        "reference",
+        "motion",
+        "absorb"
+      ],
+      "type": "object"
+    },
+    "NoArgs": {
+      "additionalProperties": false,
+      "description": "Arguments of a command whose arguments are not defined yet.",
+      "type": "object"
+    },
+    "OpeningEdge": {
+      "description": "An edge or the center of an opening along its host wall.",
+      "enum": [
+        "start",
+        "end",
+        "center"
+      ],
+      "type": "string"
+    },
+    "OpeningKind": {
+      "description": "What fills an opening.",
+      "enum": [
+        "opening",
+        "door",
+        "window"
+      ],
+      "type": "string"
+    },
+    "OpeningProblem": {
+      "description": "What is wrong with an opening's fit in its host (7.7, Q-22).",
+      "oneOf": [
+        {
+          "const": "non_positive_size",
+          "description": "Width or height is zero or negative.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Closer than the minimum jamb distance to the start of the\nfull-thickness stretch; negative clearance means outside it.",
+          "properties": {
+            "too_close_to_start": {
+              "properties": {
+                "clearance": {
+                  "$ref": "#/$defs/Length"
+                }
+              },
+              "required": [
+                "clearance"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "too_close_to_start"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The same at the end.",
+          "properties": {
+            "too_close_to_end": {
+              "properties": {
+                "clearance": {
+                  "$ref": "#/$defs/Length"
+                }
+              },
+              "required": [
+                "clearance"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "too_close_to_end"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The sill is below the wall's base by this much.",
+          "properties": {
+            "below_base": {
+              "properties": {
+                "by": {
+                  "$ref": "#/$defs/Length"
+                }
+              },
+              "required": [
+                "by"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "below_base"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The head is above the wall's top by this much; for a wall that\nfollows a roof, at or above it (DEC-6).",
+          "properties": {
+            "above_top": {
+              "properties": {
+                "by": {
+                  "$ref": "#/$defs/Length"
+                }
+              },
+              "required": [
+                "by"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "above_top"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Outcome": {
+      "description": "What the solver made of one constraint.",
+      "oneOf": [
+        {
+          "const": "driving",
+          "description": "Merged two classes: it determines something.",
+          "type": "string"
+        },
+        {
+          "const": "redundant",
+          "description": "Driving, but its references were already related and it agrees.",
+          "type": "string"
+        },
+        {
+          "const": "demoted",
+          "description": "A redundant Measured constraint within tolerance: now Reference (7.5).",
+          "type": "string"
+        },
+        {
+          "const": "conflict",
+          "description": "Redundant and disagreeing beyond tolerance; see [`Solution::conflicts`].",
+          "type": "string"
+        },
+        {
+          "const": "reference",
+          "description": "A Reference-status constraint: reported, constrains nothing (7.2).",
+          "type": "string"
+        },
+        {
+          "const": "not_solved",
+          "description": "Not solved by Layer A (MinClearance is checked after solving, 7.1).",
+          "type": "string"
+        }
+      ]
+    },
+    "Overhang": {
+      "additionalProperties": false,
+      "description": "Eave overhang per compass side, applied to every footprint edge facing\nthat way (Q-8).",
+      "properties": {
+        "neg_x": {
+          "$ref": "#/$defs/Sourced"
+        },
+        "neg_y": {
+          "$ref": "#/$defs/Sourced"
+        },
+        "pos_x": {
+          "$ref": "#/$defs/Sourced"
+        },
+        "pos_y": {
+          "$ref": "#/$defs/Sourced"
+        }
+      },
+      "required": [
+        "pos_x",
+        "neg_x",
+        "pos_y",
+        "neg_y"
+      ],
+      "type": "object"
+    },
+    "Pitch": {
+      "additionalProperties": false,
+      "description": "Roof pitch as rise over run, e.g. 3:12.",
+      "properties": {
+        "rise": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "run": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "rise",
+        "run"
+      ],
+      "type": "object"
+    },
+    "PixelPoint": {
+      "additionalProperties": false,
+      "description": "A pixel position in an underlay image.",
+      "properties": {
+        "x": {
+          "format": "int64",
+          "type": "integer"
+        },
+        "y": {
+          "format": "int64",
+          "type": "integer"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "type": "object"
+    },
+    "PlaceOccurrence": {
+      "additionalProperties": false,
+      "description": "Places an occurrence of an element type (6.3, Q-66).",
+      "properties": {
+        "clearance": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Clearance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Null takes the catalog clearance on every side."
+        },
+        "element_type": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "fixed": {
+          "default": false,
+          "type": "boolean"
+        },
+        "light": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Light"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "overlap_allowed": {
+          "default": false,
+          "type": "boolean"
+        },
+        "placement": {
+          "$ref": "#/$defs/Placement"
+        },
+        "storey": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "storey",
+        "element_type",
+        "placement"
+      ],
+      "type": "object"
+    },
+    "Placement": {
+      "description": "How an occurrence is placed (6.3).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "elevation": {
+              "$ref": "#/$defs/Sourced"
+            },
+            "kind": {
+              "const": "floor",
+              "type": "string"
+            },
+            "rotation": {
+              "$ref": "#/$defs/QuarterTurns"
+            },
+            "x": {
+              "$ref": "#/$defs/Sourced"
+            },
+            "y": {
+              "$ref": "#/$defs/Sourced"
+            }
+          },
+          "required": [
+            "kind",
+            "x",
+            "y",
+            "rotation",
+            "elevation"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "elevation": {
+              "$ref": "#/$defs/Sourced"
+            },
+            "kind": {
+              "const": "wall_mounted",
+              "type": "string"
+            },
+            "offset": {
+              "$ref": "#/$defs/Sourced"
+            },
+            "reference": {
+              "$ref": "#/$defs/Reference"
+            },
+            "side": {
+              "$ref": "#/$defs/WallSide"
+            },
+            "wall": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "wall",
+            "side",
+            "reference",
+            "offset",
+            "elevation"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "ceiling_mounted",
+              "type": "string"
+            },
+            "x": {
+              "$ref": "#/$defs/Sourced"
+            },
+            "y": {
+              "$ref": "#/$defs/Sourced"
+            }
+          },
+          "required": [
+            "kind",
+            "x",
+            "y"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Point": {
+      "additionalProperties": false,
+      "description": "A point in plan.",
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/Length"
+        },
+        "y": {
+          "$ref": "#/$defs/Length"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "type": "object"
+    },
+    "PointRef": {
+      "additionalProperties": false,
+      "description": "A point of the plan as the meeting of an X-axis and a Y-axis reference,\nsuch as the inside corner where two wall faces cross (7.8).",
+      "properties": {
+        "x": {
+          "$ref": "#/$defs/Reference"
+        },
+        "y": {
+          "$ref": "#/$defs/Reference"
+        }
+      },
+      "required": [
+        "x",
+        "y"
+      ],
+      "type": "object"
+    },
+    "PolygonError": {
+      "description": "Why a polygon is not a simple rectilinear polygon.",
+      "oneOf": [
+        {
+          "enum": [
+            "too_few_vertices",
+            "non_positive_area"
+          ],
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Edge `edge` (from vertex `edge` to the next) is diagonal or has no length.",
+          "properties": {
+            "not_rectilinear": {
+              "properties": {
+                "edge": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "edge"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "not_rectilinear"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Two edges cross, touch or overlap.",
+          "properties": {
+            "self_intersecting": {
+              "properties": {
+                "first": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                },
+                "second": {
+                  "format": "uint",
+                  "minimum": 0,
+                  "type": "integer"
+                }
+              },
+              "required": [
+                "first",
+                "second"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "self_intersecting"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "ProjectUnit": {
+      "description": "The unit of a bare number. Stored on the project (Q-9).",
+      "enum": [
+        "inches",
+        "feet"
+      ],
+      "type": "string"
+    },
+    "PropertyValue": {
+      "description": "Free-form property values: no decimals (Q-8).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "string": {
+              "type": "string"
+            }
+          },
+          "required": [
+            "string"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "integer": {
+              "format": "int64",
+              "type": "integer"
+            }
+          },
+          "required": [
+            "integer"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "boolean": {
+              "type": "boolean"
+            }
+          },
+          "required": [
+            "boolean"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "length": {
+              "$ref": "#/$defs/Length"
+            }
+          },
+          "required": [
+            "length"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Proposal": {
+      "description": "The result of `propose` (8.3).",
+      "properties": {
+        "action": {
+          "$ref": "#/$defs/ProposedAction",
+          "description": "The action as requested."
+        },
+        "ambiguities": {
+          "items": {
+            "$ref": "#/$defs/Ambiguity"
+          },
+          "type": "array"
+        },
+        "base_version": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "conflicts": {
+          "items": {
+            "$ref": "#/$defs/Conflict"
+          },
+          "type": "array"
+        },
+        "consequences": {
+          "description": "Entities that move as a consequence of a move command (8.7), those a\ndeletion removes or changes beyond its set (Q-85 (2)(a)), and those\nthat move because a committed measurement is demoted (Q-106).",
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": "array"
+        },
+        "constraint_status": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ConstraintReport"
+          },
+          "type": "object"
+        },
+        "diff": {
+          "items": {
+            "$ref": "#/$defs/DiffEntry"
+          },
+          "type": "array"
+        },
+        "echo": {
+          "description": "The resolved commands in canonical plain language, one entry per\nsubmitted command; a move reads as the move, the dimensions it sets\nand what moves with it (9.4, Q-76). The user confirms this text.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "flags": {
+          "items": {
+            "$ref": "#/$defs/Flag"
+          },
+          "type": "array"
+        },
+        "proposal_id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "provisional": {
+          "description": "The resulting model rests on Proposed values (7.4, Q-41).",
+          "type": "boolean"
+        },
+        "resolved": {
+          "$ref": "#/$defs/ProposedAction",
+          "description": "The action with every value explicit: moves become SetConstraintValue\ncommands (Q-39)."
+        },
+        "violations": {
+          "items": {
+            "$ref": "#/$defs/Violation"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "proposal_id",
+        "base_version",
+        "action",
+        "resolved",
+        "echo",
+        "consequences",
+        "provisional",
+        "diff",
+        "constraint_status",
+        "conflicts",
+        "violations",
+        "ambiguities",
+        "flags"
+      ],
+      "type": "object"
+    },
+    "ProposedAction": {
+      "description": "What a proposal would do.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "commands": {
+              "items": {
+                "$ref": "#/$defs/Command"
+              },
+              "type": "array"
+            },
+            "kind": {
+              "const": "commands",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "commands"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "undo",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "redo",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "Provenance": {
+      "description": "How a value entered beyond its source (6.6).",
+      "oneOf": [
+        {
+          "const": "transcribed",
+          "description": "Read from the underlay of the paper plan.",
+          "type": "string"
+        }
+      ]
+    },
+    "QuarterTurns": {
+      "maximum": 3,
+      "minimum": 0,
+      "type": "integer"
+    },
+    "Reference": {
+      "description": "A geometric reference that dimensions and constraints name (6.2).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "node",
+              "type": "string"
+            },
+            "node": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "node"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "`boundary` counts layer boundaries from the `side` finish face\ninward: 0 is that face, the number of layers is the opposite face (Q-16).",
+          "properties": {
+            "boundary": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": "integer"
+            },
+            "kind": {
+              "const": "wall_face",
+              "type": "string"
+            },
+            "side": {
+              "$ref": "#/$defs/WallSide"
+            },
+            "wall": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "wall",
+            "side",
+            "boundary"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "wall_center",
+              "type": "string"
+            },
+            "wall": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "wall"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "edge": {
+              "$ref": "#/$defs/OpeningEdge"
+            },
+            "kind": {
+              "const": "opening_edge",
+              "type": "string"
+            },
+            "opening": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "opening",
+            "edge"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "item": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "item_edge",
+              "type": "string"
+            },
+            "side": {
+              "$ref": "#/$defs/ItemSide"
+            }
+          },
+          "required": [
+            "kind",
+            "item",
+            "side"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "item": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "item_center",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "item"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "datum": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "datum",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "datum"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "RemoveConstraint": {
+      "additionalProperties": false,
+      "description": "Removes a constraint (Q-82). Refused while an Equal names it.",
+      "properties": {
+        "constraint": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "constraint"
+      ],
+      "type": "object"
+    },
+    "RoofProblem": {
+      "description": "Why a roof is not well defined.",
+      "oneOf": [
+        {
+          "enum": [
+            "overflow"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "ledger_not_existing_wall_face",
+          "description": "The ledger is not a face of an existing wall (Q-45).",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The footprint's outline cannot be found.",
+          "properties": {
+            "footprint": {
+              "$ref": "#/$defs/SpaceError"
+            }
+          },
+          "required": [
+            "footprint"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "no_run",
+          "description": "The high edge is not before the low side along the slope.",
+          "type": "string"
+        },
+        {
+          "const": "zero_pitch_run",
+          "description": "A pitch with a zero run.",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A stated low edge height differs from the one the pitch gives.",
+          "properties": {
+            "pitch_disagrees": {
+              "properties": {
+                "derived": {
+                  "$ref": "#/$defs/Length"
+                },
+                "stated": {
+                  "$ref": "#/$defs/Length"
+                }
+              },
+              "required": [
+                "stated",
+                "derived"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "pitch_disagrees"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The ledger face could not be solved.",
+          "properties": {
+            "solve": {
+              "$ref": "#/$defs/SolveError"
+            }
+          },
+          "required": [
+            "solve"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "no_low_height",
+          "description": "Neither a low edge height nor a pitch is given.",
+          "type": "string"
+        }
+      ]
+    },
+    "RotateOccurrence": {
+      "additionalProperties": false,
+      "description": "Turns a Floor occurrence about its footprint center (Q-85 (6)(a)).",
+      "properties": {
+        "occurrence": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "turns": {
+          "$ref": "#/$defs/Turns"
+        }
+      },
+      "required": [
+        "occurrence",
+        "turns"
+      ],
+      "type": "object"
+    },
+    "SelectionChange": {
+      "description": "A slot whose selection the import changed.",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "slot": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "to": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "slot",
+        "from",
+        "to"
+      ],
+      "type": "object"
+    },
+    "SetCeiling": {
+      "additionalProperties": false,
+      "description": "Sets a ceiling's thickness and elevation (Q-89).",
+      "properties": {
+        "ceiling": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "elevation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new elevation, user-stated; absent leaves it as is."
+        },
+        "thickness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new thickness, user-stated; absent leaves it as is."
+        }
+      },
+      "required": [
+        "ceiling"
+      ],
+      "type": "object"
+    },
+    "SetConstraintValue": {
+      "additionalProperties": false,
+      "description": "Sets one dimension (8.2). Moves resolve to these.",
+      "properties": {
+        "source": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Source"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Also sets the value's source: Proposed when the amount is approximate\n(9.2). Absent applies as before: an offset becomes UserStated and\nevery other value keeps its source (DEC-34)."
+        },
+        "status": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ConstraintStatus"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Also sets the constraint's status, Driving or Reference (7.2,\nDEC-17). Only a constraint target takes it; absent leaves it as is."
+        },
+        "target": {
+          "$ref": "#/$defs/DimensionTarget"
+        },
+        "value": {
+          "$ref": "#/$defs/Length"
+        }
+      },
+      "required": [
+        "target",
+        "value"
+      ],
+      "type": "object"
+    },
+    "SetOpeningSize": {
+      "additionalProperties": false,
+      "description": "Sets an opening's width, height and sill (Q-87).",
+      "properties": {
+        "height": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new height, user-stated; absent leaves it as is."
+        },
+        "opening": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "sill": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new sill height, user-stated; absent leaves it as is."
+        },
+        "width": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new width, user-stated; absent leaves it as is."
+        }
+      },
+      "required": [
+        "opening"
+      ],
+      "type": "object"
+    },
+    "SetProjectUnits": {
+      "additionalProperties": false,
+      "description": "Sets the unit of bare numbers.",
+      "properties": {
+        "default_unit": {
+          "$ref": "#/$defs/ProjectUnit"
+        }
+      },
+      "required": [
+        "default_unit"
+      ],
+      "type": "object"
+    },
+    "SetRoof": {
+      "additionalProperties": false,
+      "description": "Changes a roof's heights, pitch, overhang, thickness and fascia (DEC-23).",
+      "properties": {
+        "fascia_depth": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new fascia depth, user-stated; absent leaves it as is."
+        },
+        "high_edge_height": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The underside at the high edge, user-stated; absent leaves it as is."
+        },
+        "low_edge_height": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The underside at the low side, user-stated; absent leaves it as is."
+        },
+        "overhang": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "One overhang for every edge, user-stated; absent leaves them as are."
+        },
+        "pitch": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Pitch"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new pitch, user-stated; absent leaves it as is."
+        },
+        "roof": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "thickness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new thickness, user-stated; absent leaves it as is."
+        }
+      },
+      "required": [
+        "roof"
+      ],
+      "type": "object"
+    },
+    "SetSlab": {
+      "additionalProperties": false,
+      "description": "Sets a slab's thickness and elevation (Q-89).",
+      "properties": {
+        "elevation": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new elevation, user-stated; absent leaves it as is."
+        },
+        "slab": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "spaces": {
+          "description": "The spaces a slab made from spaces covers (DEC-24): at least one,\neach on the slab's storey, only on a `FromSpaces` slab. Stored sorted\nand without repeats; absent leaves them as they are.",
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "thickness": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Length"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new thickness, user-stated; absent leaves it as is."
+        }
+      },
+      "required": [
+        "slab"
+      ],
+      "type": "object"
+    },
+    "SetSpace": {
+      "additionalProperties": false,
+      "description": "Renames a space or moves its seed (Q-89).",
+      "properties": {
+        "name": {
+          "description": "The new name; absent leaves it as is.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "seed": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Point"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new seed, a point inside the room; absent leaves it as is."
+        },
+        "space": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "space"
+      ],
+      "type": "object"
+    },
+    "SetStorey": {
+      "additionalProperties": false,
+      "description": "Creates a storey (`storey` is null) or replaces an existing one.",
+      "properties": {
+        "default_ceiling_height": {
+          "$ref": "#/$defs/Sourced"
+        },
+        "elevation": {
+          "$ref": "#/$defs/Sourced"
+        },
+        "floor_to_floor": {
+          "$ref": "#/$defs/Sourced"
+        },
+        "name": {
+          "type": "string"
+        },
+        "storey": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "name",
+        "elevation",
+        "floor_to_floor",
+        "default_ceiling_height"
+      ],
+      "type": "object"
+    },
+    "SetUnderlayCalibration": {
+      "additionalProperties": false,
+      "description": "Replaces an underlay's calibration and placement (DEC-14).",
+      "properties": {
+        "calibration": {
+          "$ref": "#/$defs/KnownDistance"
+        },
+        "check": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/KnownDistance"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null
+        },
+        "heading": {
+          "$ref": "#/$defs/Direction"
+        },
+        "origin": {
+          "$ref": "#/$defs/Point"
+        },
+        "underlay": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "underlay",
+        "calibration",
+        "origin",
+        "heading"
+      ],
+      "type": "object"
+    },
+    "SetVariantSelection": {
+      "additionalProperties": false,
+      "description": "Selects one of a variant slot's options.",
+      "properties": {
+        "selected": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "slot": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "slot",
+        "selected"
+      ],
+      "type": "object"
+    },
+    "SetWallFunction": {
+      "additionalProperties": false,
+      "description": "Sets a wall's function: existing, new or demolished (6.7, DEC-15).",
+      "properties": {
+        "function": {
+          "$ref": "#/$defs/Function"
+        },
+        "wall": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "wall",
+        "function"
+      ],
+      "type": "object"
+    },
+    "SetWallLayers": {
+      "additionalProperties": false,
+      "description": "Gives a wall exactly these layers and left extent (Q-43). A layer set\nshared with other walls is copied, so they are untouched.",
+      "properties": {
+        "layers": {
+          "items": {
+            "$ref": "#/$defs/Layer"
+          },
+          "type": "array"
+        },
+        "left_extent": {
+          "$ref": "#/$defs/Sourced"
+        },
+        "wall": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "wall",
+        "layers",
+        "left_extent"
+      ],
+      "type": "object"
+    },
+    "SetWallTop": {
+      "additionalProperties": false,
+      "description": "Sets a wall's top (DEC-22).",
+      "properties": {
+        "top": {
+          "$ref": "#/$defs/WallTop",
+          "description": "The storey's height, an explicit height (stored UserStated) or the\nunderside of a roof."
+        },
+        "wall": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "wall",
+        "top"
+      ],
+      "type": "object"
+    },
+    "SolveError": {
+      "description": "Why the document cannot be solved at all.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "An entity named by a wall or constraint does not exist.",
+          "properties": {
+            "unknown_entity": {
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/Uuid"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "unknown_entity"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A reference has no coordinate on the constraint's axis.",
+          "properties": {
+            "wrong_axis": {
+              "properties": {
+                "constraint": {
+                  "$ref": "#/$defs/Uuid"
+                }
+              },
+              "required": [
+                "constraint"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "wrong_axis"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A WallFace boundary index beyond the wall's layers.",
+          "properties": {
+            "no_such_boundary": {
+              "properties": {
+                "constraint": {
+                  "$ref": "#/$defs/Uuid"
+                }
+              },
+              "required": [
+                "constraint"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "no_such_boundary"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An Equal names something that is not a Distance constraint.",
+          "properties": {
+            "not_a_distance": {
+              "properties": {
+                "constraint": {
+                  "$ref": "#/$defs/Uuid"
+                },
+                "target": {
+                  "$ref": "#/$defs/Uuid"
+                }
+              },
+              "required": [
+                "constraint",
+                "target"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "not_a_distance"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "overflow",
+          "description": "A solved coordinate is outside the Length range.",
+          "type": "string"
+        }
+      ]
+    },
+    "Source": {
+      "description": "Where a value came from (spec 7.2).",
+      "enum": [
+        "user_stated",
+        "measured",
+        "derived",
+        "proposed",
+        "imported"
+      ],
+      "type": "string"
+    },
+    "Sourced": {
+      "additionalProperties": false,
+      "description": "A value together with its source (Q-4).",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/Length"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Sourced2": {
+      "additionalProperties": false,
+      "description": "A value together with its source (Q-4).",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Sourced3": {
+      "additionalProperties": false,
+      "description": "A value together with its source (Q-4).",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/Pitch"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "type": "object"
+    },
+    "SpaceError": {
+      "description": "Why a space, slab or ceiling outline cannot be found.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "geometry": {
+              "$ref": "#/$defs/GeometryError"
+            }
+          },
+          "required": [
+            "geometry"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "polygon": {
+              "$ref": "#/$defs/PolygonError"
+            }
+          },
+          "required": [
+            "polygon"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "unknown_entity": {
+              "properties": {
+                "id": {
+                  "$ref": "#/$defs/Uuid"
+                }
+              },
+              "required": [
+                "id"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "unknown_entity"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The seed lies inside a wall.",
+          "properties": {
+            "seed_in_wall": {
+              "properties": {
+                "space": {
+                  "$ref": "#/$defs/Uuid"
+                }
+              },
+              "required": [
+                "space"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "seed_in_wall"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The walls do not enclose the seed.",
+          "properties": {
+            "open": {
+              "properties": {
+                "space": {
+                  "$ref": "#/$defs/Uuid"
+                }
+              },
+              "required": [
+                "space"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "open"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Walls stand free inside the room (Q-25).",
+          "properties": {
+            "island": {
+              "properties": {
+                "space": {
+                  "$ref": "#/$defs/Uuid"
+                },
+                "walls": {
+                  "items": {
+                    "$ref": "#/$defs/Uuid"
+                  },
+                  "type": "array"
+                }
+              },
+              "required": [
+                "space",
+                "walls"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "island"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The region touches itself at a corner, so it is not one simple polygon.",
+          "properties": {
+            "not_simple": {
+              "properties": {
+                "space": {
+                  "$ref": "#/$defs/Uuid"
+                }
+              },
+              "required": [
+                "space"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "not_simple"
+          ],
+          "type": "object"
+        },
+        {
+          "const": "no_spaces",
+          "description": "A boundary from spaces lists none (DEC-5).",
+          "type": "string"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A boundary from spaces lists spaces on different storeys (DEC-5).",
+          "properties": {
+            "storey_mismatch": {
+              "properties": {
+                "space": {
+                  "$ref": "#/$defs/Uuid"
+                }
+              },
+              "required": [
+                "space"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "storey_mismatch"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "SplitWall": {
+      "additionalProperties": false,
+      "description": "Splits a wall `offset` along it from the `from` end (Q-85 (4)(a)).",
+      "properties": {
+        "from": {
+          "$ref": "#/$defs/WallEnd"
+        },
+        "keep_length": {
+          "description": "Whether the offset becomes a driving dimension of the cut (T-253).\nFalse still adds it when an element is re-pointed to the new node.",
+          "type": "boolean"
+        },
+        "offset": {
+          "$ref": "#/$defs/Length",
+          "description": "User-stated, on the 1/16 in grid, strictly between the ends."
+        },
+        "wall": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "wall",
+        "from",
+        "offset"
+      ],
+      "type": "object"
+    },
+    "Turns": {
+      "maximum": 3,
+      "minimum": 1,
+      "type": "integer"
+    },
+    "Uuid": {
+      "description": "An entity identifier. Serialized as a lowercase hyphenated string.",
+      "format": "uuid",
+      "type": "string"
+    },
+    "Violation": {
+      "description": "One failed invariant.",
+      "properties": {
+        "acknowledged": {
+          "description": "Marked Acknowledged by the user: reported but not blocking.",
+          "type": "boolean"
+        },
+        "detail": {
+          "$ref": "#/$defs/Detail"
+        },
+        "key": {
+          "$ref": "#/$defs/ViolationKey"
+        }
+      },
+      "required": [
+        "key",
+        "detail",
+        "acknowledged"
+      ],
+      "type": "object"
+    },
+    "ViolationKey": {
+      "additionalProperties": false,
+      "description": "Identifies a violation across solves: its kind and the sorted ids of the\nentities involved (Q-28).",
+      "properties": {
+        "entities": {
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": "array"
+        },
+        "kind": {
+          "$ref": "#/$defs/ViolationKind"
+        }
+      },
+      "required": [
+        "kind",
+        "entities"
+      ],
+      "type": "object"
+    },
+    "ViolationKind": {
+      "description": "What a validity violation is about (7.7).",
+      "oneOf": [
+        {
+          "const": "wall_length",
+          "description": "A wall without positive length along its direction.",
+          "type": "string"
+        },
+        {
+          "const": "wall_overlap",
+          "description": "Two walls overlap without a declared join.",
+          "type": "string"
+        },
+        {
+          "const": "opening_outside_host",
+          "description": "An opening is not fully inside its host.",
+          "type": "string"
+        },
+        {
+          "const": "space_outline",
+          "description": "A Space boundary is not a simple rectilinear polygon.",
+          "type": "string"
+        },
+        {
+          "const": "slab_outline",
+          "description": "A Slab boundary is not a simple rectilinear polygon.",
+          "type": "string"
+        },
+        {
+          "const": "roof_definition",
+          "description": "A roof's ledger, footprint, run or heights do not define a roof (Q-44, Q-45).",
+          "type": "string"
+        },
+        {
+          "const": "clearance_zone",
+          "description": "A clearance zone is blocked by a wall or another occurrence (Q-32).",
+          "type": "string"
+        },
+        {
+          "const": "min_clearance",
+          "description": "A MinClearance constraint is not met after solving (7.1, Q-32).",
+          "type": "string"
+        },
+        {
+          "const": "occurrence_overlap",
+          "description": "An occurrence overlaps a wall or another occurrence (Q-27, Q-32).",
+          "type": "string"
+        },
+        {
+          "const": "wall_top",
+          "description": "A wall that follows a roof names no roof, or lies outside the roof's\nfootprint plus overhangs (DEC-6).",
+          "type": "string"
+        }
+      ]
+    },
+    "WallEnd": {
+      "description": "The end of a wall a split is measured from.",
+      "enum": [
+        "node_a",
+        "node_b"
+      ],
+      "type": "string"
+    },
+    "WallSide": {
+      "description": "A side of a wall, looking from node_a to node_b (6.1).",
+      "enum": [
+        "left",
+        "right"
+      ],
+      "type": "string"
+    },
+    "WallTop": {
+      "description": "Where a wall's top is.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "The storey's floor-to-floor height.",
+          "properties": {
+            "kind": {
+              "const": "storey",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An explicit height above the wall's base.",
+          "properties": {
+            "height": {
+              "$ref": "#/$defs/Sourced"
+            },
+            "kind": {
+              "const": "height",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "height"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The underside of this roof: sloped along the slope, level at the\nunderside on the higher face across it (DEC-6). Derived.",
+          "properties": {
+            "kind": {
+              "const": "roof",
+              "type": "string"
+            },
+            "roof": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "roof"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "WallTopProblem": {
+      "description": "What is wrong with a wall that follows a roof (DEC-6).",
+      "oneOf": [
+        {
+          "const": "unknown_roof",
+          "description": "The roof it names does not exist.",
+          "type": "string"
+        },
+        {
+          "const": "outside_roof",
+          "description": "Its footprint is not inside the roof's footprint plus overhangs.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "description": "The response every subcommand writes.",
+  "properties": {
+    "error": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/CliError"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    },
+    "ok": {
+      "type": "boolean"
+    },
+    "result": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/ImportSelectionsResult"
+        },
+        {
+          "type": "null"
+        }
+      ]
+    }
+  },
+  "required": [
+    "ok"
+  ],
+  "title": "Response",
+  "type": "object"
+}

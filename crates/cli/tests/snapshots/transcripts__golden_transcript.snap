@@ -74,7 +74,7 @@ $ archviz validate
 
 $ archviz teleport
 < 
-> {"error":{"code":"BAD_REQUEST","details":null,"message":"unknown subcommand \"teleport\"; usage: archviz <new|apply|propose|commit|undo|redo|query|solve|validate|required-parameters|export> <project-folder>"},"ok":false,"result":null}
+> {"error":{"code":"BAD_REQUEST","details":null,"message":"unknown subcommand \"teleport\"; usage: archviz <new|apply|propose|commit|undo|redo|query|solve|validate|required-parameters|export|import-selections> <project-folder>"},"ok":false,"result":null}
 = 2
 
 log.jsonl:

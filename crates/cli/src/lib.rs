@@ -11,6 +11,7 @@ pub mod export;
 mod exports;
 pub mod gate;
 pub mod host;
+pub mod selections;
 pub mod store;
 pub mod tools;
 
@@ -276,7 +277,7 @@ fn fallback_response(message: &str) -> String {
     })
 }
 
-const USAGE: &str = "usage: archviz <new|apply|propose|commit|undo|redo|query|solve|validate|required-parameters|export> <project-folder>";
+const USAGE: &str = "usage: archviz <new|apply|propose|commit|undo|redo|query|solve|validate|required-parameters|export|import-selections> <project-folder>";
 
 fn bad(message: String) -> CliError {
     CliError::new(ErrorCode::BadRequest, message)
@@ -327,6 +328,17 @@ fn commit_to(
     actor: Option<String>,
     host: &mut dyn Host,
 ) -> Result<Value, CliError> {
+    value(&commit_typed(project, proposal, timestamp_ms, actor, host)?)
+}
+
+/// `commit_to`, with the result as a value of its type.
+fn commit_typed(
+    project: &mut store::Project,
+    proposal: Proposal,
+    timestamp_ms: Option<i64>,
+    actor: Option<String>,
+    host: &mut dyn Host,
+) -> Result<CommitResult, CliError> {
     if proposal.blocked() {
         let mut e = CliError::new(
             ErrorCode::Blocked,
@@ -345,7 +357,7 @@ fn commit_to(
         .history
         .accept(staged)
         .map_err(|e| commit_error(CommitError::Log(e)))?;
-    value(&CommitResult {
+    Ok(CommitResult {
         entry,
         version: project.history.version(),
         proposal,
@@ -391,6 +403,7 @@ enum Request {
     Validate,
     RequiredParameters,
     Export(ExportRequest),
+    ImportSelections(selections::ImportSelectionsRequest),
 }
 
 /// Parses the request of a subcommand other than `new`, before the project
@@ -416,6 +429,7 @@ fn parse_request(sub: &str, stdin: &str) -> Result<Request, CliError> {
             Request::RequiredParameters
         }
         "export" => Request::Export(parse(stdin)?),
+        "import-selections" => Request::ImportSelections(parse(stdin)?),
         other => return Err(bad(format!("unknown subcommand {other:?}; {USAGE}"))),
     })
 }
@@ -511,6 +525,7 @@ fn execute(
             })
         }
         Request::Export(req) => value(&export::export(project.history.document(), &req)?),
+        Request::ImportSelections(req) => selections::import(project, req, host),
         Request::RequiredParameters => {
             let doc = project.history.document();
             let parameters = required_parameters(doc)
@@ -592,6 +607,11 @@ pub fn schemas() -> Result<Vec<(String, String)>, String> {
         schema_text::<ExportRequest>()?,
         schema_text::<Response<ExportResult>>()?,
     ));
+    out.extend(pair(
+        "import-selections",
+        schema_text::<selections::ImportSelectionsRequest>()?,
+        schema_text::<Response<selections::ImportSelectionsResult>>()?,
+    ));
     Ok(out)
 }
 
@@ -605,7 +625,7 @@ mod tests {
     fn schema_files_are_current() -> Result<(), String> {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas/cli");
         let generated = schemas()?;
-        assert_eq!(generated.len(), 22, "11 subcommands x request and response");
+        assert_eq!(generated.len(), 24, "12 subcommands x request and response");
         for (name, text) in generated {
             let on_disk =
                 std::fs::read_to_string(dir.join(&name)).map_err(|e| format!("{name}: {e}"))?;
