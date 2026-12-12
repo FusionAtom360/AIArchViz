@@ -997,6 +997,11 @@ Phase 4 proves runtime ingest first, then builds the loader, interaction and ins
 - Build: a first-person pawn with collision; a look-at trace; an interact key (default E) that cycles the focused entity's variant slot (materials, lighting presets, pre-imported variants); camera bookmarks; a screenshot key; selections.json written on every change; a reload key that loads the current Scene Package again in the running packaged build, without repackaging (spec 12.2, 12.5).
 - Done when: an automation test cycles each slot type and the written selections.json matches, and another changes the package on disk, reloads, and finds the change in the scene.
 
+**T-405b Default sky.** Spec 12.4, which is silent on ambient light. Depends on T-404. Added after a packaged-build run of a model with no lights showed a black screen.
+
+- Build: the viewer adds the same sky the default UE5 project template has when it loads a package: a directional light as the sun, SkyAtmosphere, a SkyLight capturing the sky, ExponentialHeightFog and VolumetricCloud, with the template's default values. It is a viewer default only: nothing is written to scene.json or the document, and the lights in scene.json stay the only lights the document describes. A package whose scene.json has lights still gets the sky unless a command-line switch (`-ArchVizNoSky`) turns it off, so a lighting preset can be judged without it. Record the choice, and that it adds an unspecified default to 12.4, in docs/DECISIONS.md for the owner's approval before the task is done.
+- Done when: an automation test shows a package with no lights loads with the five sky actors present and `-ArchVizNoSky` loads it without them; and a packaged window opened on the L-room shows the room lit, looked at in the running window.
+
 **T-406 Selection round trip.** Spec 12.3. Depends on T-405, T-117.
 
 - Build: a CLI command that imports selections.json as SetVariantSelection commands through propose and commit.
