@@ -1,0 +1,10 @@
+---
+source: crates/core/src/agent_args/tests/placement.rs
+expression: text
+---
+against and gap_from: x derived, y derived
+centered_on and against: x derived, y derived
+position only: x user_stated, y user_stated
+typed x, relative y: x user_stated, y derived
+relative x, typed y: x derived, y user_stated
+a stated source other than UserStated is kept: x proposed, y proposed

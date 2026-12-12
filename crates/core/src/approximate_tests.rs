@@ -215,6 +215,81 @@ fn an_approximate_move_of_an_occurrence_is_proposed() -> Result<(), String> {
     Ok(())
 }
 
+/// T-334, spec 5.3, 7.2: the value a move works out from the delta the user
+/// stated was not itself stated, so it is Derived. The rule applies to a
+/// dimension, an opening's offset and an item's coordinate.
+#[test]
+fn the_value_a_stated_move_works_out_is_derived() -> Result<(), String> {
+    let mut doc = base();
+    let wall = wall_at(&mut doc, 1, 100);
+    let dim = dist(&mut doc, 1, datum(WEST), center(wall), 100);
+    let mut h = history(doc)?;
+    let p = run(&mut h, move_wall(1, wall, 6, None)?)?;
+    assert!(!p.provisional, "{:?}", p.echo);
+    let c = h.document().constraints.get(&dim).ok_or("constraint")?;
+    assert_eq!(c.source, Source::Derived);
+    let wall_source = c.source;
+    // Derived is not Proposed: nothing is listed for the user to look at.
+    assert!(listed(h.document())?.is_empty());
+
+    let (mut doc, _, _, window) = chain();
+    doc.constraints.insert(
+        uid(3, 10),
+        Constraint {
+            kind: ConstraintKind::Fixed {
+                reference: Reference::Node { node: uid(1, 6) },
+                axis: Axis::Y,
+                value: len(0),
+            },
+            status: ConstraintStatus::Driving,
+            source: Source::UserStated,
+            provenance: None,
+        },
+    );
+    let mut h = history(doc)?;
+    run(&mut h, move_opening(1, window, 6, None)?)?;
+    let opening = h.document().openings.get(&window).ok_or("opening")?;
+    assert_eq!(opening.offset.source, Source::Derived);
+    let opening_source = opening.offset.source;
+
+    let mut doc = crate::items::tests::base();
+    let id = floor_item(&mut doc);
+    let mut h = history(doc)?;
+    run(&mut h, move_item(1, id, 6, None)?)?;
+    let o = h.document().occurrences.get(&id).ok_or("item")?;
+    let Placement::Floor { x, y, .. } = &o.placement else {
+        return Err("floor".into());
+    };
+    assert_eq!((x.source, y.source), (Source::Derived, Source::UserStated));
+    insta::assert_snapshot!(format!(
+        "wall move, its distance: {:?}\nopening move, its offset: {:?}\nitem move, x {:?}, y {:?}\n",
+        wall_source, opening_source, x.source, y.source
+    ));
+    Ok(())
+}
+
+/// A move that overwrites a Proposed value still states it (DEC-34 (2)), and
+/// an approximate move stays Proposed: Derived only fills the case where the
+/// move says nothing and nothing Proposed is overwritten.
+#[test]
+fn derived_does_not_replace_a_proposed_value_or_an_approximate_move() -> Result<(), String> {
+    let mut doc = base();
+    let wall = wall_at(&mut doc, 1, 100);
+    let dim = dist(&mut doc, 1, datum(WEST), center(wall), 100);
+    let mut h = history(doc)?;
+    run(&mut h, move_wall(1, wall, 6, Some("proposed"))?)?;
+    assert_eq!(
+        h.document().constraints.get(&dim).map(|c| c.source),
+        Some(Source::Proposed)
+    );
+    run(&mut h, move_wall(2, wall, 6, None)?)?;
+    assert_eq!(
+        h.document().constraints.get(&dim).map(|c| c.source),
+        Some(Source::UserStated)
+    );
+    Ok(())
+}
+
 /// A dimension that later fixes the node takes its coordinate over.
 #[test]
 fn a_fixed_node_drops_its_proposed_source() -> Result<(), String> {

@@ -202,12 +202,12 @@
      "view": {"frame": "plan", "selection": [], "hovered": null},
      "expect": {"kind": "commands", "commands": [
        {"kind": "create_element_type", "args": {"name": "Bed", "declared_dimensions": {"width": 1219200000, "depth": 1828800000, "height": 609600000, "authority": "user_stated_exact"}, "fidelity": null, "properties": {}, "source": "the user", "license": "n/a"}},
-       {"kind": "place_occurrence", "args": {"storey": "@storey:Ground", "element_type": "#0", "placement": {"kind": "floor", "x": {"value": 666750000, "source": "user_stated"}, "y": {"value": 2381250000, "source": "user_stated"}, "rotation": 0, "elevation": {"value": 0, "source": "user_stated"}}}}]}},
+       {"kind": "place_occurrence", "args": {"storey": "@storey:Ground", "element_type": "#0", "placement": {"kind": "floor", "x": {"value": 666750000, "source": "derived"}, "y": {"value": 2381250000, "source": "derived"}, "rotation": 0, "elevation": {"value": 0, "source": "user_stated"}}}}]}},
     {"id": "dev-58", "tags": ["placement"], "scene": "room", "utterance": "Put a 2 by 2 by 2 ft chair against the south wall, centered on it.",
      "view": {"frame": "plan", "selection": [], "hovered": null},
      "expect": {"kind": "commands", "commands": [
        {"kind": "create_element_type", "args": {"name": "Chair", "declared_dimensions": {"width": 609600000, "depth": 609600000, "height": 609600000, "authority": "user_stated_exact"}, "fidelity": null, "properties": {}, "source": "the user", "license": "n/a"}},
-       {"kind": "place_occurrence", "args": {"storey": "@storey:Ground", "element_type": "#0", "placement": {"kind": "floor", "x": {"value": 1828800000, "source": "user_stated"}, "y": {"value": 361950000, "source": "user_stated"}, "rotation": 0, "elevation": {"value": 0, "source": "user_stated"}}}}]}},
+       {"kind": "place_occurrence", "args": {"storey": "@storey:Ground", "element_type": "#0", "placement": {"kind": "floor", "x": {"value": 1828800000, "source": "derived"}, "y": {"value": 361950000, "source": "derived"}, "rotation": 0, "elevation": {"value": 0, "source": "user_stated"}}}}]}},
     {"id": "dev-59", "tags": ["defaults"], "scene": "room", "utterance": "Add a door on the east wall, 2 feet from its south end.",
      "view": {"frame": "plan", "selection": [], "hovered": null},
      "expect": {"kind": "commands", "commands": [{"kind": "create_opening", "args": {"kind": "door", "host": "@W-002", "reference": {"kind": "node", "node": "@W-002.a"}, "anchor": "start", "offset": {"value": 609600000, "source": "user_stated"}, "width": null, "height": null, "sill": null}}]}},

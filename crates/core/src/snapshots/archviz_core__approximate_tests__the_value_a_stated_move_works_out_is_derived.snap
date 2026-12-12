@@ -1,0 +1,7 @@
+---
+source: crates/core/src/approximate_tests.rs
+expression: "format!(\"wall move, its distance: {:?}\\nopening move, its offset: {:?}\\nitem move, x {:?}, y {:?}\\n\",\nwall_source, opening_source, x.source, y.source)"
+---
+wall move, its distance: Derived
+opening move, its offset: Derived
+item move, x Derived, y UserStated

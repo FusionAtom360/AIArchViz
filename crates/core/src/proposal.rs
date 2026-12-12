@@ -617,7 +617,15 @@ pub(crate) fn propose_with_context(
                         Some(Source::Proposed)
                     };
                     for e in edits {
-                        e.source = written_source(&next, e, given);
+                        // A value a move works out from the stated amount was
+                        // not itself stated (5.3); only the target the user
+                        // typed is.
+                        let typed = matches!(
+                            request.motion,
+                            crate::command::Motion::Target { target, .. } if target == e.value
+                        );
+                        e.source = written_source(&next, e, given)
+                            .or_else(|| (given.is_none() && !typed).then_some(Source::Derived));
                     }
                 }
                 echo.push(crate::echo::move_entry(&current, c, &outcome));

@@ -410,6 +410,74 @@ fn without_the_new_arguments_a_floor_placement_is_as_before() {
     assert_eq!(center(&out), (0, 0));
 }
 
+/// The sources written on the resolved floor placement of the last command.
+fn sources(out: &AgentCommands) -> (String, String) {
+    let values = serde_json::to_value(&out.commands).unwrap_or_else(|e| panic!("{e}"));
+    let placement = &values[values.as_array().map_or(0, Vec::len) - 1]["args"]["placement"];
+    let get = |axis: &str| {
+        placement[axis]["source"]
+            .as_str()
+            .unwrap_or_else(|| panic!("no source on {axis}"))
+            .to_string()
+    };
+    (get("x"), get("y"))
+}
+
+/// T-334, spec 5.3, 7.2: a center that core works out from `against`,
+/// `gap_from` or `centered_on` was not stated by anyone, so it is Derived;
+/// only an axis the user typed in `position` is UserStated.
+#[test]
+fn a_center_from_a_relative_statement_is_derived_and_a_typed_one_is_not() {
+    let (history, storey) = room_12_by_14();
+    let (w3, w4) = (wall(&history, NORTH), wall(&history, WEST));
+    let cases: [(&str, Value, (&str, &str)); 6] = [
+        (
+            "against and gap_from",
+            json!({"against": [{"target": w4, "side": "east"}],
+            "gap_from": [{"target": w3, "side": "south", "distance": "3 ft"}]}),
+            ("derived", "derived"),
+        ),
+        (
+            "centered_on and against",
+            json!({"centered_on": {"target": w3, "axis": "x"},
+            "against": [{"target": w3, "side": "south"}]}),
+            ("derived", "derived"),
+        ),
+        (
+            "position only",
+            json!({"position": {"at": {"x": "5 ft", "y": "7 ft"}}}),
+            ("user_stated", "user_stated"),
+        ),
+        (
+            "typed x, relative y",
+            json!({"position": {"at": {"x": "5 ft"}},
+            "gap_from": [{"target": w3, "side": "south", "distance": "1 ft"}]}),
+            ("user_stated", "derived"),
+        ),
+        (
+            "relative x, typed y",
+            json!({"position": {"at": {"y": "7 ft"}},
+            "against": [{"target": w4, "side": "east"}]}),
+            ("derived", "user_stated"),
+        ),
+        (
+            "a stated source other than UserStated is kept",
+            json!({"against": [{"target": w4, "side": "east"}],
+            "gap_from": [{"target": w3, "side": "south", "distance": "3 ft"}],
+            "source": "proposed"}),
+            ("proposed", "proposed"),
+        ),
+    ];
+    let mut text = String::new();
+    for (name, extra, (x, y)) in cases {
+        let out = convert(&history, &[bed_type(20), bed(21, storey, 20, extra)]);
+        assert_eq!(sources(&out), (x.to_string(), y.to_string()), "{name}");
+        let (x, y) = sources(&out);
+        text.push_str(&format!("{name}: x {x}, y {y}\n"));
+    }
+    insta::assert_snapshot!(text);
+}
+
 #[test]
 fn the_echo_says_how_each_argument_was_given() {
     let (history, storey) = room_12_by_14();

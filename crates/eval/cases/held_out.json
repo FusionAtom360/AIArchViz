@@ -202,12 +202,12 @@
      "view": {"frame": "plan", "selection": [], "hovered": null},
      "expect": {"kind": "commands", "commands": [
        {"kind": "create_element_type", "args": {"name": "Table", "declared_dimensions": {"width": 914400000, "depth": 1524000000, "height": 762000000, "authority": "user_stated_exact"}, "fidelity": null, "properties": {}, "source": "the user", "license": "n/a"}},
-       {"kind": "place_occurrence", "args": {"storey": "@storey:Ground", "element_type": "#0", "placement": {"kind": "floor", "x": {"value": 3143250000, "source": "user_stated"}, "y": {"value": 1428750000, "source": "user_stated"}, "rotation": 0, "elevation": {"value": 0, "source": "user_stated"}}}}]}},
+       {"kind": "place_occurrence", "args": {"storey": "@storey:Ground", "element_type": "#0", "placement": {"kind": "floor", "x": {"value": 3143250000, "source": "derived"}, "y": {"value": 1428750000, "source": "derived"}, "rotation": 0, "elevation": {"value": 0, "source": "user_stated"}}}}]}},
     {"id": "ho-58", "tags": ["placement"], "scene": "room", "utterance": "Put a 5 by 2 by 3 ft dresser against the north wall, centered on it.",
      "view": {"frame": "plan", "selection": [], "hovered": null},
      "expect": {"kind": "commands", "commands": [
        {"kind": "create_element_type", "args": {"name": "Dresser", "declared_dimensions": {"width": 1524000000, "depth": 609600000, "height": 914400000, "authority": "user_stated_exact"}, "fidelity": null, "properties": {}, "source": "the user", "license": "n/a"}},
-       {"kind": "place_occurrence", "args": {"storey": "@storey:Ground", "element_type": "#0", "placement": {"kind": "floor", "x": {"value": 1828800000, "source": "user_stated"}, "y": {"value": 3905250000, "source": "user_stated"}, "rotation": 0, "elevation": {"value": 0, "source": "user_stated"}}}}]}},
+       {"kind": "place_occurrence", "args": {"storey": "@storey:Ground", "element_type": "#0", "placement": {"kind": "floor", "x": {"value": 1828800000, "source": "derived"}, "y": {"value": 3905250000, "source": "derived"}, "rotation": 0, "elevation": {"value": 0, "source": "user_stated"}}}}]}},
     {"id": "ho-59", "tags": ["defaults"], "scene": "room", "utterance": "Add a door on the south wall, 5 feet from its west end.",
      "view": {"frame": "plan", "selection": [], "hovered": null},
      "expect": {"kind": "commands", "commands": [{"kind": "create_opening", "args": {"kind": "door", "host": "@W-001", "reference": {"kind": "node", "node": "@W-001.a"}, "anchor": "start", "offset": {"value": 1524000000, "source": "user_stated"}, "width": null, "height": null, "sill": null}}]}},

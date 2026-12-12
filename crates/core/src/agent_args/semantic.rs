@@ -207,9 +207,20 @@ fn beside(at: i128, gap: i128, side: Side, size: i128) -> i128 {
 }
 
 /// The two centers found so far, each said once.
-struct Centers([Option<i128>; 2]);
+/// The second field marks an axis that core worked out from a relative
+/// statement (`against`, `gap_from`, `centered_on`): no one stated it (5.3).
+struct Centers([Option<i128>; 2], [bool; 2]);
 
 impl Centers {
+    /// Stores a center that follows from a wall or item, not from a typed length.
+    fn put_relative(&mut self, axis: usize, value: i128, path: &str) -> Result<()> {
+        self.put(axis, value, path)?;
+        if let Some(flag) = self.1.get_mut(axis) {
+            *flag = true;
+        }
+        Ok(())
+    }
+
     fn put(&mut self, axis: usize, value: i128, path: &str) -> Result<()> {
         let name = AXES.get(axis).copied().unwrap_or("x");
         match self.0.get_mut(axis) {
@@ -278,7 +289,7 @@ pub(super) fn floor(
         },
     };
 
-    let mut centers = Centers([None, None]);
+    let mut centers = Centers([None, None], [false, false]);
     if placement.contains_key("position") {
         let p = take(doc, placement, "position", &pp)?;
         let (towards, words) = anchor.unwrap_or(([0, 0], "center"));
@@ -314,7 +325,7 @@ pub(super) fn floor(
             let side = Side::parse(&a.side, &format!("{path}.side"))?;
             let (face, what) = face(doc, a.target, side, &path)?;
             let center = beside(face, 0, side, size_on(side.axis()));
-            centers.put(side.axis(), center, &path)?;
+            centers.put_relative(side.axis(), center, &path)?;
             notes.push(format!("against {what}"));
         }
     }
@@ -331,7 +342,7 @@ pub(super) fn floor(
             }
             let (face, what) = face(doc, g.target, side, &path)?;
             let center = beside(face, i128::from(g.distance), side, size_on(side.axis()));
-            centers.put(side.axis(), center, &path)?;
+            centers.put_relative(side.axis(), center, &path)?;
             let gap = format_length(Length::from_nanometers(g.distance));
             notes.push(format!("{gap} from {what}"));
         }
@@ -345,7 +356,7 @@ pub(super) fn floor(
             _ => return refuse(&format!("{at}.axis"), "say x or y"),
         };
         let (center, name) = middle(doc, c.target, axis, &at)?;
-        centers.put(axis, center, &at)?;
+        centers.put_relative(axis, center, &at)?;
         notes.push(format!(
             "centered on {name} along {}",
             AXES.get(axis).unwrap_or(&"x")
@@ -388,8 +399,15 @@ pub(super) fn floor(
         .remove("source")
         .and_then(|v| Source::deserialize(&v).ok())
         .unwrap_or(Source::UserStated);
-    for (name, v) in [("x", x), ("y", y)] {
-        // A computed coordinate off the grid was not stated by anyone (5.3).
+    for (axis, (name, v)) in [("x", x), ("y", y)].into_iter().enumerate() {
+        // A center worked out from a wall or item was not stated by anyone,
+        // and neither was one off the grid (5.3).
+        let relative = centers.1.get(axis).copied().unwrap_or(false);
+        let source = if relative && source == Source::UserStated {
+            Source::Derived
+        } else {
+            source
+        };
         let source = crate::grid::source_after_rewrite(source, Length::from_nanometers(v));
         placement.insert(name.into(), json!({"value": v, "source": source}));
     }

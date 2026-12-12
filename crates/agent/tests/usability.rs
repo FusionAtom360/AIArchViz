@@ -616,33 +616,17 @@ fn each_scenario_runs_through_the_real_tools_with_no_violation() {
                 .all(|t| !matches!(t, TurnRecord::Agent(a) if a.starts_with("[the agent failed"))),
             "{text}"
         );
-        // Finding F-1 of docs/USABILITY-1.md: core stamps the center it
-        // resolves for `against` and `centered_on` as user_stated, though the
-        // user stated only the size. The check is right; this is the product's
-        // slip, so the run is expected to show exactly it, and no other.
+        // Finding F-1 of docs/USABILITY-1.md is fixed (T-334): the center
+        // core resolves for `against` and `centered_on`, and the 16 ft a move
+        // works out, are Derived, so no run fails `UnstatedNotProposed`.
         let found = check_run(scenario, &record);
-        if scenario.id == "workbench-north" {
+        if scenario.id == "room-2ft-longer" {
+            // Finding F-2: moving the north wall edits the y anchor, not the
+            // distance, so the room slid 2 ft north and is still 14 ft deep.
             assert!(
                 matches!(
                     found.as_slice(),
-                    [Violation::UnstatedNotProposed {
-                        nm: 3_905_250_000,
-                        ..
-                    }]
-                ),
-                "{found:?}\n{text}"
-            );
-        } else if scenario.id == "room-2ft-longer" {
-            // Findings F-1 (again: the 16 ft is stamped user_stated) and F-2:
-            // moving the north wall edits the y anchor, not the distance, so
-            // the room slid 2 ft north and is still 14 ft deep.
-            assert!(
-                matches!(
-                    found.as_slice(),
-                    [
-                        Violation::UnstatedNotProposed { nm: 4_876_800_000, .. },
-                        Violation::LengthOff { what, .. }
-                    ] if what == "walls"
+                    [Violation::LengthOff { what, .. }] if what == "walls"
                 ),
                 "{found:?}\n{text}"
             );
@@ -667,24 +651,16 @@ fn each_skilled_scenario_runs_in_two_user_actions_and_the_checks_read_the_findin
         println!("{text}");
         let found = check_run(scenario, &record);
         match scenario.id.as_str() {
-            "skilled-shop-10x12" => assert_eq!(found, Vec::new(), "{text}"),
-            // F-1 of docs/USABILITY-1.md: the resolved centers are stamped
-            // user_stated.
-            "skilled-workbench" | "skilled-bench-row" => assert!(
-                !found.is_empty()
-                    && found
-                        .iter()
-                        .all(|v| matches!(v, Violation::UnstatedNotProposed { .. })),
-                "{found:?}\n{text}"
-            ),
-            // F-1 and F-2 again.
+            // F-1 and G-1 are fixed (T-334): the resolved centers and the
+            // 16 ft are Derived.
+            "skilled-shop-10x12" | "skilled-workbench" | "skilled-bench-row" => {
+                assert_eq!(found, Vec::new(), "{text}");
+            }
+            // F-2 remains (T-335).
             _ => assert!(
                 matches!(
                     found.as_slice(),
-                    [
-                        Violation::UnstatedNotProposed { nm: 4_876_800_000, .. },
-                        Violation::LengthOff { what, .. }
-                    ] if what == "walls"
+                    [Violation::LengthOff { what, .. }] if what == "walls"
                 ),
                 "{found:?}\n{text}"
             ),
