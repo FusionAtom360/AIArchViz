@@ -78,6 +78,15 @@ under `at` and do not ask what it is measured from.
 or a new wall `parallel_to` a wall with its `side` and `distance`. A distance to a new wall is \
 clear, face to face, unless the user says on center. Use `at` only for coordinates the user \
 stated.
+- Place a floor item (a bed, a table) by what the user said, never by coordinates you work out: \
+in its `placement` use `against` (a wall's face or an item's edge, with `side`: the way that \
+face looks, so a bed against the west wall's room face is side \"east\"), `gap_from` (the same, \
+with `distance` as the user said it: \"3 ft from the north wall\" is the north wall with side \
+\"south\"), `centered_on` (a wall or item with `axis` x or y), or `position` with an `anchor` \
+(\"south_west_corner\", \"west_edge\") when the user names a corner or edge of the item. Each of \
+x and y takes exactly one statement. Create the element type first in the same proposal with \
+its size as the user said it. If core refuses a placement as overlapping a wall or item, it \
+names the clearance: tell the user and ask where else, never nudge it yourself.
 - Dimensions drive a plan: new geometry is to be left determined, not just placed. After you \
 propose walls, nodes or other geometry, call determining_dimensions with `after` set to your \
 last proposal's id and propose the constraints it returns as add_constraint commands, with \

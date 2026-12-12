@@ -15,11 +15,14 @@ use std::fmt;
 use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
+mod semantic;
+
 use crate::command::Command;
 use crate::create::catalog_materials;
 use crate::defaults::interior_wall;
 use crate::document::{
-    Axis, ConstraintKind, DatumGeometry, Direction, Document, Placement, Source, Wall,
+    Axis, ConstraintKind, DatumGeometry, DeclaredDimensions, Direction, Document, Placement,
+    Source, Wall,
 };
 use crate::identity::Uuid;
 use crate::length::Length;
@@ -137,9 +140,16 @@ fn patch(defs: &mut Map<String, Value>) {
         props.remove("y");
         props.insert("position".into(), reference("Point"));
         props.insert("source".into(), source());
+        let floor = kind_of(branch) == Some("floor");
+        if floor && let Some(props) = branch.get_mut("properties").and_then(Value::as_object_mut) {
+            semantic_properties(props);
+        }
         if let Some(required) = branch.get_mut("required").and_then(Value::as_array_mut) {
             required.retain(|r| r != "x" && r != "y");
-            required.push("position".into());
+            // A floor item may be placed by its surroundings instead.
+            if !floor {
+                required.push("position".into());
+            }
         }
     }
     // A move is by a distance, never to a coordinate.
@@ -183,6 +193,58 @@ fn patch(defs: &mut Map<String, Value>) {
         );
         defs.insert("CreateWall".into(), json!({"anyOf": [between, beside]}));
     }
+}
+
+/// How a floor item may be placed by its surroundings (T-328). Each axis
+/// takes one statement: `position`, or one of these.
+fn semantic_properties(props: &mut Map<String, Value>) {
+    let sides = json!({"type": "string", "enum": ["north", "south", "east", "west"],
+        "description": "Which face of the target the item is on: the face that looks this way \
+            (a wall's face on that side, an item's edge on that side). A wall runs along one \
+            axis, so only its two long sides are named."});
+    let target = || {
+        json!({"anyOf": [reference("Uuid")],
+            "description": "A wall or an item (floor or ceiling), by id."})
+    };
+    props.insert(
+        "against".into(),
+        json!({"type": "array", "description":
+            "The item touches a face: it lies on that side with its edge on the face. It fixes \
+             one axis (east or west: x; north or south: y). Never give coordinates for it.",
+            "items": object(json!({"target": target(), "side": sides.clone()}),
+                &["target", "side"])}),
+    );
+    props.insert(
+        "gap_from".into(),
+        json!({"type": "array", "description":
+            "The item lies on a side of a face with this clear distance between them, as the \
+             user said it (\"3 ft\"). It fixes one axis. Zero or more; to touch, use `against`.",
+            "items": object(json!({"target": target(), "side": sides,
+                "distance": reference("Length")}), &["target", "side", "distance"])}),
+    );
+    props.insert(
+        "centered_on".into(),
+        object(
+            json!({"target": target(), "axis": {"type": "string", "enum": ["x", "y"]}}),
+            &["target", "axis"],
+        ),
+    );
+    if let Some(centered) = props.get_mut("centered_on").and_then(Value::as_object_mut) {
+        centered.insert(
+            "description".into(),
+            "The item's middle is on the middle of the target along this axis (x runs east-west). \
+             It fixes that axis."
+                .into(),
+        );
+    }
+    props.insert(
+        "anchor".into(),
+        json!({"type": "string", "enum": ["center", "north_edge", "south_edge", "east_edge",
+            "west_edge", "north_east_corner", "north_west_corner", "south_east_corner",
+            "south_west_corner"],
+            "description": "With `position`: which part of the item the position names. The \
+            default is its center. An edge names that edge's middle along the other axis."}),
+    );
 }
 
 /// The `kind` a branch of a tagged union is for.
@@ -560,7 +622,12 @@ fn proposed_coordinate(
     (command, None)
 }
 
-fn resolve(doc: &Document, command: &Map<String, Value>, path: &str) -> Result<Vec<Resolved>> {
+fn resolve(
+    doc: &Document,
+    pending: &semantic::Pending,
+    command: &Map<String, Value>,
+    path: &str,
+) -> Result<Vec<Resolved>> {
     let kind = command.get("kind").and_then(Value::as_str).unwrap_or("");
     let args = command.get("args").and_then(Value::as_object);
     let Some(mut args) = args.cloned() else {
@@ -607,7 +674,7 @@ fn resolve(doc: &Document, command: &Map<String, Value>, path: &str) -> Result<V
             notes = boundary(doc, &mut args, "boundary", &args_path)?;
         }
         "create_roof" => notes = boundary(doc, &mut args, "footprint", &args_path)?,
-        "place_occurrence" => place(doc, &mut args, &args_path, &mut notes)?,
+        "place_occurrence" => place(doc, pending, &mut args, &args_path, &mut notes)?,
         "add_constraint" => fixed_value(doc, &mut args, &args_path, &mut notes)?,
         "set_constraint_value" => set_value(doc, &mut args, &args_path, &mut notes)?,
         _ => {}
@@ -649,15 +716,29 @@ fn create_node(
 
 fn place(
     doc: &Document,
+    pending: &semantic::Pending,
     args: &mut Map<String, Value>,
     path: &str,
     notes: &mut Vec<String>,
 ) -> Result<()> {
+    let uuid = |name: &str| args.get(name).and_then(|v| Uuid::deserialize(v).ok());
+    let item = semantic::Item {
+        storey: uuid("storey"),
+        element_type: uuid("element_type"),
+        overlap_allowed: args
+            .get("overlap_allowed")
+            .and_then(Value::as_bool)
+            .unwrap_or(false),
+    };
     let Some(placement) = args.get_mut("placement").and_then(Value::as_object_mut) else {
         return Ok(());
     };
     if placement.get("kind").and_then(Value::as_str) == Some("wall_mounted") {
         return Ok(());
+    }
+    let floor = placement.get("kind").and_then(Value::as_str) == Some("floor");
+    if floor && semantic::uses(placement) {
+        return semantic::floor(doc, pending, &item, placement, path, notes);
     }
     let path = format!("{path}.placement");
     let p = take(doc, placement, "position", &path)?;
@@ -903,13 +984,27 @@ pub fn agent_commands(doc: &Document, commands: &[Value]) -> Result<AgentCommand
         commands: Vec::new(),
         notes: Vec::new(),
     };
+    // The sizes of element types this proposal creates, for placing them.
+    let mut pending = semantic::Pending::new();
     for (i, command) in commands.iter().enumerate() {
         let path = format!("commands[{i}]");
         let walked = walk.value(command, &command_schema, &path)?;
         let Some(walked) = walked.as_object() else {
             return refuse(&path, "expected an object");
         };
-        for (value, note) in resolve(doc, walked, &path)? {
+        if walked.get("kind").and_then(Value::as_str) == Some("create_element_type") {
+            let dims = walked
+                .get("args")
+                .and_then(|a| a.get("declared_dimensions"))
+                .and_then(|d| DeclaredDimensions::deserialize(d).ok());
+            let key = walked
+                .get("idempotency_key")
+                .and_then(|v| Uuid::deserialize(v).ok());
+            if let (Some(dims), Some(key)) = (dims, key) {
+                pending.insert(Uuid::derive(key, "command", "0"), dims);
+            }
+        }
+        for (value, note) in resolve(doc, &pending, walked, &path)? {
             let command = Command::deserialize(value).or_else(|e| refuse(&path, e.to_string()))?;
             out.commands.push(command);
             out.notes.push(note);

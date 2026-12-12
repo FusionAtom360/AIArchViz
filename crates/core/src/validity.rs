@@ -258,7 +258,7 @@ struct Item<'d> {
     heights: (Length, Length),
 }
 
-fn rect_points(r: &Rect) -> Vec<Point> {
+pub(crate) fn rect_points(r: &Rect) -> Vec<Point> {
     vec![
         r.min,
         Point {
@@ -464,7 +464,7 @@ fn inside(a: &[Point], b: &[Point]) -> Result<bool, GeometryError> {
 
 /// Whether two convex polygons share area (separating axis test, exact).
 /// Polygons that only touch along an edge or at a point do not.
-fn interiors_overlap(a: &[Point], b: &[Point]) -> Result<bool, GeometryError> {
+pub(crate) fn interiors_overlap(a: &[Point], b: &[Point]) -> Result<bool, GeometryError> {
     let xy = |p: &Point| (i128::from(p.x.nanometers()), i128::from(p.y.nanometers()));
     let (a, b): (Vec<_>, Vec<_>) = (a.iter().map(xy).collect(), b.iter().map(xy).collect());
     for poly in [&a, &b] {

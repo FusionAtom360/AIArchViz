@@ -413,3 +413,5 @@ proptest! {
         prop_assert_eq!(line - THICK, nm);
     }
 }
+
+mod placement;

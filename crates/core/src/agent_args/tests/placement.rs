@@ -1,0 +1,477 @@
+//! Semantic placement (T-328, DEC-36, P2): `against`, `gap_from`,
+//! `centered_on` and an anchor, resolved in core with no coordinate from the
+//! agent.
+
+use super::*;
+use crate::document::ViolationKind;
+use crate::geometry::wall_geometry;
+use crate::items::{Rect, bounding_rect};
+use crate::validity::validate;
+
+/// The 12 by 14 ft room, drawn W-001 south, W-002 east, W-003 north and
+/// W-004 west, on a storey 9 ft high.
+fn room_12_by_14() -> (History, Uuid) {
+    let mut history = History::new(Document::new(
+        Project {
+            id: Uuid::from_bytes([1; 16]),
+            name: "T".to_string(),
+            default_unit: ProjectUnit::Inches,
+        },
+        Building {
+            id: Uuid::from_bytes([2; 16]),
+            name: "B".to_string(),
+        },
+    ));
+    let parse = |v: Value| -> crate::Command {
+        serde_json::from_value(v).unwrap_or_else(|e| panic!("{e}"))
+    };
+    let sourced = |v: i64| json!({"value": v, "source": "user_stated"});
+    apply_all(
+        &mut history,
+        vec![parse(command(
+            1,
+            "set_storey",
+            json!({"storey": null, "name": "Ground",
+            "elevation": sourced(0), "floor_to_floor": sourced(10 * FT),
+            "default_ceiling_height": sourced(9 * FT)}),
+        ))],
+    );
+    let storey = *history
+        .document()
+        .storeys
+        .keys()
+        .next()
+        .unwrap_or_else(|| panic!("storey"));
+    let corners = [(0, 0), (12 * FT, 0), (12 * FT, 14 * FT), (0, 14 * FT)];
+    let directions = ["pos_x", "pos_y", "neg_x", "neg_y"];
+    let mut commands: Vec<crate::Command> = corners
+        .iter()
+        .enumerate()
+        .map(|(i, (x, y))| {
+            parse(command(
+                2 + i as u32,
+                "create_node",
+                json!({"x": x, "y": y}),
+            ))
+        })
+        .collect();
+    for (i, direction) in directions.iter().enumerate() {
+        commands.push(parse(command(
+            10 + i as u32,
+            "create_wall",
+            json!({"storey": storey, "node_a": node_id(2 + i as u32),
+            "node_b": node_id(2 + (i as u32 + 1) % 4), "direction": direction,
+            "function": "new"}),
+        )));
+    }
+    apply_all(&mut history, commands);
+    (history, storey)
+}
+
+fn wall(history: &History, label: &str) -> Uuid {
+    *history
+        .document()
+        .walls
+        .iter()
+        .find(|(_, w)| w.label.to_string() == label)
+        .unwrap_or_else(|| panic!("no {label}"))
+        .0
+}
+
+/// The plan rectangle of a wall's footprint, read from core's geometry.
+fn wall_rect(history: &History, label: &str) -> Rect {
+    let id = wall(history, label);
+    let geometry = wall_geometry(history.document()).unwrap_or_else(|e| panic!("{e:?}"));
+    bounding_rect(&geometry[&id].footprint).unwrap_or_else(|| panic!("no footprint"))
+}
+
+fn nm(l: Length) -> i64 {
+    l.nanometers()
+}
+
+/// A 4 by 6 by 2 ft bed type, made by command `n`.
+fn bed_type(n: u32) -> Value {
+    command(
+        n,
+        "create_element_type",
+        json!({"name": "Bed",
+        "declared_dimensions": {"width": "4 ft", "depth": "6 ft", "height": "2 ft",
+            "authority": "user_stated_exact"},
+        "source": "the user", "license": "n/a"}),
+    )
+}
+
+/// A floor placement of the type made by command `ty`, with `extra` keys.
+fn bed(n: u32, storey: Uuid, ty: u32, extra: Value) -> Value {
+    let mut placement = json!({"kind": "floor", "rotation": 0,
+        "elevation": {"value": "0", "source": "user_stated"}});
+    if let (Some(into), Some(from)) = (placement.as_object_mut(), extra.as_object()) {
+        for (k, v) in from {
+            into.insert(k.clone(), v.clone());
+        }
+    }
+    command(
+        n,
+        "place_occurrence",
+        json!({"storey": storey, "element_type": node_id(ty), "placement": placement}),
+    )
+}
+
+/// The resolved floor placement of the last command: its center.
+fn center(out: &AgentCommands) -> (i64, i64) {
+    let values = serde_json::to_value(&out.commands).unwrap_or_else(|e| panic!("{e}"));
+    let placement = &values[values.as_array().map_or(0, Vec::len) - 1]["args"]["placement"];
+    let get = |axis: &str| {
+        placement[axis]["value"]
+            .as_i64()
+            .unwrap_or_else(|| panic!("no {axis}"))
+    };
+    (get("x"), get("y"))
+}
+
+fn overlaps(history: &History) -> Vec<Vec<Uuid>> {
+    validate(history.document(), Length::from_nanometers(0))
+        .unwrap_or_else(|e| panic!("{e:?}"))
+        .into_iter()
+        .filter(|v| v.key.kind == ViolationKind::OccurrenceOverlap)
+        .map(|v| v.key.entities)
+        .collect()
+}
+
+const WEST: &str = "W-004";
+const NORTH: &str = "W-003";
+
+#[test]
+fn a_bed_against_w004_three_feet_from_the_north_wall_resolves_without_coordinates() {
+    let (mut history, storey) = room_12_by_14();
+    let (w3, w4) = (wall(&history, NORTH), wall(&history, WEST));
+    let commands = [
+        bed_type(20),
+        bed(
+            21,
+            storey,
+            20,
+            json!({"against": [{"target": w4, "side": "east"}],
+            "gap_from": [{"target": w3, "side": "south", "distance": "3 ft"}]}),
+        ),
+    ];
+    // The agent sent no coordinate and no position.
+    let sent = serde_json::to_string(&commands).unwrap_or_else(|e| panic!("{e}"));
+    assert!(!sent.contains("\"x\"") && !sent.contains("\"y\"") && !sent.contains("\"at\""));
+
+    let out = convert(&history, &commands);
+    assert_eq!(out.commands.len(), 2);
+    // The bed's west edge is on W-004's room face, and its north edge is
+    // 3 ft south of W-003's room face; the footprint is 4 by 6 ft.
+    let face_x = nm(wall_rect(&history, WEST).max.x);
+    let face_y = nm(wall_rect(&history, NORTH).min.y);
+    assert_eq!(center(&out), (face_x + 2 * FT, face_y - 3 * FT - 3 * FT));
+
+    // It passes the overlap check: committed, nothing overlaps.
+    apply_all(&mut history, out.commands);
+    assert_eq!(history.document().occurrences.len(), 1);
+    assert_eq!(overlaps(&history), Vec::<Vec<Uuid>>::new());
+}
+
+#[test]
+fn the_users_earlier_corner_placement_that_overlapped_the_walls_is_refused_with_the_clearance() {
+    let (history, storey) = room_12_by_14();
+    // "The bed's south-west corner at the room's corner": the centerline
+    // corner, inside both walls.
+    let commands = [
+        bed_type(20),
+        bed(
+            21,
+            storey,
+            20,
+            json!({"position": {"at": {"x": "0", "y": "0"}}, "anchor": "south_west_corner"}),
+        ),
+    ];
+    let e = match agent_commands(history.document(), &commands) {
+        Ok(v) => panic!("accepted: {v:?}"),
+        Err(e) => e,
+    };
+    assert_eq!(e.path, "commands[1].args.placement");
+    // Each wall's half thickness, 2 1/4 in, is the overlap found.
+    assert!(e.why.contains("W-001"), "{e}");
+    assert!(e.why.contains("W-004"), "{e}");
+    assert!(e.why.contains("clearance -0'-2 1/4\""), "{e}");
+    assert!(!e.why.contains("W-002") && !e.why.contains("W-003"), "{e}");
+
+    // The same corner on the room's faces fits.
+    let at = json!({"at": {"x": "2 1/4 in", "y": "2 1/4 in"}});
+    let out = convert(
+        &history,
+        &[
+            bed_type(20),
+            bed(
+                21,
+                storey,
+                20,
+                json!({"position": at, "anchor": "south_west_corner"}),
+            ),
+        ],
+    );
+    assert_eq!(
+        center(&out),
+        (
+            nm(Length::from_nanometers(9 * IN / 4)) + 2 * FT,
+            9 * IN / 4 + 3 * FT
+        )
+    );
+}
+
+#[test]
+fn an_edge_anchor_fixes_one_coordinate_of_the_position_and_centers_the_other() {
+    let (history, storey) = room_12_by_14();
+    let out = convert(
+        &history,
+        &[
+            bed_type(20),
+            bed(
+                21,
+                storey,
+                20,
+                json!({"position": {"at": {"x": "2 1/4 in", "y": "7 ft"}},
+                "anchor": "west_edge"}),
+            ),
+        ],
+    );
+    assert_eq!(center(&out), (9 * IN / 4 + 2 * FT, 7 * FT));
+}
+
+#[test]
+fn a_centered_item_sits_on_the_middle_of_the_wall_along_the_axis() {
+    let (history, storey) = room_12_by_14();
+    let w3 = wall(&history, NORTH);
+    let out = convert(
+        &history,
+        &[
+            bed_type(20),
+            bed(
+                21,
+                storey,
+                20,
+                json!({"centered_on": {"target": w3, "axis": "x"},
+                "gap_from": [{"target": w3, "side": "south", "distance": "1 ft"}]}),
+            ),
+        ],
+    );
+    let (x, y) = center(&out);
+    assert_eq!(x, 6 * FT);
+    assert_eq!(y, nm(wall_rect(&history, NORTH).min.y) - FT - 3 * FT);
+}
+
+#[test]
+fn an_item_edge_is_a_target_and_an_overlap_with_an_item_is_refused() {
+    let (mut history, storey) = room_12_by_14();
+    let (w3, w4) = (wall(&history, NORTH), wall(&history, WEST));
+    // The first bed: against W-004, 3 ft from W-003.
+    let first = convert(
+        &history,
+        &[
+            bed_type(20),
+            bed(
+                21,
+                storey,
+                20,
+                json!({"against": [{"target": w4, "side": "east"}],
+                "gap_from": [{"target": w3, "side": "south", "distance": "3 ft"}]}),
+            ),
+        ],
+    );
+    apply_all(&mut history, first.commands);
+    let one = *history
+        .document()
+        .occurrences
+        .keys()
+        .next()
+        .unwrap_or_else(|| panic!("no bed"));
+    let (cx, cy) = {
+        let c = history.document().occurrences[&one].center;
+        (nm(c.x), nm(c.y))
+    };
+
+    // A second bed against the first one's east edge, level with it.
+    let beside = convert(
+        &history,
+        &[bed(
+            22,
+            storey,
+            20,
+            json!({"against": [{"target": one, "side": "east"}],
+            "centered_on": {"target": one, "axis": "y"}}),
+        )],
+    );
+    assert_eq!(center(&beside), (cx + 4 * FT, cy));
+    apply_all(&mut history, beside.commands);
+    assert_eq!(overlaps(&history), Vec::<Vec<Uuid>>::new());
+
+    // One centered on the first and the same 3 ft from the north wall lies
+    // on it: refused naming it, with the 4 ft it is inside it.
+    let e = match agent_commands(
+        history.document(),
+        &[bed(
+            23,
+            storey,
+            20,
+            json!({"centered_on": {"target": one, "axis": "x"},
+            "gap_from": [{"target": w3, "side": "south", "distance": "3 ft"}]}),
+        )],
+    ) {
+        Ok(v) => panic!("accepted: {v:?}"),
+        Err(e) => e,
+    };
+    assert_eq!(e.path, "commands[0].args.placement");
+    assert!(e.why.contains("EQ-001 (clearance -4'-0\")"), "{e}");
+}
+
+#[test]
+fn a_placement_that_is_not_fully_or_clearly_given_is_refused() {
+    let (history, storey) = room_12_by_14();
+    let (w3, w4) = (wall(&history, NORTH), wall(&history, WEST));
+    let try_it = |extra: Value| match agent_commands(
+        history.document(),
+        &[bed_type(20), bed(21, storey, 20, extra)],
+    ) {
+        Ok(v) => panic!("accepted: {v:?}"),
+        Err(e) => e,
+    };
+    let placement = "commands[1].args.placement";
+
+    // Only one axis is said.
+    let e = try_it(json!({"against": [{"target": w4, "side": "east"}]}));
+    assert_eq!(
+        (e.path.as_str(), e.why.contains("y")),
+        (placement, true),
+        "{e}"
+    );
+    // An axis said twice.
+    let e = try_it(json!({"against": [{"target": w4, "side": "east"}],
+        "gap_from": [{"target": w4, "side": "east", "distance": "1 ft"}]}));
+    assert_eq!(e.path, "commands[1].args.placement.gap_from[0]");
+    assert!(e.why.contains("the x position is given twice"), "{e}");
+    // A gap is not negative.
+    let e = try_it(json!({"gap_from": [{"target": w4, "side": "east", "distance": "-1 ft"}]}));
+    assert_eq!(e.path, "commands[1].args.placement.gap_from[0].distance");
+    let e = try_it(json!({"position": {"at": {"x": "3 ft", "y": "3 ft"}},
+        "against": [{"target": w4, "side": "east"}]}));
+    assert!(e.why.contains("twice"), "{e}");
+    // A face the named wall does not have.
+    let e = try_it(json!({"against": [{"target": w4, "side": "north"}],
+        "gap_from": [{"target": w3, "side": "south", "distance": "3 ft"}]}));
+    assert_eq!(e.path, "commands[1].args.placement.against[0].side");
+    // Something that is not a wall or an item.
+    let node = node_id(2);
+    let e = try_it(json!({"against": [{"target": node, "side": "east"}],
+        "gap_from": [{"target": w3, "side": "south", "distance": "3 ft"}]}));
+    assert_eq!(e.path, "commands[1].args.placement.against[0].target");
+    // An anchor says which part of the item a position names.
+    let e = try_it(json!({"anchor": "south_west_corner",
+        "against": [{"target": w4, "side": "east"}],
+        "gap_from": [{"target": w3, "side": "south", "distance": "3 ft"}]}));
+    assert_eq!(e.path, "commands[1].args.placement.anchor");
+    // A distance is text.
+    let e = try_it(json!({"against": [{"target": w4, "side": "east"}],
+        "gap_from": [{"target": w3, "side": "south", "distance": 914_400_000}]}));
+    assert_eq!(e.path, "commands[1].args.placement.gap_from[0].distance");
+}
+
+#[test]
+fn an_item_marked_overlap_allowed_is_not_refused_for_overlapping() {
+    let (history, storey) = room_12_by_14();
+    let mut place = bed(
+        21,
+        storey,
+        20,
+        json!({"position": {"at": {"x": "0", "y": "0"}}, "anchor": "south_west_corner"}),
+    );
+    place["args"]["overlap_allowed"] = json!(true);
+    let out = convert(&history, &[bed_type(20), place]);
+    assert_eq!(center(&out), (2 * FT, 3 * FT));
+}
+
+#[test]
+fn without_the_new_arguments_a_floor_placement_is_as_before() {
+    let (history, storey) = room_12_by_14();
+    // Overlapping the walls, but stated by position only: not this check.
+    let out = convert(
+        &history,
+        &[
+            bed_type(20),
+            bed(
+                21,
+                storey,
+                20,
+                json!({"position": {"at": {"x": "0", "y": "0"}}}),
+            ),
+        ],
+    );
+    assert_eq!(center(&out), (0, 0));
+}
+
+#[test]
+fn the_echo_says_how_each_argument_was_given() {
+    let (history, storey) = room_12_by_14();
+    let (w3, w4) = (wall(&history, NORTH), wall(&history, WEST));
+    let cases: [(&str, Value); 5] = [
+        (
+            "against and gap_from",
+            json!({"against": [{"target": w4, "side": "east"}],
+            "gap_from": [{"target": w3, "side": "south", "distance": "3 ft"}]}),
+        ),
+        (
+            "centered_on",
+            json!({"centered_on": {"target": w3, "axis": "x"},
+            "gap_from": [{"target": w3, "side": "south", "distance": "1 ft"}]}),
+        ),
+        (
+            "corner anchor",
+            json!({"position": {"at": {"x": "2 1/4 in", "y": "2 1/4 in"}},
+            "anchor": "south_west_corner"}),
+        ),
+        (
+            "edge anchor",
+            json!({"position": {"at": {"x": "2 1/4 in", "y": "7 ft"}}, "anchor": "west_edge"}),
+        ),
+        (
+            "center, as before",
+            json!({"position": {"at": {"x": "5 ft", "y": "7 ft"}}}),
+        ),
+    ];
+    let mut text = String::new();
+    for (name, extra) in cases {
+        let out = convert(&history, &[bed_type(20), bed(21, storey, 20, extra)]);
+        let note = out.notes.last().cloned().flatten();
+        text.push_str(&format!("{name}: {}\n", note.unwrap_or_default()));
+    }
+    insta::assert_snapshot!(text);
+}
+
+proptest! {
+    /// Whatever distance is said, in 1/16 in, the near edge of the item ends
+    /// exactly that far from the face, on either side of a wall.
+    #[test]
+    fn the_gap_said_is_the_gap_left(sixteenths in 0i64..20_000, west in any::<bool>()) {
+        let (history, storey) = room_12_by_14();
+        let text = format_length(Length::from_nanometers(sixteenths * GRID_NM));
+        let gap = sixteenths * GRID_NM;
+        let (target, side) = if west { (WEST, "east") } else { ("W-002", "west") };
+        let id = wall(&history, target);
+        let mut place = bed(
+            21,
+            storey,
+            20,
+            json!({"gap_from": [{"target": id, "side": side, "distance": text}],
+            "centered_on": {"target": wall(&history, "W-003"), "axis": "y"}}),
+        );
+        place["args"]["overlap_allowed"] = json!(true);
+        let out = convert(&history, &[bed_type(20), place]);
+        let (x, _) = center(&out);
+        if west {
+            prop_assert_eq!(x - 2 * FT - nm(wall_rect(&history, WEST).max.x), gap);
+        } else {
+            prop_assert_eq!(nm(wall_rect(&history, "W-002").min.x) - (x + 2 * FT), gap);
+        }
+    }
+}

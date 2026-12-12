@@ -1,0 +1,10 @@
+---
+source: crates/core/src/agent_args/tests/placement.rs
+assertion_line: 435
+expression: text
+---
+against and gap_from: against the east face of W-004; 3'-0" from the south face of W-003
+centered_on: 1'-0" from the south face of W-003; centered on W-003 along x
+corner anchor: south-west corner: position given as coordinates
+edge anchor: west edge: position given as coordinates
+center, as before: position given as coordinates
