@@ -783,7 +783,7 @@ T-239 to T-244 make `cargo xtask check` faster. Measured on 2026-12-01 with a wa
 
 ## 8. Phase 3: Agent
 
-Phase 3 builds the tool surface first, proves it through an existing harness over MCP, and only then adds the built-in agent. Exit: T-301 to T-308 done and the S-5 thresholds met, or pivot trigger 3 applied. T-380 to T-390 close the findings of docs/REVIEW-3.md and must be done before the phase-3 tag (section 11). T-332b and T-334 to T-337 (drafted from docs/USABILITY-1.md, awaiting the owner's approval) follow T-332. T-320 to T-333 act on the owner feedback in docs/FEEDBACK-3.md and Q-124; T-320 to T-332 are also done before the tag, and T-333 is an owner gate that does not block it.
+Phase 3 builds the tool surface first, proves it through an existing harness over MCP, and only then adds the built-in agent. Exit: T-301 to T-308 done and the S-5 thresholds met, or pivot trigger 3 applied. T-380 to T-390 close the findings of docs/REVIEW-3.md and must be done before the phase-3 tag (section 11). T-332b (done, owner to read docs/USABILITY-2.md) and T-334 to T-338 (drafted from docs/USABILITY-1.md and USABILITY-2.md, awaiting the owner's approval) follow T-332. T-320 to T-333 act on the owner feedback in docs/FEEDBACK-3.md and Q-124; T-320 to T-332 are also done before the tag, and T-333 is an owner gate that does not block it.
 
 **T-301 Query tools.** Spec 9.1, 9.8. Depends on T-117.
 
@@ -968,27 +968,32 @@ Phase 3 builds the tool surface first, proves it through an existing harness ove
 - Evaluation, by Claude, written to docs/USABILITY-2.md: per scenario the user actions, questions, confirms, commits, time to a determined plan and the manual cost beside them, next to set 1's numbers for the same jobs. The goal is to show whether the workflow speeds a skilled user's design work: fewer actions than by hand, with no avoidable question. Findings name the transcript turn, the cause and a proposed fix; this task changes no product code.
 - Done when: both persona sets run from the same driver with tests that need no key; the checks of T-332 apply to the new runs; docs/USABILITY-2.md holds the results, the comparison and any new proposed tasks; the owner has read it.
 
-**T-333 UI and UX redesign mockup.** FEEDBACK-3 item 11. Depends on T-332. Owner gate.
-
-**T-334 Derived source for resolved values.** Spec 5.3, 6.2, 8.2, P4; docs/USABILITY-1.md F-1. Depends on T-332b. Drafted for the owner's approval.
+**T-334 Derived source for resolved values.** Spec 5.3, 6.2, 8.2, P4; docs/USABILITY-1.md F-1; docs/USABILITY-2.md G-1. Depends on T-332b. Drafted for the owner's approval.
 
 - Build: a value core derives from a relative statement (`against`, `gap_from`, `centered_on`, a move's resulting dimension) is stored with source Derived, not UserStated; only a length the user typed or said is UserStated. Echo text and the Required parameters panel read the source as before. If UserStated is intended for these values, stop and write docs/QUESTIONS.md.
-- Done when: the workbench and room runs of the usability set no longer fail the `UnstatedNotProposed` check; goldens cover each placement argument and a move; no existing golden changes except the source field, reviewed by hand.
+- Done when: the workbench, bench-row and room runs of both usability sets no longer fail the `UnstatedNotProposed` check (the scripted tests that assert F-1 as expected are updated); goldens cover each placement argument and a move; no existing golden changes except the source field, reviewed by hand.
 
 **T-335 A wall move that changes no length.** Spec 8.7, 9.2, P4; docs/USABILITY-1.md F-2. Depends on T-334.
 
 - Build: (a) a wall move whose only edit is an anchor (a fixed dimension), and which leaves every wall length unchanged, returns a ReferenceSemantics or PolicyChoice ambiguity listing the distance dimension that would lengthen the room; (b) a resize operator by delta on a wall's distance dimension, in core, so the agent states "2 ft" and computes nothing; (c) the agent reads the wall lengths after a proposal before saying a room is longer. If the spec leaves the policy open, stop and write docs/QUESTIONS.md.
 - Done when: "make the room 2 feet longer" on the 12 by 14 ft room yields 12 by 16 ft (tested in core and with the scripted agent), the anchor-only move is refused as ambiguous (tested), and the room scenario of the usability set passes `check_lengths`.
 
-**T-336 Prompt pass on questions.** Spec 9.2, P6; docs/USABILITY-1.md F-3, F-4, F-6, F-7. Depends on T-335.
+**T-336 Prompt pass on questions.** Spec 9.2, P6; docs/USABILITY-1.md F-3, F-4, F-6, F-7; docs/USABILITY-2.md G-2, G-4, G-5. Depends on T-335 and T-338.
 
-- Build: the prompt asks by compass direction or wall label, never by a dimension the user has not seen; "against a wall" is centered unless the user says otherwise; a question is never asked while a proposal that depends on it is pending; floor items get the T-326 dimension step; the closing message states results in feet and walls, with Proposed defaults left to the Required parameters panel.
+- Build: the prompt asks by compass direction or wall label, never by a dimension the user has not seen; "against a wall" is centered unless the user says otherwise; a question is asked only about what the user's words leave open, and never while a proposal that depends on it is pending; a spacing the user gave in the goal is never asked again; floor items get the T-326 dimension step (all 6 item runs of set 2 ended undetermined), named in `propose_edit`'s description for `place_occurrence`; the skilled mock user answers a yes/no question with yes or no and one clause, not its goal again (G-5); the closing message states results in feet and walls, with Proposed defaults left to the Required parameters panel.
 - Done when: a prompt test per rule (written first); the scripted conversation tests pass; both usability sets are rerun five times per scenario with the owner's go-ahead, and the avoidable questions and repeated requests named in USABILITY-1 no longer occur in them.
 
 **T-337 Echo wording for wall sides.** Spec 8.3, 9.4; docs/USABILITY-1.md F-5. Depends on T-334.
 
 - Build: the echo names a side of a wall by its room: "on the room side of W-003 (its south face)", and the proposal diff marks the item in the plan view.
 - Done when: echo goldens cover each `against` side; the workbench scenario no longer draws a "wrong side" objection in a rerun.
+
+**T-338 Item rows in one pass.** Spec 8.2, 8.3, 9.1; docs/USABILITY-2.md G-3, G-6. Depends on T-334. Drafted for the owner's approval.
+
+- Build: (a) an `invalid arguments` answer from `propose_edit` names the path and the reason, as the core message does ("commands[2].args.placement.gap_from[0].target: name a wall or an item"), never a bare `/commands/0`; (b) an item created earlier in the same `propose_edit` call is a valid target of `against`, `gap_from` and `centered_on` in a later command of that call, resolved in core with no coordinate from the agent (T-328 does this for the element type only); (c) the prompt says a row is one call, each item placed from the one before.
+- Done when: a core test places three benches in a row (1 ft from W-004, 6 in apart) in one call and gets the exact centers of the bench-row scenario; a test shows each rejected argument's message names its path and reason; the bench-row scenario takes 2 user actions in the scripted run, and in a paid rerun with the owner's go-ahead takes no more than 3 in each of 5 runs and makes no failed proposal.
+
+**T-333 UI and UX redesign mockup.** FEEDBACK-3 item 11. Depends on T-332 and T-332b. Owner gate.
 
 - Build: mockups of the app's main views (plan, 3D, chat and proposals, constraints) for the owner to review, using the functions that exist by then. No product code.
 - Done when: the owner approves a direction, recorded in docs/DECISIONS.md, and its implementation tasks are written into this plan.
