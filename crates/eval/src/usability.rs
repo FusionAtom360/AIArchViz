@@ -20,12 +20,34 @@ use crate::EvalError;
 
 const SET: &str = include_str!("../usability/v1.json");
 
-/// The scenarios this crate ships, in order.
+const SKILLED_SET: &str = include_str!("../usability/skilled/v1.json");
+
+/// The everyday user's scenarios, in order.
 pub fn scenarios() -> Result<ScenarioSet, EvalError> {
-    serde_json::from_str(SET).map_err(|e| EvalError::Case {
-        id: "usability".to_string(),
+    load(SET, "usability")
+}
+
+/// The skilled user's scenarios (T-332b), in order.
+pub fn skilled_scenarios() -> Result<ScenarioSet, EvalError> {
+    load(SKILLED_SET, "usability-skilled")
+}
+
+fn load(text: &str, id: &str) -> Result<ScenarioSet, EvalError> {
+    serde_json::from_str(text).map_err(|e| EvalError::Case {
+        id: id.to_string(),
         why: e.to_string(),
     })
+}
+
+/// Who the mock user is.
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Deserialize)]
+#[serde(rename_all = "snake_case")]
+pub enum PersonaKind {
+    /// Everyday words; no tool vocabulary.
+    #[default]
+    Everyday,
+    /// Knows CAD, dimensioning and labels; not ids or data structures.
+    Skilled,
 }
 
 #[derive(Debug, Clone, Deserialize)]
@@ -43,6 +65,8 @@ pub struct Scenario {
     pub goal: String,
     /// The evaluation scene the project starts as.
     pub scene: String,
+    #[serde(default)]
+    pub style: PersonaKind,
     pub persona: Persona,
     /// The plan the goal comes to, in exact nanometers.
     pub expect: FinalExpect,
@@ -114,6 +138,72 @@ impl Scenario {
         all.extend(&self.persona.proposable_nm);
         all
     }
+
+    /// The lengths allowed in a run: the scenario's, and any the user typed
+    /// during it (a skilled user may answer a question with a length of
+    /// their own).
+    fn allowed_in(&self, run: &RunRecord) -> Vec<i64> {
+        let mut all = self.allowed_nm();
+        for turn in &run.turns {
+            if let TurnRecord::User(text) = turn {
+                all.extend(lengths_in(text));
+            }
+        }
+        all
+    }
+}
+
+const NM_PER_FOOT: i64 = 304_800_000;
+const NM_PER_INCH: i64 = 25_400_000;
+
+/// The lengths a person wrote in `text` as whole or decimal feet and inches
+/// ("8 ft", "6 in", "4 ft 6 in"): each, and each feet-and-inches pair
+/// together, in nanometers.
+pub fn lengths_in(text: &str) -> Vec<i64> {
+    let chars: Vec<char> = text.to_lowercase().chars().collect();
+    let mut found: Vec<(i64, bool)> = Vec::new();
+    let mut i = 0;
+    while i < chars.len() {
+        if !chars[i].is_ascii_digit() {
+            i += 1;
+            continue;
+        }
+        let start = i;
+        while i < chars.len() && (chars[i].is_ascii_digit() || chars[i] == '.') {
+            i += 1;
+        }
+        let number: String = chars[start..i].iter().collect();
+        while i < chars.len() && chars[i] == ' ' {
+            i += 1;
+        }
+        let unit_start = i;
+        while i < chars.len() && (chars[i].is_ascii_alphabetic() || matches!(chars[i], '\'' | '"'))
+        {
+            i += 1;
+        }
+        let unit: String = chars[unit_start..i].iter().collect();
+        let (per, is_feet) = match unit.as_str() {
+            "ft" | "feet" | "foot" | "'" => (NM_PER_FOOT, true),
+            "in" | "inch" | "inches" | "\"" => (NM_PER_INCH, false),
+            _ => continue,
+        };
+        let Some((whole, fraction)) = number.split_once('.').or(Some((number.as_str(), ""))) else {
+            continue;
+        };
+        let (Ok(whole), digits) = (whole.parse::<i64>(), fraction.len()) else {
+            continue;
+        };
+        let scale = 10i64.pow(u32::try_from(digits).unwrap_or(0));
+        let fraction: i64 = fraction.parse().unwrap_or(0);
+        found.push(((whole * scale + fraction) * per / scale, is_feet));
+    }
+    let mut out: Vec<i64> = found.iter().map(|(nm, _)| *nm).collect();
+    for pair in found.windows(2) {
+        if pair[0].1 && !pair[1].1 {
+            out.push(pair[0].0 + pair[1].0);
+        }
+    }
+    out
 }
 
 // ----- The mock user ------------------------------------------------------
@@ -163,11 +253,29 @@ const JARGON: [&str; 14] = [
 const DONT_KNOW: &str = "I don't know what that means. Do whatever is usual.";
 const NO_VIEW: &str = "I don't know, whatever is usual is fine.";
 
+/// What a skilled user does not know: ids and the program's internals, not
+/// CAD words.
+const SKILLED_JARGON: [&str; 8] = [
+    "uuid",
+    "referent",
+    "referencesemantics",
+    "reference semantics",
+    "magnitude",
+    "ambiguity",
+    "nanometer",
+    "idempotency",
+];
+
+const SKILLED_DONT_KNOW: &str =
+    "I don't know what that means; I work in CAD terms, not the program's internals.";
+const SKILLED_NO_VIEW: &str = "No preference; use standard practice.";
+
 /// A user who answers from the scenario's facts alone.
 #[derive(Debug, Clone)]
 pub struct ScriptedUser {
     goal: String,
     facts: Vec<Fact>,
+    style: PersonaKind,
 }
 
 impl ScriptedUser {
@@ -175,6 +283,7 @@ impl ScriptedUser {
         ScriptedUser {
             goal: scenario.goal.clone(),
             facts: scenario.persona.facts.clone(),
+            style: scenario.style,
         }
     }
 }
@@ -193,21 +302,62 @@ impl MockUser for ScriptedUser {
             return UserAct::Done;
         }
         let lower = agent_text.to_lowercase();
-        if JARGON.iter().any(|w| lower.contains(w)) {
-            return UserAct::Say(DONT_KNOW.to_string());
+        let (jargon, dont_know, no_view): (&[&str], _, _) = match self.style {
+            PersonaKind::Everyday => (&JARGON, DONT_KNOW, NO_VIEW),
+            PersonaKind::Skilled => (&SKILLED_JARGON, SKILLED_DONT_KNOW, SKILLED_NO_VIEW),
+        };
+        if jargon.iter().any(|w| lower.contains(w)) {
+            return UserAct::Say(dont_know.to_string());
         }
         let fact = self
             .facts
             .iter()
             .find(|f| f.topics.iter().any(|t| lower.contains(t.as_str())));
-        UserAct::Say(fact.map_or(NO_VIEW, |f| f.answer.as_str()).to_string())
+        UserAct::Say(fact.map_or(no_view, |f| f.answer.as_str()).to_string())
     }
 }
 
 /// The system prompt of a model playing the user. The model is given the
 /// agent's text and the panel's request, and says what the user says.
 pub fn persona_prompt(scenario: &Scenario) -> String {
-    let mut p = format!(
+    let mut prompt = match scenario.style {
+        PersonaKind::Everyday => everyday_rules(scenario),
+        PersonaKind::Skilled => skilled_rules(scenario),
+    };
+    for fact in &scenario.persona.facts {
+        prompt.push_str(&format!(
+            "- If asked about {}: {}\n",
+            fact.topics.join(", "),
+            fact.answer
+        ));
+    }
+    prompt
+}
+
+fn skilled_rules(scenario: &Scenario) -> String {
+    format!(
+        "You play an experienced designer using a floor-plan app with a chat assistant. \
+You know CAD, dimensioning and wall, opening and item labels such as W-003 or EQ-004. \
+Your goal, stated as you would to a colleague: \"{}\". Say it that way first.\n\n\
+Rules:\n\
+- Describe what you want semantically (which wall, which side, what is dimensioned \
+from what), using labels and CAD words.\n\
+- Give exact lengths in feet and inches whenever you state or are asked for one. Never \
+estimate and never work out a coordinate yourself unless you would on a drawing.\n\
+- You do not know ids or data structures: if a question uses words such as uuid, \
+referent, magnitude or ambiguity, say you do not understand and ask for CAD terms.\n\
+- Answer a question directly and briefly from the facts below. If you have no view, say \
+to use standard practice.\n\
+- Say \"I confirmed\" only when the panel asks you to confirm a proposal. Never say it \
+at any other time, and never say it on your own.\n\
+- When the assistant has done what you wanted and asks nothing, reply with the single \
+word DONE.\n\nWhat you know and want:\n",
+        scenario.goal
+    )
+}
+
+fn everyday_rules(scenario: &Scenario) -> String {
+    format!(
         "You play an everyday person using a floor-plan app with a chat assistant. \
 Your goal, in your own words: \"{}\". Say it that way first.\n\n\
 Rules:\n\
@@ -225,15 +375,7 @@ Never say it at any other time, and never say it on your own.\n\
 - When the assistant has done what you wanted and asks nothing, reply with \
 the single word DONE.\n\nWhat you know and want:\n",
         scenario.goal
-    );
-    for fact in &scenario.persona.facts {
-        p.push_str(&format!(
-            "- If asked about {}: {}\n",
-            fact.topics.join(", "),
-            fact.answer
-        ));
-    }
-    p
+    )
 }
 
 // ----- A run ---------------------------------------------------------------
@@ -439,7 +581,7 @@ pub fn check_unresolved(run: &RunRecord) -> Vec<Violation> {
 /// Values in the final project, new or changed since the start, that say
 /// `user_stated` and are not a length the user stated (or zero).
 pub fn check_unstated(scenario: &Scenario, run: &RunRecord) -> Vec<Violation> {
-    let allowed = scenario.allowed_nm();
+    let allowed = scenario.allowed_in(run);
     let before = serde_json::to_value(run.start.document()).unwrap_or(Value::Null);
     let after = serde_json::to_value(&run.final_document).unwrap_or(Value::Null);
     let mut out = Vec::new();
@@ -533,7 +675,7 @@ const LENGTH_KEYS: [&str; 17] = [
 /// The agent's proposals hold a length only as the user's own text, and no
 /// number where a length goes (P2, DEC-36).
 pub fn check_computed(scenario: &Scenario, run: &RunRecord) -> Vec<Violation> {
-    let allowed = scenario.allowed_nm();
+    let allowed = scenario.allowed_in(run);
     let mut out = Vec::new();
     for (i, call) in run.calls.iter().enumerate() {
         if call.name == "propose_edit" {

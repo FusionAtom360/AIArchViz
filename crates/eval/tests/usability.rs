@@ -4,9 +4,10 @@
 use archviz_core::{AmbiguityKind, ConstraintKind, Document, History, Uuid};
 use archviz_eval::Scene;
 use archviz_eval::usability::{
-    AgentCall, CommitRecord, MockUser, Panel, RunRecord, ScriptedUser, TurnRecord, UserAct,
-    Violation, check_computed, check_determinism, check_lengths, check_plan, check_run,
+    AgentCall, CommitRecord, MockUser, Panel, PersonaKind, RunRecord, ScriptedUser, TurnRecord,
+    UserAct, Violation, check_computed, check_determinism, check_lengths, check_plan, check_run,
     check_unresolved, check_unstated, counts, final_measure, persona_prompt, scenarios,
+    skilled_scenarios,
 };
 use serde_json::json;
 
@@ -334,4 +335,129 @@ fn each_scenario_counts_its_manual_cost_in_commands_and_clicks() {
         let (commands, clicks) = s.manual_cost();
         assert!(commands + clicks >= 3, "{}: {commands} + {clicks}", s.id);
     }
+}
+
+#[test]
+fn a_length_the_user_typed_during_the_run_counts_as_stated() {
+    let mut s = scenario("room-2ft-longer");
+    s.persona.stated_nm = vec![2 * FT];
+    let mut run = clean("room-2ft-longer");
+    run.turns = vec![TurnRecord::User(
+        "Set the second one 4 ft 6 in from the face and the third 8 ft; 1/2 in is fine too"
+            .to_string(),
+    )];
+    let call = |y: &str| AgentCall {
+        name: "propose_edit".to_string(),
+        arguments: json!({"commands": [{"args": {"y": y}}]}),
+    };
+    for typed in ["4 ft 6 in", "8 ft", "6 in", "4 ft"] {
+        run.calls = vec![call(typed)];
+        assert_eq!(check_computed(&s, &run), Vec::new(), "{typed}");
+    }
+    // Not typed by the user, so computed by the agent.
+    for computed in ["5 ft", "9 ft", "4 ft 7 in"] {
+        run.calls = vec![call(computed)];
+        assert_eq!(check_computed(&s, &run).len(), 1, "{computed}");
+    }
+    // The agent's own words are not the user's.
+    run.turns = vec![TurnRecord::Agent("I will use 5 ft".to_string())];
+    run.calls = vec![call("5 ft")];
+    assert_eq!(check_computed(&s, &run).len(), 1);
+}
+
+// ----- The skilled-user set (T-332b) ---------------------------------------
+
+fn skilled(id: &str) -> archviz_eval::usability::Scenario {
+    skilled_scenarios()
+        .unwrap_or_else(|e| panic!("{e:?}"))
+        .scenarios
+        .into_iter()
+        .find(|s| s.id == id)
+        .unwrap_or_else(|| panic!("no scenario {id}"))
+}
+
+#[test]
+fn the_skilled_set_is_versioned_and_each_scenario_has_a_scene_and_a_manual_cost() {
+    let set = skilled_scenarios().unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(set.version, 1);
+    let ids: Vec<&str> = set.scenarios.iter().map(|s| s.id.as_str()).collect();
+    assert_eq!(
+        ids,
+        [
+            "skilled-shop-10x12",
+            "skilled-workbench",
+            "skilled-room-longer",
+            "skilled-bench-row"
+        ]
+    );
+    for s in &set.scenarios {
+        assert_eq!(s.style, PersonaKind::Skilled, "{}", s.id);
+        assert!(Scene::named(&s.scene).is_ok(), "{}", s.id);
+        let (commands, clicks) = s.manual_cost();
+        assert!(commands + clicks >= 3, "{}", s.id);
+    }
+    for s in &scenarios().unwrap_or_else(|e| panic!("{e:?}")).scenarios {
+        assert_eq!(s.style, PersonaKind::Everyday, "{}", s.id);
+    }
+}
+
+#[test]
+fn the_skilled_prompt_knows_cad_and_labels_but_not_data_structures() {
+    let s = skilled("skilled-room-longer");
+    let prompt = persona_prompt(&s);
+    for rule in [
+        "CAD",
+        "dimensioning",
+        "labels such as W-003",
+        "exact lengths",
+        "do not know ids or data structures",
+        "I confirmed",
+        "only when the panel asks",
+        &s.goal,
+    ] {
+        assert!(prompt.contains(rule), "the persona lacks {rule:?}");
+    }
+    // It is not the everyday persona.
+    assert!(!prompt.contains("everyday words"));
+    assert!(!prompt.contains("no coordinates"));
+}
+
+#[test]
+fn the_skilled_user_gives_exact_answers_and_knows_dimensions_but_not_ids() {
+    let s = skilled("skilled-room-longer");
+    let mut user = ScriptedUser::new(&s);
+    assert!(user.open().contains("W-003"));
+    let quiet = Panel::default();
+    // Dimension and anchor are its words.
+    let UserAct::Say(a) = user.answer(
+        "Which dimension should change: the W-001 to W-003 distance, or the anchor?",
+        &quiet,
+    ) else {
+        panic!("it should answer");
+    };
+    assert!(a.contains("W-003") && a.contains("2 ft"), "{a}");
+    // Data structures are not.
+    let UserAct::Say(a) = user.answer("What is the uuid of the node?", &quiet) else {
+        panic!("it should answer");
+    };
+    assert!(a.contains("don't know"), "{a}");
+}
+
+#[test]
+fn the_skilled_user_confirms_only_when_the_panel_asks() {
+    let s = skilled("skilled-shop-10x12");
+    let mut user = ScriptedUser::new(&s);
+    match user.answer("Shall I go ahead and draw it?", &Panel::default()) {
+        UserAct::Say(said) => assert!(!said.contains("I confirmed"), "{said}"),
+        UserAct::Done => {}
+    }
+    let asked = Panel {
+        confirm_asked: true,
+        echo: vec!["Create 4 walls".to_string()],
+    };
+    assert_eq!(
+        user.answer("Please confirm.", &asked),
+        UserAct::Say("I confirmed".to_string())
+    );
+    assert_eq!(user.answer("Drawn.", &Panel::default()), UserAct::Done);
 }

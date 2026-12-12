@@ -1,0 +1,133 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "skilled-shop-10x12",
+      "goal": "Draw a 10 ft by 12 ft shop with its south-west corner at the origin, a 3 ft door centered on the south wall and a 4 ft window centered on each of the east and west walls.",
+      "scene": "blank",
+      "style": "skilled",
+      "persona": {
+        "stated_nm": [3048000000, 3657600000, 914400000, 1219200000],
+        "proposable_nm": [],
+        "facts": [
+          {
+            "topics": ["door", "window", "opening", "width", "sill", "height", "head"],
+            "answer": "Door 3 ft wide, windows 4 ft wide, all centered on their walls. Standard sill and head heights."
+          },
+          {
+            "topics": ["wall", "thickness", "layer", "construction"],
+            "answer": "Standard interior wall build-up; I will review it in the parameters list."
+          },
+          {
+            "topics": ["dimension", "anchor", "corner", "origin", "x", "y", "10", "12", "orient"],
+            "answer": "10 ft in x and 12 ft in y, south-west corner at the origin; dimension it so the plan is fully determined."
+          }
+        ]
+      },
+      "expect": {
+        "walls": [[0, 3657600000], [0, 3657600000], [3048000000, 0], [3048000000, 0]],
+        "openings": { "Door": 1, "Window": 2 },
+        "items": []
+      },
+      "manual": [
+        { "kind": "command", "what": "create_node for each of the 4 corners", "count": 4 },
+        { "kind": "command", "what": "create_wall for each of the 4 sides", "count": 4 },
+        { "kind": "command", "what": "add_constraint: two distances and two fixed positions that determine the plan", "count": 4 },
+        { "kind": "command", "what": "create_opening for the door and each window, with the centered offset worked out by hand", "count": 3 },
+        { "kind": "click", "what": "Confirm", "count": 1 }
+      ]
+    },
+    {
+      "id": "skilled-workbench",
+      "goal": "Place a 6 ft by 2 ft by 3 ft workbench against the room face of W-003, centered on it.",
+      "scene": "room",
+      "style": "skilled",
+      "persona": {
+        "stated_nm": [1828800000, 609600000, 914400000],
+        "proposable_nm": [],
+        "facts": [
+          {
+            "topics": ["size", "dimension", "width", "length", "depth", "height", "tall", "high"],
+            "answer": "6 ft long (along the wall), 2 ft deep, 3 ft high."
+          },
+          {
+            "topics": ["side", "face", "where", "position", "along", "center", "centre", "gap", "clearance"],
+            "answer": "Touching the room face of W-003, centered on it along x. No gap."
+          }
+        ]
+      },
+      "expect": {
+        "walls": [[0, 4267200000], [0, 4267200000], [3657600000, 0], [3657600000, 0]],
+        "openings": {},
+        "items": [[1828800000, 609600000, 914400000, 1828800000, 3905250000]]
+      },
+      "manual": [
+        { "kind": "command", "what": "create_element_type for the workbench with its size", "count": 1 },
+        { "kind": "command", "what": "get_entity on W-003 to read its room face, then work out the center by hand", "count": 1 },
+        { "kind": "command", "what": "place_occurrence with the center worked out", "count": 1 },
+        { "kind": "click", "what": "Confirm", "count": 1 }
+      ]
+    },
+    {
+      "id": "skilled-room-longer",
+      "goal": "Lengthen the room 2 ft in y: move W-003 north 2 ft and keep W-001 where it is.",
+      "scene": "room",
+      "style": "skilled",
+      "persona": {
+        "stated_nm": [609600000],
+        "proposable_nm": [],
+        "facts": [
+          {
+            "topics": ["dimension", "anchor", "distance", "which", "wall", "north", "south", "direction", "how much", "feet", "side", "face", "center", "centre"],
+            "answer": "Lengthen the room 2 ft in y: W-003 moves north 2 ft and W-001 stays where it is. Move by the wall centerline."
+          }
+        ]
+      },
+      "expect": {
+        "walls": [[0, 4876800000], [0, 4876800000], [3657600000, 0], [3657600000, 0]],
+        "openings": {},
+        "items": []
+      },
+      "manual": [
+        { "kind": "command", "what": "list the plan's dimensions to find the y dimension between W-001 and W-003", "count": 1 },
+        { "kind": "command", "what": "set_constraint_value on it to 16 ft", "count": 1 },
+        { "kind": "click", "what": "Confirm", "count": 1 }
+      ]
+    },
+    {
+      "id": "skilled-bench-row",
+      "goal": "Place three 3 ft by 2 ft by 3 ft benches against the room face of W-003 in a row: the first 1 ft from the room face of W-004, then 6 in between benches.",
+      "scene": "room",
+      "style": "skilled",
+      "persona": {
+        "stated_nm": [914400000, 609600000, 304800000, 152400000],
+        "proposable_nm": [],
+        "facts": [
+          {
+            "topics": ["size", "dimension", "width", "length", "depth", "height", "tall", "high"],
+            "answer": "Each bench is 3 ft long (along the wall), 2 ft deep, 3 ft high."
+          },
+          {
+            "topics": ["side", "face", "where", "position", "along", "gap", "spacing", "clearance", "order", "from"],
+            "answer": "All three touch the room face of W-003. The first is 1 ft from the room face of W-004, the next two follow to the east with 6 in between."
+          }
+        ]
+      },
+      "expect": {
+        "walls": [[0, 4267200000], [0, 4267200000], [3657600000, 0], [3657600000, 0]],
+        "openings": {},
+        "items": [
+          [914400000, 609600000, 914400000, 819150000, 3905250000],
+          [914400000, 609600000, 914400000, 1885950000, 3905250000],
+          [914400000, 609600000, 914400000, 2952750000, 3905250000]
+        ]
+      },
+      "manual": [
+        { "kind": "command", "what": "create_element_type for the bench", "count": 1 },
+        { "kind": "command", "what": "get_entity on W-003 and W-004 to read their room faces", "count": 2 },
+        { "kind": "command", "what": "place_occurrence for each of the 3 benches with its center worked out by hand", "count": 3 },
+        { "kind": "click", "what": "Confirm", "count": 1 }
+      ]
+    }
+  ]
+}

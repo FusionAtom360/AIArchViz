@@ -9,7 +9,8 @@
 //!
 //! `ARCHVIZ_USABILITY_RUNS` is how often each scenario runs (default 3);
 //! `ARCHVIZ_USABILITY_TOKEN_CAP` stops the run after that many input tokens
-//! (default 10 000 000); `ARCHVIZ_USABILITY_OUT` is the folder the
+//! (default 10 000 000); `ARCHVIZ_USABILITY_ONLY` limits a run to the scenario
+//! ids containing it; `ARCHVIZ_USABILITY_OUT` is the folder the
 //! transcripts go to (default `docs/usability-1`).
 
 mod common;
@@ -26,8 +27,9 @@ use archviz_agent::{
 use archviz_core::{History, Uuid, ViewContext, ViewFrame};
 use archviz_eval::Scene;
 use archviz_eval::usability::{
-    AgentCall, CommitRecord, MockUser, Panel, RunRecord, Scenario, ScriptedUser, TurnRecord,
-    UserAct, Violation, check_run, counts, final_measure, persona_prompt, scenarios,
+    AgentCall, CommitRecord, MockUser, Panel, PersonaKind, RunRecord, Scenario, ScriptedUser,
+    TurnRecord, UserAct, Violation, check_run, counts, final_measure, persona_prompt, scenarios,
+    skilled_scenarios,
 };
 use serde_json::{Value, json};
 
@@ -116,7 +118,16 @@ fn run_scenario(
                         strings_of(&v, &mut record.core_strings);
                     }
                 }
-                Message::ToolResult { .. } | Message::User(_) => {}
+                Message::ToolResult { call_id, content } => {
+                    if content.starts_with("error:") {
+                        let name = names.get(call_id).map_or("?", String::as_str);
+                        println!(
+                            "  [{name} failed: {}]",
+                            content.chars().take(400).collect::<String>()
+                        );
+                    }
+                }
+                Message::User(_) => {}
             }
         }
         seen = agent.history().len();
@@ -377,6 +388,7 @@ impl AgentBackend for Playback {
 struct Ids {
     storey: String,
     north: String,
+    west: String,
 }
 
 fn ids(scene: &str) -> Ids {
@@ -394,14 +406,19 @@ fn ids(scene: &str) -> Ids {
             .resolve_label("W-003")
             .map(|id| id.to_string())
             .unwrap_or_default(),
+        west: scene
+            .resolve_label("W-004")
+            .map(|id| id.to_string())
+            .unwrap_or_default(),
     }
 }
 
 /// The script of the agent for each scenario.
 fn script(scenario: &Scenario) -> Playback {
     let i = ids(&scenario.scene);
-    let turns = match scenario.id.as_str() {
-        "shop-10x12" => {
+    let skilled = scenario.style == PersonaKind::Skilled;
+    let mut turns = match scenario.id.as_str() {
+        "shop-10x12" | "skilled-shop-10x12" => {
             let corners = [
                 ("0", "0"),
                 ("10 ft", "0"),
@@ -434,6 +451,12 @@ fn script(scenario: &Scenario) -> Playback {
                 wall(4, 4, 1, "neg_y"),
             ];
             let opening = |n: u32, kind: &str, host: u32, node: u32| {
+                // The skilled user states each width.
+                let width = match (skilled, kind) {
+                    (false, _) => Value::Null,
+                    (true, "door") => json!({"value": "3 ft", "source": "user_stated"}),
+                    (true, _) => json!({"value": "4 ft", "source": "user_stated"}),
+                };
                 command(
                     n,
                     "create_opening",
@@ -441,7 +464,7 @@ fn script(scenario: &Scenario) -> Playback {
                         "reference": {"kind": "node", "node": made_by(node)},
                         "anchor": "center",
                         "offset": {"value": "0", "source": "user_stated"},
-                        "width": null, "height": null, "sill": null, "centered": true}),
+                        "width": width, "height": null, "sill": null, "centered": true}),
                 )
             };
             vec![
@@ -471,7 +494,58 @@ fn script(scenario: &Scenario) -> Playback {
                 vec![Step::Say("The shop is drawn.")],
             ]
         }
-        "workbench-north" => {
+        "skilled-bench-row" => {
+            let ty = command(
+                20,
+                "create_element_type",
+                json!({"name": "Bench",
+                    "declared_dimensions": {"width": "3 ft", "depth": "2 ft", "height": "3 ft",
+                        "authority": "user_stated_exact"},
+                    "source": "the user", "license": "n/a"}),
+            );
+            // Each bench is against W-003; the first is 1 ft from W-004, the
+            // others 6 in east of the one before.
+            let place = |n: u32, from: Value| {
+                command(
+                    n,
+                    "place_occurrence",
+                    json!({"storey": i.storey, "element_type": made_by(20),
+                        "placement": {"kind": "floor", "rotation": 0,
+                            "elevation": {"value": "0", "source": "user_stated"},
+                            "against": [{"target": i.north, "side": "south"}],
+                            "gap_from": [from]}}),
+                )
+            };
+            let first = place(
+                21,
+                json!({"target": i.west, "side": "east", "distance": "1 ft"}),
+            );
+            let second = place(
+                22,
+                json!({"target": made_by(21), "side": "east", "distance": "6 in"}),
+            );
+            let third = place(
+                23,
+                json!({"target": made_by(22), "side": "east", "distance": "6 in"}),
+            );
+            vec![
+                vec![
+                    // An item is a target only once an earlier proposal
+                    // holds it, so each bench follows the one before.
+                    Step::Call("propose_edit", json!({"commands": [ty, first]})),
+                    Step::Call(
+                        "propose_edit",
+                        json!({"commands": [second], "after": "$P0"}),
+                    ),
+                    Step::Call("propose_edit", json!({"commands": [third], "after": "$P1"})),
+                    Step::Call("determining_dimensions", json!({"after": "$LAST"})),
+                    Step::Constrain("proposed"),
+                    Step::Say("Press Confirm all."),
+                ],
+                vec![Step::Say("The benches are in.")],
+            ]
+        }
+        "workbench-north" | "skilled-workbench" => {
             let ty = command(
                 20,
                 "create_element_type",
@@ -520,6 +594,10 @@ fn script(scenario: &Scenario) -> Playback {
             ]
         }
     };
+    // A skilled user's goal is exact, so the agent has nothing to ask first.
+    if skilled && scenario.id != "skilled-bench-row" {
+        turns.remove(0);
+    }
     Playback { turns }
 }
 
@@ -576,6 +654,45 @@ fn each_scenario_runs_through_the_real_tools_with_no_violation() {
         assert!(record.determined_after.is_some(), "{text}");
         // The user needed no more than their goal, one answer and a Confirm.
         assert!(c.user_actions() <= 4, "{text}");
+    }
+}
+
+#[test]
+fn each_skilled_scenario_runs_in_two_user_actions_and_the_checks_read_the_findings() {
+    let set = skilled_scenarios().unwrap_or_else(|e| panic!("{e:?}"));
+    for scenario in &set.scenarios {
+        let mut user = ScriptedUser::new(scenario);
+        let record = run_scenario(scenario, 0, Box::new(script(scenario)), &mut user);
+        let text = transcript(scenario, &record);
+        println!("{text}");
+        let found = check_run(scenario, &record);
+        match scenario.id.as_str() {
+            "skilled-shop-10x12" => assert_eq!(found, Vec::new(), "{text}"),
+            // F-1 of docs/USABILITY-1.md: the resolved centers are stamped
+            // user_stated.
+            "skilled-workbench" | "skilled-bench-row" => assert!(
+                !found.is_empty()
+                    && found
+                        .iter()
+                        .all(|v| matches!(v, Violation::UnstatedNotProposed { .. })),
+                "{found:?}\n{text}"
+            ),
+            // F-1 and F-2 again.
+            _ => assert!(
+                matches!(
+                    found.as_slice(),
+                    [
+                        Violation::UnstatedNotProposed { nm: 4_876_800_000, .. },
+                        Violation::LengthOff { what, .. }
+                    ] if what == "walls"
+                ),
+                "{found:?}\n{text}"
+            ),
+        }
+        let c = counts(&record);
+        // The goal is exact: the agent asks nothing, the user confirms once.
+        assert_eq!((c.questions, c.user_actions()), (0, 2), "{text}");
+        assert!(record.determined_after.is_some(), "{text}");
     }
 }
 
@@ -663,6 +780,18 @@ impl MockUser for ModelUser {
 #[test]
 #[ignore = "calls OpenAI with the stored key and costs money"]
 fn the_scenarios_with_the_model_as_agent_and_as_user() {
+    let set = scenarios().unwrap_or_else(|e| panic!("{e:?}"));
+    paid(&set.scenarios, "usability-1");
+}
+
+#[test]
+#[ignore = "calls OpenAI with the stored key and costs money"]
+fn the_skilled_scenarios_with_the_model_as_agent_and_as_user() {
+    let set = skilled_scenarios().unwrap_or_else(|e| panic!("{e:?}"));
+    paid(&set.scenarios, "usability-2");
+}
+
+fn paid(scenarios: &[Scenario], default_out: &str) {
     let env = |name: &str, default: usize| {
         std::env::var(name)
             .ok()
@@ -674,13 +803,16 @@ fn the_scenarios_with_the_model_as_agent_and_as_user() {
     let out = std::env::var("ARCHVIZ_USABILITY_OUT")
         .map(PathBuf::from)
         .unwrap_or_else(|_| {
-            PathBuf::from(env!("CARGO_MANIFEST_DIR")).join("../../docs/usability-1")
+            PathBuf::from(env!("CARGO_MANIFEST_DIR"))
+                .join("../../docs")
+                .join(default_out)
         });
     std::fs::create_dir_all(&out).unwrap_or_else(|e| panic!("{e}"));
     let used = Arc::new(AtomicUsize::new(0));
-    let set = scenarios().unwrap_or_else(|e| panic!("{e:?}"));
     let mut summary = String::new();
-    for scenario in &set.scenarios {
+    // `ARCHVIZ_USABILITY_ONLY` limits the run to scenario ids containing it.
+    let only = std::env::var("ARCHVIZ_USABILITY_ONLY").unwrap_or_default();
+    for scenario in scenarios.iter().filter(|s| s.id.contains(&only)) {
         for run in 0..runs {
             if used.load(Ordering::SeqCst) >= cap {
                 println!(
