@@ -77,7 +77,7 @@ const fn tool(name: &'static str, tier: Tier, backed: bool, description: &'stati
 }
 
 /// Every tool of 9.1.
-pub const TOOLS: [ToolSpec; 24] = [
+pub const TOOLS: [ToolSpec; 25] = [
     tool(
         "get_scene_summary",
         Tier::T0,
@@ -133,6 +133,12 @@ pub const TOOLS: [ToolSpec; 24] = [
         "Inputs the model still needs. Paged by cursor.",
     ),
     tool(
+        "determining_dimensions",
+        Tier::T0,
+        true,
+        "The fewest dimensions that leave no free class (7.3), computed in core with the drawn lengths as values. `constraints` are the `kind` of add_constraint commands: propose them as given, never change a value, and add none of your own. Pass `after` (a pending proposal's id) to see the plan as that proposal would leave it; omit it for the committed plan. `determined` true means nothing is missing. Paged by cursor: propose each page's constraints, and fetch the next page of the same proposal. `off_grid` true means a value starts with ~ and propose_edit refuses it: tell the user which dimension is off the grid and ask for its value.",
+    ),
+    tool(
         "get_proposal",
         Tier::T0,
         true,
@@ -142,7 +148,7 @@ pub const TOOLS: [ToolSpec; 24] = [
         "propose_edit",
         Tier::T1,
         true,
-        "Proposes commands. Nothing is saved. Returns the echo text the user will confirm and what is wrong or open: pass a candidate's id as `edit` or in `absorb` to choose it. Write every length as the user did (\"5 ft 6 in\"); never convert it. Place new things from something named (`from`) or beside a wall (`parallel_to`); use `at` only for coordinates the user stated. If the user's amount is approximate (about, roughly, a couple), add source \"proposed\" to the move's motion or to set_constraint_value. `held` means it follows an ambiguous resolve_direction or resolve_reference: only the user can settle that, in the app. To change something a pending proposal makes, pass that proposal's id as `after`: the commands are checked against the project as it would leave it, and the user confirms them in order.",
+        "Proposes commands. Nothing is saved. Returns the echo text the user will confirm and what is wrong or open: pass a candidate's id as `edit` or in `absorb` to choose it. Write every length as the user did (\"5 ft 6 in\"); never convert it. Place new things from something named (`from`) or beside a wall (`parallel_to`); use `at` only for coordinates the user stated. If the user's amount is approximate (about, roughly, a couple), add source \"proposed\" to the move's motion or to set_constraint_value. `held` means it follows an ambiguous resolve_direction or resolve_reference: only the user can settle that, in the app. After a proposal that draws geometry, call determining_dimensions and propose what it returns, so the plan stays determined. To change something a pending proposal makes, pass that proposal's id as `after`: the commands are checked against the project as it would leave it, and the user confirms them in order.",
     ),
     tool(
         "discard_proposal",
@@ -219,6 +225,20 @@ struct ProposalArgs {
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
+struct DeterminingArgs {
+    /// A pending proposal: the plan is read as it would leave it.
+    #[serde(default)]
+    after: Option<Uuid>,
+    /// The `next` cursor of the previous page.
+    #[serde(default)]
+    cursor: Option<u32>,
+}
+
+/// Constraints in one page of `determining_dimensions`.
+const DIMENSIONS_PAGE: usize = 10;
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
 struct ProposalPageArgs {
     proposal_id: Uuid,
     /// The `next` cursor of the proposal or of the previous page.
@@ -288,6 +308,7 @@ pub fn input_schema(name: &str) -> Option<Value> {
         "resolve_direction" => without_context::<DirectionRequest>(),
         "measure" => schema_of::<MeasureRequest>(),
         "get_proposal" => schema_of::<ProposalPageArgs>(),
+        "determining_dimensions" => schema_of::<DeterminingArgs>(),
         // Lengths as text and positions from named things (DEC-36).
         "propose_edit" => archviz_core::agent_propose_schema(),
         "discard_proposal" | "commit_proposal" => schema_of::<ProposalArgs>(),
@@ -747,6 +768,34 @@ pub fn call_from(
             let a: CursorArgs = parse(args)?;
             let doc = shared.project.history.document();
             value(&query::required_parameters(doc, a.cursor).map_err(query_error)?)
+        }
+        "determining_dimensions" => {
+            let a: DeterminingArgs = parse(args)?;
+            let queued = match a.after {
+                Some(after) => Some(
+                    shared
+                        .edit
+                        .history_after(&shared.project.history, after)
+                        .map_err(edit_error)?,
+                ),
+                None => None,
+            };
+            let basis = queued.as_ref().unwrap_or(&shared.project.history);
+            let set = archviz_core::minimal_determining_set(basis.document())
+                .map_err(|e| CliError::new(ErrorCode::CommandFailed, e.to_string()))?;
+            let all = set.agent_form();
+            let start = usize::try_from(a.cursor.unwrap_or(0))
+                .unwrap_or(usize::MAX)
+                .min(all.len());
+            let end = (start + DIMENSIONS_PAGE).min(all.len());
+            let next = (end < all.len()).then_some(end);
+            value(&json!({
+                "determined": all.is_empty(),
+                "total": all.len(),
+                "constraints": all.get(start..end).unwrap_or_default(),
+                "next": next,
+                "off_grid": set.off_grid(),
+            }))
         }
         "get_proposal" => {
             let a: ProposalPageArgs = parse(args)?;

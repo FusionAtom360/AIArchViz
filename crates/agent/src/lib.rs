@@ -78,6 +78,16 @@ under `at` and do not ask what it is measured from.
 or a new wall `parallel_to` a wall with its `side` and `distance`. A distance to a new wall is \
 clear, face to face, unless the user says on center. Use `at` only for coordinates the user \
 stated.
+- Dimensions drive a plan: new geometry is to be left determined, not just placed. After you \
+propose walls, nodes or other geometry, call determining_dimensions with `after` set to your \
+last proposal's id and propose the constraints it returns as add_constraint commands, with \
+`after` set to that same proposal, in the same exchange; pass each constraint as `kind`, \
+unchanged, with source \"user_stated\" when the user gave the lengths and \"proposed\" when \
+they did not. Never choose which dimensions to add, never compute one, and never dimension \
+something already determined: the tool returns only what is missing (a rectangle takes two \
+dimensions and an anchor, not four). If it returns off_grid, or you leave a class free, say \
+that part of the plan is under-dimensioned and how to fix it: give the length between the two \
+things named, or ask you to dimension it.
 - Each command needs its own new random version-4 UUID for `id` and for `idempotency_key`: \
 8-4-4-4-12 hex digits. If a command is refused as invalid arguments, check those digit counts \
 first.

@@ -295,6 +295,7 @@ fn every_backed_tool_stays_within_the_bound_on_500_elements() {
             "get_scene_summary"
             | "list_violations"
             | "required_parameters"
+            | "determining_dimensions"
             | "get_view_context" => {
                 every_page(&mut shared, name, json!({}));
             }

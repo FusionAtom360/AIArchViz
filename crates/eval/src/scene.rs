@@ -17,6 +17,7 @@ const SHOP: &str = include_str!("../../../fixtures/shop/commands.txt");
 const L_ROOM: &str = include_str!("../../../fixtures/l-room/commands.txt");
 const NAMES: &str = include_str!("../scenes/names.txt");
 const DIMS: &str = include_str!("../scenes/dims.txt");
+const BLANK: &str = include_str!("../scenes/blank.txt");
 
 /// A replayed scene.
 #[derive(Debug, Clone)]
@@ -46,6 +47,7 @@ impl Scene {
             "l-room" => L_ROOM,
             "names" => NAMES,
             "dims" => DIMS,
+            "blank" => BLANK,
             other => return Err(EvalError::UnknownScene(other.to_string())),
         };
         Scene::from_script(script)

@@ -15,6 +15,7 @@ use crate::document::{Axis, ConstraintKind, Document, OpeningEdge, Reference};
 use crate::identity::Uuid;
 use crate::length::Length;
 use crate::solver::{FreeClass, LayerA, Member, Solution, SolveError, Solver};
+use crate::units::format_length;
 
 /// The fewest constraints that leave no free class.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, schemars::JsonSchema)]
@@ -24,6 +25,52 @@ pub struct MinimalSet {
     /// One Fixed per axis that has a free class, on the same corner when one
     /// node is free on both axes.
     pub anchors: Vec<ConstraintKind>,
+}
+
+impl MinimalSet {
+    /// The set as the agent proposes it: each constraint as the `kind` of an
+    /// `add_constraint` command, lengths as text and an anchor's value as a
+    /// position (T-326). The values are those of the drawing, so the agent
+    /// never computes one.
+    pub fn agent_form(&self) -> Vec<serde_json::Value> {
+        self.dimensions
+            .iter()
+            .chain(&self.anchors)
+            .filter_map(|kind| {
+                let mut value = serde_json::to_value(kind).ok()?;
+                let object = value.as_object_mut()?;
+                match kind {
+                    ConstraintKind::Distance { value: v, .. } => {
+                        object.insert("value".into(), format_length(*v).into());
+                    }
+                    ConstraintKind::Fixed { axis, value: v, .. } => {
+                        let name = match axis {
+                            Axis::X => "x",
+                            Axis::Y => "y",
+                        };
+                        let at = serde_json::json!({ name: format_length(*v) });
+                        object.insert("value".into(), serde_json::json!({ "at": at }));
+                    }
+                    _ => {}
+                }
+                Some(value)
+            })
+            .collect()
+    }
+
+    /// Whether any value is off the 1/16 in grid, so its text starts with
+    /// `~` and `propose_edit` refuses it as typed.
+    pub fn off_grid(&self) -> bool {
+        self.dimensions
+            .iter()
+            .chain(&self.anchors)
+            .any(|k| match k {
+                ConstraintKind::Distance { value, .. } | ConstraintKind::Fixed { value, .. } => {
+                    format_length(*value).starts_with('~')
+                }
+                _ => false,
+            })
+    }
 }
 
 /// The classes of `after` that `before` did not have: one that shares no
@@ -537,6 +584,48 @@ mod tests {
         let held = with_set(&rectangle(12 * FT, 14 * FT, 1, 1), &set, None);
         let freed = introduced(&solve(&held), &after);
         assert_eq!(freed.len(), 4, "{freed:?}");
+    }
+
+    /// T-326: the set, in the agent's form, reads back through
+    /// `agent_commands` as exactly the constraints of the set.
+    #[test]
+    fn the_set_in_the_agents_form_reads_back_as_the_set() {
+        use crate::command::Action;
+        let doc = rectangle(12 * FT, 14 * FT, 1, 1);
+        let set = minimal_determining_set(&doc).unwrap_or_else(|e| panic!("{e}"));
+        let given = set.agent_form();
+        // Two dimensions and an anchor (X and Y of one corner).
+        assert_eq!(given.len(), 4, "{given:?}");
+        let commands: Vec<serde_json::Value> = given
+            .iter()
+            .enumerate()
+            .map(|(i, kind)| {
+                serde_json::json!({
+                    "id": format!("00000000-0000-4000-8000-0000000001{i:02}"),
+                    "idempotency_key": format!("00000000-0000-4000-9000-0000000001{i:02}"),
+                    "kind": "add_constraint",
+                    "args": {"kind": kind, "source": "user_stated"},
+                })
+            })
+            .collect();
+        let read = crate::agent_commands(&doc, &commands).unwrap_or_else(|e| panic!("{e}"));
+        let kinds: Vec<ConstraintKind> = read
+            .commands
+            .iter()
+            .filter_map(|c| match &c.action {
+                Action::AddConstraint(a) => Some(a.kind.clone()),
+                _ => None,
+            })
+            .collect();
+        let expected: Vec<ConstraintKind> =
+            set.dimensions.iter().chain(&set.anchors).cloned().collect();
+        assert_eq!(kinds, expected);
+        // The drawn lengths are text in feet and inches.
+        let text = serde_json::to_string(&given).unwrap_or_default();
+        assert!(
+            text.contains("12'-0\\\"") && text.contains("14'-0\\\""),
+            "{text}"
+        );
     }
 
     /// The golden output for the 12 by 14 ft rectangle.

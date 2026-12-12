@@ -163,8 +163,8 @@ fn a_tool_round_trip_has_the_responses_shape_and_leaves_no_key_behind() {
         json!([{"role": "user", "content": "Move the rack."}])
     );
     let tools_sent = body["tools"].as_array().cloned().unwrap_or_default();
-    // The 18 tools of the MCP server and the agent's own ask_user (DEC-31).
-    assert_eq!(tools_sent.len(), 19);
+    // The 19 tools of the MCP server and the agent's own ask_user (DEC-31).
+    assert_eq!(tools_sent.len(), 20);
     assert_eq!(tools_sent[0]["type"], "function");
     assert_eq!(tools_sent[0]["name"], "get_scene_summary");
     assert_eq!(tools_sent[0]["parameters"]["type"], "object");

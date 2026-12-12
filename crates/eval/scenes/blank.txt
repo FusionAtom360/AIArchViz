@@ -1,0 +1,3 @@
+# A project with one storey and nothing drawn, for tests that draw a room (T-326).
+new {"building":"Main","building_id":"2bff1dfa-ce13-52fb-bfd3-82934202f20f","name":"Blank","project_id":"3135fec4-59e8-5d95-9369-6dc0802b5063"}
+apply {"action":{"commands":[{"args":{"default_ceiling_height":{"source":"proposed","value":2743200000},"elevation":{"source":"user_stated","value":0},"floor_to_floor":{"source":"user_stated","value":3048000000},"name":"Ground","storey":null},"id":"00000000-0000-4000-8000-000000000001","idempotency_key":"00000000-0000-4000-9000-000000000001","kind":"set_storey"}],"kind":"commands"},"actor":"eval","timestamp_ms":1}
