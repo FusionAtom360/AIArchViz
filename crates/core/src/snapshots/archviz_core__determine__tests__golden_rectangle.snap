@@ -1,0 +1,56 @@
+---
+source: crates/core/src/determine.rs
+expression: json
+---
+{
+  "dimensions": [
+    {
+      "kind": "distance",
+      "a": {
+        "kind": "node",
+        "node": "01000000-0000-0000-0000-000000000001"
+      },
+      "b": {
+        "kind": "node",
+        "node": "01000000-0000-0000-0000-000000000002"
+      },
+      "axis": "x",
+      "value": 3657600000,
+      "tolerance": null
+    },
+    {
+      "kind": "distance",
+      "a": {
+        "kind": "node",
+        "node": "01000000-0000-0000-0000-000000000001"
+      },
+      "b": {
+        "kind": "node",
+        "node": "01000000-0000-0000-0000-000000000003"
+      },
+      "axis": "y",
+      "value": 4267200000,
+      "tolerance": null
+    }
+  ],
+  "anchors": [
+    {
+      "kind": "fixed",
+      "reference": {
+        "kind": "node",
+        "node": "01000000-0000-0000-0000-000000000001"
+      },
+      "axis": "x",
+      "value": 0
+    },
+    {
+      "kind": "fixed",
+      "reference": {
+        "kind": "node",
+        "node": "01000000-0000-0000-0000-000000000001"
+      },
+      "axis": "y",
+      "value": 0
+    }
+  ]
+}

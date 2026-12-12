@@ -35,7 +35,7 @@ use crate::length::Length;
 use crate::limit::check_command_limit;
 use crate::log::{Event, History, LogEntry, LogError, Staged};
 use crate::solver::{
-    Conflict, ConstraintReport, LayerA, Member, Outcome, Solution, SolveError, Solver,
+    Conflict, ConstraintReport, FreeClass, LayerA, Member, Outcome, Solution, SolveError, Solver,
     spread_equals,
 };
 use crate::space::space_boundary;
@@ -314,6 +314,9 @@ pub struct Proposal {
     pub provisional: bool,
     pub diff: Vec<DiffEntry>,
     pub constraint_status: BTreeMap<Uuid, ConstraintReport>,
+    /// The Underconstrained classes this proposal introduces, each with its
+    /// members (7.3, 8.3); classes already free before it are not listed.
+    pub underconstrained: Vec<FreeClass>,
     pub conflicts: Vec<Conflict>,
     pub violations: Vec<Violation>,
     pub ambiguities: Vec<Ambiguity>,
@@ -725,6 +728,10 @@ pub(crate) fn propose_with_context(
             (action.clone(), target.clone(), solution, violations)
         }
     };
+    let before = LayerA::default()
+        .solve(base)
+        .map_err(|e| ProposeError::Derive(DeriveError::Solve(e)))?;
+    let underconstrained = crate::determine::introduced(&before, &solution);
     let diff = diff_documents(base, &after)?;
     let flags = flags(base, &after, history.baseline(), &diff)?;
     let mut conflicts = solution.conflicts;
@@ -739,6 +746,7 @@ pub(crate) fn propose_with_context(
         provisional: crate::params::is_provisional(&after),
         diff,
         constraint_status: solution.constraints,
+        underconstrained,
         conflicts,
         violations,
         ambiguities,

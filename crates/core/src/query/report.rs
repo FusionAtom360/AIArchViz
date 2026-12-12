@@ -7,7 +7,7 @@ use crate::geometry::{OpeningProblem, wall_geometry};
 use crate::items::{Rect, bounding_rect, footprint, gaps};
 use crate::params::{Reason, Unit};
 use crate::roof::RoofProblem;
-use crate::solver::{Conflict, LayerA, Solver, reference_coordinate};
+use crate::solver::{Conflict, LayerA, Member, Solver, reference_coordinate};
 use crate::validity::{Detail, Violation, blocks_commit, validate};
 
 /// The most entities one violation or conflict names; the rest are counted.
@@ -243,11 +243,44 @@ pub fn list_violations(
     })
 }
 
+/// One item per free class: its lowest member's coordinate on the class's
+/// axis is the value to dimension (7.3).
+fn under_dimensioned(doc: &Document) -> Result<Vec<ParameterItem>, QueryError> {
+    let solution = LayerA::default().solve(doc)?;
+    let mut out = Vec::new();
+    for class in &solution.underconstrained {
+        let Some(first) = class.members.iter().min() else {
+            continue;
+        };
+        // The field names the dimension the class lacks, not a coordinate.
+        let field = match class.axis {
+            crate::document::Axis::X => "/dimension/x",
+            crate::document::Axis::Y => "/dimension/y",
+        };
+        let (id, collection) = match *first {
+            Member::Node(id) => (id, "nodes"),
+            Member::Wall(id) => (id, "walls"),
+            Member::Opening(id) => (id, "openings"),
+            Member::Occurrence(id) => (id, "occurrences"),
+        };
+        out.push(ParameterItem {
+            entity: crate::query::entity_ref(doc, id),
+            collection: collection.to_string(),
+            field: field.to_string(),
+            reason: Reason::Underconstrained,
+            proposed: None,
+            unit: Unit::Length,
+            alternatives: Vec::new(),
+        });
+    }
+    Ok(out)
+}
+
 pub fn required_parameters(
     doc: &Document,
     cursor: Option<u32>,
 ) -> Result<ParametersResult, QueryError> {
-    let items: Vec<ParameterItem> = crate::params::required_parameters(doc)
+    let mut items: Vec<ParameterItem> = crate::params::required_parameters(doc)
         .map_err(|e| QueryError::Json(e.to_string()))?
         .into_iter()
         .map(|p| ParameterItem {
@@ -263,7 +296,10 @@ pub fn required_parameters(
             alternatives: p.alternatives,
         })
         .collect();
+    // Under-dimensioned classes follow. They do not make the model
+    // provisional: nothing in them is a Proposed value.
     let provisional = !items.is_empty();
+    items.extend(under_dimensioned(doc)?);
     page(&items, cursor, |items, total, next| ParametersResult {
         provisional,
         items,

@@ -829,6 +829,8 @@ fn required_parameters_are_cores_in_order_with_shown_defaults() {
     let got: Vec<ParameterItem> = pages(|c| required_parameters(&doc, c), |r| r.next)
         .into_iter()
         .flat_map(|r| r.items)
+        // The under-dimensioned classes follow the core list (T-325).
+        .filter(|p| p.reason != crate::params::Reason::Underconstrained)
         .collect();
     assert_eq!(got.len(), core.len());
     for (a, b) in got.iter().zip(&core) {

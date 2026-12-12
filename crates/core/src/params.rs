@@ -26,6 +26,8 @@ pub enum Reason {
     ProposedDefault,
     /// It has no value and no default (a roof's pitch or low edge, T-115).
     Missing,
+    /// It sits in a class of references that nothing fixes (7.3).
+    Underconstrained,
 }
 
 /// The unit a parameter is given in.

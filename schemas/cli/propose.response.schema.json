@@ -2579,6 +2579,25 @@
         }
       ]
     },
+    "FreeClass": {
+      "description": "One underconstrained class: its members move together by one translation.",
+      "properties": {
+        "axis": {
+          "$ref": "#/$defs/Axis"
+        },
+        "members": {
+          "items": {
+            "$ref": "#/$defs/Member"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "axis",
+        "members"
+      ],
+      "type": "object"
+    },
     "Function": {
       "description": "Whether an element exists, is new work, or is to be removed (6.7).",
       "enum": [
@@ -2756,6 +2775,63 @@
         "rect"
       ],
       "type": "string"
+    },
+    "Member": {
+      "description": "Something whose coordinate lies in an underconstrained class.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A node's coordinate on the class's axis.",
+          "properties": {
+            "node": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "node"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A wall's reference line (walls perpendicular to the class's axis).",
+          "properties": {
+            "wall": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "wall"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An opening's position along its host (Q-20).",
+          "properties": {
+            "opening": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "opening"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "An occurrence's center on the class's axis (Q-31).",
+          "properties": {
+            "occurrence": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "occurrence"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "MergeWalls": {
       "additionalProperties": false,
@@ -3533,6 +3609,13 @@
           "$ref": "#/$defs/ProposedAction",
           "description": "The action with every value explicit: moves become SetConstraintValue\ncommands (Q-39)."
         },
+        "underconstrained": {
+          "description": "The Underconstrained classes this proposal introduces, each with its\nmembers (7.3, 8.3); classes already free before it are not listed.",
+          "items": {
+            "$ref": "#/$defs/FreeClass"
+          },
+          "type": "array"
+        },
         "violations": {
           "items": {
             "$ref": "#/$defs/Violation"
@@ -3550,6 +3633,7 @@
         "provisional",
         "diff",
         "constraint_status",
+        "underconstrained",
         "conflicts",
         "violations",
         "ambiguities",

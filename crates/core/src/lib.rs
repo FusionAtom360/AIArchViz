@@ -23,6 +23,7 @@ mod command;
 mod create;
 mod defaults;
 mod delete;
+mod determine;
 mod document;
 mod echo;
 mod edit;
@@ -79,6 +80,7 @@ pub use defaults::{
     ROOF_THICKNESS, SLAB_THICKNESS, WALL_BASE_OFFSET, interior_wall, opening_size, proposed,
 };
 pub use delete::{DeleteEntity, EntitySet, Undeletable};
+pub use determine::{MinimalSet, introduced, minimal_determining_set};
 pub use document::*;
 pub use echo::describe_constraint;
 pub use echo::describe_reference;

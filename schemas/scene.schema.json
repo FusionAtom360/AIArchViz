@@ -204,6 +204,11 @@
           "const": "missing",
           "description": "It has no value and no default (a roof's pitch or low edge, T-115).",
           "type": "string"
+        },
+        {
+          "const": "underconstrained",
+          "description": "It sits in a class of references that nothing fixes (7.3).",
+          "type": "string"
         }
       ]
     },
