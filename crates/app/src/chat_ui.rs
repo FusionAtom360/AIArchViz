@@ -30,6 +30,8 @@ pub(crate) struct Chat {
     pub(crate) input: String,
     /// The conversation as shown.
     lines: Vec<String>,
+    /// Indexes of `lines` that report a failure.
+    problems: BTreeSet<usize>,
     /// `None` before the first message and while a request runs.
     agent: Option<Agent>,
     running: Option<Receiver<Done>>,
@@ -75,6 +77,7 @@ impl Default for Chat {
             }),
             input: String::new(),
             lines: Vec::new(),
+            problems: BTreeSet::new(),
             agent: None,
             running: None,
             mine: Mine::default(),
@@ -89,11 +92,32 @@ impl Chat {
     pub(crate) fn clear(&mut self) {
         self.input.clear();
         self.lines.clear();
+        self.problems.clear();
         self.agent = None;
         self.running = None;
         // A new set: a request left running still holds the old one.
         self.mine = Mine::default();
         self.notes.clear();
+    }
+
+    /// The conversation as plain text (T-330).
+    /// Speaker and message, each committed echo; not the disclosure, and not
+    /// the lines that report a failure, which can quote the provider.
+    pub(crate) fn transcript(&self) -> String {
+        let said: Vec<&str> = self
+            .lines
+            .iter()
+            .enumerate()
+            .filter(|(n, _)| !self.problems.contains(n))
+            .map(|(_, line)| line.as_str())
+            .collect();
+        said.join("\n")
+    }
+
+    /// A line that reports a failure: shown, not part of the transcript.
+    fn problem(&mut self, text: String) {
+        self.problems.insert(self.lines.len());
+        self.lines.push(text);
     }
 
     /// Whether this conversation made the proposal.
@@ -166,7 +190,7 @@ impl Chat {
                         self.lines.push(format!("Assistant: {text}"));
                     }
                     Err(e) => {
-                        self.lines.push(format!("Not answered: {e}"));
+                        self.problem(format!("Not answered: {e}"));
                         // Kept to send again.
                         if self.input.is_empty() {
                             self.input = sent;
@@ -176,8 +200,7 @@ impl Chat {
             }
             Err(TryRecvError::Empty) => return,
             Err(TryRecvError::Disconnected) => {
-                self.lines
-                    .push("Not answered: the request stopped".to_string());
+                self.problem("Not answered: the request stopped".to_string());
             }
         }
         self.running = None;
@@ -196,7 +219,7 @@ impl Chat {
         let mut agent = match agent {
             Ok(a) => a,
             Err(e) => {
-                self.lines.push(format!("Not sent: {e}"));
+                self.problem(format!("Not sent: {e}"));
                 return;
             }
         };
@@ -251,6 +274,9 @@ impl App {
             let entered = typed.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
             if ui.add_enabled(!busy, egui::Button::new("Send")).clicked() || entered {
                 chat.send(session.tools(), ui.ctx().clone());
+            }
+            if ui.button("Copy transcript").clicked() {
+                ui.ctx().copy_text(chat.transcript());
             }
         });
     }
@@ -689,6 +715,77 @@ mod tests {
             "{after:?}"
         );
         assert!(!after.iter().any(|t| t == "Discard"), "{after:?}");
+    }
+
+    /// What the window asked the system to copy while `label` was clicked.
+    fn copied_by_click(ctx: &eframe::egui::Context, app: &mut App, label: &str) -> String {
+        use eframe::egui;
+        let drawn = texts(ctx, app);
+        let at = drawn
+            .iter()
+            .find(|(t, _)| t == label)
+            .map(|(_, r)| r.center())
+            .unwrap_or_else(|| panic!("{label} not drawn: {drawn:?}"));
+        let mut copied = String::new();
+        for n in 0..3 {
+            let mut i = crate::test_support::input(egui::Pos2::new(at.x, at.y));
+            if n == 0 {
+                for pressed in [true, false] {
+                    i.events.push(egui::Event::PointerButton {
+                        pos: at,
+                        button: egui::PointerButton::Primary,
+                        pressed,
+                        modifiers: egui::Modifiers::default(),
+                    });
+                }
+            }
+            let o = ctx.run_ui(i, |ui| app.layout(ui));
+            for command in o.platform_output.commands {
+                if let egui::OutputCommand::CopyText(t) = command {
+                    copied = t;
+                }
+            }
+        }
+        copied
+    }
+
+    /// T-330: speaker, message and each committed echo; not the disclosure.
+    #[test]
+    fn the_transcript_of_a_short_exchange_is_plain_text() {
+        let (ctx, mut app, _) = shop_app("chat-transcript");
+        proposes_a_node(&mut app);
+        click_on(&ctx, &mut app, "Assistant");
+        say(&ctx, &mut app, "Add a node.");
+        click_on(&ctx, &mut app, "Confirm");
+        let text = app.chat.transcript();
+        let lines: Vec<&str> = text.lines().collect();
+        assert_eq!(lines.len(), 3, "{text:?}");
+        assert_eq!(lines[0], "You: Add a node.");
+        assert_eq!(lines[1], "Assistant: Press Confirm to add the node.");
+        assert!(lines[2].starts_with("Committed: "), "{text:?}");
+        assert!(!text.contains(DISCLOSURE), "{text:?}");
+        // The button copies exactly this text.
+        let copied = copied_by_click(&ctx, &mut app, "Copy transcript");
+        assert_eq!(copied, text);
+    }
+
+    /// T-330: an error line can quote the provider; it is not copied, and no
+    /// key reaches the text.
+    #[test]
+    fn the_transcript_holds_no_key() {
+        let (ctx, mut app, _) = shop_app("chat-transcript-key");
+        let key = "sk-SECRET-0123456789";
+        app.chat.connect = Box::new(move || Err(AgentError::NoKey(format!("rejected {key}"))));
+        click_on(&ctx, &mut app, "Assistant");
+        say(&ctx, &mut app, "Hello");
+        let shown_now = shown(&ctx, &mut app);
+        assert!(shown_now.iter().any(|t| t.contains(key)), "{shown_now:?}");
+        let text = app.chat.transcript();
+        assert!(!text.contains(key), "{text:?}");
+        assert!(!text.contains(DISCLOSURE), "{text:?}");
+        assert!(!text.contains("Not sent"), "{text:?}");
+        let copied = copied_by_click(&ctx, &mut app, "Copy transcript");
+        assert!(!copied.contains(key), "{copied:?}");
     }
 
     /// A wait that runs out leaves the proposal; Confirm then commits it as
