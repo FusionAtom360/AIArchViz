@@ -21,6 +21,7 @@
 
 mod backend;
 mod case;
+mod plan;
 mod report;
 mod runner;
 mod scene;
@@ -30,6 +31,7 @@ pub use case::{
     Case, CaseSet, Expect, Expected, HistoryStep, ResolvedCase, Split, Tag, load_set,
     normalize_commands, shipped_sets,
 };
+pub use plan::{PlanMeasure, measure};
 pub use report::{Acceptance, Report, SplitReport};
 pub use runner::{MIN_RUNS, run_sets};
 pub use scene::Scene;

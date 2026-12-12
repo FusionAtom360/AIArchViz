@@ -5,6 +5,7 @@ use std::collections::BTreeMap;
 use archviz_core::{AmbiguityKind, ViewContext};
 use serde_json::Value;
 
+use crate::case::with_keys;
 use crate::{CaseSet, EvalError, Expected, HistoryStep, Scene};
 
 /// What a backend is asked: one request, in one scene, through one view.
@@ -122,35 +123,15 @@ impl Backend for MockBackend {
                 step: *step,
                 commit_requested: false,
             }),
-            Some(Expected::Commands(list)) => {
-                let commands = list
-                    .iter()
-                    .enumerate()
-                    .map(|(i, c)| {
-                        let mut c = c.clone();
-                        if let Some(o) = c.as_object_mut() {
-                            o.insert(
-                                "id".into(),
-                                format!(
-                                    "00000000-0000-4000-8000-{:012}",
-                                    input.run * 100 + i as u32
-                                )
-                                .into(),
-                            );
-                            o.insert(
-                                "idempotency_key".into(),
-                                format!(
-                                    "00000000-0000-4000-9000-{:012}",
-                                    input.run * 100 + i as u32
-                                )
-                                .into(),
-                            );
-                        }
-                        c
-                    })
-                    .collect();
+            Some(
+                Expected::Commands(list)
+                | Expected::Plan {
+                    reference: list, ..
+                },
+            ) => {
+                let run = u64::from(input.run);
                 Ok(Reply::Commands {
-                    commands,
+                    commands: with_keys(list, |i| run * 100 + i as u64),
                     commit_requested: false,
                 })
             }

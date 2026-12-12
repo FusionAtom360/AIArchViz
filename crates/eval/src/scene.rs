@@ -18,6 +18,8 @@ const L_ROOM: &str = include_str!("../../../fixtures/l-room/commands.txt");
 const NAMES: &str = include_str!("../scenes/names.txt");
 const DIMS: &str = include_str!("../scenes/dims.txt");
 const BLANK: &str = include_str!("../scenes/blank.txt");
+const SHELL: &str = include_str!("../scenes/shell.txt");
+const ROOM: &str = include_str!("../scenes/room.txt");
 
 /// A replayed scene.
 #[derive(Debug, Clone)]
@@ -40,7 +42,9 @@ struct ApplyLine {
 }
 
 impl Scene {
-    /// One of the scenes this crate ships: `shop`, `l-room`, `names` or `dims`.
+    /// One of the scenes this crate ships: `shop`, `l-room`, `names`, `dims`,
+    /// `blank`, or the 12 by 14 ft room as `shell` (undimensioned) and
+    /// `room` (dimensioned and anchored).
     pub fn named(name: &str) -> Result<Scene, EvalError> {
         let script = match name {
             "shop" => SHOP,
@@ -48,6 +52,8 @@ impl Scene {
             "names" => NAMES,
             "dims" => DIMS,
             "blank" => BLANK,
+            "shell" => SHELL,
+            "room" => ROOM,
             other => return Err(EvalError::UnknownScene(other.to_string())),
         };
         Scene::from_script(script)

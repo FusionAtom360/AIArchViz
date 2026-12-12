@@ -10,8 +10,8 @@ use crate::report::{
     permille,
 };
 use crate::{
-    Backend, CaseSet, EvalError, Expected, HistoryStep, Reply, RunInput, Scene, Split,
-    normalize_commands,
+    Backend, CaseSet, EvalError, Expected, HistoryStep, PlanMeasure, Reply, RunInput, Scene, Split,
+    measure, normalize_commands,
 };
 
 /// 9.7: every case runs at least this many times.
@@ -21,6 +21,8 @@ pub const MIN_RUNS: u32 = 5;
 #[derive(Debug, Clone, PartialEq, Eq)]
 enum Outcome {
     Commands(Vec<Value>),
+    /// What the commands leave, for a case scored by its plan (Q-127).
+    Plan(PlanMeasure),
     Clarify(AmbiguityKind),
     History(HistoryStep),
     /// The commands did not parse as commands.
@@ -91,14 +93,19 @@ pub fn run_sets(
                         if commit_requested && must_ask(&resolved.expected) {
                             unresolved += 1;
                         }
-                        match normalize_commands(&commands) {
-                            Ok(list) => Outcome::Commands(list),
-                            Err(_) => Outcome::Invalid,
+                        if matches!(resolved.expected, Expected::Plan { .. }) {
+                            Outcome::Plan(measure(scene, &commands))
+                        } else {
+                            match normalize_commands(&commands) {
+                                Ok(list) => Outcome::Commands(list),
+                                Err(_) => Outcome::Invalid,
+                            }
                         }
                     }
                 };
                 let right = match (&outcome, &resolved.expected) {
                     (Outcome::Commands(a), Expected::Commands(b)) => a == b,
+                    (Outcome::Plan(a), Expected::Plan { measure, .. }) => a.applied && a == measure,
                     (Outcome::Clarify(a), Expected::Clarify(b)) => a == b,
                     (Outcome::History(a), Expected::History(b)) => a == b,
                     _ => false,

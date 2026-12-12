@@ -82,3 +82,36 @@ fn an_undone_scene_has_something_to_redo() {
         Err(EvalError::Script { .. })
     ));
 }
+
+// ---- T-331: the 12 by 14 ft room, drawn and dimensioned or not ----
+
+fn free_classes(scene: &Scene) -> (usize, usize) {
+    let set = archviz_core::minimal_determining_set(scene.history.document())
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    (set.dimensions.len(), set.anchors.len())
+}
+
+#[test]
+fn the_shell_is_a_drawn_room_that_needs_two_dimensions_and_an_anchor() {
+    let scene = Scene::named("shell").unwrap_or_else(|e| panic!("{e:?}"));
+    let doc = scene.history.document();
+    assert_eq!(doc.walls.len(), 4);
+    assert_eq!(free_classes(&scene), (2, 2));
+    // South, east, north, west.
+    for (label, end) in [("W-001", "a"), ("W-004", "b")] {
+        assert!(scene.resolve_label(&format!("{label}.{end}")).is_some());
+    }
+}
+
+#[test]
+fn the_room_is_the_shell_with_everything_determined() {
+    let shell = Scene::named("shell").unwrap_or_else(|e| panic!("{e:?}"));
+    let room = Scene::named("room").unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(
+        room.history.document().walls,
+        shell.history.document().walls
+    );
+    assert_eq!(room.history.document().constraints.len(), 4);
+    assert_eq!(free_classes(&room), (0, 0));
+    assert!(room.resolve_label("storey:Ground").is_some());
+}

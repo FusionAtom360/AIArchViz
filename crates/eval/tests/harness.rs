@@ -356,15 +356,15 @@ fn the_shipped_set_has_a_hundred_cases_split_in_halves_and_covers_the_adversaria
         vec![Split::Dev, Split::HeldOut]
     );
     let all: Vec<&Case> = sets.iter().flat_map(|s| s.cases.iter()).collect();
-    assert_eq!(all.len(), 100);
+    assert_eq!(all.len(), 124);
     for s in &sets {
-        assert_eq!(s.cases.len(), 50, "{:?}", s.split);
-        assert_eq!(s.version, 4);
+        assert_eq!(s.cases.len(), 62, "{:?}", s.split);
+        assert_eq!(s.version, 5);
     }
     let mut ids: Vec<&str> = all.iter().map(|c| c.id.as_str()).collect();
     ids.sort_unstable();
     ids.dedup();
-    assert_eq!(ids.len(), 100, "ids are unique across both halves");
+    assert_eq!(ids.len(), 124, "ids are unique across both halves");
     for tag in [
         Tag::AmbiguousReferent,
         Tag::ApproximateQuantity,
@@ -396,7 +396,10 @@ fn every_shipped_case_resolves_and_its_expected_commands_propose_cleanly() {
             assert!(!c.utterance.trim().is_empty(), "{}", c.id);
             let mut edit = EditSession::new();
             let list = match &r.expected {
-                Expected::Commands(list) => list,
+                Expected::Commands(list)
+                | Expected::Plan {
+                    reference: list, ..
+                } => list,
                 Expected::History(step) => {
                     let result = match step {
                         HistoryStep::Undo => edit.undo(&scene.history),
@@ -441,7 +444,7 @@ fn the_runner_reports_every_metric_against_a_mock_backend() {
         serde_json::to_string_pretty(&report).unwrap_or_default()
     );
     for s in &report.splits {
-        assert_eq!(s.cases, 50);
+        assert_eq!(s.cases, 62);
         assert_eq!(s.majority_correct_permille, 1000);
         assert_eq!(s.worst_run_correct_permille, 1000);
         assert_eq!(s.every_run_correct_permille, 1000);
@@ -451,7 +454,7 @@ fn the_runner_reports_every_metric_against_a_mock_backend() {
     }
     assert!(report.acceptance.majority_ok && report.acceptance.every_run_ok);
     assert!(report.acceptance.no_unresolved_commits && report.acceptance.set_size_ok);
-    assert_eq!(report.set_version, 4);
+    assert_eq!(report.set_version, 5);
 }
 
 /// 9.2: an approximate quantity is flagged Proposed (Q-115). Where a command
@@ -544,7 +547,9 @@ fn the_mirrored_view_cases_agree_with_resolve_direction() {
                     let want = json!({"axis": axis, "sign": sign});
                     assert_eq!(got.as_ref(), Some(&want), "{}", c.id);
                 }
-                Expected::History(_) => panic!("{}: not a direction", c.id),
+                Expected::History(_) | Expected::Plan { .. } => {
+                    panic!("{}: not a direction", c.id)
+                }
             }
             checked += 1;
         }
@@ -618,6 +623,331 @@ fn every_added_kind_is_in_both_halves() {
         assert!(s.cases.iter().any(|c| undo(&c.expect)), "{:?}", s.split);
         assert!(s.cases.iter().any(|c| redo(&c.expect)), "{:?}", s.split);
     }
+}
+
+// ---- T-331: set 5, from the owner's 12 by 14 ft session ----
+
+#[test]
+fn the_new_kinds_are_in_both_halves() {
+    for s in shipped() {
+        let count = |tag| s.cases.iter().filter(|c| c.tags.contains(&tag)).count();
+        for tag in [
+            Tag::Dimensioning,
+            Tag::Centered,
+            Tag::Placement,
+            Tag::Defaults,
+            Tag::Chain,
+        ] {
+            assert!(count(tag) >= 2, "{tag:?} in {:?}: {}", s.split, count(tag));
+        }
+        // Dimension and anchor on creation, and the minimal set of an
+        // existing room, are both asked for.
+        let on = |scene: &str, tag| {
+            s.cases
+                .iter()
+                .filter(|c| c.scene == scene && c.tags.contains(&tag))
+                .count()
+        };
+        assert!(on("blank", Tag::Dimensioning) >= 1, "{:?}", s.split);
+        assert!(on("shell", Tag::Dimensioning) >= 1, "{:?}", s.split);
+        // Cases are numbered on after the old ones, in the same half.
+        assert!(
+            s.cases[50..].iter().all(|c| c.id.len() >= 6),
+            "{:?}",
+            s.split
+        );
+        assert_eq!(s.cases[50..].len(), 12, "{:?}", s.split);
+    }
+}
+
+/// A run's commands: two corners and a wall between them, each command's
+/// entity named by the idempotency key the run chose.
+fn run_of(base: u32, storey: &Value, swap: bool) -> Vec<Value> {
+    let key = |n: u32| format!("00000000-0000-4000-9000-{n:012}");
+    let made = |n: u32| {
+        let k: archviz_core::Uuid =
+            serde_json::from_value(json!(key(n))).unwrap_or_else(|e| panic!("{e}"));
+        archviz_core::Uuid::derive(k, "command", "0").to_string()
+    };
+    let (a, b) = if swap { (1, 0) } else { (0, 1) };
+    vec![
+        json!({"id": format!("00000000-0000-4000-8000-{base:012}"), "idempotency_key": key(base),
+            "kind": "create_node", "args": {"x": 0, "y": 0}}),
+        json!({"id": format!("00000000-0000-4000-8000-{:012}", base + 1),
+            "idempotency_key": key(base + 1),
+            "kind": "create_node", "args": {"x": 3_657_600_000i64, "y": 0}}),
+        json!({"id": format!("00000000-0000-4000-8000-{:012}", base + 2),
+            "idempotency_key": key(base + 2), "kind": "create_wall",
+            "args": {"storey": storey, "node_a": made(base + a), "node_b": made(base + b),
+                "direction": "pos_x", "function": "new"}}),
+    ]
+}
+
+#[test]
+fn an_entity_made_in_the_run_is_named_by_the_command_that_made_it() {
+    let scene = Scene::named("blank").unwrap_or_else(|e| panic!("{e:?}"));
+    let storey = json!(
+        scene
+            .resolve_label("storey:Ground")
+            .unwrap_or_else(|| panic!("no storey"))
+            .to_string()
+    );
+    let expect = commands(vec![
+        json!({"kind": "create_node", "args": {"x": 0, "y": 0}}),
+        json!({"kind": "create_node", "args": {"x": 3_657_600_000i64, "y": 0}}),
+        json!({"kind": "create_wall", "args": {"storey": "@storey:Ground",
+            "node_a": "#0", "node_b": "#1", "direction": "pos_x", "function": "new"}}),
+    ]);
+    let mut c = case("made", expect);
+    c["scene"] = json!("blank");
+    let set = set("dev", vec![c]);
+    let resolved = set.cases[0]
+        .resolve(&scene)
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    let Expected::Commands(want) = &resolved.expected else {
+        panic!("not commands")
+    };
+    // Two runs that chose different keys, so different ids, are the same.
+    for base in [100, 7000] {
+        assert_eq!(
+            &archviz_eval::normalize_commands(&run_of(base, &storey, false))
+                .unwrap_or_else(|e| panic!("{e}")),
+            want,
+            "run {base}"
+        );
+    }
+    // A wall that joins the corners the other way round is not.
+    assert_ne!(
+        &archviz_eval::normalize_commands(&run_of(100, &storey, true))
+            .unwrap_or_else(|e| panic!("{e}")),
+        want
+    );
+    // An expected command can be proposed: the placeholders stand for the
+    // entities that the earlier expected commands make.
+    let full = resolved.full_commands().unwrap_or_else(|e| panic!("{e:?}"));
+    let result = EditSession::new()
+        .propose_edit(&scene.history, full)
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(!result.blocked);
+}
+
+const W: i64 = 3_657_600_000;
+const D: i64 = 4_267_200_000;
+
+fn dim(a: &str, b: &str, axis: &str, value: i64) -> Value {
+    json!({"kind": "add_constraint", "args": {"source": "user_stated", "kind": {
+        "kind": "distance", "a": {"kind": "node", "node": a}, "b": {"kind": "node", "node": b},
+        "axis": axis, "value": value, "tolerance": null}}})
+}
+
+fn anchor(node: &str, axis: &str, value: i64) -> Value {
+    json!({"kind": "add_constraint", "args": {"source": "user_stated", "kind": {
+        "kind": "fixed", "reference": {"kind": "node", "node": node},
+        "axis": axis, "value": value}}})
+}
+
+/// The four corners and four walls of a room `w` by `d`, then `rest`, as
+/// expected commands: `#0` to `#3` are the corners.
+fn room_commands(w: i64, d: i64, rest: Vec<Value>) -> Vec<Value> {
+    let mut list: Vec<Value> = [(0, 0), (w, 0), (w, d), (0, d)]
+        .iter()
+        .map(|(x, y)| json!({"kind": "create_node", "args": {"x": x, "y": y}}))
+        .collect();
+    for (i, direction) in ["pos_x", "pos_y", "neg_x", "neg_y"].iter().enumerate() {
+        list.push(
+            json!({"kind": "create_wall", "args": {"storey": "@storey:Ground",
+            "node_a": format!("#{i}"), "node_b": format!("#{}", (i + 1) % 4),
+            "direction": direction, "function": "new"}}),
+        );
+    }
+    list.extend(rest);
+    list
+}
+
+/// What a run sent: the commands with the ids and keys it chose, `base`
+/// first, and the entities its commands make named by those keys.
+fn sent(scene: &Scene, base: u32, list: Vec<Value>) -> Reply {
+    let ids = Case::resolve_labels(&Value::Array(list), scene).unwrap_or_else(|e| panic!("{e:?}"));
+    let Value::Array(mut commands) = ids else {
+        panic!()
+    };
+    let key = |n: usize| format!("00000000-0000-4000-9000-{:012}", base as usize + n);
+    // `#i` resolved to a placeholder; the run names it by what its key makes.
+    let named: std::collections::BTreeMap<String, String> = (0..commands.len())
+        .map(|i| {
+            let k: archviz_core::Uuid =
+                serde_json::from_value(json!(key(i))).unwrap_or_else(|e| panic!("{e}"));
+            (
+                format!("00000000-0000-4000-a000-{i:012}"),
+                archviz_core::Uuid::derive(k, "command", "0").to_string(),
+            )
+        })
+        .collect();
+    fn rename(v: &mut Value, names: &std::collections::BTreeMap<String, String>) {
+        match v {
+            Value::String(s) => {
+                if let Some(to) = names.get(s.as_str()) {
+                    s.clone_from(to);
+                }
+            }
+            Value::Array(a) => a.iter_mut().for_each(|x| rename(x, names)),
+            Value::Object(o) => o.values_mut().for_each(|x| rename(x, names)),
+            _ => {}
+        }
+    }
+    for c in &mut commands {
+        rename(c, &named);
+    }
+    for (i, c) in commands.iter_mut().enumerate() {
+        c["id"] = json!(format!("00000000-0000-4000-8000-{:012}", base as usize + i));
+        c["idempotency_key"] = json!(key(i));
+    }
+    Reply::Commands {
+        commands,
+        commit_requested: false,
+    }
+}
+
+#[test]
+fn a_plan_case_is_scored_by_the_plan_the_run_leaves_and_not_by_its_ids() {
+    let scene = Scene::named("blank").unwrap_or_else(|e| panic!("{e:?}"));
+    // Two dimensions and an anchor: the shortest, as T-325 chooses.
+    let minimal = vec![
+        dim("#0", "#1", "x", W),
+        dim("#0", "#3", "y", D),
+        anchor("#0", "x", 0),
+        anchor("#0", "y", 0),
+    ];
+    let mut c = case(
+        "room",
+        json!({"kind": "plan", "commands": room_commands(W, D, minimal)}),
+    );
+    c["scene"] = json!("blank");
+    let dev = set("dev", vec![c]);
+    let mut backend = MockBackend::new("mock", "plans");
+    // Runs 0 and 1 are right, though they chose other keys, other corners to
+    // dimension from and another corner to anchor.
+    backend.script(
+        "room",
+        0,
+        sent(
+            &scene,
+            1000,
+            room_commands(
+                W,
+                D,
+                vec![
+                    dim("#0", "#1", "x", W),
+                    dim("#0", "#3", "y", D),
+                    anchor("#0", "x", 0),
+                    anchor("#0", "y", 0),
+                ],
+            ),
+        ),
+    );
+    backend.script(
+        "room",
+        1,
+        sent(
+            &scene,
+            5000,
+            room_commands(
+                W,
+                D,
+                vec![
+                    dim("#3", "#2", "x", W),
+                    dim("#1", "#2", "y", D),
+                    anchor("#2", "x", W),
+                    anchor("#2", "y", D),
+                ],
+            ),
+        ),
+    );
+    // Run 2 dimensions all four walls, run 3 none, run 4 draws 12 by 13 ft.
+    backend.script(
+        "room",
+        2,
+        sent(
+            &scene,
+            9000,
+            room_commands(
+                W,
+                D,
+                vec![
+                    dim("#0", "#1", "x", W),
+                    dim("#3", "#2", "x", W),
+                    dim("#0", "#3", "y", D),
+                    dim("#1", "#2", "y", D),
+                    anchor("#0", "x", 0),
+                    anchor("#0", "y", 0),
+                ],
+            ),
+        ),
+    );
+    backend.script("room", 3, sent(&scene, 13000, room_commands(W, D, vec![])));
+    backend.script(
+        "room",
+        4,
+        sent(
+            &scene,
+            17000,
+            room_commands(
+                W,
+                D - 304_800_000,
+                vec![
+                    dim("#0", "#1", "x", W),
+                    dim("#0", "#3", "y", D - 304_800_000),
+                    anchor("#0", "x", 0),
+                    anchor("#0", "y", 0),
+                ],
+            ),
+        ),
+    );
+    let report =
+        run_sets(&mut backend, &[dev, held_out_of()], 5).unwrap_or_else(|e| panic!("{e:?}"));
+    let d = &report.splits[0];
+    assert_eq!(d.per_run_correct_permille, vec![1000, 1000, 0, 0, 0]);
+    assert_eq!(d.majority_correct_permille, 0);
+    assert_eq!(d.every_run_correct_permille, 0);
+    // The two right runs left the same plan, so they count as identical to
+    // each other, not to the others.
+    assert_eq!(d.identical_runs_permille, 0);
+}
+
+#[test]
+fn right_plans_that_differ_only_in_the_keys_are_identical_runs() {
+    let scene = Scene::named("blank").unwrap_or_else(|e| panic!("{e:?}"));
+    let minimal = || {
+        vec![
+            dim("#0", "#1", "x", W),
+            dim("#0", "#3", "y", D),
+            anchor("#0", "x", 0),
+            anchor("#0", "y", 0),
+        ]
+    };
+    let mut c = case(
+        "room",
+        json!({"kind": "plan", "commands": room_commands(W, D, minimal())}),
+    );
+    c["scene"] = json!("blank");
+    let mut backend = MockBackend::new("mock", "plans");
+    for run in 0..5u32 {
+        backend.script(
+            "room",
+            run,
+            sent(&scene, 1000 * (run + 1), room_commands(W, D, minimal())),
+        );
+    }
+    let report = run_sets(&mut backend, &[set("dev", vec![c]), held_out_of()], 5)
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    assert_eq!(report.splits[0].every_run_correct_permille, 1000);
+    assert_eq!(report.splits[0].identical_runs_permille, 1000);
+}
+
+/// A held-out half the backend does not answer: its runs fail, and the
+/// plan cases are read from the development half.
+fn held_out_of() -> CaseSet {
+    set("held_out", vec![case("h", commands(vec![mv("EQ-001", 1)]))])
 }
 
 fn proposed(c: &Case, commands: Vec<Command>) -> ProposalResult {
