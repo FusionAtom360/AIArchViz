@@ -25,6 +25,7 @@ mod plan;
 mod report;
 mod runner;
 mod scene;
+pub mod usability;
 
 pub use backend::{Backend, BackendError, MockBackend, Reply, RunInput};
 pub use case::{

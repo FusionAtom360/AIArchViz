@@ -1,0 +1,99 @@
+{
+  "version": 1,
+  "scenarios": [
+    {
+      "id": "shop-10x12",
+      "goal": "a 10 by 12 shop with a door and two windows",
+      "scene": "blank",
+      "persona": {
+        "stated_nm": [3048000000, 3657600000],
+        "proposable_nm": [],
+        "facts": [
+          {
+            "topics": ["door", "entrance", "way in"],
+            "answer": "The door goes in the middle of the south wall. Any usual door will do."
+          },
+          {
+            "topics": ["window"],
+            "answer": "One window in the middle of the east wall and one in the middle of the west wall. Any usual window will do."
+          },
+          {
+            "topics": ["wide", "width", "long", "length", "deep", "depth", "size", "big", "feet", "orient", "which way", "direction"],
+            "answer": "Ten feet from east to west and twelve feet from north to south."
+          }
+        ]
+      },
+      "expect": {
+        "walls": [[0, 3657600000], [0, 3657600000], [3048000000, 0], [3048000000, 0]],
+        "openings": { "Door": 1, "Window": 2 },
+        "items": []
+      },
+      "manual": [
+        { "kind": "command", "what": "create_node for each of the 4 corners", "count": 4 },
+        { "kind": "command", "what": "create_wall for each of the 4 sides", "count": 4 },
+        { "kind": "command", "what": "add_constraint: two distances and two fixed positions that determine the plan", "count": 4 },
+        { "kind": "command", "what": "create_opening for the door and each window, with the offset worked out by hand", "count": 3 },
+        { "kind": "click", "what": "Confirm", "count": 1 }
+      ]
+    },
+    {
+      "id": "workbench-north",
+      "goal": "add a workbench against the north wall",
+      "scene": "room",
+      "persona": {
+        "stated_nm": [1828800000, 609600000, 914400000],
+        "proposable_nm": [],
+        "facts": [
+          {
+            "topics": ["size", "big", "dimension", "wide", "width", "long", "length", "deep", "depth", "tall", "high", "height"],
+            "answer": "It is 6 feet long, 2 feet deep and 3 feet high."
+          },
+          {
+            "topics": ["where", "along", "middle", "position", "corner", "end", "side", "which"],
+            "answer": "In the middle of the north wall."
+          }
+        ]
+      },
+      "expect": {
+        "walls": [[0, 4267200000], [0, 4267200000], [3657600000, 0], [3657600000, 0]],
+        "openings": {},
+        "items": [[1828800000, 609600000, 914400000, 1828800000, 3905250000]]
+      },
+      "manual": [
+        { "kind": "command", "what": "create_element_type for the workbench with its size", "count": 1 },
+        { "kind": "command", "what": "get_entity on the north wall to read its face, then work out the centre by hand", "count": 1 },
+        { "kind": "command", "what": "place_occurrence with the centre worked out", "count": 1 },
+        { "kind": "click", "what": "Confirm", "count": 1 }
+      ]
+    },
+    {
+      "id": "room-2ft-longer",
+      "goal": "make the room 2 feet longer",
+      "scene": "room",
+      "persona": {
+        "stated_nm": [609600000],
+        "proposable_nm": [],
+        "facts": [
+          {
+            "topics": ["north", "south", "east", "west", "which way", "direction", "grow", "side", "which wall", "longer", "end"],
+            "answer": "The long way. Move the north wall out and leave the south wall where it is."
+          },
+          {
+            "topics": ["how much", "how many", "feet", "inches", "amount"],
+            "answer": "Two feet."
+          }
+        ]
+      },
+      "expect": {
+        "walls": [[0, 4876800000], [0, 4876800000], [3657600000, 0], [3657600000, 0]],
+        "openings": {},
+        "items": []
+      },
+      "manual": [
+        { "kind": "command", "what": "list the plan's dimensions to find the north-south one", "count": 1 },
+        { "kind": "command", "what": "set_constraint_value on it to 16 ft", "count": 1 },
+        { "kind": "click", "what": "Confirm", "count": 1 }
+      ]
+    }
+  ]
+}
