@@ -109,7 +109,8 @@ pub use params::{
 };
 pub use proposal::{
     Ambiguity, AmbiguityKind, BaselineValue, Change, CommitError, DeriveError, Derived, DiffEntry,
-    Flag, Proposal, ProposeError, ProposedAction, commit, derive, prepare, propose,
+    Flag, Proposal, ProposeError, ProposedAction, commit, derive, prepare, prepare_grouped,
+    propose,
 };
 pub use report::{LengthChange, ReportError, diff, length_changes};
 pub use roof::{RoofGeometry, RoofProblem, derive_roofs, roof_geometry, roof_outline};

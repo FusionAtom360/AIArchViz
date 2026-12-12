@@ -698,11 +698,21 @@ pub(crate) fn propose_with_context(
         ProposedAction::Undo | ProposedAction::Redo => {
             let target = match action {
                 ProposedAction::Undo => {
-                    echo.push(crate::echo::undo_redo("Undo", history.peek_undo_commit()));
+                    echo.push(crate::echo::undo_redo(
+                        "Undo",
+                        history.peek_undo_count(),
+                        history.peek_undo_first_commit(),
+                        history.peek_undo_commit(),
+                    ));
                     history.peek_undo().ok_or(ProposeError::NothingToUndo)?
                 }
                 _ => {
-                    echo.push(crate::echo::undo_redo("Redo", history.peek_redo_commit()));
+                    echo.push(crate::echo::undo_redo(
+                        "Redo",
+                        history.peek_redo_count(),
+                        history.peek_redo_commit(),
+                        history.peek_redo_last_commit(),
+                    ));
                     history.peek_redo().ok_or(ProposeError::NothingToRedo)?
                 }
             };
@@ -763,6 +773,18 @@ pub fn prepare(
     timestamp_ms: i64,
     actor: &str,
 ) -> Result<(LogEntry, Staged), CommitError> {
+    prepare_grouped(history, proposal, timestamp_ms, actor, None)
+}
+
+/// As [`prepare`], with the commit in an undo `group` (T-323). The group
+/// only matters to a commit of commands.
+pub fn prepare_grouped(
+    history: &History,
+    proposal: &Proposal,
+    timestamp_ms: i64,
+    actor: &str,
+    group: Option<Uuid>,
+) -> Result<(LogEntry, Staged), CommitError> {
     if proposal.base_version != history.version() {
         return Err(CommitError::Stale {
             base_version: proposal.base_version,
@@ -787,6 +809,7 @@ pub fn prepare(
                 .filter(|(_, r)| r.outcome == Outcome::Demoted)
                 .map(|(id, _)| *id)
                 .collect(),
+            group,
         },
         ProposedAction::Undo => Event::Undo,
         ProposedAction::Redo => Event::Redo,

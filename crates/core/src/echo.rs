@@ -119,11 +119,15 @@ pub fn describe_reference(doc: &Document, reference: &Reference) -> String {
     .reference(reference, 0)
 }
 
-/// The echo of an undo or redo of commit `sequence`.
-pub(crate) fn undo_redo(verb: &str, sequence: Option<u64>) -> String {
-    match sequence {
-        Some(s) => format!("{verb} commit {s}"),
-        None => format!("{verb} the last commit"),
+/// The echo of an undo or redo of commit `sequence`, or of `count` commits
+/// from `first` to `last` when one step takes a whole group (T-323).
+pub(crate) fn undo_redo(verb: &str, count: usize, first: Option<u64>, last: Option<u64>) -> String {
+    match (count, first, last) {
+        (2.., Some(a), Some(b)) => {
+            format!("{verb} {count} commits: {} to {}", a.min(b), a.max(b))
+        }
+        (_, Some(s), _) => format!("{verb} commit {s}"),
+        _ => format!("{verb} the last commit"),
     }
 }
 

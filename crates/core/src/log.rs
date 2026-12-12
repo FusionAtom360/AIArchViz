@@ -45,8 +45,16 @@ pub enum Event {
         /// rather than choosing again.
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         demoted: Vec<Uuid>,
+        /// The agent exchange that made this commit without the user's
+        /// confirmation (DEC-42, T-323). Consecutive commits with the same
+        /// group undo and redo as one step; none is the common case.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        group: Option<Uuid>,
     },
+    /// Reverts the last commit, or all the consecutive last commits of one
+    /// group.
     Undo,
+    /// Reapplies the commits the last undo reverted.
     Redo,
 }
 
@@ -142,6 +150,7 @@ enum Change {
     Commit {
         next: Box<State>,
         keys: BTreeMap<Uuid, u64>,
+        group: Option<Uuid>,
     },
     Undo,
     Redo,
@@ -167,7 +176,20 @@ pub struct History {
     /// or reapply, in the same order (for the echo text, Q-76).
     undo_commits: Vec<u64>,
     redo_commits: Vec<u64>,
+    /// The group of each `undo_commits` and `redo_commits` entry (T-323).
+    undo_groups: Vec<Option<Uuid>>,
+    redo_groups: Vec<Option<Uuid>>,
     keys: BTreeMap<Uuid, u64>,
+}
+
+/// The commits one undo or redo takes in one step: the run of equal groups
+/// at the end of `groups`, or 1 when the last has none (T-323).
+fn step_len(groups: &[Option<Uuid>]) -> usize {
+    match groups.last() {
+        None => 0,
+        Some(None) => 1,
+        Some(last) => groups.iter().rev().take_while(|g| *g == last).count(),
+    }
 }
 
 /// Adds to `baseline` every entity of `document` it does not hold yet.
@@ -246,6 +268,8 @@ impl History {
             redo: Vec::new(),
             undo_commits: Vec::new(),
             redo_commits: Vec::new(),
+            undo_groups: Vec::new(),
+            redo_groups: Vec::new(),
             keys: BTreeMap::new(),
         }
     }
@@ -266,24 +290,60 @@ impl History {
         self.version
     }
 
-    /// The document an Undo would restore, if any.
+    /// How many commits an Undo would revert: the consecutive last commits
+    /// of one group, else 1; 0 with nothing to undo (T-323).
+    pub fn peek_undo_count(&self) -> usize {
+        step_len(&self.undo_groups)
+    }
+
+    /// How many commits a Redo would reapply, as an undo's count.
+    pub fn peek_redo_count(&self) -> usize {
+        step_len(&self.redo_groups)
+    }
+
+    /// The document an Undo would restore, if any: the one before the
+    /// whole step.
     pub fn peek_undo(&self) -> Option<&Document> {
-        self.undo.last().map(|s| &s.document)
+        let n = self.peek_undo_count();
+        self.undo
+            .get(self.undo.len().checked_sub(n)?)
+            .map(|s| &s.document)
     }
 
-    /// The document a Redo would restore, if any.
+    /// The document a Redo would restore, if any: the one after the whole
+    /// step.
     pub fn peek_redo(&self) -> Option<&Document> {
-        self.redo.last().map(|s| &s.document)
+        let n = self.peek_redo_count();
+        self.redo
+            .get(self.redo.len().checked_sub(n)?)
+            .map(|s| &s.document)
     }
 
-    /// The sequence of the commit an Undo would revert, if any.
+    /// The sequence of the last commit an Undo would revert, if any.
     pub fn peek_undo_commit(&self) -> Option<u64> {
         self.undo_commits.last().copied()
     }
 
-    /// The sequence of the commit a Redo would reapply, if any.
+    /// The sequence of the first commit a Redo would reapply, if any.
     pub fn peek_redo_commit(&self) -> Option<u64> {
         self.redo_commits.last().copied()
+    }
+
+    /// The sequence of the earliest commit an Undo would revert, if any:
+    /// the one before `peek_undo_commit` when the step holds several.
+    pub fn peek_undo_first_commit(&self) -> Option<u64> {
+        let n = self.peek_undo_count();
+        self.undo_commits
+            .get(self.undo_commits.len().checked_sub(n)?)
+            .copied()
+    }
+
+    /// The sequence of the last commit a Redo would reapply, if any.
+    pub fn peek_redo_last_commit(&self) -> Option<u64> {
+        let n = self.peek_redo_count();
+        self.redo_commits
+            .get(self.redo_commits.len().checked_sub(n)?)
+            .copied()
     }
 
     /// The current state as a snapshot.
@@ -310,7 +370,11 @@ impl History {
             });
         }
         let change = match &entry.event {
-            Event::Commit { commands, demoted } => {
+            Event::Commit {
+                commands,
+                demoted,
+                group,
+            } => {
                 let mut seen = BTreeMap::new();
                 for c in commands {
                     let first = self
@@ -346,6 +410,7 @@ impl History {
                         baseline,
                     }),
                     keys: seen,
+                    group: *group,
                 }
             }
             Event::Undo if self.undo.is_empty() => {
@@ -378,28 +443,46 @@ impl History {
             });
         }
         match staged.change {
-            Change::Commit { next, mut keys } => {
+            Change::Commit {
+                next,
+                mut keys,
+                group,
+            } => {
                 let prior = self.replace(*next);
                 self.undo.push(prior);
                 self.redo.clear();
                 self.undo_commits.push(staged.sequence);
+                self.undo_groups.push(group);
                 self.redo_commits.clear();
+                self.redo_groups.clear();
                 self.keys.append(&mut keys);
             }
             Change::Undo => {
-                let prior = self.undo.pop().ok_or(LogError::NothingToUndo)?;
-                let current = self.replace(prior);
-                self.redo.push(current);
-                if let Some(c) = self.undo_commits.pop() {
-                    self.redo_commits.push(c);
+                if self.undo.is_empty() {
+                    return Err(LogError::NothingToUndo);
+                }
+                for _ in 0..self.peek_undo_count() {
+                    let prior = self.undo.pop().ok_or(LogError::NothingToUndo)?;
+                    let current = self.replace(prior);
+                    self.redo.push(current);
+                    if let (Some(c), Some(g)) = (self.undo_commits.pop(), self.undo_groups.pop()) {
+                        self.redo_commits.push(c);
+                        self.redo_groups.push(g);
+                    }
                 }
             }
             Change::Redo => {
-                let next = self.redo.pop().ok_or(LogError::NothingToRedo)?;
-                let current = self.replace(next);
-                self.undo.push(current);
-                if let Some(c) = self.redo_commits.pop() {
-                    self.undo_commits.push(c);
+                if self.redo.is_empty() {
+                    return Err(LogError::NothingToRedo);
+                }
+                for _ in 0..self.peek_redo_count() {
+                    let next = self.redo.pop().ok_or(LogError::NothingToRedo)?;
+                    let current = self.replace(next);
+                    self.undo.push(current);
+                    if let (Some(c), Some(g)) = (self.redo_commits.pop(), self.redo_groups.pop()) {
+                        self.undo_commits.push(c);
+                        self.undo_groups.push(g);
+                    }
                 }
             }
         }
@@ -464,7 +547,140 @@ mod tests {
         Event::Commit {
             commands,
             demoted: Vec::new(),
+            group: None,
         }
+    }
+
+    fn grouped(group: u8, commands: Vec<Command>) -> Event {
+        Event::Commit {
+            commands,
+            demoted: Vec::new(),
+            group: Some(Uuid::from_bytes([group; 16])),
+        }
+    }
+
+    fn node_at(n: u8) -> Command {
+        cmd(n, create_node(i64::from(n) * 1_000_000_000, 0))
+    }
+
+    /// T-323 Done when: three dependent commits of one group undo in one
+    /// step and redo in one step, and each step reaches the exact stored state.
+    #[test]
+    fn a_group_undoes_in_one_step_and_redoes_in_one_step() -> Result<(), String> {
+        let mut h = History::new(genesis());
+        let mut states = vec![bytes(h.document())];
+        for n in 1..=3u8 {
+            h.apply_entry(&entry(u64::from(n), grouped(7, vec![node_at(n)])))
+                .map_err(|e| e.to_string())?;
+            states.push(bytes(h.document()));
+        }
+        assert_eq!(h.peek_undo_count(), 3);
+        assert_eq!(h.peek_redo_count(), 0);
+        assert_eq!(bytes(h.peek_undo().ok_or("none")?), states[0]);
+        h.apply_entry(&entry(4, Event::Undo))
+            .map_err(|e| e.to_string())?;
+        assert_eq!(
+            bytes(h.document()),
+            states[0],
+            "one undo reverses all three"
+        );
+        assert_eq!(h.peek_undo_count(), 0);
+        assert_eq!(h.peek_redo_count(), 3);
+        assert_eq!(bytes(h.peek_redo().ok_or("none")?), states[3]);
+        h.apply_entry(&entry(5, Event::Redo))
+            .map_err(|e| e.to_string())?;
+        assert_eq!(
+            bytes(h.document()),
+            states[3],
+            "one redo restores all three"
+        );
+        assert_eq!(h.peek_undo_count(), 3);
+        assert_eq!(h.version(), 5);
+        Ok(())
+    }
+
+    /// Done when: a commit of a later exchange (another group) is a separate
+    /// step, and a user's commit between two commits of a group splits it.
+    #[test]
+    fn another_group_or_a_user_commit_splits_the_step() -> Result<(), String> {
+        let log = vec![
+            entry(1, grouped(1, vec![node_at(1)])),
+            entry(2, grouped(1, vec![node_at(2)])),
+            entry(3, grouped(2, vec![node_at(3)])),
+            entry(4, grouped(2, vec![node_at(4)])),
+            entry(5, commit(vec![node_at(5)])),
+            entry(6, grouped(2, vec![node_at(6)])),
+        ];
+        let mut h = run(&log).map_err(|e| e.to_string())?;
+        let mut counts = Vec::new();
+        let mut next = 7;
+        while h.peek_undo().is_some() {
+            counts.push(h.peek_undo_count());
+            h.apply_entry(&entry(next, Event::Undo))
+                .map_err(|e| e.to_string())?;
+            next += 1;
+        }
+        // The last group-2 commit alone, the user's, then the earlier
+        // group 2 pair, then group 1.
+        assert_eq!(counts, vec![1, 1, 2, 2]);
+        assert_eq!(bytes(h.document()), bytes(&genesis()));
+        // Redo walks the same steps forward.
+        let mut redone = Vec::new();
+        while h.peek_redo().is_some() {
+            redone.push(h.peek_redo_count());
+            h.apply_entry(&entry(next, Event::Redo))
+                .map_err(|e| e.to_string())?;
+            next += 1;
+        }
+        assert_eq!(redone, vec![2, 2, 1, 1]);
+        Ok(())
+    }
+
+    proptest! {
+        /// Whatever the groups, undoing step by step reaches the genesis
+        /// document having taken every commit exactly once, and redoing
+        /// step by step reaches the final document again.
+        #[test]
+        fn steps_cover_every_commit_once(groups in proptest::collection::vec(0u8..4, 1..9)) {
+            let mut h = History::new(genesis());
+            for (i, g) in groups.iter().enumerate() {
+                let n = u8::try_from(i + 1).unwrap_or(1);
+                let event = if *g == 0 { commit(vec![node_at(n)]) } else { grouped(*g, vec![node_at(n)]) };
+                h.apply_entry(&entry(u64::from(n), event))
+                    .map_err(|e| TestCaseError::fail(e.to_string()))?;
+            }
+            let last = bytes(h.document());
+            let mut seq = groups.len() as u64;
+            let (mut undone, mut redone) = (0, 0);
+            while h.peek_undo().is_some() {
+                undone += h.peek_undo_count();
+                seq += 1;
+                h.apply_entry(&entry(seq, Event::Undo)).map_err(|e| TestCaseError::fail(e.to_string()))?;
+            }
+            prop_assert_eq!(undone, groups.len());
+            prop_assert_eq!(bytes(h.document()), bytes(&genesis()));
+            while h.peek_redo().is_some() {
+                redone += h.peek_redo_count();
+                seq += 1;
+                h.apply_entry(&entry(seq, Event::Redo)).map_err(|e| TestCaseError::fail(e.to_string()))?;
+            }
+            prop_assert_eq!(redone, groups.len());
+            prop_assert_eq!(bytes(h.document()), last);
+        }
+    }
+
+    /// A group is part of the log: it round-trips, and a commit with none
+    /// writes the same line as before.
+    #[test]
+    fn the_group_is_logged_and_absent_when_there_is_none() -> Result<(), String> {
+        let with = vec![entry(1, grouped(3, vec![node_at(1)]))];
+        let text = log_to_jsonl(&with).map_err(|e| e.to_string())?;
+        assert!(text.contains("\"group\":\"03030303-0303-0303-0303-030303030303\""));
+        assert_eq!(log_from_jsonl(&text).map_err(|e| e.to_string())?, with);
+        let without =
+            log_to_jsonl(&[entry(1, commit(vec![node_at(1)]))]).map_err(|e| e.to_string())?;
+        assert!(!without.contains("group"));
+        Ok(())
     }
 
     fn units(n: u8, unit: ProjectUnit) -> Command {

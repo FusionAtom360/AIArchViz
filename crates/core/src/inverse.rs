@@ -245,6 +245,7 @@ mod tests {
             event: Event::Commit {
                 commands: commands.clone(),
                 demoted: Vec::new(),
+                group: None,
             },
         };
         h.apply_entry(&entry).map_err(|e| e.to_string())

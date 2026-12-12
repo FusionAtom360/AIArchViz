@@ -334,6 +334,18 @@ impl Session {
         Ok(self.version())
     }
 
+    /// How many commits `step` takes at once: more than one when it
+    /// reverses or restores an agent exchange (T-323). 0 when it cannot be
+    /// taken.
+    pub fn step_len(&self, step: Step) -> usize {
+        let shared = self.lock();
+        let history = &shared.project.history;
+        match step {
+            Step::Undo => history.peek_undo_count(),
+            Step::Redo => history.peek_redo_count(),
+        }
+    }
+
     /// Why `step` cannot be taken now, or None when it can.
     pub fn blocked(&self, step: Step) -> Option<String> {
         let shared = self.lock();
@@ -372,11 +384,17 @@ impl Session {
                 Step::Redo => (history.peek_redo_commit(), Some(history.document().clone())),
             }
         };
+        let count = self.step_len(step);
         let verb = match step {
             Step::Undo => "Undid",
             Step::Redo => "Redid",
         };
         self.request(step.name(), &serde_json::json!({ "actor": "user" }))?;
+        if count > 1 {
+            // One agent exchange: the echo of its first commit alone would
+            // say too little.
+            return Ok(format!("{verb} {count} commits made by one agent run"));
+        }
         let Some(sequence) = sequence else {
             return Ok(format!("{verb} the last commit"));
         };

@@ -514,6 +514,7 @@ fn probe(
         event: Event::Commit {
             commands: vec![c],
             demoted: Vec::new(),
+            group: None,
         },
     };
     if old.apply_entry(&entry).is_ok() {
@@ -690,6 +691,7 @@ fn a_committed_fifteen_billion_foot_slab_cannot_panic() {
         event: Event::Commit {
             commands: vec![c],
             demoted: Vec::new(),
+            group: None,
         },
     };
     history

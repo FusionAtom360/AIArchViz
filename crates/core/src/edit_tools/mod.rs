@@ -25,7 +25,7 @@ use crate::identity::Uuid;
 use crate::log::{History, LogEntry};
 use crate::proposal::{
     AmbiguityKind, CommitError, Context, DiffEntry, Proposal, ProposeError, ProposedAction,
-    prepare, propose_with_context,
+    prepare_grouped, propose_with_context,
 };
 use crate::query::{MAX_RESULT_BYTES, Untrusted, page, size_of};
 
@@ -194,11 +194,27 @@ pub struct EditSession {
     shown: BTreeMap<Uuid, Vec<String>>,
     /// Which proposals commit without confirmation. Set by the app only.
     auto: AutoCommit,
+    /// The agent exchange now running, if the caller named one: the group
+    /// of the commits the level makes (T-323). The user's next message ends
+    /// it.
+    exchange: Option<Uuid>,
 }
 
 impl EditSession {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The exchange the commits made by the level now join, if any.
+    pub fn exchange(&self) -> Option<Uuid> {
+        self.exchange
+    }
+
+    /// Names the exchange that starts now. The caller supplies the id (core
+    /// has no source of them); commits the level makes until the user next
+    /// speaks share it, and undo reverses them in one step (T-323).
+    pub fn begin_exchange(&mut self, id: Uuid) {
+        self.exchange = Some(id);
     }
 
     /// The project's auto-commit level.
@@ -417,8 +433,11 @@ impl EditSession {
             let details = self.details.get(&id).map(|d| d.as_slice()).unwrap_or(&[]);
             AutoCommitted::new(self.auto, details)
         });
-        let (entry, staged) =
-            prepare(history, proposal, timestamp_ms, actor).map_err(EditToolError::Commit)?;
+        // Only a commit the level makes joins the exchange: one the user
+        // confirmed is the user's own step.
+        let group = if by_level { self.exchange } else { None };
+        let (entry, staged) = prepare_grouped(history, proposal, timestamp_ms, actor, group)
+            .map_err(EditToolError::Commit)?;
         record(&entry).map_err(EditToolError::Record)?;
         history
             .accept(staged)

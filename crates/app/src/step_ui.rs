@@ -72,6 +72,12 @@ impl App {
             ),
         ] {
             let blocked = self.step_blocked(step);
+            let count = self.session.as_ref().map_or(0, |s| s.step_len(step));
+            let hint = if count > 1 {
+                format!("{hint} This takes {count} commits made by one agent run.")
+            } else {
+                hint.to_string()
+            };
             let response = ui
                 .add_enabled(blocked.is_none(), egui::Button::new(label))
                 .on_hover_text(hint)

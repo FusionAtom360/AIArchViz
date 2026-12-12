@@ -152,7 +152,11 @@ pub fn document_after(document: &Document, pending: &Pending) -> Result<Document
         sequence: history.version().saturating_add(1),
         timestamp_ms: 0,
         actor: "preview".to_string(),
-        event: Event::Commit { commands, demoted },
+        event: Event::Commit {
+            commands,
+            demoted,
+            group: None,
+        },
     };
     history.apply_entry(&entry).map_err(|e| e.to_string())?;
     Ok(history.document().clone())

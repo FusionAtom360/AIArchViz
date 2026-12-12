@@ -167,6 +167,8 @@ impl EditSession {
     /// questions asked, so the agent proposes again. A proposal already held
     /// stays held.
     pub fn user_spoke(&mut self) {
+        // A new exchange begins (T-323).
+        self.exchange = None;
         self.questions
             .retain(|_, q| q.client != Client::Agent || q.state != State::Spoken);
         for q in self.questions.values_mut() {

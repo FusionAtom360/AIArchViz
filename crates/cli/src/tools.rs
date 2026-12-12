@@ -831,6 +831,12 @@ fn commit_proposal(shared: &mut Shared, client: Client, id: Uuid) -> Result<Valu
         return Ok(out);
     }
     let timestamp_ms = shared.host.now_ms();
+    // The first commit the level makes after the user spoke names the
+    // exchange; the rest of it joins that group (T-323).
+    if shared.edit.exchange().is_none() && shared.edit.auto_commit_allows(id) {
+        let group = shared.host.new_uuid();
+        shared.edit.begin_exchange(group);
+    }
     let Shared {
         project,
         edit,

@@ -716,3 +716,88 @@ proptest! {
         prop_assert_eq!(h.version(), 0);
     }
 }
+
+const G1: Uuid = Uuid::from_bytes([0x11; 16]);
+const G2: Uuid = Uuid::from_bytes([0x22; 16]);
+
+/// Proposes and commits `node(n, n)` in `s`, confirmed or by the level.
+fn commit_node(s: &mut EditSession, h: &mut History, n: u8, confirm: bool) {
+    let r = ok(s.propose_edit(h, vec![node(n, i64::from(n) * 12)]));
+    if confirm {
+        ok(s.confirm(r.proposal_id));
+    }
+    let done = ok(s.commit_proposal(h, r.proposal_id, i64::from(n), "agent"));
+    assert!(matches!(done, CommitResult::Committed { .. }), "{done:?}");
+}
+
+/// T-323 Done when: three commits of one exchange with auto-commit on undo
+/// in one step and redo in one step, and the undo's echo says how many.
+#[test]
+fn three_auto_commits_of_one_exchange_undo_and_redo_in_one_step() {
+    let mut h = history();
+    let start = h.document().clone();
+    let mut s = EditSession::new();
+    s.set_auto_commit(AutoCommit::AllButBlocked);
+    s.begin_exchange(G1);
+    for n in 1..=3 {
+        commit_node(&mut s, &mut h, n, false);
+    }
+    let after = h.document().clone();
+    assert_eq!(h.peek_undo_count(), 3);
+
+    let u = ok(s.undo(&h));
+    assert_eq!(lines(&u.echo), vec!["Undo 3 commits: 1 to 3".to_string()]);
+    ok(s.confirm(u.proposal_id));
+    ok(s.commit_proposal(&mut h, u.proposal_id, 9, "user"));
+    assert_eq!(*h.document(), start, "one undo");
+    assert_eq!(h.peek_redo_count(), 3);
+
+    let d = ok(s.redo(&h));
+    assert_eq!(lines(&d.echo), vec!["Redo 3 commits: 1 to 3".to_string()]);
+    ok(s.confirm(d.proposal_id));
+    ok(s.commit_proposal(&mut h, d.proposal_id, 10, "user"));
+    assert_eq!(*h.document(), after, "one redo");
+}
+
+/// Done when: a commit in a later exchange is a separate step, and a user
+/// edit between two agent commits splits the group.
+#[test]
+fn a_later_exchange_and_a_user_edit_each_split_the_group() {
+    let mut h = history();
+    let mut s = EditSession::new();
+    s.set_auto_commit(AutoCommit::AllButBlocked);
+    s.begin_exchange(G1);
+    commit_node(&mut s, &mut h, 1, false);
+    commit_node(&mut s, &mut h, 2, false);
+    // The user speaks again: a new exchange.
+    s.user_spoke();
+    assert_eq!(s.exchange(), None, "the user's message ends the exchange");
+    s.begin_exchange(G2);
+    commit_node(&mut s, &mut h, 3, false);
+    assert_eq!(h.peek_undo_count(), 1, "a later exchange is its own step");
+    // The user confirms an edit of their own between two agent commits.
+    commit_node(&mut s, &mut h, 4, true);
+    commit_node(&mut s, &mut h, 5, false);
+    assert_eq!(h.peek_undo_count(), 1);
+    let mut steps = Vec::new();
+    while h.peek_undo().is_some() {
+        steps.push(h.peek_undo_count());
+        let u = ok(s.undo(&h));
+        ok(s.confirm(u.proposal_id));
+        ok(s.commit_proposal(&mut h, u.proposal_id, 20, "user"));
+    }
+    assert_eq!(steps, vec![1, 1, 1, 2]);
+}
+
+/// Only an unconfirmed commit by the level joins the exchange: with the
+/// level off every commit is the user's confirmed one, ungrouped.
+#[test]
+fn nothing_is_grouped_while_auto_commit_is_off() {
+    let mut h = history();
+    let mut s = EditSession::new();
+    s.begin_exchange(G1);
+    for n in 1..=3 {
+        commit_node(&mut s, &mut h, n, true);
+    }
+    assert_eq!(h.peek_undo_count(), 1);
+}

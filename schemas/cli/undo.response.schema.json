@@ -2500,6 +2500,17 @@
               },
               "type": "array"
             },
+            "group": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Uuid"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The agent exchange that made this commit without the user's\nconfirmation (DEC-42, T-323). Consecutive commits with the same\ngroup undo and redo as one step; none is the common case."
+            },
             "kind": {
               "const": "commit",
               "type": "string"
@@ -2513,6 +2524,7 @@
         },
         {
           "additionalProperties": false,
+          "description": "Reverts the last commit, or all the consecutive last commits of one\ngroup.",
           "properties": {
             "kind": {
               "const": "undo",
@@ -2526,6 +2538,7 @@
         },
         {
           "additionalProperties": false,
+          "description": "Reapplies the commits the last undo reverted.",
           "properties": {
             "kind": {
               "const": "redo",

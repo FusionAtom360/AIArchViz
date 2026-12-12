@@ -50,6 +50,10 @@ impl App {
         ))
         .default_open(!unseen.is_empty())
         .show(ui, |ui| {
+            let undo = session.step_len(crate::session::Step::Undo);
+            if undo > 1 {
+                ui.label(format!("Undo reverses {undo} commits at once."));
+            }
             for r in records.iter().rev().take(10) {
                 ui.label(format!(
                     "Version {} by {}: {}",
@@ -401,6 +405,40 @@ mod tests {
                 .any(|t| t.contains("Committed without review (1, 1 not yet seen)")),
             "{panel:?}"
         );
+    }
+
+    /// T-323: three commits of one exchange are one Undo, the panel says so
+    /// before it is pressed, and the status line says so after.
+    #[test]
+    fn the_panel_says_how_many_commits_an_undo_reverses() {
+        use archviz_core::AutoCommit;
+        let (ctx, mut app, _) = shop_app("agent-run-undo");
+        fn session(app: &crate::App) -> &crate::session::Session {
+            app.session.as_ref().unwrap_or_else(|| panic!("open"))
+        }
+        session(&app)
+            .set_auto_commit(AutoCommit::AllButBlocked)
+            .unwrap_or_else(|e| panic!("{e}"));
+        let v = version(&app);
+        for n in 2..=4 {
+            let (id, _) = propose(&app, n);
+            let out = call(&app, "commit_proposal", json!({"proposal_id": id}))
+                .unwrap_or_else(|e| panic!("{e:?}"));
+            assert_eq!(out["status"], "committed", "{out}");
+        }
+        assert_eq!(version(&app), v + 3);
+        let panel = shown(&ctx, &mut app);
+        assert!(
+            panel
+                .iter()
+                .any(|t| t.contains("Undo reverses 3 commits at once.")),
+            "{panel:?}"
+        );
+        let done = session(&app)
+            .step(crate::session::Step::Undo)
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(done, "Undid 3 commits made by one agent run");
+        assert_eq!(session(&app).step_len(crate::session::Step::Redo), 3);
     }
 
     /// T-322: the level belongs to the project; opening it reads the level
