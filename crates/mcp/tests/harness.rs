@@ -109,7 +109,11 @@ fn the_binary_lists_and_calls_every_tool_against_a_running_host() {
     };
     new_project(&dir, new, &mut Fixed(100)).unwrap_or_else(|e| panic!("{e:?}"));
     let project = store::open(&dir).unwrap_or_else(|e| panic!("{e:?}"));
-    let shared = Arc::new(Mutex::new(Shared::new(project, Box::new(Fixed(0)))));
+    let mut host = Shared::new(project, Box::new(Fixed(0)));
+    // The harness expects the pending answer at once (T-324).
+    host.set_confirm_wait(std::time::Duration::ZERO)
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    let shared = Arc::new(Mutex::new(host));
     shared.lock().unwrap_or_else(|e| panic!("{e}")).view = Some(ViewContext {
         frame: ViewFrame::Plan,
         selection: vec![],

@@ -65,6 +65,11 @@ fn refuse<T>(path: &str, why: impl Into<String>) -> Result<T> {
 #[allow(dead_code)]
 struct ProposeArgs {
     commands: Vec<Command>,
+    /// The id of a pending proposal these commands follow. They are checked
+    /// against the project as that proposal would leave it, and can be
+    /// confirmed and committed only after it. Leave null for a proposal that
+    /// needs nothing pending.
+    after: Option<Uuid>,
 }
 
 fn reference(name: &str) -> Value {

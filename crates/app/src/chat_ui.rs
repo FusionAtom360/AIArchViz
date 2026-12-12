@@ -6,6 +6,7 @@
 use std::collections::BTreeSet;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::sync::{Arc, Mutex, PoisonError};
+use std::time::Duration;
 
 use archviz_agent::{
     Agent, AgentBackend, AgentError, DISCLOSURE, HostTools, OpenAi, ToolDef, Tools,
@@ -233,7 +234,13 @@ impl App {
             }
             let busy = chat.busy();
             if busy {
-                ui.label("Thinking...");
+                // The exchange stays open while a commit waits for Confirm.
+                ui.label(if session.waiting().is_empty() {
+                    "Thinking..."
+                } else {
+                    "Waiting for your Confirm in Agent proposals..."
+                });
+                ui.ctx().request_repaint_after(Duration::from_millis(100));
             }
             let typed = ui.add_enabled(
                 !busy,
@@ -595,5 +602,115 @@ mod tests {
         app.opened(crate::session::Session::open(&dir, Box::new(|| {})));
         let after = shown(&ctx, &mut app);
         assert!(!after.iter().any(|t| t.starts_with("You:")), "{after:?}");
+    }
+
+    /// Proposes a node, commits it, and says how the commit went (T-324).
+    struct Committer;
+
+    impl AgentBackend for Committer {
+        fn provider(&self) -> &str {
+            "scripted"
+        }
+
+        fn model(&self) -> &str {
+            "scripted-1"
+        }
+
+        fn complete(&mut self, request: &Request<'_>) -> Result<Turn, AgentError> {
+            let call = |name: &str, arguments: String| ToolCall {
+                id: format!("c-{name}"),
+                name: name.to_string(),
+                arguments,
+            };
+            let mut turn = Turn::default();
+            match request.messages.last() {
+                Some(Message::User(_)) => {
+                    turn.calls = vec![call("propose_edit", node().to_string())];
+                }
+                Some(Message::ToolResult { content, .. }) => {
+                    let result: Value = serde_json::from_str(content).unwrap_or_default();
+                    match result["status"].as_str() {
+                        Some("committed") => turn.text = "It is committed.".to_string(),
+                        Some("pending_confirmation") => {
+                            turn.text = "Not confirmed yet.".to_string();
+                        }
+                        _ => {
+                            let args = json!({"proposal_id": result["proposal_id"]});
+                            turn.calls = vec![call("commit_proposal", args.to_string())];
+                        }
+                    }
+                }
+                _ => turn.text = "Ready.".to_string(),
+            }
+            Ok(turn)
+        }
+    }
+
+    /// T-324: the panel keeps the exchange open while the assistant's commit
+    /// waits, the user's Confirm lets that commit return, and the app does
+    /// not commit it a second time.
+    #[test]
+    fn a_confirm_while_the_assistant_waits_lets_its_commit_return() {
+        let (ctx, mut app, _) = shop_app("chat-waits");
+        app.chat.connect = Box::new(|| Ok(Box::new(Committer)));
+        let session = app.session.as_ref().unwrap_or_else(|| panic!("open"));
+        session
+            .set_confirm_wait(Duration::from_secs(20))
+            .unwrap_or_else(|e| panic!("{e}"));
+        click_on(&ctx, &mut app, "Assistant");
+        let v = version(&app);
+        app.chat.input = "Add a node.".to_string();
+        click_on(&ctx, &mut app, "Send");
+        let start = Instant::now();
+        loop {
+            let now = shown(&ctx, &mut app);
+            if now
+                .iter()
+                .any(|t| t == "The assistant is waiting for your Confirm.")
+            {
+                assert!(app.chat.busy(), "the exchange stays open");
+                assert!(
+                    now.iter()
+                        .any(|t| t == "Waiting for your Confirm in Agent proposals..."),
+                    "{now:?}"
+                );
+                break;
+            }
+            assert!(start.elapsed() < Duration::from_secs(20), "{now:?}");
+            std::thread::sleep(Duration::from_millis(5));
+        }
+        assert_eq!(version(&app), v, "nothing commits before the user does");
+        click_on(&ctx, &mut app, "Confirm");
+        finish(&ctx, &mut app);
+        assert_eq!(version(&app), v + 1, "{}", app.status());
+        let after = shown(&ctx, &mut app);
+        assert!(
+            after.iter().any(|t| t == "Assistant: It is committed."),
+            "{after:?}"
+        );
+        assert!(!after.iter().any(|t| t == "Discard"), "{after:?}");
+    }
+
+    /// A wait that runs out leaves the proposal; Confirm then commits it as
+    /// before.
+    #[test]
+    fn a_wait_that_runs_out_leaves_the_proposal_for_confirm() {
+        let (ctx, mut app, _) = shop_app("chat-times-out");
+        app.chat.connect = Box::new(|| Ok(Box::new(Committer)));
+        let session = app.session.as_ref().unwrap_or_else(|| panic!("open"));
+        session
+            .set_confirm_wait(Duration::from_millis(100))
+            .unwrap_or_else(|e| panic!("{e}"));
+        click_on(&ctx, &mut app, "Assistant");
+        let v = version(&app);
+        say(&ctx, &mut app, "Add a node.");
+        let after = shown(&ctx, &mut app);
+        assert!(
+            after.iter().any(|t| t == "Assistant: Not confirmed yet."),
+            "{after:?}"
+        );
+        assert_eq!(version(&app), v);
+        click_on(&ctx, &mut app, "Confirm");
+        assert_eq!(version(&app), v + 1, "{}", app.status());
     }
 }

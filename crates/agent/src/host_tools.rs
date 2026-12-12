@@ -20,6 +20,12 @@ impl Backend for InProcess {
             code: "NOT_FOUND".to_string(),
             message: "the project was closed".to_string(),
         })?;
+        // A commit waits for the user's Confirm with the project unlocked,
+        // so the app can take it meanwhile (T-324).
+        if name == "commit_proposal" {
+            return tools::commit_waiting(&shared, Client::Agent, arguments.clone())
+                .map_err(failure);
+        }
         let mut shared = shared.lock().unwrap_or_else(PoisonError::into_inner);
         tools::call_from(&mut shared, Client::Agent, name, arguments.clone()).map_err(failure)
     }

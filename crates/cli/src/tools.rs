@@ -8,6 +8,8 @@
 //! directory.
 
 use std::path::{Component, Path, PathBuf};
+use std::sync::{Mutex, PoisonError};
+use std::time::{Duration, Instant};
 
 /// Who a tool call is from, for [`call_from`].
 pub use archviz_core::Client;
@@ -140,7 +142,7 @@ pub const TOOLS: [ToolSpec; 24] = [
         "propose_edit",
         Tier::T1,
         true,
-        "Proposes commands. Nothing is saved. Returns the echo text the user will confirm and what is wrong or open: pass a candidate's id as `edit` or in `absorb` to choose it. Write every length as the user did (\"5 ft 6 in\"); never convert it. Place new things from something named (`from`) or beside a wall (`parallel_to`); use `at` only for coordinates the user stated. If the user's amount is approximate (about, roughly, a couple), add source \"proposed\" to the move's motion or to set_constraint_value. `held` means it follows an ambiguous resolve_direction or resolve_reference: only the user can settle that, in the app.",
+        "Proposes commands. Nothing is saved. Returns the echo text the user will confirm and what is wrong or open: pass a candidate's id as `edit` or in `absorb` to choose it. Write every length as the user did (\"5 ft 6 in\"); never convert it. Place new things from something named (`from`) or beside a wall (`parallel_to`); use `at` only for coordinates the user stated. If the user's amount is approximate (about, roughly, a couple), add source \"proposed\" to the move's motion or to set_constraint_value. `held` means it follows an ambiguous resolve_direction or resolve_reference: only the user can settle that, in the app. To change something a pending proposal makes, pass that proposal's id as `after`: the commands are checked against the project as it would leave it, and the user confirms them in order.",
     ),
     tool(
         "discard_proposal",
@@ -152,7 +154,7 @@ pub const TOOLS: [ToolSpec; 24] = [
         "commit_proposal",
         Tier::T2,
         true,
-        "Commits a proposal. Returns pending_confirmation until the user confirms its echo text in the app.",
+        "Commits a proposal. Waits up to a minute for the user to confirm its echo text in the app, then returns committed, or pending_confirmation if they have not: the proposal stays pending and you may call this again. A proposal made with `after` commits only once the one it follows has.",
     ),
     tool(
         "undo",
@@ -229,6 +231,9 @@ struct ProposalPageArgs {
 struct ProposeArgs {
     /// As the agent states them: [`archviz_core::agent_commands`] reads them.
     commands: Vec<Value>,
+    /// A pending proposal these commands follow (T-324).
+    #[serde(default)]
+    after: Option<Uuid>,
 }
 
 #[derive(Deserialize, JsonSchema)]
@@ -753,13 +758,31 @@ pub fn call_from(
         }
         "propose_edit" => {
             let a: ProposeArgs = parse(args)?;
-            let doc = shared.project.history.document();
-            let given = archviz_core::agent_commands(doc, &a.commands)
+            // Behind a pending proposal, the commands are read and checked
+            // against the project as that one would leave it (T-324).
+            let queued = match a.after {
+                Some(after) => Some(
+                    shared
+                        .edit
+                        .history_after(&shared.project.history, after)
+                        .map_err(edit_error)?,
+                ),
+                None => None,
+            };
+            let basis = queued.as_ref().unwrap_or(&shared.project.history);
+            let given = archviz_core::agent_commands(basis.document(), &a.commands)
                 .map_err(|e| bad(format!("invalid arguments: {e}")))?;
-            let r = shared
-                .edit
-                .propose_noted(&shared.project.history, given.commands, &given.notes)
-                .map_err(edit_error)?;
+            let r = match a.after {
+                Some(after) => {
+                    shared
+                        .edit
+                        .propose_after(basis, after, given.commands, &given.notes)
+                }
+                None => shared
+                    .edit
+                    .propose_noted(basis, given.commands, &given.notes),
+            }
+            .map_err(edit_error)?;
             value(&r)
         }
         "undo" => {
@@ -815,6 +838,48 @@ pub fn call_from(
         "export_scene_package" => export_tool(shared, args, ExportFormat::ScenePackage),
         _ => Err(bad("unknown tool".to_string())),
     }
+}
+
+/// How often a waiting commit_proposal looks again for the user's Confirm.
+const CONFIRM_POLL: Duration = Duration::from_millis(20);
+
+/// commit_proposal that waits (T-324, 9.4): when the user has not confirmed
+/// an edit's echo text, it looks again until they do or the project's
+/// confirm wait has passed, then returns committed or `pending_confirmation`.
+/// The project is locked only while it looks, so the app can confirm
+/// meanwhile, and a proposal that times out is left as it was. A proposal
+/// that cannot be confirmed (unknown, blocked, behind another) returns at
+/// once, as does an export, which the user's Confirm writes.
+pub fn commit_waiting(
+    shared: &Mutex<Shared>,
+    client: Client,
+    args: Value,
+) -> Result<Value, CliError> {
+    let id = parse::<ProposalArgs>(args.clone())?.proposal_id;
+    let started = Instant::now();
+    let mut waited = false;
+    let result = loop {
+        let mut guard = shared.lock().unwrap_or_else(PoisonError::into_inner);
+        let out = call_from(&mut guard, client, "commit_proposal", args.clone());
+        let unconfirmed = matches!(&out, Ok(v) if v["status"] == "pending_confirmation")
+            && guard.edit.echo(id).is_some();
+        let left = guard
+            .project
+            .confirm_wait()
+            .saturating_sub(started.elapsed());
+        if !unconfirmed || left.is_zero() {
+            break out;
+        }
+        guard.waiting.insert(id);
+        waited = true;
+        drop(guard);
+        std::thread::sleep(CONFIRM_POLL.min(left));
+    };
+    if waited {
+        let mut guard = shared.lock().unwrap_or_else(PoisonError::into_inner);
+        guard.waiting.remove(&id);
+    }
+    result
 }
 
 /// commit_proposal (9.4): the entry is appended to log.jsonl before the

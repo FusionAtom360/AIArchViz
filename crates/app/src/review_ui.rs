@@ -8,6 +8,7 @@ use crate::session::Pending;
 use archviz_cli::host::AutoCommitRecord;
 use archviz_core::{Action, AutoCommit};
 use eframe::egui;
+use std::time::Duration;
 
 /// A level as the user reads it.
 pub(crate) fn level_name(level: AutoCommit) -> &'static str {
@@ -15,6 +16,22 @@ pub(crate) fn level_name(level: AutoCommit) -> &'static str {
         AutoCommit::Off => "Off",
         AutoCommit::Unambiguous => "Unambiguous",
         AutoCommit::AllButBlocked => "All but blocked",
+    }
+}
+
+/// The waits the user can pick (T-324); the project may hold another.
+const CONFIRM_WAITS: [Duration; 4] = [
+    Duration::ZERO,
+    Duration::from_secs(15),
+    Duration::from_secs(60),
+    Duration::from_secs(300),
+];
+
+fn wait_name(wait: Duration) -> String {
+    match wait.as_secs() {
+        0 if wait.is_zero() => "not at all".to_string(),
+        s if s % 60 == 0 && s >= 60 => format!("{} min", s / 60),
+        s => format!("{s} s"),
     }
 }
 
@@ -197,7 +214,34 @@ impl App {
                 None => "Open a project first.".to_string(),
             };
         }
+        self.confirm_wait_box(ui);
         top
+    }
+
+    /// How long the assistant's commit waits for the user's Confirm before it
+    /// reports pending (T-324). Kept with the project; no tool changes it.
+    fn confirm_wait_box(&mut self, ui: &mut egui::Ui) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let now = session.confirm_wait();
+        let mut pick = now;
+        ui.horizontal(|ui| {
+            ui.label("Assistant waits for Confirm:");
+            egui::ComboBox::from_id_salt("confirm-wait")
+                .selected_text(wait_name(now))
+                .show_ui(ui, |ui| {
+                    for wait in CONFIRM_WAITS {
+                        ui.selectable_value(&mut pick, wait, wait_name(wait));
+                    }
+                });
+        });
+        if pick != now {
+            self.message = match session.set_confirm_wait(pick) {
+                Ok(()) => format!("The assistant waits {} for Confirm.", wait_name(pick)),
+                Err(e) => format!("The wait was not saved: {e}"),
+            };
+        }
     }
 
     /// The review panel (8.3, 9.4): in a frame of the plan's proposed color,

@@ -43,6 +43,10 @@ pub fn project(dir: &Path, scene: &str, view: Option<ViewContext>) -> Arc<Mutex<
     store::create(dir, scene.history.document()).unwrap_or_else(|e| panic!("{e:?}"));
     let project = store::open(dir).unwrap_or_else(|e| panic!("{e:?}"));
     let mut shared = Shared::new(project, Box::new(TestHost(0)));
+    // Tests that confirm do so themselves; none waits for a user (T-324).
+    shared
+        .set_confirm_wait(std::time::Duration::ZERO)
+        .unwrap_or_else(|e| panic!("{e:?}"));
     shared.view = view;
     Arc::new(Mutex::new(shared))
 }

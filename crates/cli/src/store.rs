@@ -11,6 +11,7 @@
 use std::fs::{File, OpenOptions, TryLockError};
 use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
+use std::time::Duration;
 
 use archviz_core::{
     AutoCommit, Document, History, LogEntry, from_canonical_json, log_from_jsonl, to_canonical_json,
@@ -18,10 +19,15 @@ use archviz_core::{
 
 use crate::{CliError, ErrorCode};
 
-/// The project's settings (T-322): `{"auto_commit": "<level>"}`. A project
-/// written before the setting has no such file, which reads as off, as does
-/// a file that names no level. Only the app writes it.
+/// The project's settings (T-322, T-324):
+/// `{"auto_commit": "<level>", "confirm_wait_ms": <n>}`. A project written
+/// before the settings has no such file, which reads as auto-commit off and
+/// a wait of [`DEFAULT_CONFIRM_WAIT`], as does a field that is missing or
+/// not understood. Only the app writes it.
 const SETTINGS: &str = "settings.json";
+/// How long commit_proposal waits for the user's Confirm unless the project
+/// says otherwise (T-324).
+pub const DEFAULT_CONFIRM_WAIT: Duration = Duration::from_secs(60);
 const GENESIS: &str = "genesis.json";
 const LOG: &str = "log.jsonl";
 const LOCK: &str = "project.lock";
@@ -36,16 +42,31 @@ pub struct Project {
     log_len: u64,
     pub history: History,
     auto_commit: AutoCommit,
+    confirm_wait: Duration,
+}
+
+/// The settings file of `dir`, or null when it is missing or not JSON.
+fn read_settings(dir: &Path) -> serde_json::Value {
+    std::fs::read_to_string(dir.join(SETTINGS))
+        .ok()
+        .and_then(|text| serde_json::from_str(&text).ok())
+        .unwrap_or_default()
 }
 
 /// The level `dir`'s settings file names; off when there is none or it
 /// names no level.
 fn read_auto_commit(dir: &Path) -> AutoCommit {
-    std::fs::read_to_string(dir.join(SETTINGS))
-        .ok()
-        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
-        .and_then(|v| v["auto_commit"].as_str().and_then(AutoCommit::parse))
+    read_settings(dir)["auto_commit"]
+        .as_str()
+        .and_then(AutoCommit::parse)
         .unwrap_or_default()
+}
+
+/// The wait `dir`'s settings file names.
+fn read_confirm_wait(dir: &Path) -> Duration {
+    read_settings(dir)["confirm_wait_ms"]
+        .as_u64()
+        .map_or(DEFAULT_CONFIRM_WAIT, Duration::from_millis)
 }
 
 /// The committed part of a log: everything up to and including its last
@@ -181,6 +202,7 @@ pub fn open(dir: &Path) -> Result<Project, CliError> {
         log_len,
         history,
         auto_commit: read_auto_commit(dir),
+        confirm_wait: read_confirm_wait(dir),
     })
 }
 
@@ -193,14 +215,37 @@ impl Project {
     /// Stores the level in the project's settings file, whole or not at
     /// all. Called by the app from the user's choice only.
     pub fn set_auto_commit(&mut self, level: AutoCommit) -> Result<(), CliError> {
-        let text = format!("{{\"auto_commit\":\"{}\"}}\n", level.name());
+        self.write_settings(level, self.confirm_wait)?;
+        self.auto_commit = level;
+        Ok(())
+    }
+
+    /// How long commit_proposal waits for the user's Confirm (T-324).
+    pub fn confirm_wait(&self) -> Duration {
+        self.confirm_wait
+    }
+
+    /// Stores the wait with the project, as the level is. Called by the app
+    /// from the user's choice only.
+    pub fn set_confirm_wait(&mut self, wait: Duration) -> Result<(), CliError> {
+        self.write_settings(self.auto_commit, wait)?;
+        self.confirm_wait = wait;
+        Ok(())
+    }
+
+    /// The settings file, whole or not at all.
+    fn write_settings(&self, level: AutoCommit, wait: Duration) -> Result<(), CliError> {
+        let text = format!(
+            "{{\"auto_commit\":\"{}\",\"confirm_wait_ms\":{}}}\n",
+            level.name(),
+            wait.as_millis()
+        );
         let temp = self.dir.join(format!("{SETTINGS}.tmp"));
         let mut file = File::create(&temp).map_err(io)?;
         file.write_all(text.as_bytes()).map_err(io)?;
         file.sync_data().map_err(io)?;
         drop(file);
         std::fs::rename(&temp, self.dir.join(SETTINGS)).map_err(io)?;
-        self.auto_commit = level;
         Ok(())
     }
 

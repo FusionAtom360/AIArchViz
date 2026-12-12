@@ -8,13 +8,15 @@
 //! it is answered, so an open project never holds unsaved committed work;
 //! "Save a copy as" writes the project into a new folder.
 
+use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
-use std::time::{SystemTime, UNIX_EPOCH};
+use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use archviz_agent::HostTools;
 use archviz_cli::host::{
-    AutoCommitRecord, Confirmed as AgentConfirmed, Notify, PendingProposal, Server, Shared, serve,
+    AutoCommitRecord, ConfirmAll, Confirmed as AgentConfirmed, Notify, PendingProposal, Server,
+    Shared, serve,
 };
 use archviz_cli::tools::{self, Client};
 use archviz_cli::{CliError, ExportFormat, Host, NewRequest, new_project, run_on, store};
@@ -199,6 +201,36 @@ impl Session {
     /// review panel's selector is the only caller; no tool reaches it.
     pub fn set_auto_commit(&self, level: AutoCommit) -> Result<(), String> {
         self.lock().set_auto_commit(level).map_err(|e| e.message)
+    }
+
+    /// How long the agent's commit_proposal waits for the user's Confirm
+    /// (T-324).
+    pub fn confirm_wait(&self) -> Duration {
+        self.lock().project.confirm_wait()
+    }
+
+    /// Stores the user's choice of that wait with the project. The review
+    /// panel's selector is the only caller; no tool reaches it.
+    pub fn set_confirm_wait(&self, wait: Duration) -> Result<(), String> {
+        self.lock().set_confirm_wait(wait).map_err(|e| e.message)
+    }
+
+    /// The proposals an agent's commit_proposal is now waiting on the user
+    /// to confirm (T-324).
+    pub fn waiting(&self) -> BTreeSet<Uuid> {
+        self.lock().waiting.clone()
+    }
+
+    /// The proposals queued behind one another, earliest first (T-324).
+    pub fn queued(&self) -> Vec<Uuid> {
+        self.lock().queued()
+    }
+
+    /// Confirm all (T-324): confirms the queue `ids` in order, stopping at the
+    /// first link that fails. With `commit`, each is also committed as it
+    /// goes, as the built-in agent's.
+    pub fn confirm_all(&self, ids: &[Uuid], commit: bool) -> ConfirmAll {
+        self.lock().confirm_all(ids, commit)
     }
 
     /// The commits made without the user's confirmation, oldest first.

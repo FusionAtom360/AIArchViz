@@ -581,6 +581,11 @@ pub(crate) fn shop_app(tag: &str) -> (Context, App, archviz_core::Document) {
     let mut app = App::new();
     let (dir, doc) = shop(tag);
     app.opened(Session::open(&dir, Box::new(|| {})));
+    // A test that wants the wait of T-324 sets it; the rest do not stand
+    // and wait for a user who is not there.
+    if let Some(session) = &app.session {
+        let _ = session.set_confirm_wait(std::time::Duration::ZERO);
+    }
     let _ = texts(&ctx, &mut app);
     (ctx, app, doc)
 }

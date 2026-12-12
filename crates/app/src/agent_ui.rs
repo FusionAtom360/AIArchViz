@@ -104,8 +104,47 @@ impl App {
         }
     }
 
+    /// Commits the assistant's proposals the user confirmed while its
+    /// exchange was open but that it never committed (it ended the exchange
+    /// first, T-324): the user's Confirm is not left waiting for a call that
+    /// will not come. Earlier proposals of a queue go first.
+    fn commit_confirmed_chat_proposals(&mut self) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        if self.chat.busy() {
+            return;
+        }
+        let proposals = session.proposals();
+        let queue = session.queued();
+        let mut ids: Vec<_> = queue.clone();
+        ids.extend(
+            proposals
+                .iter()
+                .map(|p| p.id)
+                .filter(|id| !queue.contains(id)),
+        );
+        for id in ids {
+            let key = id.to_string();
+            let Some(p) = proposals.iter().find(|p| p.id == id) else {
+                continue;
+            };
+            if p.export || p.stale || !p.confirmed || p.blocked || !self.chat.owns(&key) {
+                continue;
+            }
+            self.message = match session.commit_proposal(id) {
+                Ok(()) => {
+                    self.chat.committed(&key, &p.echo.join(" "));
+                    "Agent proposal committed.".to_string()
+                }
+                Err(e) => format!("Agent proposal not committed: {e}"),
+            };
+        }
+    }
+
     /// The panel of agent proposals; nothing is drawn when there are none.
     pub(crate) fn agent_panel(&mut self, ui: &mut egui::Ui) {
+        self.commit_confirmed_chat_proposals();
         self.auto_commit_chat_proposals();
         self.auto_commit_log(ui);
         let Some(session) = &self.session else {
@@ -116,6 +155,9 @@ impl App {
             return;
         }
         let mut confirm = None;
+        let mut confirm_all = false;
+        let waiting = session.waiting();
+        let queued = session.queued();
         let mut discard = None;
         let mut answer = None;
         let mut pick = None;
@@ -198,6 +240,8 @@ impl App {
                         "Confirm writes this file."
                     } else if p.confirmed {
                         "You confirmed this; the agent can now commit it."
+                    } else if waiting.contains(&p.id) {
+                        "The assistant is waiting for your Confirm."
                     } else if from_chat(&p.id) {
                         "Confirm commits this."
                     } else {
@@ -213,7 +257,45 @@ impl App {
                         }
                     });
                 }
+                // Proposals queued behind one another are confirmed in order
+                // with one click, stopping at the first that fails (T-324).
+                if queued.len() > 1 {
+                    ui.separator();
+                    if ui
+                        .button(format!("Confirm all ({})", queued.len()))
+                        .on_hover_text("Confirms them in order and stops at the first that fails.")
+                        .clicked()
+                    {
+                        confirm_all = true;
+                    }
+                }
             });
+        if confirm_all {
+            // The assistant commits them itself while its exchange is open.
+            let commit =
+                !self.chat.busy() && queued.iter().all(|id| self.chat.owns(&id.to_string()));
+            let done = session.confirm_all(&queued, commit);
+            if commit {
+                for id in &done.confirmed {
+                    let echo = proposals
+                        .iter()
+                        .find(|p| p.id == *id)
+                        .map(|p| p.echo.join(" "))
+                        .unwrap_or_default();
+                    self.chat.committed(&id.to_string(), &echo);
+                }
+            }
+            let what = if commit { "committed" } else { "confirmed" };
+            self.message = match &done.failed {
+                None => format!("{} proposals {what}.", done.confirmed.len()),
+                Some((_, e)) => format!(
+                    "{} proposals {what}; stopped: {}. {} left pending.",
+                    done.confirmed.len(),
+                    e.message,
+                    done.left.len() + 1
+                ),
+            };
+        }
         if let Some(id) = pick {
             self.agent_overlay.select(id);
         }
@@ -233,18 +315,25 @@ impl App {
                     let notice = done.notice.map(|n| format!(" {n}")).unwrap_or_default();
                     format!("Exported to {}.{notice}", done.destination)
                 }
-                Ok(Confirmed::Edit) if self.chat.owns(&key) => match session.commit_proposal(id) {
-                    Ok(()) => {
-                        let echo = proposals
-                            .iter()
-                            .find(|p| p.id == id)
-                            .map(|p| p.echo.join(" "))
-                            .unwrap_or_default();
-                        self.chat.committed(&key, &echo);
-                        "Agent proposal committed.".to_string()
+                // While the agent's exchange is open it holds the commit:
+                // its commit_proposal is waiting for this Confirm (T-324).
+                Ok(Confirmed::Edit) if self.chat.owns(&key) && !self.chat.busy() => {
+                    match session.commit_proposal(id) {
+                        Ok(()) => {
+                            let echo = proposals
+                                .iter()
+                                .find(|p| p.id == id)
+                                .map(|p| p.echo.join(" "))
+                                .unwrap_or_default();
+                            self.chat.committed(&key, &echo);
+                            "Agent proposal committed.".to_string()
+                        }
+                        Err(e) => format!("Agent proposal not committed: {e}"),
                     }
-                    Err(e) => format!("Agent proposal not committed: {e}"),
-                },
+                }
+                Ok(Confirmed::Edit) if self.chat.owns(&key) => {
+                    "Confirmed; the assistant commits it.".to_string()
+                }
                 Ok(Confirmed::Edit) => {
                     "Agent proposal confirmed; the agent can commit it.".to_string()
                 }
@@ -323,6 +412,25 @@ mod tests {
             after.iter().any(|t| t.contains("not confirmed")),
             "{after:?}"
         );
+    }
+
+    /// T-324: proposals queued behind one another are confirmed in order by
+    /// one click.
+    #[test]
+    fn confirm_all_confirms_a_queue_in_one_click() {
+        let (ctx, mut app, _) = shop_app("agent-confirm-all");
+        let (a, _) = propose(&app, 1);
+        let queued = json!({"commands": [node(2)], "after": a});
+        call(&app, "propose_edit", queued).unwrap_or_else(|e| panic!("{e:?}"));
+        let before = shown(&ctx, &mut app);
+        assert!(before.iter().any(|t| t == "Confirm all (2)"), "{before:?}");
+        let v = version(&app);
+        click_on(&ctx, &mut app, "Confirm all (2)");
+        let session = app.session.as_ref().unwrap_or_else(|| panic!("open"));
+        let proposals = session.proposals();
+        assert_eq!(proposals.len(), 2);
+        assert!(proposals.iter().all(|p| p.confirmed && !p.stale));
+        assert_eq!(version(&app), v, "the agent commits, in order");
     }
 
     #[test]

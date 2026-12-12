@@ -187,7 +187,12 @@ fn project(dir: &std::path::Path, order: &str) -> Arc<Mutex<Shared>> {
     }
     store::create(dir, &document).unwrap_or_else(|e| panic!("{e:?}"));
     let project = store::open(dir).unwrap_or_else(|e| panic!("{e:?}"));
-    Arc::new(Mutex::new(Shared::new(project, Box::new(TestHost(0)))))
+    let mut shared = Shared::new(project, Box::new(TestHost(0)));
+    // These calls expect the pending answer at once (T-324).
+    shared
+        .set_confirm_wait(std::time::Duration::ZERO)
+        .unwrap_or_else(|e| panic!("{e:?}"));
+    Arc::new(Mutex::new(shared))
 }
 
 /// The host's tools, plus a page "fetched from the web" that holds `page`.

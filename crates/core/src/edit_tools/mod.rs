@@ -58,6 +58,9 @@ pub enum EditToolError {
     Commit(CommitError),
     /// The caller could not record the log entry; nothing changed.
     Record(String),
+    /// The proposal follows one that is still pending (T-324): that one is
+    /// confirmed, then committed, first.
+    EarlierPending,
 }
 
 impl fmt::Display for EditToolError {
@@ -76,6 +79,9 @@ impl fmt::Display for EditToolError {
             EditToolError::Operator(e) => write!(f, "operator: {e:?}"),
             EditToolError::Commit(e) => write!(f, "{e}"),
             EditToolError::Record(_) => f.write_str("the commit could not be saved"),
+            EditToolError::EarlierPending => {
+                f.write_str("an earlier proposal it follows is still pending; deal with that first")
+            }
         }
     }
 }
@@ -198,6 +204,9 @@ pub struct EditSession {
     /// of the commits the level makes (T-323). The user's next message ends
     /// it.
     exchange: Option<Uuid>,
+    /// The pending proposal each queued proposal follows (T-324). The
+    /// follower was made against the state its earlier one leaves.
+    after: BTreeMap<Uuid, Uuid>,
 }
 
 impl EditSession {
@@ -263,6 +272,94 @@ impl EditSession {
             }
         }
         self.keep(history, proposal, &context, &[], echo)
+    }
+
+    /// The pending proposal `id` follows, if that one is still pending.
+    fn earlier(&self, id: Uuid) -> Option<Uuid> {
+        self.after
+            .get(&id)
+            .copied()
+            .filter(|p| self.pending.contains_key(p))
+    }
+
+    /// How many pending proposals come before `id` in its queue (T-324): the
+    /// versions its base is ahead of the head.
+    pub fn chain_depth(&self, id: Uuid) -> u64 {
+        let mut depth = 0;
+        let mut at = id;
+        while let Some(earlier) = self.earlier(at) {
+            depth += 1;
+            at = earlier;
+        }
+        depth
+    }
+
+    /// The pending proposals that are queued behind another or have one
+    /// queued behind them, earliest first (T-324). The app's Confirm all
+    /// walks this list.
+    pub fn queue(&self) -> Vec<Uuid> {
+        let mut queued: Vec<(u64, Uuid)> = self
+            .pending
+            .keys()
+            .copied()
+            .filter(|id| {
+                self.earlier(*id).is_some()
+                    || self
+                        .after
+                        .iter()
+                        .any(|(child, parent)| parent == id && self.pending.contains_key(child))
+            })
+            .map(|id| (self.chain_depth(id), id))
+            .collect();
+        queued.sort();
+        queued.into_iter().map(|(_, id)| id).collect()
+    }
+
+    /// The history as it would stand if the pending proposal `after`, and
+    /// every pending proposal it follows, were committed (T-324). Nothing is
+    /// committed: a proposal made against this copy is checked against the
+    /// state its earlier ones leave. A proposal that is blocked or held, or
+    /// stale, cannot be followed.
+    pub fn history_after(&self, history: &History, after: Uuid) -> Result<History, EditToolError> {
+        if !self.pending.contains_key(&after) {
+            return Err(EditToolError::UnknownProposal);
+        }
+        let mut chain = vec![after];
+        let mut at = after;
+        while let Some(earlier) = self.earlier(at) {
+            chain.push(earlier);
+            at = earlier;
+        }
+        let mut virt = history.clone();
+        for id in chain.into_iter().rev() {
+            if self.held(id) {
+                return Err(EditToolError::Commit(CommitError::Blocked));
+            }
+            let proposal = self
+                .pending
+                .get(&id)
+                .ok_or(EditToolError::UnknownProposal)?;
+            let (_, staged) = prepare_grouped(&virt, proposal, 0, "queue", None)
+                .map_err(EditToolError::Commit)?;
+            virt.accept(staged)
+                .map_err(|e| EditToolError::Commit(CommitError::Log(e)))?;
+        }
+        Ok(virt)
+    }
+
+    /// propose_edit behind the pending proposal `after` (T-324): `virt` is
+    /// [`history_after`](Self::history_after) of it. The new proposal commits
+    /// once `after` has.
+    pub fn propose_after(
+        &mut self,
+        virt: &History,
+        after: Uuid,
+        commands: Vec<Command>,
+        notes: &[Option<String>],
+    ) -> Result<ProposalResult, EditToolError> {
+        let result = self.propose_noted(virt, commands, notes)?;
+        self.after.insert(result.proposal_id, after);
+        Ok(result)
     }
 
     /// undo (8.4): a proposal to revert the last commit.
@@ -332,6 +429,7 @@ impl EditSession {
         self.diffs.remove(&id);
         self.holds.remove(&id);
         self.shown.remove(&id);
+        self.after.remove(&id);
         self.pending
             .remove(&id)
             .map(|_| ())
@@ -348,6 +446,12 @@ impl EditSession {
             .ok_or(EditToolError::UnknownProposal)?;
         if proposal.blocked() || self.held(id) {
             return Err(EditToolError::Commit(CommitError::Blocked));
+        }
+        if self
+            .earlier(id)
+            .is_some_and(|p| !self.confirmed.contains(&p))
+        {
+            return Err(EditToolError::EarlierPending);
         }
         self.confirmed.insert(id);
         Ok(())
@@ -421,6 +525,9 @@ impl EditSession {
         if proposal.blocked() || self.held(id) {
             return Err(EditToolError::Commit(CommitError::Blocked));
         }
+        if self.earlier(id).is_some() {
+            return Err(EditToolError::EarlierPending);
+        }
         let confirmed = self.confirmed.contains(&id);
         let by_level = !confirmed && self.auto.allows(proposal, false);
         if !confirmed && !by_level {
@@ -448,6 +555,7 @@ impl EditSession {
         self.shown.remove(&id);
         self.confirmed.remove(&id);
         self.holds.remove(&id);
+        self.after.remove(&id);
         Ok(CommitResult::Committed {
             sequence: entry.sequence,
             auto,

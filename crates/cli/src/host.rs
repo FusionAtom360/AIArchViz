@@ -9,6 +9,7 @@
 //! are exactly what `archviz` would print and exit with. Requests are run one
 //! at a time under the project's mutex, so clients never interleave a commit.
 
+use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Read, Write};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicBool, Ordering};
@@ -56,6 +57,21 @@ pub struct Shared {
     /// Commits made without the user's confirmation under the project's
     /// auto-commit level, oldest first (DEC-42, T-322). The app shows them.
     pub auto_commits: Vec<AutoCommitRecord>,
+    /// The proposals a commit_proposal call is now waiting on the user to
+    /// confirm (T-324). The app shows that the agent is waiting, and leaves
+    /// the commit to the call.
+    pub waiting: BTreeSet<Uuid>,
+}
+
+/// What Confirm all did (T-324).
+#[derive(Debug)]
+pub struct ConfirmAll {
+    /// The links confirmed, in order, and committed too when asked.
+    pub confirmed: Vec<Uuid>,
+    /// The first link that failed, and why. Nothing after it was touched.
+    pub failed: Option<(Uuid, CliError)>,
+    /// The links after the failed one, still pending and unconfirmed.
+    pub left: Vec<Uuid>,
 }
 
 /// One commit made without the user's confirmation: who made it, what it
@@ -89,7 +105,52 @@ impl Shared {
             approvals: Approvals::default(),
             exports: Exports::default(),
             auto_commits: Vec::new(),
+            waiting: BTreeSet::new(),
         }
+    }
+
+    /// The user's choice of how long commit_proposal waits for their
+    /// Confirm, kept with the project. Only the app calls it: no tool does.
+    pub fn set_confirm_wait(&mut self, wait: Duration) -> Result<(), CliError> {
+        self.project.set_confirm_wait(wait)
+    }
+
+    /// The proposals queued behind one another, earliest first (T-324).
+    pub fn queued(&self) -> Vec<Uuid> {
+        self.edit.queue()
+    }
+
+    /// Confirm all (T-324): confirms `ids` in order and stops at the first
+    /// that fails; the rest are left pending and unconfirmed. With `commit`
+    /// each is also committed as the built-in agent's before the next is
+    /// confirmed, as Confirm does for a chat proposal the agent is not
+    /// waiting on. Only the app calls it.
+    pub fn confirm_all(&mut self, ids: &[Uuid], commit: bool) -> ConfirmAll {
+        let mut done = ConfirmAll {
+            confirmed: Vec::new(),
+            failed: None,
+            left: Vec::new(),
+        };
+        for (n, id) in ids.iter().enumerate() {
+            let step = self.confirm(*id).and_then(|_| {
+                if commit {
+                    let args = serde_json::json!({"proposal_id": id});
+                    tools::call_from(self, tools::Client::Agent, "commit_proposal", args)
+                        .map(|_| ())
+                } else {
+                    Ok(())
+                }
+            });
+            match step {
+                Ok(()) => done.confirmed.push(*id),
+                Err(e) => {
+                    done.failed = Some((*id, e));
+                    done.left = ids[n + 1..].to_vec();
+                    break;
+                }
+            }
+        }
+        done
     }
 
     /// The user's choice of auto-commit level, kept with the project. Only
@@ -112,7 +173,14 @@ impl Shared {
             )
         };
         let Some(job) = self.exports.get(id) else {
-            if self.edit.base_version(id).is_some_and(|v| v != head) {
+            // A queued proposal was made against the state its earlier ones
+            // leave: it is ahead of the head by as many as are pending.
+            let ahead = self.edit.chain_depth(id);
+            if self
+                .edit
+                .base_version(id)
+                .is_some_and(|v| v != head.saturating_add(ahead))
+            {
                 return Err(stale());
             }
             return self
@@ -171,7 +239,8 @@ impl Shared {
                     id,
                     echo: echo.to_vec(),
                     confirmed,
-                    stale: self.edit.base_version(id) != Some(head),
+                    stale: self.edit.base_version(id)
+                        != Some(head.saturating_add(self.edit.chain_depth(id))),
                     export: false,
                     blocked: state.blocked,
                     provisional: state.provisional,
@@ -441,25 +510,48 @@ fn handle(
                 ErrorCode::Io,
                 "the host closed this project".to_string(),
             ))),
-            Some(shared) => {
-                let mut guard = shared.lock().unwrap_or_else(PoisonError::into_inner);
-                let state = &mut *guard;
-                let before = state.project.history.version();
-                let waiting = state.pending_proposals();
-                let out = match req.tool {
-                    Some(t) => respond(tools::call(state, &t.name, t.arguments)),
-                    None => run_on(&mut state.project, &req.args, &req.stdin, &mut *state.host),
-                };
-                // A new or discarded proposal changes the app's panel as a
-                // commit changes its plan.
-                let changed = state.project.history.version() != before
-                    || state.pending_proposals() != waiting;
-                drop(guard);
-                if changed {
-                    notify();
+            Some(shared) => match req.tool {
+                // It waits for the user's Confirm with the project unlocked
+                // (T-324); the app is told if it committed.
+                Some(t) if t.name == "commit_proposal" => {
+                    let version = |s: &Mutex<Shared>| {
+                        s.lock()
+                            .unwrap_or_else(PoisonError::into_inner)
+                            .project
+                            .history
+                            .version()
+                    };
+                    let before = version(&shared);
+                    let out = respond(tools::commit_waiting(
+                        &shared,
+                        tools::Client::Mcp,
+                        t.arguments,
+                    ));
+                    if version(&shared) != before {
+                        notify();
+                    }
+                    out
                 }
-                out
-            }
+                tool => {
+                    let mut guard = shared.lock().unwrap_or_else(PoisonError::into_inner);
+                    let state = &mut *guard;
+                    let before = state.project.history.version();
+                    let waiting = state.pending_proposals();
+                    let out = match tool {
+                        Some(t) => respond(tools::call(state, &t.name, t.arguments)),
+                        None => run_on(&mut state.project, &req.args, &req.stdin, &mut *state.host),
+                    };
+                    // A new or discarded proposal changes the app's panel as a
+                    // commit changes its plan.
+                    let changed = state.project.history.version() != before
+                        || state.pending_proposals() != waiting;
+                    drop(guard);
+                    if changed {
+                        notify();
+                    }
+                    out
+                }
+            },
         },
     };
     let mut reply =

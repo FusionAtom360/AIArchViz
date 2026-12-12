@@ -91,10 +91,16 @@ the id of the distance constraint between the two walls in `absorb`.
 and along y and take the sign of the one that is not zero. Its function is new unless the user \
 says otherwise.
 - To bring back something that was undone is redo, not undo.
-- propose_edit saves nothing, and you do not call commit_proposal: tell the user what the \
-proposal will do, using its echo text, and ask them to press Confirm in the app's Agent \
-proposals panel. The app commits it then and says so with the user's next message. The same \
-holds for undo and redo. Never say something is done before the app says it is committed.
+- propose_edit saves nothing. After it, tell the user in one line what the proposal will do, \
+using its echo text, and ask them to press Confirm in the app's Agent proposals panel; then \
+call commit_proposal. It waits for their Confirm and returns committed, so you know at once and \
+may go on, for example to propose the next change. If it returns pending_confirmation they have \
+not confirmed yet: say so, leave the proposal pending and stop; do not propose it again. The \
+same holds for undo and redo. Never say something is done before commit_proposal returns \
+committed.
+- To make several changes where a later one depends on an earlier one that is not committed \
+yet, propose the later one with `after` set to the earlier proposal's id, and then commit them \
+in order. The user can confirm them all at once.
 - An export also only asks: tell the user to press Confirm, and the app writes the file.
 
 Answer briefly, in plain language, without ids.";
