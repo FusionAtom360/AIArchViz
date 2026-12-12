@@ -131,7 +131,8 @@ impl Backend for MockBackend {
             ) => {
                 let run = u64::from(input.run);
                 Ok(Reply::Commands {
-                    commands: with_keys(list, |i| run * 100 + i as u64),
+                    // Keys no scene script uses: a plan is applied to the scene.
+                    commands: with_keys(list, |i| 1_000_000 + run * 1000 + i as u64),
                     commit_requested: false,
                 })
             }

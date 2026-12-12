@@ -182,6 +182,15 @@ pub fn normalize_commands(commands: &[Value]) -> Result<Vec<Value>, String> {
                 o.remove("id");
                 o.remove("idempotency_key");
             }
+            // What an item is called, where it came from and its license are
+            // the model's words, not what a case asks for (T-331).
+            if v["kind"] == "create_element_type"
+                && let Some(o) = v.pointer_mut("/args").and_then(Value::as_object_mut)
+            {
+                for field in ["name", "source", "license"] {
+                    o.remove(field);
+                }
+            }
             // An exact amount may say so or say nothing (9.2).
             for path in ["/args", "/args/motion"] {
                 if let Some(o) = v.pointer_mut(path).and_then(Value::as_object_mut)
@@ -253,8 +262,13 @@ impl Case {
             Expect::Plan { commands } => {
                 let resolved = Case::resolve_labels(&Value::Array(commands.clone()), scene)?;
                 let list = resolved.as_array().cloned().unwrap_or_default();
-                let reference = normalize_commands(&list).map_err(bad)?;
-                let measure = plan::measure(scene, &with_keys(&reference, |i| i as u64));
+                // Not normalized: a plan is applied, and normalizing drops the
+                // `source` that `add_constraint` needs.
+                normalize_commands(&list).map_err(bad)?;
+                let reference = list;
+                // Keys no scene script uses: the reference is applied to the scene.
+                let keyed = with_keys(&reference, |i| 9_000_000 + i as u64);
+                let measure = plan::measure(scene, &keyed);
                 if !measure.applied {
                     return Err(bad("the reference commands do not commit".to_string()));
                 }
@@ -304,6 +318,15 @@ pub(crate) fn with_keys(list: &[Value], number: impl Fn(usize) -> u64) -> Vec<Va
         .map(|(i, c)| {
             let mut c = c.clone();
             rename_strings(&mut c, &made);
+            // Normalizing dropped these; a command needs them.
+            if c["kind"] == "create_element_type"
+                && let Some(args) = c.pointer_mut("/args").and_then(Value::as_object_mut)
+            {
+                for (field, text) in [("name", "item"), ("source", "the case"), ("license", "n/a")]
+                {
+                    args.entry(field).or_insert_with(|| text.into());
+                }
+            }
             if let Some(o) = c.as_object_mut() {
                 o.insert(
                     "id".into(),

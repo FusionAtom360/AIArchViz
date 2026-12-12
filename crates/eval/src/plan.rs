@@ -28,6 +28,9 @@ pub struct PlanMeasure {
     /// The box holding the new nodes: least x, least y, greatest x, greatest
     /// y, in nanometers.
     pub nodes_box: Option<[i64; 4]>,
+    /// The new openings, sorted: kind, whether centered, the along-wall start
+    /// and width in nanometers, and the box of the host wall's nodes.
+    pub openings: Vec<(String, bool, [i64; 2], [i64; 4])>,
     /// The constraints core's minimal set would still add: 0 when the plan is
     /// determined.
     pub still_needed: u32,
@@ -54,6 +57,7 @@ pub fn measure(scene: &Scene, commands: &[Value]) -> PlanMeasure {
         applied: false,
         walls: Vec::new(),
         nodes_box: None,
+        openings: Vec::new(),
         still_needed: 0,
     };
     let parsed: Result<Vec<Command>, _> = commands
@@ -104,6 +108,32 @@ pub fn measure(scene: &Scene, commands: &[Value]) -> PlanMeasure {
         .collect();
     walls.sort_unstable();
     out.walls = walls;
+    let mut openings: Vec<_> = after
+        .openings
+        .iter()
+        .filter(|(id, _)| !before.openings.contains_key(id))
+        .filter_map(|(_, o)| {
+            let wall = after.walls.get(&o.host)?;
+            let (a, b) = (
+                after.nodes.get(&wall.node_a)?,
+                after.nodes.get(&wall.node_b)?,
+            );
+            let (ax, ay, bx, by) = (
+                a.x.nanometers(),
+                a.y.nanometers(),
+                b.x.nanometers(),
+                b.y.nanometers(),
+            );
+            Some((
+                format!("{:?}", o.kind),
+                o.centered,
+                [o.start.nanometers(), o.width.value.nanometers()],
+                [ax.min(bx), ay.min(by), ax.max(bx), ay.max(by)],
+            ))
+        })
+        .collect();
+    openings.sort_unstable();
+    out.openings = openings;
     out.still_needed = match minimal_determining_set(after) {
         Ok(set) => u32::try_from(set.dimensions.len() + set.anchors.len()).unwrap_or(u32::MAX),
         Err(_) => u32::MAX,

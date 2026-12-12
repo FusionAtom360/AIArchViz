@@ -582,6 +582,42 @@ fn get_entity_takes_an_id_or_a_label() {
     assert_eq!(project.kind, EntityKind::Project);
 }
 
+/// T-331: the agent finds the south wall by its nodes, so a node says where
+/// it is, in the lengths a user reads.
+#[test]
+fn a_node_states_its_position() {
+    let doc = row(1, 0, 1, "Shop");
+    let (node_id, node) = doc
+        .nodes
+        .iter()
+        .next()
+        .map(|(i, n)| (*i, n.clone()))
+        .unwrap_or_else(|| panic!("no node"));
+    let result = ok(get_entity(
+        &doc,
+        &EntityRequest {
+            id: Some(node_id),
+            label: None,
+            cursor: None,
+        },
+    ));
+    let value = |name: &str| {
+        result
+            .fields
+            .iter()
+            .find(|f| f.name == name)
+            .map(|f| f.value.clone())
+    };
+    assert_eq!(
+        value("x"),
+        Some(Value::from(crate::units::format_length(node.x)))
+    );
+    assert_eq!(
+        value("y"),
+        Some(Value::from(crate::units::format_length(node.y)))
+    );
+}
+
 #[test]
 fn the_region_index_counts_what_each_space_holds() {
     let mut doc = row(2, 1, 2, "Room");

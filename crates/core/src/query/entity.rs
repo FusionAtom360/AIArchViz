@@ -428,6 +428,8 @@ pub(super) fn fields(doc: &Document, kind: EntityKind, id: Uuid) -> Result<Vec<F
         }
         K::Node => {
             let n = doc.nodes.get(&id).ok_or(gone)?;
+            f.length("x", n.x);
+            f.length("y", n.y);
             f.plain("join", &n.join)?;
             for (wall, _) in doc
                 .walls

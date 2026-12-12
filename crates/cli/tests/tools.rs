@@ -183,6 +183,48 @@ fn without_a_view_from_the_app_the_view_tools_say_so() {
 }
 
 /// 9.4: commit waits for the user; once the app confirms, the entry is saved
+/// T-331: a queued proposal names the nodes of the one before it, so a
+/// result says which entity each command that makes one will make. The id
+/// derives from the command's idempotency key, which a client cannot compute.
+#[test]
+fn a_proposal_says_which_entities_its_commands_will_create() {
+    let (dir, mut shared) = fresh("created");
+    let two = ok(call(
+        &mut shared,
+        "propose_edit",
+        json!({"commands": [node(1), node(2)]}),
+    ));
+    let key = |n: u32| -> Uuid {
+        serde_json::from_value(json!(format!("00000000-0000-4000-9000-{n:012}")))
+            .unwrap_or_else(|e| panic!("{e}"))
+    };
+    let made = |n: u32| Uuid::derive(key(n), "command", "0").to_string();
+    assert_eq!(
+        two["created"],
+        json!([
+            {"kind": "node", "id": made(1)},
+            {"kind": "node", "id": made(2)},
+        ])
+    );
+    // A command that makes nothing is not listed; the entity can be named at
+    // once by a proposal queued after.
+    let after = two["proposal_id"].as_str().unwrap_or_default().to_string();
+    let constraint = json!({
+        "id": "00000000-0000-4000-8000-000000000003",
+        "idempotency_key": "00000000-0000-4000-9000-000000000003",
+        "kind": "add_constraint",
+        "args": {"kind": {"kind": "fixed", "reference": {"kind": "node", "node": made(1)},
+            "axis": "x", "value": {"at": {"x": "1 in"}}}, "source": "user_stated"}
+    });
+    let then = ok(call(
+        &mut shared,
+        "propose_edit",
+        json!({"commands": [constraint], "after": after}),
+    ));
+    assert_eq!(then["created"], json!([]));
+    let _ = std::fs::remove_dir_all(dir);
+}
+
 /// to the project files before the history moves.
 #[test]
 fn commit_waits_for_the_app_and_is_then_saved() {

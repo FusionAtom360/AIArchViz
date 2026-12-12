@@ -651,8 +651,12 @@ fn the_new_kinds_are_in_both_halves() {
         assert!(on("blank", Tag::Dimensioning) >= 1, "{:?}", s.split);
         assert!(on("shell", Tag::Dimensioning) >= 1, "{:?}", s.split);
         // Cases are numbered on after the old ones, in the same half.
+        let prefix = if s.split == Split::Dev { "dev" } else { "ho" };
         assert!(
-            s.cases[50..].iter().all(|c| c.id.len() >= 6),
+            s.cases[50..]
+                .iter()
+                .zip(51..)
+                .all(|(c, n)| c.id == format!("{prefix}-{n}")),
             "{:?}",
             s.split
         );

@@ -462,3 +462,14 @@ MegaLights on
 - Rationale: undo is cheap, and the owner finds confirmation round trips costlier than reviewing Proposed values afterward. Every ambiguity rule of 9.2 is kept.
 - Deviation: spec 9.4 limits auto-commit to proposals without Proposed values or consequence moves, and DEC-28 makes the app the only place a proposal is confirmed. This adds a setting the user chooses in the app; the default is the spec's.
 - Status: approved (owner, 2026-12-11)
+
+## DEC-43: Evaluation set 5 and the S-5 rerun; pivot trigger 3 proposed
+- Date: 2026-12-12
+- Task or spike: T-331 (Q-127, docs/FEEDBACK-3.md)
+- Spec section: 9.7, S-5, pivot trigger 3 (section 15); DEC-32, DEC-38
+- Decision: the evaluation set is version 5: 124 cases, 62 per half (dev-51..62 and ho-51..62 are new), covering drawing from nothing, minimal dimensions, centered openings, semantic placement, defaults without questions and a dependent chain. Cases that draw from nothing carry a `plan` expectation (Q-127 (a)): the reference commands are applied and a run is right if it applies and leaves the same plan measure (command counts by kind, new walls' lengths, node box, openings, minimal dimensions still needed), whatever its ids. Ids made by an earlier command are written `#i` in cases.
+- Tuning (dev only, three prompt rounds plus one on placement): compass sides by node x/y; queue a whole job with `after`; `target` keys; type first, place second; floor placement shape. Two small product changes made so the agent need not guess: `get_entity` on a node returns `x` and `y`, and a `propose_edit` result lists the entities its commands will create (`created`). The agent still computes no coordinates.
+- Result on the model gpt-6-luna, 5 runs per case, development half, 62 cases: majority-correct 935 permille, per-run 967/919/887/870/919, every-run-correct 806, unresolved commits 0. S-5 asks for 950, 850 and zero unresolved commits: not met. The held-out half was not run: the dev run alone used 18.3M input tokens (about 47M in all against a 60M cap), and a held-out run needs about 18M more.
+- Rationale: S-5 is below target after more than two tuning rounds, so pivot trigger 3 applies: agent proposals always require UI confirmation and the agent is limited to the tools that passed. This entry proposes it; the owner decides.
+- Deviation: none from the spec; the cap was raised from 40M to 60M by the owner in chat.
+- Status: proposed (owner to approve pivot trigger 3)

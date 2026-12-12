@@ -237,6 +237,9 @@ struct DeterminingArgs {
 /// Constraints in one page of `determining_dimensions`.
 const DIMENSIONS_PAGE: usize = 10;
 
+/// The most entries of `created` a `propose_edit` result lists.
+const CREATED_LISTED: usize = 30;
+
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 struct ProposalPageArgs {
@@ -685,6 +688,30 @@ fn actor(client: Client) -> &'static str {
 /// Runs one tool against the project `shared` holds, for a client of the MCP
 /// server. Arguments are checked by their types (unknown fields refused)
 /// before core is called.
+/// What the commands of a proposal will create, in command order: the kind
+/// of entity and the entity's id, which derives from the command's
+/// idempotency key and so cannot be known to a client that only chose the
+/// key (T-331). A later proposal queued with `after` names the entity by it.
+fn created_by(commands: &[archviz_core::Command]) -> Vec<Value> {
+    commands
+        .iter()
+        .filter_map(|c| {
+            let v = serde_json::to_value(c).ok()?;
+            let kind = v["kind"].as_str()?;
+            let entity = match kind {
+                "place_occurrence" => "occurrence",
+                other => other.strip_prefix("create_")?,
+            };
+            let key: archviz_core::Uuid =
+                serde_json::from_value(v["idempotency_key"].clone()).ok()?;
+            Some(json!({
+                "kind": entity,
+                "id": archviz_core::Uuid::derive(key, "command", "0").to_string(),
+            }))
+        })
+        .collect()
+}
+
 pub fn call(shared: &mut Shared, name: &str, args: Value) -> Result<Value, CliError> {
     call_from(shared, Client::Mcp, name, args)
 }
@@ -821,6 +848,7 @@ pub fn call_from(
             let basis = queued.as_ref().unwrap_or(&shared.project.history);
             let given = archviz_core::agent_commands(basis.document(), &a.commands)
                 .map_err(|e| bad(format!("invalid arguments: {e}")))?;
+            let created = created_by(&given.commands);
             let r = match a.after {
                 Some(after) => {
                     shared
@@ -832,7 +860,20 @@ pub fn call_from(
                     .propose_noted(basis, given.commands, &given.notes),
             }
             .map_err(edit_error)?;
-            value(&r)
+            let mut out = value(&r)?;
+            if let Some(map) = out.as_object_mut() {
+                // Bounded like every result (T-389): the first entries, and
+                // how many more there are.
+                let more = created.len().saturating_sub(CREATED_LISTED);
+                map.insert(
+                    "created".to_string(),
+                    Value::Array(created.into_iter().take(CREATED_LISTED).collect()),
+                );
+                if more > 0 {
+                    map.insert("created_more".to_string(), json!(more));
+                }
+            }
+            Ok(out)
         }
         "undo" => {
             let _: NoArgs = parse(args)?;
