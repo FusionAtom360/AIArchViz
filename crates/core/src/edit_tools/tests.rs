@@ -473,3 +473,22 @@ fn five_hundred_violations_are_paged_within_the_bound() {
     let unique: std::collections::BTreeSet<Vec<Uuid>> = seen.into_iter().collect();
     assert_eq!(unique, expected);
 }
+
+/// T-321: the state the app reads carries the proposal's diff, from the
+/// proposal itself, and forgets it with the proposal.
+#[test]
+fn the_state_of_a_pending_proposal_carries_its_diff() {
+    let mut h = history();
+    let mut s = EditSession::new();
+    let r = ok(s.propose_edit(&h, vec![node(1, 144)]));
+    let state = s.state(r.proposal_id).unwrap_or_else(|| panic!("state"));
+    assert_eq!(state.diff.len(), 1);
+    assert_eq!(state.diff[0].collection, "nodes");
+    assert_eq!(state.diff[0].change, crate::Change::Added);
+    ok(s.discard_proposal(r.proposal_id));
+    assert!(s.state(r.proposal_id).is_none());
+    let r = ok(s.propose_edit(&h, vec![node(2, 12)]));
+    ok(s.confirm(r.proposal_id));
+    let _ = ok(s.commit_proposal(&mut h, r.proposal_id, 1, "agent"));
+    assert!(s.state(r.proposal_id).is_none());
+}

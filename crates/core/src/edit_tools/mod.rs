@@ -22,8 +22,8 @@ use crate::command::Command;
 use crate::identity::Uuid;
 use crate::log::{History, LogEntry};
 use crate::proposal::{
-    AmbiguityKind, CommitError, Context, Proposal, ProposeError, ProposedAction, prepare,
-    propose_with_context,
+    AmbiguityKind, CommitError, Context, DiffEntry, Proposal, ProposeError, ProposedAction,
+    prepare, propose_with_context,
 };
 use crate::query::{MAX_RESULT_BYTES, Untrusted, page, size_of};
 
@@ -136,6 +136,9 @@ pub struct ProposalState {
     pub details: Arc<Vec<DetailItem>>,
     /// The questions that hold it (T-387).
     pub holds: Vec<HeldQuestion>,
+    /// What it changes, per entity, as `propose` derived it (T-321). The
+    /// plan view draws it.
+    pub diff: Arc<Vec<DiffEntry>>,
 }
 
 /// What get_proposal returns: a page of a pending proposal's details.
@@ -169,6 +172,8 @@ pub struct EditSession {
     /// version it was made against, even once the history has moved on.
     /// Shared with [`ProposalState`], which the app reads every frame.
     details: BTreeMap<Uuid, Arc<Vec<DetailItem>>>,
+    /// The diff of each pending proposal, shared as the details are (T-321).
+    diffs: BTreeMap<Uuid, Arc<Vec<DiffEntry>>>,
     confirmed: BTreeSet<Uuid>,
     /// The questions of T-387, and which hold each pending proposal. A
     /// proposal nothing holds has no entry.
@@ -279,6 +284,7 @@ impl EditSession {
     pub fn discard_proposal(&mut self, id: Uuid) -> Result<(), EditToolError> {
         self.confirmed.remove(&id);
         self.details.remove(&id);
+        self.diffs.remove(&id);
         self.holds.remove(&id);
         self.shown.remove(&id);
         self.pending
@@ -323,6 +329,7 @@ impl EditSession {
             ambiguities,
             details: self.details.get(&id)?.clone(),
             holds,
+            diff: self.diffs.get(&id)?.clone(),
         })
     }
 
@@ -383,6 +390,7 @@ impl EditSession {
             .map_err(|e| EditToolError::Commit(CommitError::Log(e)))?;
         self.pending.remove(&id);
         self.details.remove(&id);
+        self.diffs.remove(&id);
         self.shown.remove(&id);
         self.confirmed.remove(&id);
         self.holds.remove(&id);
@@ -420,6 +428,7 @@ impl EditSession {
             result.held = true;
         }
         fill(&mut result, &details)?;
+        self.diffs.insert(id, Arc::new(proposal.diff.clone()));
         self.pending.insert(id, proposal);
         self.details.insert(id, Arc::new(details));
         self.shown.insert(id, echo);

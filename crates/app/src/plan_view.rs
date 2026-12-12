@@ -917,6 +917,39 @@ impl PlanView {
             }
         };
         let rect_of = |r: &(World, World)| vec![r.0, (r.1.0, r.0.1), r.1, (r.0.0, r.1.1)];
+        let dashed = |points: &[World], stroke: Stroke| {
+            let s: Vec<Screen> = points.iter().map(|p| v.to_screen(*p)).collect();
+            let mut clipped: Vec<Pos2> = clip_polygon(&s, lo, hi).into_iter().map(pos).collect();
+            if let Some(first) = clipped.first().copied()
+                && clipped.len() >= 3
+            {
+                clipped.push(first);
+                painter.add(Shape::dashed_line(&clipped, stroke, 6.0, 4.0));
+            }
+        };
+        // What an agent's pending proposal adds (T-321): dashed, with the
+        // light fill; any other proposal's additions are solid (T-245).
+        let added = |id: Uuid| proposal.is_some_and(|p| p.agent && p.added.contains(&id));
+        let proposed_shape = |points: &[World], id: Uuid| {
+            if added(id) {
+                let s: Vec<Screen> = points.iter().map(|p| v.to_screen(*p)).collect();
+                let clipped: Vec<Pos2> = clip_polygon(&s, lo, hi).into_iter().map(pos).collect();
+                if clipped.len() >= 3 {
+                    painter.add(Shape::convex_polygon(
+                        clipped,
+                        PROPOSED.gamma_multiply(0.15),
+                        Stroke::NONE,
+                    ));
+                }
+                dashed(points, Stroke::new(2.0, PROPOSED));
+            } else {
+                outline(
+                    points,
+                    Stroke::new(2.0, PROPOSED),
+                    Some(PROPOSED.gamma_multiply(0.15)),
+                );
+            }
+        };
         let selected = |e: Entity| self.selected == Some(e);
         let stroke = |e: Entity, color: Color32| {
             if selected(e) {
@@ -932,7 +965,11 @@ impl PlanView {
             } else {
                 (Color32::from_rgb(150, 150, 110), None)
             };
-            outline(&s.outline, stroke(Entity::Slab(s.id), color), fill);
+            if added(s.id) && !selected(Entity::Slab(s.id)) {
+                proposed_shape(&s.outline, s.id);
+            } else {
+                outline(&s.outline, stroke(Entity::Slab(s.id), color), fill);
+            }
         }
         // A shed roof: its outline with the overhangs, and an arrow along
         // the slope from the high edge toward the low side (T-218).
@@ -966,16 +1003,6 @@ impl PlanView {
         }
         // Phases: the baseline footprint of each changed existing wall, under
         // the walls as they are now (6.7).
-        let dashed = |points: &[World], stroke: Stroke| {
-            let s: Vec<Screen> = points.iter().map(|p| v.to_screen(*p)).collect();
-            let mut clipped: Vec<Pos2> = clip_polygon(&s, lo, hi).into_iter().map(pos).collect();
-            if let Some(first) = clipped.first().copied()
-                && clipped.len() >= 3
-            {
-                clipped.push(first);
-                painter.add(Shape::dashed_line(&clipped, stroke, 6.0, 4.0));
-            }
-        };
         if self.phases {
             for (_, ghost) in &scene.ghosts {
                 dashed(ghost, Stroke::new(1.0, BASELINE));
@@ -986,6 +1013,16 @@ impl PlanView {
         if let Some(p) = proposal {
             for gone in &p.removed {
                 dashed(gone, Stroke::new(1.5, GHOST));
+                // An agent's removal is also struck through (T-321): a line
+                // between two opposite corners of the outline core gave.
+                if p.agent
+                    && let (Some(a), Some(b)) = (gone.first(), gone.get(gone.len() / 2))
+                {
+                    painter.add(Shape::line_segment(
+                        [pos(v.to_screen(*a)), pos(v.to_screen(*b))],
+                        Stroke::new(1.5, GHOST),
+                    ));
+                }
             }
             for old in p.before.values() {
                 outline(old, Stroke::new(1.0, faded()), None);
@@ -1047,11 +1084,7 @@ impl PlanView {
                         None,
                     );
                 }
-                outline(
-                    &w.footprint,
-                    Stroke::new(2.0, PROPOSED),
-                    Some(PROPOSED.gamma_multiply(0.15)),
-                );
+                proposed_shape(&w.footprint, w.id);
             } else {
                 let s = match state {
                     Some(state) => state,
@@ -1093,6 +1126,9 @@ impl PlanView {
                     Some(bg),
                 );
                 outline(&points, Stroke::new(2.0, PROPOSED), None);
+            } else if added(o.id) {
+                outline(&points, Stroke::NONE, Some(bg));
+                dashed(&points, Stroke::new(2.0, PROPOSED));
             } else {
                 outline(&points, stroke(Entity::Opening(o.id), color), Some(bg));
             }
@@ -1103,11 +1139,15 @@ impl PlanView {
             } else {
                 (Color32::from_rgb(40, 150, 90), None)
             };
-            outline(
-                &rect_of(&o.rect),
-                stroke(Entity::Occurrence(o.id), color),
-                fill,
-            );
+            if added(o.id) && !selected(Entity::Occurrence(o.id)) {
+                proposed_shape(&rect_of(&o.rect), o.id);
+            } else {
+                outline(
+                    &rect_of(&o.rect),
+                    stroke(Entity::Occurrence(o.id), color),
+                    fill,
+                );
+            }
             // The clearance zone, where it reaches past the footprint
             // (Q-32, T-216).
             if o.zone != o.rect {

@@ -17,7 +17,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use archviz_core::{
-    AmbiguityNote, DetailItem, EditSession, EditToolError, HeldQuestion, Uuid, ViewContext,
+    AmbiguityNote, DetailItem, DiffEntry, EditSession, EditToolError, HeldQuestion, Uuid,
+    ViewContext,
 };
 use interprocess::local_socket::{GenericNamespaced, ListenerOptions, Stream, prelude::*};
 use serde::{Deserialize, Serialize};
@@ -144,6 +145,7 @@ impl Shared {
                     ambiguities: state.ambiguities,
                     details: state.details,
                     holds: state.holds,
+                    diff: state.diff,
                 })
             });
         let exports = self.exports.waiting().map(|(id, job)| PendingProposal {
@@ -157,6 +159,7 @@ impl Shared {
             ambiguities: Vec::new(),
             details: Arc::default(),
             holds: Vec::new(),
+            diff: Arc::default(),
         });
         let mut all: Vec<_> = edits.chain(exports).collect();
         all.sort_by_key(|p| p.id);
@@ -183,6 +186,9 @@ pub struct PendingProposal {
     pub details: Arc<Vec<DetailItem>>,
     /// The unanswered questions that hold it (T-387).
     pub holds: Vec<HeldQuestion>,
+    /// What it changes, per entity, for the plan view (T-321). Empty for an
+    /// export.
+    pub diff: Arc<Vec<DiffEntry>>,
 }
 
 /// What the user's Confirm did.

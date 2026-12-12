@@ -29,6 +29,9 @@ pub struct Proposed {
     pub before: BTreeMap<Uuid, Vec<World>>,
     /// The outlines of the elements it removes, as committed.
     pub removed: Vec<Vec<World>>,
+    /// An agent's pending proposal (T-321): what it adds is drawn dashed
+    /// and what it removes is struck through.
+    pub agent: bool,
 }
 
 /// One element as the plan draws it: its outline, and for a wall its phase.
@@ -95,6 +98,7 @@ impl Proposed {
             changed: BTreeSet::new(),
             before: BTreeMap::new(),
             removed: Vec::new(),
+            agent: false,
         };
         for (id, now) in &will {
             match was.get(id) {

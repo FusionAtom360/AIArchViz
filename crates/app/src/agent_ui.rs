@@ -36,6 +36,9 @@ impl App {
         let mut confirm = None;
         let mut discard = None;
         let mut answer = None;
+        let mut pick = None;
+        let on_plan = self.agent_overlay.shown();
+        let plan_note = self.agent_overlay.note();
         // A question can hold several proposals; it is asked under the first.
         let mut asked = BTreeSet::new();
         let chat = &self.chat;
@@ -56,8 +59,20 @@ impl App {
                 }
                 for p in &proposals {
                     ui.separator();
+                    // Clicking the echo picks the proposal the plan draws.
                     for line in &p.echo {
-                        ui.label(egui::RichText::new(line).strong());
+                        let picked = ui.add(
+                            egui::Label::new(egui::RichText::new(line).strong())
+                                .sense(egui::Sense::click()),
+                        );
+                        if picked.clicked() && !p.export {
+                            pick = Some(p.id);
+                        }
+                    }
+                    if on_plan == Some(p.id)
+                        && let Some(why) = plan_note
+                    {
+                        ui.label(format!("The plan cannot show this proposal: {why}."));
                     }
                     let lines = proposal_state::lines(p, || session.document());
                     if !lines.is_empty() {
@@ -117,6 +132,9 @@ impl App {
                     });
                 }
             });
+        if let Some(id) = pick {
+            self.agent_overlay.select(id);
+        }
         if let Some((question, pick)) = answer {
             self.message = match session.answer_question(question, pick) {
                 Ok(()) => "Question answered.".to_string(),

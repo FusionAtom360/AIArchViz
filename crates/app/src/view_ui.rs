@@ -122,10 +122,13 @@ impl App {
             _ => None,
         };
         let Some((id, version)) = key else {
+            // With no proposal of the user's under review, the plan draws an
+            // agent's (T-321), or nothing.
             self.previewed = None;
-            self.plan.proposal = None;
+            self.refresh_agent_overlay();
             return;
         };
+        self.agent_overlay.redraw();
         if self
             .previewed
             .as_ref()

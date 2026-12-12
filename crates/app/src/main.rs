@@ -82,6 +82,7 @@
 //! T-208 (Q-101 (5)): a first-run walkthrough (walkthrough.rs) at the left
 //! takes a new user through a small shed; the top bar opens it again.
 
+mod agent_overlay;
 mod agent_ui;
 mod assertion;
 mod bar_ui;
@@ -255,6 +256,8 @@ struct App {
     /// The proposal the plan draws (T-245): its id and the version it was
     /// worked out at, and why it is not drawn when it is not.
     previewed: Option<(String, u64, Option<String>)>,
+    /// Which agent proposal the plan draws (T-321).
+    agent_overlay: agent_overlay::State,
     /// Split mode: the clicked split point and the offset typed for it
     /// (T-210b).
     split: Option<(split::SplitPoint, String)>,
@@ -335,6 +338,7 @@ impl App {
             wall_thickness: String::new(),
             delete_preview: None,
             previewed: None,
+            agent_overlay: agent_overlay::State::default(),
             split: None,
             merge_preview: None,
             opening: None,
