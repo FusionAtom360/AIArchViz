@@ -351,6 +351,7 @@ mod tests {
                 width: proposed(3 * FT),
                 height: proposed(6 * FT + 8 * IN),
                 sill: user(0),
+                centered: false,
             },
         );
         let room = id("space", 1);

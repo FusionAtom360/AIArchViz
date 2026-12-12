@@ -976,6 +976,7 @@ pub(crate) mod tests {
                 height: sourced(48 * IN),
                 sill: sourced(36 * IN),
                 start: len(24 * IN),
+                centered: false,
             },
         );
         (doc, [a, b, c], [c1, c2, c3], window)

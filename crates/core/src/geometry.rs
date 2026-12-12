@@ -1143,6 +1143,7 @@ mod tests {
                 height: sourced(height * IN),
                 sill: sourced(sill * IN),
                 start: len(start * IN),
+                centered: false,
             },
         );
     }

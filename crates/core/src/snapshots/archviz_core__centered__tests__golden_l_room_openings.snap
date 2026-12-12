@@ -1,0 +1,87 @@
+---
+source: crates/core/src/centered.rs
+expression: json
+---
+{
+  "aef44410-0913-50c7-aad8-0322842b12c7": {
+    "kind": "window",
+    "host": "482ce5df-2c70-58e9-8fe7-8050cf555002",
+    "reference": {
+      "kind": "node",
+      "node": "48a0ffd4-c5da-5394-8613-4f94969bd482"
+    },
+    "anchor": "center",
+    "offset": {
+      "value": 1066800000,
+      "source": "derived"
+    },
+    "start": 3048000000,
+    "width": {
+      "value": 914400000,
+      "source": "proposed"
+    },
+    "height": {
+      "value": 1219200000,
+      "source": "proposed"
+    },
+    "sill": {
+      "value": 914400000,
+      "source": "proposed"
+    },
+    "centered": true
+  },
+  "c7965da2-d773-5ad6-b854-00a177aaca53": {
+    "kind": "window",
+    "host": "de4304da-789f-59eb-9c5b-d2767e8b8a33",
+    "reference": {
+      "kind": "node",
+      "node": "db2f731d-d0ee-5aa1-8593-42f3ce660604"
+    },
+    "anchor": "center",
+    "offset": {
+      "value": 1828800000,
+      "source": "derived"
+    },
+    "start": 4724400000,
+    "width": {
+      "value": 914400000,
+      "source": "proposed"
+    },
+    "height": {
+      "value": 1219200000,
+      "source": "proposed"
+    },
+    "sill": {
+      "value": 914400000,
+      "source": "proposed"
+    },
+    "centered": true
+  },
+  "c857e2cc-01a1-5476-8e6e-1ada34136d96": {
+    "kind": "door",
+    "host": "8f44f5c5-fb5a-5505-8b09-31559b2daebb",
+    "reference": {
+      "kind": "node",
+      "node": "aadc1e41-302d-5cce-8f7e-44347c162db4"
+    },
+    "anchor": "center",
+    "offset": {
+      "value": 3048000000,
+      "source": "derived"
+    },
+    "start": 2590800000,
+    "width": {
+      "value": 914400000,
+      "source": "proposed"
+    },
+    "height": {
+      "value": 2032000000,
+      "source": "proposed"
+    },
+    "sill": {
+      "value": 0,
+      "source": "proposed"
+    },
+    "centered": true
+  }
+}

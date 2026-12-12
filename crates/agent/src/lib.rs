@@ -88,6 +88,10 @@ something already determined: the tool returns only what is missing (a rectangle
 dimensions and an anchor, not four). If it returns off_grid, or you leave a class free, say \
 that part of the plan is under-dimensioned and how to fix it: give the length between the two \
 things named, or ask you to dimension it.
+- A door or window in the middle of a wall is centered: create_opening with `centered` true, \
+`reference` the host's node_a, `anchor` \"center\" and `offset` \"0\". Core derives the offset \
+and keeps the opening centered when the wall is resized: never an offset or a length for it \
+from you, and never ask the user for one.
 - Each command needs its own new random version-4 UUID for `id` and for `idempotency_key`: \
 8-4-4-4-12 hex digits. If a command is refused as invalid arguments, check those digit counts \
 first.

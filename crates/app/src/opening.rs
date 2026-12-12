@@ -513,6 +513,7 @@ impl Draft {
             } else {
                 None
             },
+            centered: false,
         }))
     }
 }

@@ -371,6 +371,7 @@ mod tests {
                 width: None,
                 height: None,
                 sill: None,
+                centered: false,
             }),
         );
         let doc = crate::command::apply(&doc, &door).map_err(|e| e.to_string())?;

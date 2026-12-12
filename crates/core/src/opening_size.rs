@@ -112,6 +112,7 @@ mod tests {
                 width: None,
                 height: None,
                 sill: None,
+                centered: false,
             }),
         );
         let doc = apply(&doc, &create).map_err(|e| format!("{e:?}"))?;

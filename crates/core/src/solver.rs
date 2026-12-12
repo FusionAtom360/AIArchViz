@@ -2396,6 +2396,7 @@ mod tests {
                 height: sourced(80 * IN),
                 sill: sourced(0),
                 start: len(0),
+                centered: false,
             },
         );
     }

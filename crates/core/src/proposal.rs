@@ -92,7 +92,17 @@ fn derive_proposed(document: Document, added: &[Uuid]) -> Result<Derived, Derive
 
 fn derive_from(document: Document, solution: Solution) -> Result<Derived, DeriveError> {
     let mut doc = document;
+    let mut solution = solution;
     solution.apply_to(&mut doc);
+    // A centered opening follows its host's length (Q-126): once the end
+    // nodes have moved, set its offset again and solve with it.
+    for _ in 0..2 {
+        if !crate::centered::recenter(&mut doc) {
+            break;
+        }
+        solution = LayerA::default().solve(&doc).map_err(DeriveError::Solve)?;
+        solution.apply_to(&mut doc);
+    }
     drop_determined_node_sources(&mut doc, &solution);
     // Bad walls make join types underivable; validation reports them.
     let _ = update_joins(&mut doc);
@@ -1249,6 +1259,7 @@ mod tests {
                 width: None,
                 height: None,
                 sill: None,
+                centered: false,
             }),
         )
     }

@@ -349,6 +349,7 @@ fn opening(s: &mut Script, o: OpeningSpec) -> Result<Uuid, String> {
         width: Some(stated(o.width)),
         height: Some(stated(o.height)),
         sill: Some(stated(o.sill)),
+        centered: false,
     }))
 }
 

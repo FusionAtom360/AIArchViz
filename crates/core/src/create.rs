@@ -890,6 +890,7 @@ mod tests {
                 width: None,
                 height: None,
                 sill: None,
+                centered: false,
             }),
             Action::CreateSpace(CreateSpace {
                 storey,

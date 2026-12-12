@@ -105,6 +105,7 @@ impl Builder {
             width: None,
             height: None,
             sill: None,
+            centered: false,
         }))
     }
 

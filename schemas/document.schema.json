@@ -1041,6 +1041,10 @@
           "$ref": "#/$defs/OpeningEdge",
           "description": "Which edge of the opening sits `offset` from `reference`."
         },
+        "centered": {
+          "description": "The opening is centered on its host (Q-126): core derives `offset` as\nhalf the host's length and keeps it so when the host is resized. An\nexplicit offset clears it.",
+          "type": "boolean"
+        },
         "height": {
           "$ref": "#/$defs/Sourced"
         },

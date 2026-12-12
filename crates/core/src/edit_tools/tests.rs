@@ -532,6 +532,7 @@ fn auto_case(kind: &str) -> (History, Vec<Command>) {
                     width: None,
                     height: None,
                     sill: None,
+                    centered: false,
                 }),
             );
             (History::new(doc), vec![door])

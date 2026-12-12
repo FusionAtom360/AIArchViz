@@ -569,6 +569,7 @@ mod tests {
                 width: sourced(36 * IN),
                 height: sourced(48 * IN),
                 sill: sourced(30 * IN),
+                centered: false,
             },
         );
         let mut hung = on_wall(WallSide::Left, 0, 48);

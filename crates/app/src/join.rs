@@ -376,6 +376,7 @@ mod tests {
                 width: Some(stated(3 * FT)),
                 height: Some(stated(6 * FT)),
                 sill: None,
+                centered: false,
             }),
         };
         doc = archviz_core::apply(&doc, &door).unwrap_or_else(|e| panic!("{e:?}"));

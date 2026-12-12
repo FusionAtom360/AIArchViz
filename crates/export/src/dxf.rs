@@ -911,6 +911,7 @@ mod tests {
                 height: user(80 * IN),
                 sill: user(0),
                 start: len(0),
+                centered: false,
             },
         );
         let space = uid(11, 0);

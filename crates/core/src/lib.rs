@@ -18,6 +18,7 @@ mod agent_args;
 mod approximate_tests;
 mod assertion;
 mod canonical;
+mod centered;
 mod clearance;
 mod command;
 mod create;

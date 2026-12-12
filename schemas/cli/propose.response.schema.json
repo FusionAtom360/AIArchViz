@@ -1663,6 +1663,10 @@
         "anchor": {
           "$ref": "#/$defs/OpeningEdge"
         },
+        "centered": {
+          "description": "Centered on the host (Q-126). Core then sets `reference` to the host's\nnode_a, `anchor` to Center and `offset` to half the host's length; the\nsent `offset` must be zero. A `reference` of the host's own WallCenter\nmeans the same.",
+          "type": "boolean"
+        },
         "height": {
           "anyOf": [
             {

@@ -241,6 +241,7 @@ mod tests {
                         width: user(ft(3)),
                         height: user(ft(4)),
                         sill: user(ft(3)),
+                        centered: false,
                     },
                 );
                 let edge = |edge| Reference::OpeningEdge { opening, edge };

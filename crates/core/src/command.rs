@@ -97,6 +97,12 @@ pub struct CreateOpening {
     pub width: Option<Sourced<Length>>,
     pub height: Option<Sourced<Length>>,
     pub sill: Option<Sourced<Length>>,
+    /// Centered on the host (Q-126). Core then sets `reference` to the host's
+    /// node_a, `anchor` to Center and `offset` to half the host's length; the
+    /// sent `offset` must be zero. A `reference` of the host's own WallCenter
+    /// means the same.
+    #[serde(default, skip_serializing_if = "crate::document::is_false")]
+    pub centered: bool,
 }
 
 /// How far a move goes: a signed delta along the axis, or the target
@@ -648,6 +654,8 @@ fn set_dimension(doc: &mut Document, args: &SetConstraintValue) -> Result<(), Co
                 .get_mut(&opening)
                 .ok_or(CommandError::UnknownEntity(opening))?;
             stated(&mut o.offset);
+            // An explicit offset is the user's: no longer centered (Q-126).
+            o.centered = false;
         }
         DimensionTarget::OccurrenceOffset { occurrence } => {
             let o = doc
@@ -815,18 +823,33 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
                     source: Source::Proposed,
                 })
             };
+            let centered = args.centered
+                || matches!(args.reference, Reference::WallCenter { wall } if wall == args.host);
+            let (reference, anchor, offset) = if centered {
+                if args.offset.value.nanometers() != 0 {
+                    return Err(CommandError::InvalidArguments(
+                        "a centered opening takes no offset: core derives it".into(),
+                    ));
+                }
+                crate::centered::centered_placement(&doc, args.host).ok_or_else(|| {
+                    CommandError::InvalidArguments("the host's length cannot be found".into())
+                })?
+            } else {
+                (args.reference, args.anchor, args.offset.clone())
+            };
             doc.openings.insert(
                 id,
                 Opening {
                     kind: args.kind,
                     host: args.host,
-                    reference: args.reference,
-                    anchor: args.anchor,
-                    offset: args.offset.clone(),
+                    reference,
+                    anchor,
+                    offset,
                     width: or_default(&args.width, defaults.width),
                     height: or_default(&args.height, defaults.height),
                     sill: or_default(&args.sill, defaults.sill),
                     start: Length::from_nanometers(0),
+                    centered,
                 },
             );
             // Place it: solve and store the new opening's start (Q-20).
@@ -1129,6 +1152,7 @@ pub(crate) mod tests {
             width: sizes.map(sourced),
             height: sizes.map(sourced),
             sill: sizes.map(|_| sourced(0)),
+            centered: false,
         })
     }
 

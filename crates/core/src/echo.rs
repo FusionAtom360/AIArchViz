@@ -720,14 +720,25 @@ impl<'a> Names<'a> {
                 &m.absorb,
             ),
             Action::CreateOpening(a) => {
-                let mut text = format!(
-                    "Create a {} in {}, {} {} from {}",
-                    opening_kind(a.kind),
-                    self.entity(a.host, 0),
-                    anchor(a.anchor),
-                    sourced(&a.offset),
-                    self.reference(&a.reference, 0)
-                );
+                let centered = a.centered
+                    || matches!(a.reference, Reference::WallCenter { wall } if wall == a.host);
+                let mut text = if centered {
+                    format!(
+                        "Create a {} in {}, centered on {}",
+                        opening_kind(a.kind),
+                        self.entity(a.host, 0),
+                        self.entity(a.host, 0)
+                    )
+                } else {
+                    format!(
+                        "Create a {} in {}, {} {} from {}",
+                        opening_kind(a.kind),
+                        self.entity(a.host, 0),
+                        anchor(a.anchor),
+                        sourced(&a.offset),
+                        self.reference(&a.reference, 0)
+                    )
+                };
                 if let Some(w) = &a.width {
                     text.push_str(&format!(", width {}", sourced(w)));
                 }
@@ -2058,8 +2069,37 @@ pub(crate) mod tests {
                     width: None,
                     height: Some(prop(80 * IN)),
                     sill: None,
+                    centered: false,
                 }),
                 r#"Create a door in W-001, start edge 3'-0" from node at (10'-0", 0'-0"), height 6'-8" (Proposed)"#,
+            ),
+            (
+                Action::CreateOpening(CreateOpening {
+                    kind: OpeningKind::Window,
+                    host: a,
+                    reference: Reference::Node { node: uid(1, 2) },
+                    anchor: OpeningEdge::Center,
+                    offset: user(0),
+                    width: None,
+                    height: None,
+                    sill: None,
+                    centered: true,
+                }),
+                "Create a window in W-001, centered on W-001",
+            ),
+            (
+                Action::CreateOpening(CreateOpening {
+                    kind: OpeningKind::Door,
+                    host: a,
+                    reference: Reference::WallCenter { wall: a },
+                    anchor: OpeningEdge::Start,
+                    offset: user(0),
+                    width: Some(user(36 * IN)),
+                    height: None,
+                    sill: None,
+                    centered: false,
+                }),
+                r#"Create a door in W-001, centered on W-001, width 3'-0""#,
             ),
             (
                 Action::MoveOpening(MoveOpening {

@@ -471,6 +471,15 @@ pub struct Opening {
     pub width: Sourced<Length>,
     pub height: Sourced<Length>,
     pub sill: Sourced<Length>,
+    /// The opening is centered on its host (Q-126): core derives `offset` as
+    /// half the host's length and keeps it so when the host is resized. An
+    /// explicit offset clears it.
+    #[serde(default, skip_serializing_if = "is_false")]
+    pub centered: bool,
+}
+
+pub(crate) fn is_false(b: &bool) -> bool {
+    !*b
 }
 
 /// A rectilinear boundary given explicitly or taken from spaces.

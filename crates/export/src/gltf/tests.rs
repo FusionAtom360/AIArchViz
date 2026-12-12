@@ -154,6 +154,7 @@ pub(crate) fn l_room(with_openings: bool) -> Document {
                     height: user(height * IN),
                     sill: user(sill * IN),
                     start: len(0),
+                    centered: false,
                 },
             );
         }

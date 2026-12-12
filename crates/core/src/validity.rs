@@ -872,6 +872,7 @@ mod tests {
                 height: sourced(130 * IN),
                 sill: sourced(0),
                 start: len(220 * IN),
+                centered: false,
             },
         );
         let v = check(&doc);
