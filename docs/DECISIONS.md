@@ -472,4 +472,4 @@ MegaLights on
 - Result on the model gpt-6-luna, 5 runs per case, development half, 62 cases: majority-correct 935 permille, per-run 967/919/887/870/919, every-run-correct 806, unresolved commits 0. S-5 asks for 950, 850 and zero unresolved commits: not met. The held-out half was not run: the dev run alone used 18.3M input tokens (about 47M in all against a 60M cap), and a held-out run needs about 18M more.
 - Rationale: S-5 is below target after more than two tuning rounds, so pivot trigger 3 applies: agent proposals always require UI confirmation and the agent is limited to the tools that passed. This entry proposes it; the owner decides.
 - Deviation: none from the spec; the cap was raised from 40M to 60M by the owner in chat.
-- Status: proposed (owner to approve pivot trigger 3)
+- Status: approved (owner, 2026-12-12): pivot trigger 3 applies
