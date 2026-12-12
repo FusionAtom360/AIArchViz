@@ -26,7 +26,7 @@ use serde_json::{Value, json};
 
 use crate::export::{ExportFormat, ExportRequest, ExportResult, check_free, export};
 use crate::exports::Job;
-use crate::host::Shared;
+use crate::host::{AutoCommitRecord, Shared};
 use crate::{CliError, ErrorCode, bad, commit_error, propose_error, value};
 
 /// The permission tier of a tool (9.1): T0 read, T1 propose, T2 commit and
@@ -831,7 +831,13 @@ fn commit_proposal(shared: &mut Shared, client: Client, id: Uuid) -> Result<Valu
         return Ok(out);
     }
     let timestamp_ms = shared.host.now_ms();
-    let Shared { project, edit, .. } = shared;
+    let Shared {
+        project,
+        edit,
+        auto_commits,
+        ..
+    } = shared;
+    let echo = edit.echo(id).map(<[String]>::to_vec).unwrap_or_default();
     // `record` needs the project's log while `commit_proposal_recorded`
     // needs its history, so the history is taken out for the call.
     let mut history = project.history.clone();
@@ -840,8 +846,22 @@ fn commit_proposal(shared: &mut Shared, client: Client, id: Uuid) -> Result<Valu
             project.append(entry).map_err(|e| e.message)
         })
         .map_err(edit_error)?;
-    if let CommitResult::Committed { .. } = result {
+    if let CommitResult::Committed { sequence, auto } = &result {
         project.history = history;
+        if let Some(auto) = auto {
+            let text = |lines: &[archviz_core::query::Untrusted]| {
+                lines.iter().map(|l| l.untrusted.clone()).collect()
+            };
+            auto_commits.push(AutoCommitRecord {
+                sequence: *sequence,
+                actor: actor(client).to_string(),
+                level: auto.level,
+                echo,
+                proposed: text(&auto.proposed),
+                consequences: text(&auto.consequences),
+                entities: auto.entities.clone(),
+            });
+        }
     }
     value(&result)
 }

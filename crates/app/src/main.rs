@@ -24,8 +24,8 @@
 //! T-204 adds the review panel (review.rs): every proposal (a drawn run, a
 //! drag, a dimension, a thickness) is shown with its echo, diff, violations,
 //! ambiguities, Proposed flags, consequences and alternatives, and commits
-//! only on Confirm, unless the user turns on auto_commit_unambiguous (off by
-//! default) and the proposal is unambiguous (9.4). A proposal that makes a
+//! only on Confirm, unless the user chooses an auto-commit level (off by
+//! default, kept with the project) that allows it (9.4, DEC-42). A proposal that makes a
 //! measurement reference is never unambiguous (7.5, T-282).
 //!
 //! T-204b (Q-81 (a)): the top bar holds only the project controls, with
@@ -214,6 +214,8 @@ struct App {
     review_unseen: bool,
     /// Review settings; auto-commit is off until the user turns it on.
     settings: review::Settings,
+    /// How many commits without review the user has marked seen (DEC-42).
+    auto_seen: usize,
     /// Two picked references and the value being typed for them.
     dimension: Option<(dimension::Pair, String)>,
     /// A Fixed dimension's reference and the value being typed for it, from
@@ -319,6 +321,7 @@ impl App {
             pending: None,
             review_unseen: false,
             settings: review::Settings::default(),
+            auto_seen: 0,
             dimension: None,
             fixed: None,
             diagonal: None,
@@ -391,6 +394,8 @@ impl App {
         self.settings_panel = settings::Panel::default();
         self.report = None;
         self.reported = self.session.as_ref().map(|s| (s.version(), s.document()));
+        self.auto_seen = 0;
+        self.plan.auto_marked.clear();
         self.chat.clear();
     }
 

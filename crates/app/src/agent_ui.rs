@@ -24,8 +24,86 @@ impl App {
         }
     }
 
+    /// Commits without the user's confirmation, newest last, each with what
+    /// it left as Proposed and what moved (DEC-42), and marks those
+    /// entities on the plan until the user has seen them.
+    pub(crate) fn auto_commit_log(&mut self, ui: &mut egui::Ui) {
+        let Some(session) = &self.session else {
+            self.plan.auto_marked.clear();
+            return;
+        };
+        let records = session.auto_commits();
+        let unseen = records.get(self.auto_seen..).unwrap_or(&[]);
+        self.plan.auto_marked = unseen
+            .iter()
+            .flat_map(|r| r.entities.iter().copied())
+            .collect();
+        if records.is_empty() {
+            return;
+        }
+        let mut seen = false;
+        let proposed = crate::plan_view::PROPOSED;
+        egui::CollapsingHeader::new(format!(
+            "Committed without review ({}, {} not yet seen)",
+            records.len(),
+            unseen.len()
+        ))
+        .default_open(!unseen.is_empty())
+        .show(ui, |ui| {
+            for r in records.iter().rev().take(10) {
+                ui.label(format!(
+                    "Version {} by {}: {}",
+                    r.sequence,
+                    r.actor,
+                    r.echo.join(" ")
+                ));
+                for line in &r.proposed {
+                    ui.colored_label(proposed, format!("  Proposed: {line}"));
+                }
+                for line in &r.consequences {
+                    ui.colored_label(proposed, format!("  Moved as a consequence: {line}"));
+                }
+            }
+            if !unseen.is_empty() && ui.button("Seen: stop marking them on the plan").clicked() {
+                seen = true;
+            }
+        });
+        if seen {
+            self.auto_seen = records.len();
+        }
+    }
+
+    /// Commits the built-in agent's proposals the level allows, with no
+    /// Confirm: the agent's own commit_proposal would, and the chat says so.
+    fn auto_commit_chat_proposals(&mut self) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        for p in session.proposals() {
+            let key = p.id.to_string();
+            let ready = !p.export && !p.stale && !p.confirmed && !p.blocked;
+            if !(ready && self.chat.owns(&key) && session.auto_commit_allows(p.id)) {
+                continue;
+            }
+            self.message = match session.commit_proposal(p.id) {
+                Ok(()) => {
+                    let record = session.auto_commits().pop();
+                    let (proposed, moved) = record
+                        .map(|r| (r.proposed, r.consequences))
+                        .unwrap_or_default();
+                    self.chat
+                        .auto_committed(&key, &p.echo.join(" "), &proposed, &moved);
+                    "Agent proposal committed without review.".to_string()
+                }
+                Err(e) => format!("Agent proposal not committed: {e}"),
+            };
+        }
+    }
+
     /// The panel of agent proposals; nothing is drawn when there are none.
     pub(crate) fn agent_panel(&mut self, ui: &mut egui::Ui) {
+        self.auto_commit_chat_proposals();
+        self.auto_commit_log(ui);
         let Some(session) = &self.session else {
             return;
         };
@@ -282,6 +360,74 @@ mod tests {
             Some(v + 1),
             "the info panel shows the new version"
         );
+    }
+
+    /// T-322: at the user's level an agent's commit_proposal commits with no
+    /// Confirm and the panel lists it; at off it waits, as 9.4 says.
+    #[test]
+    fn an_agent_commits_without_confirm_only_at_the_users_level() {
+        use archviz_core::AutoCommit;
+        let (ctx, mut app, _) = shop_app("agent-auto");
+        fn session(app: &crate::App) -> &crate::session::Session {
+            app.session.as_ref().unwrap_or_else(|| panic!("open"))
+        }
+        assert_eq!(session(&app).auto_commit(), AutoCommit::Off);
+        let (id, _) = propose(&app, 2);
+        let v = version(&app);
+        let out = call(&app, "commit_proposal", json!({"proposal_id": id}))
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        assert_eq!(out["status"], "pending_confirmation");
+        assert!(session(&app).auto_commits().is_empty());
+        assert!(
+            !shown(&ctx, &mut app)
+                .iter()
+                .any(|t| t.contains("Committed without review"))
+        );
+
+        session(&app)
+            .set_auto_commit(AutoCommit::AllButBlocked)
+            .unwrap_or_else(|e| panic!("{e}"));
+        let out = call(&app, "commit_proposal", json!({"proposal_id": id}))
+            .unwrap_or_else(|e| panic!("{e:?}"));
+        assert_eq!(out["status"], "committed", "{out}");
+        assert_eq!(version(&app), v + 1);
+        let records = session(&app).auto_commits();
+        assert_eq!(records.len(), 1);
+        assert_eq!(records[0].actor, "mcp");
+        let panel = shown(&ctx, &mut app);
+        assert!(
+            panel
+                .iter()
+                .any(|t| t.contains("Committed without review (1, 1 not yet seen)")),
+            "{panel:?}"
+        );
+    }
+
+    /// T-322: the level belongs to the project; opening it reads the level
+    /// back, and a project with none reads as off.
+    #[test]
+    fn opening_a_project_reads_its_level() {
+        use archviz_core::AutoCommit;
+        let (_ctx, mut app, _) = shop_app("agent-level");
+        let dir = app
+            .session
+            .as_ref()
+            .unwrap_or_else(|| panic!("open"))
+            .dir()
+            .to_path_buf();
+        let reopen = |app: &mut crate::App| {
+            app.session = None;
+            app.opened(crate::session::Session::open(&dir, Box::new(|| {})));
+        };
+        reopen(&mut app);
+        assert_eq!(app.settings.auto_commit, AutoCommit::Off);
+        app.session
+            .as_ref()
+            .unwrap_or_else(|| panic!("open"))
+            .set_auto_commit(AutoCommit::Unambiguous)
+            .unwrap_or_else(|e| panic!("{e}"));
+        reopen(&mut app);
+        assert_eq!(app.settings.auto_commit, AutoCommit::Unambiguous);
     }
 
     #[test]

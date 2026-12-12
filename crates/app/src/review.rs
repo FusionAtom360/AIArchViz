@@ -16,9 +16,9 @@
 use std::collections::BTreeMap;
 
 use archviz_core::{
-    AcknowledgeViolations, Action, Command, Constraint, ConstraintKind, ConstraintStatus,
-    DimensionTarget, Document, Length, ProposedAction, SetConstraintValue, Uuid, ViolationKey,
-    describe_constraint, format_length,
+    AcknowledgeViolations, Action, AutoCommit, Command, Constraint, ConstraintKind,
+    ConstraintStatus, DimensionTarget, Document, Length, ProposedAction, SetConstraintValue, Uuid,
+    ViolationKey, describe_constraint, format_length,
 };
 use serde_json::Value;
 
@@ -27,13 +27,14 @@ use crate::dimension_layout::from_origin;
 use crate::preview;
 use crate::session::Pending;
 
-/// Review settings (9.4).
+/// Review settings (9.4, DEC-42).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub struct Settings {
-    /// Commit, without review, proposals with no ambiguities, no Proposed
-    /// values, no consequence moves and no measurement made reference. Off
-    /// by default.
-    pub auto_commit_unambiguous: bool,
+    /// Which proposals commit without review: none (the default), those
+    /// with no ambiguities, no Proposed values, no consequence moves and no
+    /// measurement made reference, or all that are not blocked. The project
+    /// keeps it; the user chooses it here and nowhere else.
+    pub auto_commit: AutoCommit,
 }
 
 /// A proposal the user has confirmed: what `Session::commit` takes. Only
@@ -883,11 +884,31 @@ impl Review {
         out
     }
 
-    /// A commit without review, only when the user has turned on
-    /// auto_commit_unambiguous and this proposal is unambiguous.
+    /// A commit without review, only when the user's level allows it: at
+    /// `Unambiguous` for an unambiguous proposal, at `AllButBlocked` for any
+    /// that is not blocked. A blocked proposal never (DEC-42).
     pub fn auto(&self, settings: &Settings) -> Option<Confirmed> {
-        (settings.auto_commit_unambiguous && self.unambiguous())
-            .then(|| Confirmed(self.pending.clone()))
+        let allowed = match settings.auto_commit {
+            AutoCommit::Off => false,
+            AutoCommit::Unambiguous => self.unambiguous(),
+            AutoCommit::AllButBlocked => self.blocked.is_empty(),
+        };
+        allowed.then(|| Confirmed(self.pending.clone()))
+    }
+
+    /// The entities behind `proposed` and `consequences`, sorted, so the
+    /// plan can mark what a commit without review left as Proposed (DEC-42).
+    pub fn auto_entities(&self) -> Vec<Uuid> {
+        let result = &self.pending.result;
+        let proposed = array(&result["flags"])
+            .iter()
+            .filter_map(|f| uuid(&f["proposed_value"]["id"]));
+        let moved = array(&result["consequences"]).iter().filter_map(uuid);
+        proposed
+            .chain(moved)
+            .collect::<std::collections::BTreeSet<_>>()
+            .into_iter()
+            .collect()
     }
 
     /// The proposal under review, to draw on the plan (T-245). It cannot be
@@ -911,7 +932,7 @@ impl Review {
 
 #[cfg(test)]
 mod tests {
-    use super::{Review, Settings};
+    use super::{AutoCommit, Review, Settings};
     use crate::session::Pending;
     use serde_json::json;
 
@@ -927,14 +948,68 @@ mod tests {
 
     #[test]
     fn auto_commit_unambiguous_is_off_by_default() {
-        assert!(!Settings::default().auto_commit_unambiguous);
+        assert_eq!(Settings::default().auto_commit, AutoCommit::Off);
         let plain = review(json!({"echo": ["Create node"]}));
         assert!(plain.unambiguous());
         assert!(plain.auto(&Settings::default()).is_none());
         let on = Settings {
-            auto_commit_unambiguous: true,
+            auto_commit: AutoCommit::Unambiguous,
         };
         assert!(plain.auto(&on).is_some());
+    }
+
+    /// T-322 Done when: at each level a table covers an unambiguous, a
+    /// Proposed, a consequence-move and a blocked proposal; no level lets a
+    /// blocked one commit.
+    #[test]
+    fn each_level_commits_what_it_allows_and_never_a_blocked_proposal() {
+        let a = "00000000-0000-4000-8000-00000000000a";
+        let unambiguous = json!({"echo": ["Create node"]});
+        let proposed = json!({"flags": [
+            {"proposed_value": {"collection": "walls", "id": a, "path": "/x"}}]});
+        let consequence = json!({"consequences": [a]});
+        let blocked = json!({"ambiguities": [
+            {"kind": "referent", "default": null, "candidates": []}]});
+        let table = [
+            (unambiguous, [false, true, true]),
+            (proposed, [false, false, true]),
+            (consequence, [false, false, true]),
+            (blocked, [false, false, false]),
+        ];
+        for (case, expected) in table {
+            let r = review(case.clone());
+            for (level, expect) in AutoCommit::ALL.into_iter().zip(expected) {
+                let got = r.auto(&Settings { auto_commit: level }).is_some();
+                assert_eq!(got, expect, "{case} at {level:?}");
+            }
+        }
+    }
+
+    /// Each thing that blocks does so at the top level too.
+    #[test]
+    fn nothing_blocked_commits_even_at_all_but_blocked() {
+        let a = "00000000-0000-4000-8000-00000000000a";
+        let top = Settings {
+            auto_commit: AutoCommit::AllButBlocked,
+        };
+        let cases = [
+            json!({"ambiguities": [{"kind": "referent", "default": null, "candidates": []}]}),
+            json!({"ambiguities": [{"kind": "direction", "default": null, "candidates": []}]}),
+            json!({"ambiguities": [{"kind": "reference_semantics", "default": null, "candidates": []}]}),
+            json!({"violations": [{"key": {"kind": "wall_length", "entities": [a]},
+                                   "detail": null, "acknowledged": false}]}),
+        ];
+        for case in cases {
+            let r = review(case.clone());
+            assert!(!r.blocked.is_empty(), "{case}");
+            assert!(r.auto(&top).is_none(), "{case}");
+        }
+        // A policy choice and a Magnitude are not blocks (9.2).
+        for kind in ["policy_choice", "magnitude"] {
+            let r =
+                review(json!({"ambiguities": [{"kind": kind, "default": null, "candidates": []}]}));
+            assert!(r.auto(&top).is_some(), "{kind}");
+        }
     }
 
     #[test]
@@ -1002,16 +1077,16 @@ mod tests {
         );
         assert!(!r.unambiguous());
         let on = Settings {
-            auto_commit_unambiguous: true,
+            auto_commit: AutoCommit::AllButBlocked,
         };
-        assert!(r.auto(&on).is_none());
+        assert!(r.auto(&on).is_none(), "blocked");
     }
 
     /// Each thing that rules out auto-commit does so on its own.
     #[test]
     fn auto_commit_needs_no_ambiguity_proposed_value_or_consequence() {
         let on = Settings {
-            auto_commit_unambiguous: true,
+            auto_commit: AutoCommit::Unambiguous,
         };
         let a = "00000000-0000-4000-8000-00000000000a";
         let cases = [
@@ -1068,12 +1143,21 @@ mod tests {
             if name != "review.rs" {
                 assert!(!code.contains("Confirmed("), "{name} makes a Confirmed");
             }
-            // Nothing turns the setting on but the user's checkbox.
-            assert!(
-                !code.contains("auto_commit_unambiguous: true")
-                    && !code.contains("auto_commit_unambiguous = true"),
-                "{name} turns auto-commit on"
-            );
+            // Nothing turns the setting on but the user's choice in the
+            // selector (review_ui.rs), which stores it; nothing else
+            // stores a level or names a level as a value to set.
+            for level in ["Unambiguous", "AllButBlocked"] {
+                for text in [
+                    format!("auto_commit = AutoCommit::{level}"),
+                    format!("auto_commit: AutoCommit::{level}"),
+                    format!("set_auto_commit(AutoCommit::{level})"),
+                ] {
+                    assert!(!code.contains(&text), "{name} turns auto-commit on");
+                }
+            }
+            let stores = code.matches(".set_auto_commit(").count();
+            let may_store = usize::from(name == "session.rs" || name == "review_ui.rs");
+            assert_eq!(stores, may_store, "{name} stores a level");
             // No other command API route that commits; undo and redo
             // only from `Session::step`.
             assert!(!code.contains("\"apply\""), "{name} sends apply");

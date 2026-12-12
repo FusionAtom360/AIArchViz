@@ -13,11 +13,15 @@ use std::io::{Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use archviz_core::{
-    Document, History, LogEntry, from_canonical_json, log_from_jsonl, to_canonical_json,
+    AutoCommit, Document, History, LogEntry, from_canonical_json, log_from_jsonl, to_canonical_json,
 };
 
 use crate::{CliError, ErrorCode};
 
+/// The project's settings (T-322): `{"auto_commit": "<level>"}`. A project
+/// written before the setting has no such file, which reads as off, as does
+/// a file that names no level. Only the app writes it.
+const SETTINGS: &str = "settings.json";
 const GENESIS: &str = "genesis.json";
 const LOG: &str = "log.jsonl";
 const LOCK: &str = "project.lock";
@@ -31,6 +35,17 @@ pub struct Project {
     /// Length in bytes of the committed log, up to its last newline.
     log_len: u64,
     pub history: History,
+    auto_commit: AutoCommit,
+}
+
+/// The level `dir`'s settings file names; off when there is none or it
+/// names no level.
+fn read_auto_commit(dir: &Path) -> AutoCommit {
+    std::fs::read_to_string(dir.join(SETTINGS))
+        .ok()
+        .and_then(|text| serde_json::from_str::<serde_json::Value>(&text).ok())
+        .and_then(|v| v["auto_commit"].as_str().and_then(AutoCommit::parse))
+        .unwrap_or_default()
 }
 
 /// The committed part of a log: everything up to and including its last
@@ -165,10 +180,30 @@ pub fn open(dir: &Path) -> Result<Project, CliError> {
         _lock: lock,
         log_len,
         history,
+        auto_commit: read_auto_commit(dir),
     })
 }
 
 impl Project {
+    /// The auto-commit level of this project (T-322).
+    pub fn auto_commit(&self) -> AutoCommit {
+        self.auto_commit
+    }
+
+    /// Stores the level in the project's settings file, whole or not at
+    /// all. Called by the app from the user's choice only.
+    pub fn set_auto_commit(&mut self, level: AutoCommit) -> Result<(), CliError> {
+        let text = format!("{{\"auto_commit\":\"{}\"}}\n", level.name());
+        let temp = self.dir.join(format!("{SETTINGS}.tmp"));
+        let mut file = File::create(&temp).map_err(io)?;
+        file.write_all(text.as_bytes()).map_err(io)?;
+        file.sync_data().map_err(io)?;
+        drop(file);
+        std::fs::rename(&temp, self.dir.join(SETTINGS)).map_err(io)?;
+        self.auto_commit = level;
+        Ok(())
+    }
+
     /// The project folder.
     pub fn dir(&self) -> &Path {
         &self.dir
@@ -186,6 +221,9 @@ impl Project {
             .get(..len)
             .ok_or_else(|| io(std::io::Error::other("the log is shorter than committed")))?;
         write_new(dest, &genesis, log)?;
+        if self.dir.join(SETTINGS).is_file() {
+            std::fs::copy(self.dir.join(SETTINGS), dest.join(SETTINGS)).map_err(io)?;
+        }
         let assets = self.dir.join(ASSETS);
         if assets.is_dir() {
             std::fs::create_dir_all(dest.join(ASSETS)).map_err(io)?;

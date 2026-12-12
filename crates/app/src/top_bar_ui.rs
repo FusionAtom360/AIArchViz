@@ -14,6 +14,9 @@ impl App {
             Ok(session) => {
                 self.message = format!("Opened {}", session.dir().display());
                 self.remember(session.dir());
+                // The level belongs to the project: a project written
+                // before the setting reads as off.
+                self.settings.auto_commit = session.auto_commit();
                 self.session = Some(session);
                 self.reset();
             }

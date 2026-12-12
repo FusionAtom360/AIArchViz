@@ -309,7 +309,7 @@ mod tests {
         let mut app = App::new();
         let dir = fresh_project(&mut app, "report-auto");
         let _ = texts(&ctx, &mut app);
-        app.settings.auto_commit_unambiguous = true;
+        app.settings.auto_commit = archviz_core::AutoCommit::Unambiguous;
         app.propose_actions("Node", vec![node_at(1)]);
         assert_eq!(version(&app), 1, "auto-commit committed: {}", app.message);
         assert!(app.pending.is_none());

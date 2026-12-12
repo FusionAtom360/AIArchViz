@@ -17,8 +17,8 @@ use std::thread::JoinHandle;
 use std::time::{Duration, Instant};
 
 use archviz_core::{
-    AmbiguityNote, DetailItem, DiffEntry, EditSession, EditToolError, HeldQuestion, Uuid,
-    ViewContext,
+    AmbiguityNote, AutoCommit, DetailItem, DiffEntry, EditSession, EditToolError, HeldQuestion,
+    Uuid, ViewContext,
 };
 use interprocess::local_socket::{GenericNamespaced, ListenerOptions, Stream, prelude::*};
 use serde::{Deserialize, Serialize};
@@ -53,18 +53,51 @@ pub struct Shared {
     pub approvals: Approvals,
     /// Exports an agent asked for (Q-113).
     pub(crate) exports: Exports,
+    /// Commits made without the user's confirmation under the project's
+    /// auto-commit level, oldest first (DEC-42, T-322). The app shows them.
+    pub auto_commits: Vec<AutoCommitRecord>,
+}
+
+/// One commit made without the user's confirmation: who made it, what it
+/// said and what it did beyond that.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct AutoCommitRecord {
+    /// The log sequence of the commit.
+    pub sequence: u64,
+    /// The actor the log entry names.
+    pub actor: String,
+    pub level: AutoCommit,
+    pub echo: Vec<String>,
+    /// Proposed values, as `collection name /path`.
+    pub proposed: Vec<String>,
+    /// Entities that moved or were removed as a consequence.
+    pub consequences: Vec<String>,
+    /// The entities behind both lists, for the plan to mark as Proposed.
+    pub entities: Vec<Uuid>,
 }
 
 impl Shared {
+    /// A host for `project`, whose stored auto-commit level it applies.
     pub fn new(project: store::Project, host: Box<dyn Host + Send>) -> Self {
+        let mut edit = EditSession::new();
+        edit.set_auto_commit(project.auto_commit());
         Shared {
             project,
             host,
-            edit: EditSession::new(),
+            edit,
             view: None,
             approvals: Approvals::default(),
             exports: Exports::default(),
+            auto_commits: Vec::new(),
         }
+    }
+
+    /// The user's choice of auto-commit level, kept with the project. Only
+    /// the app calls it: no tool does (DEC-42).
+    pub fn set_auto_commit(&mut self, level: AutoCommit) -> Result<(), CliError> {
+        self.project.set_auto_commit(level)?;
+        self.edit.set_auto_commit(level);
+        Ok(())
     }
 
     /// The user's Confirm of a pending proposal (9.4): an edit may then be

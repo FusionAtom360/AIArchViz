@@ -84,9 +84,9 @@ pub use echo::describe_constraint;
 pub use echo::describe_reference;
 pub use edit::{Candidate, Case, MoveError, MoveOutcome};
 pub use edit_tools::{
-    AmbiguityNote, BaselineResult, Choices, Client, CommitResult, DetailItem, DimensionResult,
-    EditSession, EditToolError, HeldQuestion, MAX_PENDING, MAX_QUESTIONS, Note, OperatorRequest,
-    ProposalPage, ProposalResult, ProposalState,
+    AmbiguityNote, AutoCommit, AutoCommitted, BaselineResult, Choices, Client, CommitResult,
+    DetailItem, DimensionResult, EditSession, EditToolError, HeldQuestion, MAX_PENDING,
+    MAX_QUESTIONS, Note, OperatorRequest, ProposalPage, ProposalResult, ProposalState,
 };
 pub use geometry::{
     GeometryError, OpeningProblem, OpeningViolation, Void, WallGeometry, WallProfile, node_joins,

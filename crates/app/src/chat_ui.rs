@@ -111,6 +111,33 @@ impl Chat {
         ));
     }
 
+    /// The chat's proposal `id` committed without the user's confirmation
+    /// under their auto-commit level (DEC-42). The panel lists what it left
+    /// as Proposed and what moved; the note carries no stored names (9.6).
+    pub(crate) fn auto_committed(
+        &mut self,
+        id: &str,
+        echo: &str,
+        proposed: &[String],
+        consequences: &[String],
+    ) {
+        self.lines.push(format!("Committed without review: {echo}"));
+        if !proposed.is_empty() {
+            self.lines
+                .push(format!("  Proposed: {}", proposed.join("; ")));
+        }
+        if !consequences.is_empty() {
+            self.lines.push(format!(
+                "  Moved as a consequence: {}",
+                consequences.join("; ")
+            ));
+        }
+        self.notes.push(format!(
+            "[From the app: proposal {id} committed without the user's confirmation; \
+             its Proposed values and consequences are shown to the user as Proposed.]"
+        ));
+    }
+
     /// The user confirmed the chat's export `id` and the app wrote it.
     pub(crate) fn exported(&mut self, id: &str, destination: &str) {
         self.lines.push(format!("Exported to {destination}"));

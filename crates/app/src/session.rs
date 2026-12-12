@@ -14,12 +14,13 @@ use std::time::{SystemTime, UNIX_EPOCH};
 
 use archviz_agent::HostTools;
 use archviz_cli::host::{
-    Confirmed as AgentConfirmed, Notify, PendingProposal, Server, Shared, serve,
+    AutoCommitRecord, Confirmed as AgentConfirmed, Notify, PendingProposal, Server, Shared, serve,
 };
 use archviz_cli::tools::{self, Client};
 use archviz_cli::{CliError, ExportFormat, Host, NewRequest, new_project, run_on, store};
 use archviz_core::{
-    Action, Command, Document, Event, History, ProposedAction, Uuid, ViewContext, propose,
+    Action, AutoCommit, Command, Document, Event, History, ProposedAction, Uuid, ViewContext,
+    propose,
 };
 
 use crate::review::Confirmed;
@@ -187,6 +188,34 @@ impl Session {
     /// still calls commit_proposal. An export is written now.
     pub fn confirm_proposal(&self, id: Uuid) -> Result<AgentConfirmed, String> {
         self.lock().confirm(id).map_err(|e| e.message)
+    }
+
+    /// The project's auto-commit level (DEC-42).
+    pub fn auto_commit(&self) -> AutoCommit {
+        self.lock().project.auto_commit()
+    }
+
+    /// Stores the user's choice of auto-commit level with the project. The
+    /// review panel's selector is the only caller; no tool reaches it.
+    pub fn set_auto_commit(&self, level: AutoCommit) -> Result<(), String> {
+        self.lock().set_auto_commit(level).map_err(|e| e.message)
+    }
+
+    /// The commits made without the user's confirmation, oldest first.
+    pub fn auto_commits(&self) -> Vec<AutoCommitRecord> {
+        self.lock().auto_commits.clone()
+    }
+
+    /// Records a commit the review panel made at the user's level, as the
+    /// host records an agent's.
+    pub fn note_auto_commit(&self, record: AutoCommitRecord) {
+        self.lock().auto_commits.push(record);
+    }
+
+    /// Whether the level lets the agent proposal `id` commit without the
+    /// user's confirmation.
+    pub fn auto_commit_allows(&self, id: Uuid) -> bool {
+        self.lock().edit.auto_commit_allows(id)
     }
 
     /// The user's pick of what they meant, or `None` to say the question
@@ -1313,7 +1342,7 @@ mod review_tests {
 
     const FT: i64 = 304_800_000;
     const ON: Settings = Settings {
-        auto_commit_unambiguous: true,
+        auto_commit: archviz_core::AutoCommit::Unambiguous,
     };
 
     fn commands(session: &Session, actions: Vec<Action>) -> Vec<Command> {
@@ -1331,7 +1360,7 @@ mod review_tests {
     }
 
     /// Done when: no commit path bypasses the review panel except the
-    /// explicit auto_commit_unambiguous setting, off by default. Each kind
+    /// explicit auto-commit level, off by default. Each kind
     /// of proposal the app makes (setup, a drawn run, a drag move, a plain
     /// edit) waits for Confirm under the default settings; with the setting
     /// on, only the unambiguous one commits without it.

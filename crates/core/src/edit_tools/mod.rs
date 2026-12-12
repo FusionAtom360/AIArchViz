@@ -6,8 +6,10 @@
 //! text (9.4): [`EditSession::commit_proposal`] returns
 //! `PendingConfirmation` until [`EditSession::confirm`] has been called for
 //! that proposal, and `confirm` is not a tool: only the app (or a CLI
-//! prompt) calls it. There is no setting here that skips it; the optional
-//! auto_commit_unambiguous of 9.4 is not built.
+//! prompt) calls it. The one thing that skips it is the project's
+//! [`AutoCommit`] level (9.4, DEC-42), off by default, which the app sets
+//! with [`EditSession::set_auto_commit`]; no tool reaches it, and a blocked
+//! proposal never commits at any level.
 //!
 //! The session is pure: no I/O, no clock (the caller passes the timestamp).
 
@@ -27,11 +29,13 @@ use crate::proposal::{
 };
 use crate::query::{MAX_RESULT_BYTES, Untrusted, page, size_of};
 
+mod auto;
 mod details;
 mod hold;
 #[cfg(test)]
 mod tests;
 
+pub use auto::{AutoCommit, AutoCommitted};
 pub use details::{BaselineResult, DetailItem, DimensionResult, Note};
 pub use hold::{Choices, Client, HeldQuestion, MAX_QUESTIONS};
 
@@ -161,6 +165,10 @@ pub enum CommitResult {
     },
     Committed {
         sequence: u64,
+        /// Present when the commit was made without the user's
+        /// confirmation (DEC-42): what it did beyond its echo.
+        #[serde(skip_serializing_if = "Option::is_none")]
+        auto: Option<AutoCommitted>,
     },
 }
 
@@ -184,11 +192,32 @@ pub struct EditSession {
     /// the proposal's own lines, which stay as core derives them so that
     /// commit can compare the proposal with a fresh one.
     shown: BTreeMap<Uuid, Vec<String>>,
+    /// Which proposals commit without confirmation. Set by the app only.
+    auto: AutoCommit,
 }
 
 impl EditSession {
     pub fn new() -> Self {
         Self::default()
+    }
+
+    /// The project's auto-commit level.
+    pub fn auto_commit(&self) -> AutoCommit {
+        self.auto
+    }
+
+    /// Sets the level. Not a tool: only the app calls it, from the user's
+    /// choice (DEC-42).
+    pub fn set_auto_commit(&mut self, level: AutoCommit) {
+        self.auto = level;
+    }
+
+    /// Whether the level lets this pending proposal commit without the
+    /// user's confirmation. A blocked or held proposal never does.
+    pub fn auto_commit_allows(&self, id: Uuid) -> bool {
+        self.pending
+            .get(&id)
+            .is_some_and(|p| self.auto.allows(p, self.held(id)))
     }
 
     /// propose_edit (8.3): nothing is persisted.
@@ -376,12 +405,18 @@ impl EditSession {
         if proposal.blocked() || self.held(id) {
             return Err(EditToolError::Commit(CommitError::Blocked));
         }
-        if !self.confirmed.contains(&id) {
+        let confirmed = self.confirmed.contains(&id);
+        let by_level = !confirmed && self.auto.allows(proposal, false);
+        if !confirmed && !by_level {
             return Ok(CommitResult::PendingConfirmation {
                 proposal_id: id,
                 echo: marked(self.echo(id).unwrap_or(&proposal.echo)),
             });
         }
+        let auto = by_level.then(|| {
+            let details = self.details.get(&id).map(|d| d.as_slice()).unwrap_or(&[]);
+            AutoCommitted::new(self.auto, details)
+        });
         let (entry, staged) =
             prepare(history, proposal, timestamp_ms, actor).map_err(EditToolError::Commit)?;
         record(&entry).map_err(EditToolError::Record)?;
@@ -396,6 +431,7 @@ impl EditSession {
         self.holds.remove(&id);
         Ok(CommitResult::Committed {
             sequence: entry.sequence,
+            auto,
         })
     }
 

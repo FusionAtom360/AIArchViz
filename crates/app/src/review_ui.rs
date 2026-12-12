@@ -5,15 +5,40 @@ use crate::WARN;
 use crate::review::Choice;
 use crate::review::Review;
 use crate::session::Pending;
-use archviz_core::Action;
+use archviz_cli::host::AutoCommitRecord;
+use archviz_core::{Action, AutoCommit};
 use eframe::egui;
+
+/// A level as the user reads it.
+pub(crate) fn level_name(level: AutoCommit) -> &'static str {
+    match level {
+        AutoCommit::Off => "Off",
+        AutoCommit::Unambiguous => "Unambiguous",
+        AutoCommit::AllButBlocked => "All but blocked",
+    }
+}
+
+fn level_help(level: AutoCommit) -> &'static str {
+    match level {
+        AutoCommit::Off => "Every commit waits for your Confirm.",
+        AutoCommit::Unambiguous => {
+            "Commit a proposal with no ambiguities, no Proposed values, no consequence \
+             moves and no measurement made reference."
+        }
+        AutoCommit::AllButBlocked => {
+            "Commit any proposal that is not blocked, including Proposed values and \
+             entities that move as a consequence. They are listed afterwards as Proposed; \
+             undo reverses them."
+        }
+    }
+}
 
 /// The most of the window's height the echo takes before it scrolls.
 const ECHO_SHARE: f32 = 0.35;
 
 impl App {
     /// Puts `pending` in the review panel and highlights its conflicts. With
-    /// auto_commit_unambiguous on, an unambiguous proposal commits at once.
+    /// the auto-commit level allowing it, a proposal commits at once.
     /// A proposal already waiting is never replaced (T-250).
     pub(crate) fn hold(&mut self, what: &str, pending: Pending) {
         if self.refused_by_pending(what) {
@@ -25,7 +50,24 @@ impl App {
         let review = Review::new(&session.document(), pending);
         if let Some(confirmed) = review.auto(&self.settings) {
             self.message = match session.commit(&confirmed) {
-                Ok(version) => format!("{what}: committed as version {version} (unambiguous)."),
+                Ok(version) => {
+                    // Logged as the user's, with what the review listed as
+                    // Proposed and as consequences (DEC-42).
+                    session.note_auto_commit(AutoCommitRecord {
+                        sequence: version,
+                        actor: "user".to_string(),
+                        level: self.settings.auto_commit,
+                        echo: review.echo.clone(),
+                        proposed: review.proposed.clone(),
+                        consequences: review.consequences.clone(),
+                        entities: review.auto_entities(),
+                    });
+                    let extra = match (review.proposed.len(), review.consequences.len()) {
+                        (0, 0) => String::new(),
+                        (p, c) => format!(" ({p} Proposed, {c} moved as a consequence)"),
+                    };
+                    format!("{what}: committed as version {version} without review{extra}.")
+                }
                 Err(e) => format!("{what}: not committed: {e}"),
             };
             self.release();
@@ -113,24 +155,55 @@ impl App {
         self.propose(what, commands);
     }
 
-    /// The auto-commit setting (9.4).
+    /// The auto-commit setting (9.4, DEC-42): the one place it is changed.
+    /// The choice is kept with the project.
     pub(crate) fn auto_commit_box(&mut self, ui: &mut egui::Ui) -> egui::Response {
         ui.separator();
-        ui.checkbox(
-            &mut self.settings.auto_commit_unambiguous,
-            "Commit unambiguous proposals without review",
-        )
-        .on_hover_text(
-            "Off by default. When on, a proposal with no ambiguities, no Proposed \
-             values, no consequence moves and no measurement made reference commits \
-             without this panel.",
-        )
+        let before = self.settings.auto_commit;
+        let top = ui
+            .horizontal(|ui| {
+                ui.label("Auto-commit:");
+                egui::ComboBox::from_id_salt("auto-commit-level")
+                    .selected_text(level_name(self.settings.auto_commit))
+                    .show_ui(ui, |ui| {
+                        for level in AutoCommit::ALL {
+                            ui.selectable_value(
+                                &mut self.settings.auto_commit,
+                                level,
+                                level_name(level),
+                            )
+                            .on_hover_text(level_help(level));
+                        }
+                    });
+            })
+            .response
+            .on_hover_text(
+                "Off by default. A proposal that is blocked (an unresolved referent, \
+                 direction or reference semantics, a question, a conflict, a violation \
+                 not accepted) is never committed without you, at any level.",
+            );
+        if self.settings.auto_commit != before {
+            self.message = match &self.session {
+                Some(session) => match session.set_auto_commit(self.settings.auto_commit) {
+                    Ok(()) => format!(
+                        "Commit without review: {}.",
+                        level_name(self.settings.auto_commit)
+                    ),
+                    Err(e) => {
+                        self.settings.auto_commit = before;
+                        format!("The level was not saved: {e}")
+                    }
+                },
+                None => "Open a project first.".to_string(),
+            };
+        }
+        top
     }
 
     /// The review panel (8.3, 9.4): in a frame of the plan's proposed color,
     /// the echo the user confirms, Confirm and Discard directly under it,
     /// then every part of the proposal (T-250). Confirm is the only way to
-    /// commit unless auto_commit_unambiguous is on.
+    /// commit unless the auto-commit level allows it.
     pub(crate) fn review(&mut self, ui: &mut egui::Ui) {
         let top = self.auto_commit_box(ui);
         if self.pending.is_none() {
@@ -204,7 +277,7 @@ impl App {
             );
         }
         let asks = review.asks();
-        if self.settings.auto_commit_unambiguous && !asks.is_empty() {
+        if self.settings.auto_commit != AutoCommit::Off && !asks.is_empty() {
             ui.label(format!("Asks because: {}", asks.join(", ")));
         }
         // How the plan shows it (T-245).
@@ -327,10 +400,10 @@ mod tests {
     use crate::scene::tests::shop;
     use crate::session::Session;
     use crate::test_support::*;
-    use archviz_core::Action;
     use archviz_core::Function;
     use archviz_core::Length;
     use archviz_core::Uuid;
+    use archviz_core::{Action, AutoCommit};
     use eframe::egui::Pos2;
 
     /// Done when: editing an existing wall flags the proposal and shows the
@@ -650,12 +723,12 @@ mod tests {
         assert!(app.pending.is_none());
         assert_eq!(shown(&ctx, &mut app), start, "confirm");
 
-        app.settings.auto_commit_unambiguous = true;
+        app.settings.auto_commit = AutoCommit::Unambiguous;
         app.propose_actions("Node", vec![node_at(100)]);
         let said = "Node: not committed: nothing was saved";
         assert!(app.status().contains(said), "{}", app.status());
         assert_eq!(shown(&ctx, &mut app), start, "auto-commit");
-        app.settings.auto_commit_unambiguous = false;
+        app.settings.auto_commit = AutoCommit::Off;
 
         // The same move once the log takes it: the plan does draw it.
         set(&writable);
@@ -1312,7 +1385,7 @@ mod tests {
         act: impl FnOnce(&eframe::egui::Context, &mut App),
     ) -> String {
         app.release();
-        app.settings.auto_commit_unambiguous = true;
+        app.settings.auto_commit = AutoCommit::Unambiguous;
         let before = version(app);
         act(ctx, app);
         let drawn = texts(ctx, app);
@@ -1423,7 +1496,11 @@ mod tests {
         );
         for auto in [false, true] {
             app.release();
-            app.settings.auto_commit_unambiguous = auto;
+            app.settings.auto_commit = if auto {
+                AutoCommit::Unambiguous
+            } else {
+                AutoCommit::Off
+            };
             let before = version(&app);
             app.propose_actions("Check", vec![check.clone()]);
             assert_eq!(version(&app), before, "{}", app.message);
@@ -1558,7 +1635,7 @@ mod tests {
         let plain = shop_distance(&app, &doc, false);
         let before = version(&app);
         app.release();
-        app.settings.auto_commit_unambiguous = true;
+        app.settings.auto_commit = AutoCommit::Unambiguous;
         app.propose_actions("Dimension", vec![plain]);
         assert!(app.pending.is_none(), "{}", app.message);
         assert_eq!(version(&app), before + 1);
@@ -1570,7 +1647,7 @@ mod tests {
         let transcribed = shop_distance(&app, &doc, true);
         let before = version(&app);
         app.release();
-        app.settings.auto_commit_unambiguous = true;
+        app.settings.auto_commit = AutoCommit::Unambiguous;
         app.propose_actions("Dimension", vec![transcribed]);
         assert_eq!(version(&app), before, "{}", app.message);
         let drawn = texts(&ctx, &mut app);
@@ -1593,7 +1670,7 @@ mod tests {
             .unwrap_or_else(|| panic!("a transcribed constraint"));
         let before = version(&app);
         app.release();
-        app.settings.auto_commit_unambiguous = true;
+        app.settings.auto_commit = AutoCommit::Unambiguous;
         app.propose_actions(
             "Retype",
             vec![Action::SetConstraintValue(
