@@ -1069,10 +1069,30 @@ pub fn agent_commands(doc: &Document, commands: &[Value]) -> Result<AgentCommand
                 .get("idempotency_key")
                 .and_then(|v| Uuid::deserialize(v).ok());
             if let (Some(dims), Some(key)) = (dims, key) {
-                pending.insert(Uuid::derive(key, "command", "0"), dims);
+                pending.add_type(Uuid::derive(key, "command", "0"), dims);
             }
         }
+        let key = walked
+            .get("idempotency_key")
+            .and_then(|v| Uuid::deserialize(v).ok());
         for (value, note) in resolve(doc, &pending, walked, &path)? {
+            // A floor item placed here is a target for the commands after it.
+            if let (Some(key), Some("place_occurrence"), Some(args)) = (
+                key,
+                value.get("kind").and_then(Value::as_str),
+                value.get("args").and_then(Value::as_object),
+            ) {
+                // Named by the command's own `id`, which the agent knows
+                // before the call (T-338 b); the item's id follows from its
+                // key and is not known until the result.
+                let own = walked.get("id").and_then(|v| Uuid::deserialize(v).ok());
+                for name in [own, Some(Uuid::derive(key, "command", "0"))]
+                    .into_iter()
+                    .flatten()
+                {
+                    pending.add_item(doc, name, args);
+                }
+            }
             let command = Command::deserialize(value).or_else(|e| refuse(&path, e.to_string()))?;
             out.commands.push(command);
             out.notes.push(note);

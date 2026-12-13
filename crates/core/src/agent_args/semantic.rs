@@ -25,8 +25,98 @@ use crate::validity::{interiors_overlap, rect_points};
 /// The placement keys this module reads.
 const KEYS: [&str; 4] = ["anchor", "against", "gap_from", "centered_on"];
 
-/// Element types created earlier in the same proposal: their sizes.
-pub(super) type Pending = BTreeMap<Uuid, DeclaredDimensions>;
+/// What the same call has created so far (T-328, T-338): the sizes of
+/// element types, and the floor items placed, as targets for a later command.
+#[derive(Default)]
+pub(super) struct Pending {
+    types: BTreeMap<Uuid, DeclaredDimensions>,
+    items: BTreeMap<Uuid, Placed>,
+}
+
+/// A floor item placed earlier in the same call, as core resolved it.
+struct Placed {
+    storey: Uuid,
+    /// Its plan rectangle, in nanometers.
+    min: (i128, i128),
+    max: (i128, i128),
+    /// The bottom above its storey, and the height.
+    bottom: i128,
+    height: i128,
+    overlap_allowed: bool,
+}
+
+/// How the echo and the errors name an item the call has not committed yet.
+const EARLIER_ITEM: &str = "the item placed earlier in this call";
+
+impl Pending {
+    pub(super) fn new() -> Self {
+        Self::default()
+    }
+
+    pub(super) fn add_type(&mut self, id: Uuid, dims: DeclaredDimensions) {
+        self.types.insert(id, dims);
+    }
+
+    /// Notes the floor item `command` places, once its center is resolved, so
+    /// a later command of the call can name it as a target.
+    pub(super) fn add_item(&mut self, doc: &Document, id: Uuid, args: &Map<String, Value>) {
+        let Some(placement) = args.get("placement").and_then(Value::as_object) else {
+            return;
+        };
+        if placement.get("kind").and_then(Value::as_str) != Some("floor") {
+            return;
+        }
+        let uuid = |name: &str| args.get(name).and_then(|v| Uuid::deserialize(v).ok());
+        let (Some(storey), Some(ty)) = (uuid("storey"), uuid("element_type")) else {
+            return;
+        };
+        let value = |name: &str| {
+            placement
+                .get(name)
+                .and_then(|v| v.get("value"))
+                .and_then(Value::as_i64)
+                .map(i128::from)
+        };
+        let (Some(x), Some(y)) = (value("x"), value("y")) else {
+            return;
+        };
+        let dims = self.types.get(&ty).cloned().or_else(|| {
+            doc.element_types
+                .get(&ty)
+                .map(|t| t.declared_dimensions.clone())
+        });
+        let Some(dims) = dims else {
+            return;
+        };
+        let turns = placement
+            .get("rotation")
+            .and_then(Value::as_u64)
+            .unwrap_or(0);
+        let (w, d) = (n(dims.width), n(dims.depth));
+        let size = if turns % 2 == 0 { (w, d) } else { (d, w) };
+        let min = footprint_at((x, y), size).0;
+        self.items.insert(
+            id,
+            Placed {
+                storey,
+                min,
+                max: (min.0 + size.0, min.1 + size.1),
+                bottom: value_of(placement.get("elevation")),
+                height: n(dims.height),
+                overlap_allowed: args
+                    .get("overlap_allowed")
+                    .and_then(Value::as_bool)
+                    .unwrap_or(false),
+            },
+        );
+    }
+}
+
+fn value_of(v: Option<&Value>) -> i128 {
+    v.and_then(|e| e.get("value"))
+        .and_then(Value::as_i64)
+        .map_or(0, i128::from)
+}
 
 /// What `place_occurrence` says besides the placement.
 pub(super) struct Item {
@@ -138,7 +228,13 @@ fn coordinate(rect: Rect, side: Side) -> i128 {
 
 /// The coordinate of the face or edge of `id` that looks toward `side`, and
 /// the echo's words for it.
-fn face(doc: &Document, id: Uuid, side: Side, path: &str) -> Result<(i128, String)> {
+fn face(
+    doc: &Document,
+    pending: &Pending,
+    id: Uuid,
+    side: Side,
+    path: &str,
+) -> Result<(i128, String)> {
     let target = format!("{path}.target");
     let name = crate::echo::name(doc, doc, id);
     if let Some(wall) = doc.walls.get(&id) {
@@ -177,11 +273,27 @@ fn face(doc: &Document, id: Uuid, side: Side, path: &str) -> Result<(i128, Strin
             format!("the {} edge of {name}", side.name()),
         ));
     }
+    if let Some(p) = pending.items.get(&id) {
+        let (min, max) = (p.min, p.max);
+        let at = match side {
+            Side::East => max.0,
+            Side::West => min.0,
+            Side::North => max.1,
+            Side::South => min.1,
+        };
+        return Ok((at, format!("the {} edge of {EARLIER_ITEM}", side.name())));
+    }
     refuse(&target, "name a wall or an item")
 }
 
 /// The middle of `id` along `axis`, and its name.
-fn middle(doc: &Document, id: Uuid, axis: usize, path: &str) -> Result<(i128, String)> {
+fn middle(
+    doc: &Document,
+    pending: &Pending,
+    id: Uuid,
+    axis: usize,
+    path: &str,
+) -> Result<(i128, String)> {
     let name = crate::echo::name(doc, doc, id);
     let pick = |x: Length, y: Length| n(if axis == 0 { x } else { y });
     if let Some(wall) = doc.walls.get(&id) {
@@ -190,9 +302,17 @@ fn middle(doc: &Document, id: Uuid, axis: usize, path: &str) -> Result<(i128, St
         };
         return Ok((half(pick(a.x, a.y) + pick(b.x, b.y)), name));
     }
-    match doc.occurrences.get(&id) {
-        Some(o) => Ok((pick(o.center.x, o.center.y), name)),
-        None => refuse(&format!("{path}.target"), "name a wall or an item"),
+    match (doc.occurrences.get(&id), pending.items.get(&id)) {
+        (Some(o), _) => Ok((pick(o.center.x, o.center.y), name)),
+        (None, Some(p)) => Ok((
+            half(if axis == 0 {
+                p.min.0 + p.max.0
+            } else {
+                p.min.1 + p.max.1
+            }),
+            EARLIER_ITEM.to_string(),
+        )),
+        (None, None) => refuse(&format!("{path}.target"), "name a wall or an item"),
     }
 }
 
@@ -256,7 +376,7 @@ pub(super) fn floor(
 ) -> Result<()> {
     let pp = format!("{args_path}.placement");
     let dims = item.element_type.and_then(|id| {
-        pending.get(&id).cloned().or_else(|| {
+        pending.types.get(&id).cloned().or_else(|| {
             doc.element_types
                 .get(&id)
                 .map(|t| t.declared_dimensions.clone())
@@ -323,7 +443,7 @@ pub(super) fn floor(
         for (i, a) in list::<Against>(v, &at)?.into_iter().enumerate() {
             let path = format!("{at}[{i}]");
             let side = Side::parse(&a.side, &format!("{path}.side"))?;
-            let (face, what) = face(doc, a.target, side, &path)?;
+            let (face, what) = face(doc, pending, a.target, side, &path)?;
             let center = beside(face, 0, side, size_on(side.axis()));
             centers.put_relative(side.axis(), center, &path)?;
             notes.push(format!("against {what}"));
@@ -340,7 +460,7 @@ pub(super) fn floor(
                     "a gap is zero or more; to touch, use `against`",
                 );
             }
-            let (face, what) = face(doc, g.target, side, &path)?;
+            let (face, what) = face(doc, pending, g.target, side, &path)?;
             let center = beside(face, i128::from(g.distance), side, size_on(side.axis()));
             centers.put_relative(side.axis(), center, &path)?;
             let gap = format_length(Length::from_nanometers(g.distance));
@@ -355,7 +475,7 @@ pub(super) fn floor(
             "y" => 1,
             _ => return refuse(&format!("{at}.axis"), "say x or y"),
         };
-        let (center, name) = middle(doc, c.target, axis, &at)?;
+        let (center, name) = middle(doc, pending, c.target, axis, &at)?;
         centers.put_relative(axis, center, &at)?;
         notes.push(format!(
             "centered on {name} along {}",
@@ -392,7 +512,7 @@ pub(super) fn floor(
             bottom: i128::from(bottom),
             height: n(dims.height),
         };
-        refuse_overlaps(doc, item, &found, &pp)?;
+        refuse_overlaps(doc, pending, item, &found, &pp)?;
     }
 
     let source = placement
@@ -430,7 +550,13 @@ fn depth(a: (i128, i128, i128, i128), b: Rect) -> i128 {
     along(a.0, a.2, b.min.x, b.max.x).min(along(a.1, a.3, b.min.y, b.max.y))
 }
 
-fn refuse_overlaps(doc: &Document, item: &Item, found: &Footprint, path: &str) -> Result<()> {
+fn refuse_overlaps(
+    doc: &Document,
+    pending: &Pending,
+    item: &Item,
+    found: &Footprint,
+    path: &str,
+) -> Result<()> {
     let Some(storey_id) = item.storey else {
         return refuse(path, "the storey is not given");
     };
@@ -478,6 +604,27 @@ fn refuse_overlaps(doc: &Document, item: &Item, found: &Footprint, path: &str) -
             own.0 < n(r.max.x) && n(r.min.x) < own.2 && own.1 < n(r.max.y) && n(r.min.y) < own.3;
         if touching && stacked(low, high) {
             hits.push((crate::echo::name(doc, doc, *id), depth(own, r)));
+        }
+    }
+    // Items the same call placed before this one.
+    let level = n(storey.elevation.value);
+    for placed in pending.items.values() {
+        if placed.storey != storey_id || placed.overlap_allowed {
+            continue;
+        }
+        let low = level + placed.bottom;
+        if !(heights.0 < low + placed.height && low < heights.1) {
+            continue;
+        }
+        let along = |a0: i128, a1: i128, b0: i128, b1: i128| a1.min(b1) - a0.max(b0);
+        let depth = along(own.0, own.2, placed.min.0, placed.max.0).min(along(
+            own.1,
+            own.3,
+            placed.min.1,
+            placed.max.1,
+        ));
+        if depth > 0 {
+            hits.push((EARLIER_ITEM.to_string(), depth));
         }
     }
     if hits.is_empty() {

@@ -1437,3 +1437,13 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (c) Leave the creation cases out. Dimensioning is then tested only on the existing shell, and "dimension and anchor on creation" and "a dependent chain in one run" have no case; T-331's Build line lists both.
   - Recommendation: (a). It scores what the owner cares about (the plan the user would get) and no run is wrong for its random keys. (c) is the fallback if you would rather not change what "correct" means in 9.7.
 - Answer: 1 (a), a `plan` expectation for the creation cases only (owner, 2026-12-11).
+
+## Q-T336: T-336 depends on T-338, which is not done (T-336, status: answered)
+
+- Context: docs/PLAN.md says T-336 "Depends on T-335 and T-338". T-335 is in docs/PROGRESS.md. T-338 (Item rows in one pass) is not: no PROGRESS line, no commit. docs/PLAN.md gives T-338 "Depends on T-334", but docs/USABILITY-2.md line 63 says T-338 "Depends on T-336". Those two cannot both hold. T-338 is also marked "Drafted for the owner's approval". T-336's "floor items get the T-326 dimension step ... named in propose_edit's description for place_occurrence" and the row prompt rule (T-338 c) touch the same prompt text.
+- 1. In what order do T-336 and T-338 run?
+  (a) T-338 first, as PLAN.md says (its dependency is T-334, already done), then T-336. Fix USABILITY-2.md line 63 to match.
+  (b) T-336 first, as USABILITY-2.md says. Then PLAN.md's T-336 dependency on T-338 is dropped, and T-338's prompt rule (c) and the bench-row rerun move after T-336.
+  - Recommendation: (a). PLAN.md is the authority on dependencies, and T-338's core change (items as targets in one call) is what the T-336 rerun of the bench-row scenario needs.
+- 2. Has the owner approved T-338 ("Drafted for the owner's approval")? It must be approved before it can run.
+- Answer: 1 (a), T-338 first, then T-336; USABILITY-2.md line 63 is corrected to "Depends on T-334". The owner's go-ahead for T-338 is given in this answer (owner, 2026-12-12).

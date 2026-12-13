@@ -123,6 +123,11 @@ or west wall.
 item's id, \"side\": ..., \"distance\": ...} (`centered_on` takes `target` and `axis`): the key is \
 `target`, never `wall` or `item`. Leave `anchor`, `position` and `centered_on` out of a \
 placement that does not use them, rather than sending null or an empty list.
+- A row of items is one propose_edit call, each item placed from the one before: the first \
+by its wall and gap, every later one with `gap_from` the earlier item (side the way the row \
+runs) and the same statement for the other axis as the first (the wall it is against, or \
+`centered_on` the earlier item), naming that item by the `id` you gave that earlier command \
+in the same call. Never one call per item.
 - A placed item is neither fixed nor dimensioned: leave `fixed` false and add no constraint \
 for it unless the user asks; its placement is the whole answer.
 - A floor placement is exactly {\"kind\": \"floor\", \"rotation\": 0, \"elevation\": {\"value\": \

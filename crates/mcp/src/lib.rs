@@ -237,14 +237,10 @@ impl Server {
             Some(v) => v.clone(),
         };
         if let Err(first) = validator.validate(&arguments) {
-            // The path of the failure, not the offending value.
-            let at = first.instance_path().to_string();
+            // The path of the failure and why, never the offending value.
             return Ok(tool_text(
                 true,
-                &format!(
-                    "invalid arguments at {}",
-                    if at.is_empty() { "/" } else { &at }
-                ),
+                &format!("invalid arguments at {}", refusal(&first)),
             ));
         }
         Ok(match backend.call(name, &arguments) {
@@ -252,6 +248,62 @@ impl Server {
             Err(f) => tool_text(true, &format!("{}: {}", f.code, f.message)),
         })
     }
+}
+
+/// The path of the most specific failure under `error` and the reason, as
+/// `commands[2].args.placement.gap_from[0].side: not one of the allowed
+/// values` (T-338 a). A choice between variants reports the variant that got
+/// furthest. The value the caller sent is never repeated.
+fn refusal(error: &jsonschema::ValidationError<'_>) -> String {
+    use jsonschema::error::ValidationErrorKind as K;
+    let mut at = error.instance_path().to_string();
+    let why = match error.kind() {
+        K::AnyOf { context } | K::OneOfNotValid { context } | K::OneOfMultipleValid { context } => {
+            let best = context
+                .iter()
+                .filter_map(|branch| {
+                    branch
+                        .iter()
+                        .max_by_key(|e| e.instance_path().to_string().len())
+                        .map(|deepest| (branch.len(), deepest))
+                })
+                .max_by_key(|(count, e)| (e.instance_path().to_string().len(), usize::MAX - count));
+            match best {
+                Some((_, deepest)) => return refusal(deepest),
+                None => "matches none of the accepted forms".to_string(),
+            }
+        }
+        K::Required { property } => {
+            let name = property.as_str().unwrap_or("a field");
+            at = format!("{at}/{name}");
+            "is required".to_string()
+        }
+        K::Enum { .. } => "not one of the allowed values".to_string(),
+        K::Constant { .. } => "not the value this form allows".to_string(),
+        K::Type { .. } => "has the wrong type".to_string(),
+        K::AdditionalProperties { unexpected } => {
+            format!("is not an argument here: {}", unexpected.join(", "))
+        }
+        K::Pattern { .. } | K::Format { .. } => "is not in the expected form".to_string(),
+        _ => "does not fit the schema".to_string(),
+    };
+    format!("{}: {why}", pointer_path(&at))
+}
+
+/// A JSON pointer as a path: `/commands/0/args` is `commands[0].args`.
+fn pointer_path(pointer: &str) -> String {
+    let mut out = String::new();
+    for part in pointer.split('/').filter(|p| !p.is_empty()) {
+        if part.bytes().all(|b| b.is_ascii_digit()) {
+            out.push_str(&format!("[{part}]"));
+        } else {
+            if !out.is_empty() {
+                out.push('.');
+            }
+            out.push_str(part);
+        }
+    }
+    if out.is_empty() { "/".to_string() } else { out }
 }
 
 fn tool_text(is_error: bool, text: &str) -> Value {

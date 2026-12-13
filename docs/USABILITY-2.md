@@ -60,7 +60,7 @@ Numbering continues USABILITY-1's convention with G. All are proposals; this tas
 
 - T-334 (Derived source): add G-1 as a second evidence; the bench row's six values must pass.
 - T-336 (prompt pass): add G-2 (item dimensions), G-3 (c) and G-4. Rerun both sets, five times each.
-- New **T-338 Item rows in one pass** (G-3 a and b): the error text, and core resolving an item created earlier in the same call; done when the bench-row scenario takes 2 user actions in the scripted and the paid run. Depends on T-336. Owner to approve.
+- New **T-338 Item rows in one pass** (G-3 a and b): the error text, and core resolving an item created earlier in the same call; done when the bench-row scenario takes 2 user actions in the scripted and the paid run. Depends on T-334 (PLAN.md; T-336 depends on this task, Q-T336). Owner to approve.
 
 ## Limits
 

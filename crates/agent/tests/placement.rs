@@ -17,3 +17,15 @@ fn the_prompt_says_to_place_by_surroundings_and_never_by_computed_coordinates() 
         assert!(SYSTEM_PROMPT.contains(needed), "prompt lacks {needed:?}");
     }
 }
+
+#[test]
+fn the_prompt_says_a_row_is_one_call_each_item_placed_from_the_one_before() {
+    // T-338 (c).
+    for needed in [
+        "A row of items is one propose_edit call",
+        "each item placed from the one before",
+        "the `id` you gave that earlier command",
+    ] {
+        assert!(SYSTEM_PROMPT.contains(needed), "prompt lacks {needed:?}");
+    }
+}

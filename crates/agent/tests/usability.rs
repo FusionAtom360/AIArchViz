@@ -256,6 +256,12 @@ fn command(n: u32, kind: &str, args: Value) -> Value {
         "kind": kind, "args": args})
 }
 
+/// The `id` command `n` carries: how a later command of the same call names
+/// the item it places (T-338 b).
+fn own_id(n: u32) -> String {
+    format!("00000000-0000-4000-8000-{n:012}")
+}
+
 /// The id a command creates, as core derives it.
 fn made_by(n: u32) -> String {
     let key: Uuid = serde_json::from_value(json!(key(n))).unwrap_or_else(|e| panic!("{e}"));
@@ -533,22 +539,20 @@ fn script(scenario: &Scenario) -> Playback {
             );
             let second = place(
                 22,
-                json!({"target": made_by(21), "side": "east", "distance": "6 in"}),
+                json!({"target": own_id(21), "side": "east", "distance": "6 in"}),
             );
             let third = place(
                 23,
-                json!({"target": made_by(22), "side": "east", "distance": "6 in"}),
+                json!({"target": own_id(22), "side": "east", "distance": "6 in"}),
             );
             vec![
                 vec![
-                    // An item is a target only once an earlier proposal
-                    // holds it, so each bench follows the one before.
-                    Step::Call("propose_edit", json!({"commands": [ty, first]})),
+                    // The row is one call: each bench is placed from the one
+                    // before it in the same call (T-338).
                     Step::Call(
                         "propose_edit",
-                        json!({"commands": [second], "after": "$P0"}),
+                        json!({"commands": [ty, first, second, third]}),
                     ),
-                    Step::Call("propose_edit", json!({"commands": [third], "after": "$P1"})),
                     Step::Call("determining_dimensions", json!({"after": "$LAST"})),
                     Step::Constrain("proposed"),
                     Step::Say("Press Confirm all."),

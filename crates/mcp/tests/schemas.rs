@@ -185,3 +185,46 @@ fn apply_operator_lists_the_operator_and_its_fields() {
     assert_eq!(r["result"]["isError"], false, "{r}");
     assert_eq!(backend.0.len(), 1);
 }
+
+/// A floor placement with `extra` keys, as the agent sends it.
+fn floor_command(extra: Value) -> Value {
+    let mut placement = json!({"kind": "floor", "rotation": 0,
+        "elevation": {"value": "0", "source": "user_stated"}});
+    if let (Some(into), Some(from)) = (placement.as_object_mut(), extra.as_object()) {
+        into.extend(from.clone());
+    }
+    json!({"kind": "place_occurrence", "id": ID, "idempotency_key": KEY,
+        "args": {"storey": ID, "element_type": ID, "placement": placement}})
+}
+
+#[test]
+fn a_refused_argument_names_its_path_and_reason_never_a_bare_command_path() {
+    // T-338 (a): `left` is not a side; the agent saw only `/commands/0`.
+    let bad_side = floor_command(json!({"gap_from": [
+        {"target": ID, "side": "left", "distance": "1 ft"}]}));
+    let (r, backend) = call("propose_edit", json!({"commands": [bad_side]}));
+    assert_eq!(r["result"]["isError"], true, "{r}");
+    assert!(backend.0.is_empty());
+    let text = r["result"]["content"][0]["text"].as_str().unwrap_or("");
+    assert!(
+        text.contains("commands[0].args.placement.gap_from[0].side")
+            && text.contains("one of the allowed values"),
+        "{text}"
+    );
+    // The value the agent sent is not repeated back.
+    assert!(!text.contains("left"), "{text}");
+
+    // A missing field names the field.
+    let missing = floor_command(json!({"gap_from": [{"target": ID, "side": "east"}]}));
+    let (r, _) = call("propose_edit", json!({"commands": [missing]}));
+    let text = r["result"]["content"][0]["text"].as_str().unwrap_or("");
+    assert!(
+        text.contains("commands[0].args.placement.gap_from[0]") && text.contains("distance"),
+        "{text}"
+    );
+
+    // Other tools keep a path with a reason too.
+    let (r, _) = call("measure", json!({"no_such": 1}));
+    let text = r["result"]["content"][0]["text"].as_str().unwrap_or("");
+    assert!(text.starts_with("invalid arguments at "), "{text}");
+}
