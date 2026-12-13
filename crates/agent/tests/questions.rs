@@ -1,0 +1,85 @@
+//! T-336 (spec 9.2, P6; USABILITY-1 F-3, F-4, F-6, F-7; USABILITY-2 G-2,
+//! G-4): the prompt asks only what the user's words leave open, in words the
+//! user can answer, and leaves floor items determined. One test per rule.
+
+mod common;
+
+use archviz_agent::{HostTools, SYSTEM_PROMPT, Tools};
+
+fn needs(rule: &str, phrases: &[&str]) {
+    for p in phrases {
+        assert!(SYSTEM_PROMPT.contains(p), "rule {rule}: prompt lacks {p:?}");
+    }
+}
+
+#[test]
+fn a_question_names_a_compass_direction_or_a_wall_label_never_an_unseen_dimension() {
+    needs(
+        "F-3",
+        &[
+            "Ask which wall or which way by its compass direction or its label",
+            "never by a dimension the user has not seen",
+        ],
+    );
+}
+
+#[test]
+fn against_a_wall_is_centered_unless_the_user_says_otherwise() {
+    needs(
+        "F-4 centered",
+        &["An item against a wall is centered along it unless the user says otherwise"],
+    );
+}
+
+#[test]
+fn a_question_is_asked_only_about_what_the_words_leave_open_and_never_while_a_proposal_depends_on_it()
+ {
+    needs(
+        "F-4 open",
+        &[
+            "Ask only about what the user's words leave open",
+            "never while a proposal that depends on the answer is pending",
+        ],
+    );
+}
+
+#[test]
+fn a_size_side_or_spacing_the_user_gave_is_never_asked_again() {
+    needs(
+        "G-4",
+        &["Never ask again for a size, side, direction or spacing the user already gave"],
+    );
+}
+
+#[test]
+fn a_floor_item_gets_the_dimension_step_and_propose_edit_says_so() {
+    needs(
+        "F-6 prompt",
+        &["After you place a floor item (a bed, a bench, a table), call determining_dimensions"],
+    );
+    let shared = common::project(&common::temp("t336-items"), "blank", None);
+    let tools = HostTools::new(&shared).definitions();
+    let propose = tools
+        .iter()
+        .find(|t| t.name == "propose_edit")
+        .unwrap_or_else(|| panic!("propose_edit missing"));
+    assert!(
+        propose
+            .description
+            .contains("After place_occurrence, as after geometry, call determining_dimensions"),
+        "{}",
+        propose.description
+    );
+}
+
+#[test]
+fn the_closing_message_gives_feet_and_walls_and_leaves_defaults_to_the_panel() {
+    needs(
+        "F-7",
+        &[
+            "Close with the result in feet and walls",
+            "leave Proposed defaults to the Required parameters panel",
+            "no tool names",
+        ],
+    );
+}

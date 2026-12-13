@@ -461,3 +461,16 @@ fn the_skilled_user_confirms_only_when_the_panel_asks() {
     );
     assert_eq!(user.answer("Drawn.", &Panel::default()), UserAct::Done);
 }
+
+#[test]
+fn the_skilled_user_answers_a_yes_or_no_question_with_yes_or_no_and_one_clause() {
+    // T-336 (G-5): not its goal again.
+    let set = skilled_scenarios().unwrap_or_else(|e| panic!("{e:?}"));
+    let s = &set.scenarios[0];
+    let prompt = persona_prompt(s);
+    assert!(
+        prompt.contains("yes or no question, answer yes or no and one clause"),
+        "{prompt}"
+    );
+    assert!(prompt.contains("never repeat your goal"), "{prompt}");
+}

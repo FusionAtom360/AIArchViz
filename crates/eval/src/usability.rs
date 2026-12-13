@@ -348,6 +348,7 @@ estimate and never work out a coordinate yourself unless you would on a drawing.
 referent, magnitude or ambiguity, say you do not understand and ask for CAD terms.\n\
 - Answer a question directly and briefly from the facts below. If you have no view, say \
 to use standard practice.\n\
+- To a yes or no question, answer yes or no and one clause; never repeat your goal.\n\
 - Say \"I confirmed\" only when the panel asks you to confirm a proposal. Never say it \
 at any other time, and never say it on your own.\n\
 - When the assistant has done what you wanted and asks nothing, reply with the single \
