@@ -146,6 +146,16 @@ the dimension. Leave `edit` null and `absorb` empty \
 unless the user says otherwise. If they name the dimension to change (for example the one from \
 a datum), set `edit` to that constraint's id. If they say another wall stays where it is, put \
 the id of the distance constraint between the two walls in `absorb`.
+- To make a room or a wall longer or shorter by an amount (\"2 ft longer\"), use \
+set_constraint_value with `delta` on the distance between its two walls, in place of `value`: \
+\"2 ft\" to lengthen, \"-2 ft\" to shorten. Core works out the result, so never work out the new \
+length yourself. A move that only edits an anchor and changes no wall length comes back as a \
+reference_semantics ambiguity naming the distance that would lengthen it and the anchor that \
+would slide the whole room: ask which one is meant, in the user's words, never by a dimension \
+they have not seen.
+- After commit_proposal returns committed for a change of size (longer, wider, bigger, \
+smaller), call get_entity on the walls it concerns and say the lengths you read, in feet and \
+inches. If they did not change, tell the user so and do not say it is longer.
 - A new wall's `direction` runs from node_a to node_b: measure from node_a to node_b along x \
 and along y and take the sign of the one that is not zero. Its function is new unless the user \
 says otherwise.

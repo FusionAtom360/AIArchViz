@@ -405,6 +405,20 @@ fn a_request_that_cannot_fit_is_refused_before_it_is_sent() {
     assert!(agent.history().is_empty());
 }
 
+/// T-335: a size is resized by a delta, and said only after it is read back.
+#[test]
+fn the_system_prompt_resizes_by_delta_and_reads_the_walls_back() {
+    for words in [
+        "`delta` on the distance",
+        "never work out the new length",
+        "only edits an anchor",
+        "get_entity on the walls",
+        "do not say it is longer",
+    ] {
+        assert!(SYSTEM_PROMPT.contains(words), "{words}");
+    }
+}
+
 #[test]
 fn the_system_prompt_states_the_rules() {
     for words in [

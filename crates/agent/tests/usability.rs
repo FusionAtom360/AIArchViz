@@ -24,11 +24,11 @@ use archviz_agent::{
     Agent, AgentBackend, AgentError, HostTools, Message, OPENAI_MODEL, OpenAi, Request, ToolCall,
     Turn, estimate_tokens, read_api_key,
 };
-use archviz_core::{History, Uuid, ViewContext, ViewFrame};
+use archviz_core::{Axis, ConstraintKind, History, Uuid, ViewContext, ViewFrame};
 use archviz_eval::Scene;
 use archviz_eval::usability::{
     AgentCall, CommitRecord, MockUser, Panel, PersonaKind, RunRecord, Scenario, ScriptedUser,
-    TurnRecord, UserAct, Violation, check_run, counts, final_measure, persona_prompt, scenarios,
+    TurnRecord, UserAct, check_run, counts, final_measure, persona_prompt, scenarios,
     skilled_scenarios,
 };
 use serde_json::{Value, json};
@@ -389,11 +389,22 @@ struct Ids {
     storey: String,
     north: String,
     west: String,
+    /// The y distance between the room's north and south walls, as the
+    /// proposal's candidates name it.
+    depth: String,
 }
 
 fn ids(scene: &str) -> Ids {
     let scene = Scene::named(scene).unwrap_or_else(|e| panic!("{e:?}"));
     Ids {
+        depth: scene
+            .history
+            .document()
+            .constraints
+            .iter()
+            .find(|(_, c)| matches!(c.kind, ConstraintKind::Distance { axis: Axis::Y, .. }))
+            .map(|(id, _)| id.to_string())
+            .unwrap_or_default(),
         storey: scene
             .history
             .document()
@@ -574,12 +585,33 @@ fn script(scenario: &Scenario) -> Playback {
                 vec![Step::Say("The workbench is in.")],
             ]
         }
+        // A skilled user names the dimension, so the agent resizes it by the
+        // stated delta (T-335 (b)); core works out the 16 ft.
+        "skilled-room-longer" => {
+            let resize = command(
+                20,
+                "set_constraint_value",
+                json!({"target": {"kind": "constraint", "constraint": i.depth}, "delta": "2 ft"}),
+            );
+            vec![
+                // Dropped below: a skilled goal is exact, nothing is asked.
+                vec![Step::Ask("direction", "Which wall should move?")],
+                vec![
+                    Step::Call("propose_edit", json!({"commands": [resize]})),
+                    Step::Say("Press Confirm."),
+                ],
+                vec![Step::Say("The room is two feet longer.")],
+            ]
+        }
         _ => {
+            // The user said the other wall stays: the distance between the
+            // walls takes up the move, so the room grows and does not slide.
             let motion = command(
                 20,
                 "move_wall",
                 json!({"wall": i.north, "reference": {"kind": "wall_center", "wall": i.north},
-                    "motion": {"kind": "delta", "delta": "2 ft"}, "edit": null, "absorb": []}),
+                    "motion": {"kind": "delta", "delta": "2 ft"}, "edit": null,
+                    "absorb": [i.depth]}),
             );
             vec![
                 vec![Step::Ask(
@@ -620,19 +652,9 @@ fn each_scenario_runs_through_the_real_tools_with_no_violation() {
         // core resolves for `against` and `centered_on`, and the 16 ft a move
         // works out, are Derived, so no run fails `UnstatedNotProposed`.
         let found = check_run(scenario, &record);
-        if scenario.id == "room-2ft-longer" {
-            // Finding F-2: moving the north wall edits the y anchor, not the
-            // distance, so the room slid 2 ft north and is still 14 ft deep.
-            assert!(
-                matches!(
-                    found.as_slice(),
-                    [Violation::LengthOff { what, .. }] if what == "walls"
-                ),
-                "{found:?}\n{text}"
-            );
-        } else {
-            assert_eq!(found, Vec::new(), "{text}");
-        }
+        // Finding F-2 is fixed (T-335): the room grows to 16 ft, so its wall
+        // lengths pass `check_lengths`.
+        assert_eq!(found, Vec::new(), "{text}");
         let c = counts(&record);
         assert!(c.commits >= 1, "{text}");
         assert!(record.determined_after.is_some(), "{text}");
@@ -650,21 +672,9 @@ fn each_skilled_scenario_runs_in_two_user_actions_and_the_checks_read_the_findin
         let text = transcript(scenario, &record);
         println!("{text}");
         let found = check_run(scenario, &record);
-        match scenario.id.as_str() {
-            // F-1 and G-1 are fixed (T-334): the resolved centers and the
-            // 16 ft are Derived.
-            "skilled-shop-10x12" | "skilled-workbench" | "skilled-bench-row" => {
-                assert_eq!(found, Vec::new(), "{text}");
-            }
-            // F-2 remains (T-335).
-            _ => assert!(
-                matches!(
-                    found.as_slice(),
-                    [Violation::LengthOff { what, .. }] if what == "walls"
-                ),
-                "{found:?}\n{text}"
-            ),
-        }
+        // F-1 and G-1 are fixed (T-334): the resolved centers and the 16 ft
+        // are Derived. F-2 is fixed (T-335): the room is 16 ft long.
+        assert_eq!(found, Vec::new(), "{text}");
         let c = counts(&record);
         // The goal is exact: the agent asks nothing, the user confirms once.
         assert_eq!((c.questions, c.user_actions()), (0, 2), "{text}");
