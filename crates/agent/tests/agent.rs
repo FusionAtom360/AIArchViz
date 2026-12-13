@@ -443,6 +443,7 @@ fn a_question_naming_a_dimension_of_the_room_goes_back_to_the_model() {
         "Which room dimension should be 2 feet longer: the 12-foot side or the 14-foot side?",
         "Should the 14 ft side grow?",
         "Is it the 12 foot side?",
+        "Should I extend the 12 ft dimension or the 14 ft dimension by 2 ft?",
     ] {
         let (backend, seen) = Scripted::new(vec![
             Ok(calling(

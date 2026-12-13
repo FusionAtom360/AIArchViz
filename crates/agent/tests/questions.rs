@@ -101,7 +101,7 @@ fn user_stated_is_only_for_a_length_the_user_said() {
 fn a_door_or_window_size_is_proposed_and_never_asked() {
     needs(
         "T-339 d",
-        &["Never ask for the width or height of a door or window"],
+        &["Never ask for the width or height of a door or window: leave them null"],
     );
 }
 
@@ -111,5 +111,19 @@ fn a_question_by_wall_is_what_ask_user_accepts() {
     needs(
         "T-339 b",
         &["question that names a dimension of the room (\"the 12-foot side\") is refused"],
+    );
+}
+
+/// T-339 (usability rerun of 2026-12-13): the row scenario asked which face
+/// and which way a bench runs, which its goal and the plan already settle.
+#[test]
+fn an_item_against_a_wall_has_its_width_along_it_and_its_room_face_is_not_asked() {
+    needs(
+        "T-339 e",
+        &[
+            "its width runs along that wall unless the user says otherwise",
+            "`rotation` 0 for a north or south wall and 1 for an east or west wall",
+            "The room face of a wall is the side toward the inside of the room",
+        ],
     );
 }
