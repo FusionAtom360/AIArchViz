@@ -516,6 +516,77 @@ fn the_echo_says_how_each_argument_was_given() {
     insta::assert_snapshot!(text);
 }
 
+/// T-337, spec 8.3, 9.4: the echo names the side of a wall by its room, with
+/// the compass face in brackets, for `against` and `gap_from` on each side of
+/// each wall; an item's edge keeps its compass words.
+#[test]
+fn the_echo_names_each_wall_side_by_its_room() {
+    let (history, storey) = room_12_by_14();
+    let mut text = String::new();
+    for (label, room, outer) in [
+        ("W-001", "north", "south"),
+        ("W-002", "west", "east"),
+        ("W-003", "south", "north"),
+        ("W-004", "east", "west"),
+    ] {
+        let id = wall(&history, label);
+        for (side, words) in [(room, "the room side"), (outer, "the outer side")] {
+            let along = if side == "north" || side == "south" {
+                "x"
+            } else {
+                "y"
+            };
+            let mut notes = Vec::new();
+            for key in ["against", "gap_from"] {
+                let mut extra = if along == "x" {
+                    json!({"position": {"at": {"x": "5 ft"}}})
+                } else {
+                    json!({"position": {"at": {"y": "7 ft"}}})
+                };
+                extra[key] = if key == "against" {
+                    json!([{"target": id, "side": side}])
+                } else {
+                    json!([{"target": id, "side": side, "distance": "1 ft"}])
+                };
+                let out = convert(&history, &[bed_type(20), bed(21, storey, 20, extra)]);
+                let note = out.notes.last().cloned().flatten().unwrap_or_default();
+                assert!(
+                    note.contains(&format!("{words} of {label} (its {side} face)")),
+                    "{label} {side}: {note}"
+                );
+                notes.push(note);
+            }
+            text.push_str(&format!("{label} {side}: {}\n", notes.join(" | ")));
+        }
+    }
+    // An item's edge is not a wall: it keeps its compass words.
+    let w4 = wall(&history, WEST);
+    let out = convert(
+        &history,
+        &[
+            bed_type(20),
+            bed(
+                21,
+                storey,
+                20,
+                json!({"against": [{"target": w4, "side": "east"}],
+                "position": {"at": {"y": "7 ft"}}}),
+            ),
+            bed(
+                22,
+                storey,
+                20,
+                json!({"against": [{"target": node_id(21), "side": "east"}],
+                "position": {"at": {"y": "7 ft"}}}),
+            ),
+        ],
+    );
+    let note = out.notes.last().cloned().flatten().unwrap_or_default();
+    assert!(note.contains("the east edge of"), "{note}");
+    text.push_str(&format!("item: {note}\n"));
+    insta::assert_snapshot!(text);
+}
+
 proptest! {
     /// Whatever distance is said, in 1/16 in, the near edge of the item ends
     /// exactly that far from the face, on either side of a wall.

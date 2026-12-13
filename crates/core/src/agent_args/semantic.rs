@@ -261,9 +261,22 @@ fn face(
             thickness,
         );
         let offset = if side.positive() { high } else { low };
+        let at = line + i128::from(offset);
+        let along = half(
+            n(if runs_x { node.x } else { node.y })
+                + doc
+                    .nodes
+                    .get(&wall.node_b)
+                    .map_or(0, |b| n(if runs_x { b.x } else { b.y })),
+        );
+        let which = if faces_a_room(doc, id, side, line, at, along) {
+            "room"
+        } else {
+            "outer"
+        };
         return Ok((
-            line + i128::from(offset),
-            format!("the {} face of {name}", side.name()),
+            at,
+            format!("the {which} side of {name} (its {} face)", side.name()),
         ));
     }
     if doc.occurrences.contains_key(&id) {
@@ -284,6 +297,46 @@ fn face(
         return Ok((at, format!("the {} edge of {EARLIER_ITEM}", side.name())));
     }
     refuse(&target, "name a wall or an item")
+}
+
+/// Whether the face of wall `id` that looks toward `side`, at coordinate `at`
+/// (its reference line is at `line`), looks into a room: from the middle of
+/// the wall (`along`), another wall of the storey lies beyond the face
+/// (T-337). A wall whose far side has nothing beyond it looks outdoors.
+fn faces_a_room(doc: &Document, id: Uuid, side: Side, line: i128, at: i128, along: i128) -> bool {
+    let Some(storey) = doc.walls.get(&id).map(|w| w.storey) else {
+        return false;
+    };
+    let Ok(geometry) = wall_geometry(doc) else {
+        return false;
+    };
+    // The axis the wall runs along is the other one than the side's.
+    let across = side.axis();
+    geometry.iter().any(|(other, g)| {
+        if *other == id || doc.walls.get(other).map(|w| w.storey) != Some(storey) {
+            return false;
+        }
+        let Some(rect) = bounding_rect(&g.footprint) else {
+            return false;
+        };
+        let (lo, hi) = if across == 0 {
+            (n(rect.min.x), n(rect.max.x))
+        } else {
+            (n(rect.min.y), n(rect.max.y))
+        };
+        let (a, b) = if across == 0 {
+            (n(rect.min.y), n(rect.max.y))
+        } else {
+            (n(rect.min.x), n(rect.max.x))
+        };
+        let spans = a < along && along < b;
+        spans
+            && if side.positive() {
+                hi > at && lo > line
+            } else {
+                lo < at && hi < line
+            }
+    })
 }
 
 /// The middle of `id` along `axis`, and its name.

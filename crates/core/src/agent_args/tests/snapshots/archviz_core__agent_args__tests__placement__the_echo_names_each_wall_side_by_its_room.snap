@@ -1,0 +1,13 @@
+---
+source: crates/core/src/agent_args/tests/placement.rs
+expression: text
+---
+W-001 north: position given as coordinates; against the room side of W-001 (its north face) | position given as coordinates; 1'-0" from the room side of W-001 (its north face)
+W-001 south: position given as coordinates; against the outer side of W-001 (its south face) | position given as coordinates; 1'-0" from the outer side of W-001 (its south face)
+W-002 west: position given as coordinates; against the room side of W-002 (its west face) | position given as coordinates; 1'-0" from the room side of W-002 (its west face)
+W-002 east: position given as coordinates; against the outer side of W-002 (its east face) | position given as coordinates; 1'-0" from the outer side of W-002 (its east face)
+W-003 south: position given as coordinates; against the room side of W-003 (its south face) | position given as coordinates; 1'-0" from the room side of W-003 (its south face)
+W-003 north: position given as coordinates; against the outer side of W-003 (its north face) | position given as coordinates; 1'-0" from the outer side of W-003 (its north face)
+W-004 east: position given as coordinates; against the room side of W-004 (its east face) | position given as coordinates; 1'-0" from the room side of W-004 (its east face)
+W-004 west: position given as coordinates; against the outer side of W-004 (its west face) | position given as coordinates; 1'-0" from the outer side of W-004 (its west face)
+item: position given as coordinates; against the east edge of the item placed earlier in this call
