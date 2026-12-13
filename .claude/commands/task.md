@@ -13,6 +13,8 @@ Working rules
 - One session at a time per checkout. If another cargo build is running here, wait for it to finish. Never set `CARGO_TARGET_DIR`: a new target folder is a cold build of about 15 minutes.
 - Never change `RUSTFLAGS`, `build.rustflags` or `--cap-lints`, and never run `cargo clean`. Each forces a rebuild of the workspace or of every dependency. If unfinished code fails on warnings, add a temporary `#[allow(...)]` and remove it before the check.
 - Test one crate per command (`cargo test -p <crate> <filter>`), and run the full `cargo xtask check` once at the end.
+- Run the full `cargo xtask check` as a background command (`run_in_background`) with `timeout 1800`, writing its output to a log file in the scratchpad, and wait for its notification. Never run it in the foreground or under `timeout 590` or `timeout 595`: the check needs 10 to 13 minutes, so that timeout kills it partway and the run is wasted.
+- Never delete `target/debug/incremental` or any other folder in `target/`. A stale build is fixed by editing the source and rebuilding, not by clearing caches.
 - If the full check fails with a linker error (for example 0xc0000142), confirm no other build is running, then rerun once.
 - If a shell command is refused by the permission classifier, retry once, then give the user the exact command. Do not widen it (for example to `git add -A`) to get it through.
 - For app changes, say plainly whether you looked at the result in the running window.
