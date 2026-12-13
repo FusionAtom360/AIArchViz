@@ -27,7 +27,9 @@ use std::fmt;
 use crate::command::{
     Action, Command, CommandError, DimensionTarget, Motion, SetConstraintValue, apply,
 };
-use crate::document::{Axis, Direction, Document, OpeningEdge, Placement, Reference};
+use crate::document::{
+    Axis, ConstraintKind, Direction, Document, OpeningEdge, Placement, Reference,
+};
 use crate::identity::Uuid;
 use crate::length::Length;
 use crate::solver::{
@@ -426,6 +428,50 @@ fn moved(
     entity: Uuid,
     edits: &[SetConstraintValue],
 ) -> Result<Vec<Uuid>, MoveError> {
+    let (s0, s1) = solved_pair(doc, entity, edits)?;
+    let mut out = shifted(doc, &s0, &s1);
+    out.remove(&entity);
+    Ok(out.into_iter().collect())
+}
+
+/// Whether every edit sets a Fixed constraint (an anchor to a datum).
+fn only_anchors(doc: &Document, edits: &[SetConstraintValue]) -> bool {
+    !edits.is_empty()
+        && edits.iter().all(|e| match e.target {
+            DimensionTarget::Constraint { constraint } => matches!(
+                doc.constraints.get(&constraint).map(|c| &c.kind),
+                Some(ConstraintKind::Fixed { .. })
+            ),
+            _ => false,
+        })
+}
+
+/// Whether every wall keeps its solved length under `edits`.
+fn lengths_unchanged(
+    doc: &Document,
+    entity: Uuid,
+    edits: &[SetConstraintValue],
+) -> Result<bool, MoveError> {
+    let (s0, s1) = solved_pair(doc, entity, edits)?;
+    let span = |s: &Solution, a: Uuid, b: Uuid| {
+        let (a, b) = (s.nodes.get(&a)?, s.nodes.get(&b)?);
+        Some((
+            b.x.nanometers() - a.x.nanometers(),
+            b.y.nanometers() - a.y.nanometers(),
+        ))
+    };
+    Ok(doc
+        .walls
+        .values()
+        .all(|w| span(&s0, w.node_a, w.node_b) == span(&s1, w.node_a, w.node_b)))
+}
+
+/// The solved document before and after `edits`.
+fn solved_pair(
+    doc: &Document,
+    entity: Uuid,
+    edits: &[SetConstraintValue],
+) -> Result<(Solution, Solution), MoveError> {
     let mut after = doc.clone();
     for (i, e) in edits.iter().enumerate() {
         let cmd = Command {
@@ -445,15 +491,12 @@ fn moved(
         .collect();
     spread_equals(&after, &mut retyped);
     let solver = LayerA::default();
-    let (s0, s1) = (
+    Ok((
         solver.solve(doc).map_err(MoveError::Solve)?,
         solver
             .solve_after(&after, &retyped)
             .map_err(MoveError::Solve)?,
-    );
-    let mut out = shifted(doc, &s0, &s1);
-    out.remove(&entity);
-    Ok(out.into_iter().collect())
+    ))
 }
 
 /// The walls, openings and occurrences of `doc` whose solved position differs
@@ -639,8 +682,15 @@ pub(crate) fn resolve_move(doc: &Document, req: &MoveRequest) -> Result<MoveOutc
                 Ok(x) => x,
                 Err(outcome) => return Ok(outcome),
             };
+            // A move whose only edit is an anchor and which leaves every wall
+            // length as it was slides what hangs on it: the dimensions that
+            // would lengthen it are offered (8.7, 9.2; T-335).
+            let slide = case == Case::A
+                && absorb.is_empty()
+                && only_anchors(doc, &edits)
+                && lengths_unchanged(doc, req.entity, &edits)?;
             let mut alternatives = Vec::new();
-            if case == Case::B && absorb.is_empty() {
+            if (case == Case::B || slide) && absorb.is_empty() {
                 // Each editable edge leaving the moved entity inside the moving part.
                 for &(i, a, b, kind) in &c.edges {
                     let inside = moving.contains(&a) && moving.contains(&b);
@@ -665,6 +715,32 @@ pub(crate) fn resolve_move(doc: &Document, req: &MoveRequest) -> Result<MoveOutc
                 alternatives.sort_by_key(|a| a.choice);
             }
             let moved = moved(doc, req.entity, &edits)?;
+            if slide && !alternatives.is_empty() {
+                // The user's pick: the dimension that lengthens, or the anchor
+                // (the whole room moves).
+                if let Some(pick) = req.edit
+                    && let Some(alt) = alternatives.iter().find(|a| a.choice == pick)
+                {
+                    return Ok(MoveOutcome::Edits {
+                        case,
+                        edits: alt.edits.clone(),
+                        moved: alt.moved.clone(),
+                        alternatives: vec![],
+                    });
+                }
+                let anchor = edits.first().map(|e| e.target.id());
+                if req.edit.is_none() || req.edit != anchor {
+                    let mut candidates = alternatives;
+                    candidates.extend(anchor.map(|choice| Candidate {
+                        choice,
+                        edits: edits.clone(),
+                        moved: moved.clone(),
+                    }));
+                    candidates.sort_by_key(|c| c.choice);
+                    return Ok(MoveOutcome::Ambiguous { candidates });
+                }
+                alternatives = Vec::new();
+            }
             Ok(MoveOutcome::Edits {
                 case,
                 edits,

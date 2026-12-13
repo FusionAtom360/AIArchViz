@@ -170,15 +170,23 @@ fn patch(defs: &mut Map<String, Value>) {
             props.insert("value".into(), reference("Point"));
         }
     }
-    if let Some(props) = defs
-        .get_mut("SetConstraintValue")
-        .and_then(|d| d.get_mut("properties"))
-        .and_then(Value::as_object_mut)
-    {
-        props.insert(
-            "value".into(),
-            json!({"anyOf": [length(), reference("Point")]}),
-        );
+    if let Some(def) = defs.get_mut("SetConstraintValue") {
+        if let Some(props) = def.get_mut("properties").and_then(Value::as_object_mut) {
+            props.insert(
+                "value".into(),
+                json!({"anyOf": [length(), reference("Point")]}),
+            );
+            props.insert(
+                "delta".into(),
+                json!({"anyOf": [length(), {"type": "null"}], "description":
+                    "Instead of `value`, on a distance between two things: how much longer it \
+                     becomes, as the user said it (\"2 ft\"); negative for shorter. Core works \
+                     out the new length. Leave `value` out."}),
+            );
+        }
+        if let Some(required) = def.get_mut("required").and_then(Value::as_array_mut) {
+            required.retain(|r| r != "value");
+        }
     }
     if let Some(between) = defs.remove("CreateWall") {
         let beside = object(
@@ -810,7 +818,16 @@ fn set_value(
     path: &str,
     notes: &mut Vec<String>,
 ) -> Result<()> {
+    if let Some(delta) = args.remove("delta").filter(|d| !d.is_null()) {
+        return resize(doc, args, &delta, path, notes);
+    }
     let path = format!("{path}.value");
+    if !args.contains_key("value") {
+        return refuse(
+            &path,
+            "is required: give `value`, or `delta` for a distance",
+        );
+    }
     let axis = args.get("target").and_then(|t| coordinate_axis(doc, t));
     let is_position = args.get("value").is_some_and(Value::is_object);
     match (axis, is_position) {
@@ -828,6 +845,57 @@ fn set_value(
             Ok(())
         }
     }
+}
+
+/// A distance made longer by `delta` (shorter if negative): its sign is its
+/// direction, so the length it stands for changes by the delta whichever way
+/// it runs. Nothing is computed by the agent (P2; T-335).
+fn resize(
+    doc: &Document,
+    args: &mut Map<String, Value>,
+    delta: &Value,
+    path: &str,
+    notes: &mut Vec<String>,
+) -> Result<()> {
+    let at = format!("{path}.delta");
+    if args.contains_key("value") {
+        return refuse(&at, "give `value` or `delta`, not both");
+    }
+    let target = args.get("target");
+    let id = (target.and_then(|t| t.get("kind")).and_then(Value::as_str) == Some("constraint"))
+        .then(|| target.and_then(|t| t.get("constraint")))
+        .flatten()
+        .and_then(|v| Uuid::deserialize(v).ok());
+    let current = id
+        .and_then(|id| doc.constraints.get(&id))
+        .and_then(|c| match c.kind {
+            ConstraintKind::Distance { value, .. } => Some(value.nanometers()),
+            _ => None,
+        });
+    let Some(current) = current else {
+        return refuse(
+            &at,
+            "a delta resizes a distance between two things: name it as the target",
+        );
+    };
+    let Some(delta) = delta.as_i64() else {
+        return refuse(&at, "a length is given as text, for example \"2 ft\"");
+    };
+    let length = add(current.saturating_abs(), delta, &at)?;
+    if length <= 0 {
+        return refuse(&at, "the distance would be zero or reversed");
+    }
+    let value = if current < 0 { -length } else { length };
+    args.insert("value".into(), value.into());
+    if args.get("source").is_none_or(Value::is_null) {
+        args.insert("source".into(), json!(Source::Derived));
+    }
+    notes.push(format!(
+        "value from a delta of {} on {}",
+        crate::units::format_length(Length::from_nanometers(delta)),
+        crate::units::format_length(Length::from_nanometers(current.saturating_abs())),
+    ));
+    Ok(())
 }
 
 /// The offsets of a wall's faces from its reference line along the axis it is

@@ -48,6 +48,8 @@ mod report;
 mod roof;
 mod roof_edit;
 mod room_edit;
+#[cfg(test)]
+mod room_resize_tests;
 mod rotate;
 mod solver;
 mod space;
