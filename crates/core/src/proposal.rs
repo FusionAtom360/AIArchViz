@@ -624,6 +624,14 @@ pub(crate) fn propose_with_context(
                             request.motion,
                             crate::command::Motion::Target { target, .. } if target == e.value
                         );
+                        // A model marks the amount `user_stated` because the
+                        // user said it; the value worked out from it is still
+                        // not stated (T-339 a).
+                        let given = if typed || given != Some(Source::UserStated) {
+                            given
+                        } else {
+                            None
+                        };
                         e.source = written_source(&next, e, given)
                             .or_else(|| (given.is_none() && !typed).then_some(Source::Derived));
                     }

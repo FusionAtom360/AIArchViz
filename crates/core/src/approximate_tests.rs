@@ -408,3 +408,59 @@ fn the_inverse_of_an_approximate_move_is_exact() -> Result<(), String> {
     }
     Ok(())
 }
+
+/// T-339 (a), spec 5.3: a model writes `source: user_stated` on the delta of
+/// a move because the user said the amount. The amount is stated; the value
+/// the move works out from it is not, so it is Derived all the same.
+#[test]
+fn a_delta_marked_user_stated_still_derives_the_value_it_works_out() -> Result<(), String> {
+    let mut doc = base();
+    let wall = wall_at(&mut doc, 1, 100);
+    let dim = dist(&mut doc, 1, datum(WEST), center(wall), 100);
+    let mut h = history(doc)?;
+    run(&mut h, move_wall(1, wall, 6, Some("user_stated"))?)?;
+    assert_eq!(
+        h.document().constraints.get(&dim).map(|c| c.source),
+        Some(Source::Derived)
+    );
+
+    let (mut doc, _, _, window) = chain();
+    doc.constraints.insert(
+        uid(3, 10),
+        Constraint {
+            kind: ConstraintKind::Fixed {
+                reference: Reference::Node { node: uid(1, 6) },
+                axis: Axis::Y,
+                value: len(0),
+            },
+            status: ConstraintStatus::Driving,
+            source: Source::UserStated,
+            provenance: None,
+        },
+    );
+    let mut h = history(doc)?;
+    run(&mut h, move_opening(1, window, 6, Some("user_stated"))?)?;
+    assert_eq!(
+        h.document().openings.get(&window).map(|o| o.offset.source),
+        Some(Source::Derived)
+    );
+
+    // A target the user typed is still stated.
+    let mut doc = base();
+    let wall = wall_at(&mut doc, 1, 100);
+    let dim = dist(&mut doc, 1, datum(WEST), center(wall), 100);
+    let mut h = history(doc)?;
+    let target = command(
+        3,
+        "move_wall",
+        json!({"wall": wall, "reference": {"kind": "wall_center", "wall": wall},
+            "motion": {"kind": "target", "target": 106 * IN, "source": "user_stated"},
+            "edit": null, "absorb": []}),
+    )?;
+    run(&mut h, target)?;
+    assert_eq!(
+        h.document().constraints.get(&dim).map(|c| c.source),
+        Some(Source::UserStated)
+    );
+    Ok(())
+}

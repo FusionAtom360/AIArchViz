@@ -887,7 +887,9 @@ fn resize(
     }
     let value = if current < 0 { -length } else { length };
     args.insert("value".into(), value.into());
-    if args.get("source").is_none_or(Value::is_null) {
+    // The user said the delta, not the length it works out to: a model's
+    // `user_stated` is replaced; an approximate `proposed` is kept (T-339 a).
+    if args.get("source").and_then(Value::as_str) != Some("proposed") {
         args.insert("source".into(), json!(Source::Derived));
     }
     notes.push(format!(

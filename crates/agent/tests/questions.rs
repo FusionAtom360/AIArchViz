@@ -83,3 +83,33 @@ fn the_closing_message_gives_feet_and_walls_and_leaves_defaults_to_the_panel() {
         ],
     );
 }
+
+/// T-339 (a): a source says who gave the length.
+#[test]
+fn user_stated_is_only_for_a_length_the_user_said() {
+    needs(
+        "T-339 a",
+        &[
+            "Use source \"user_stated\" only for a length the user said",
+            "never for one core works out",
+        ],
+    );
+}
+
+/// T-339 (d): a shop's openings are asked about by wall, never by size.
+#[test]
+fn a_door_or_window_size_is_proposed_and_never_asked() {
+    needs(
+        "T-339 d",
+        &["Never ask for the width or height of a door or window"],
+    );
+}
+
+/// T-339 (b): the prompt and the tool agree on how a question is asked.
+#[test]
+fn a_question_by_wall_is_what_ask_user_accepts() {
+    needs(
+        "T-339 b",
+        &["question that names a dimension of the room (\"the 12-foot side\") is refused"],
+    );
+}

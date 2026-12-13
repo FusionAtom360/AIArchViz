@@ -434,3 +434,47 @@ fn the_system_prompt_states_the_rules() {
         assert!(SYSTEM_PROMPT.contains(words), "{words}");
     }
 }
+
+/// T-339 (b), spec 9.2: a question that names a dimension of the room ("the
+/// 12-foot side") goes back to the model with the way to ask it.
+#[test]
+fn a_question_naming_a_dimension_of_the_room_goes_back_to_the_model() {
+    for question in [
+        "Which room dimension should be 2 feet longer: the 12-foot side or the 14-foot side?",
+        "Should the 14 ft side grow?",
+        "Is it the 12 foot side?",
+    ] {
+        let (backend, seen) = Scripted::new(vec![
+            Ok(calling(
+                "c1",
+                "ask_user",
+                json!({"kind": "reference_semantics", "question": question}),
+            )),
+            Ok(text("never mind")),
+        ]);
+        let mut agent = Agent::new(backend);
+        let reply = agent.send("go", &mut Counted(0));
+        assert_eq!(reply, Ok("never mind".to_string()), "{question}");
+        let seen = seen.lock().unwrap_or_else(|e| panic!("{e}"));
+        let Some(Message::ToolResult { content, .. }) = seen[1].1.last() else {
+            panic!("{:?}", seen[1].1);
+        };
+        assert!(
+            content.starts_with("error:") && content.contains("compass direction"),
+            "{question}: {content}"
+        );
+    }
+    // A question by wall is asked.
+    let (backend, _) = Scripted::new(vec![Ok(calling(
+        "c1",
+        "ask_user",
+        json!({"kind": "reference_semantics",
+            "question": "Which wall should move: the north wall or the south wall?"}),
+    ))]);
+    let mut agent = Agent::new(backend);
+    let reply = agent.send("go", &mut Counted(0));
+    assert_eq!(
+        reply,
+        Ok("Which wall should move: the north wall or the south wall?".to_string())
+    );
+}

@@ -692,6 +692,32 @@ fn actor(client: Client) -> &'static str {
 /// of entity and the entity's id, which derives from the command's
 /// idempotency key and so cannot be known to a client that only chose the
 /// key (T-331). A later proposal queued with `after` names the entity by it.
+/// What a second item of a row is told (T-339 c).
+const ROW_HINT: &str = "A row of items is one propose_edit call: send the rest of the row with the first, each placed from the one before, naming it by the `id` you gave its command. This proposal stands.";
+
+/// Whether one of `commands` places an item of a type that a pending
+/// proposal (in `queued`, not yet in `committed`) already places an item of.
+fn repeats_a_pending_type(
+    queued: &archviz_core::Document,
+    committed: &archviz_core::Document,
+    commands: &[archviz_core::Command],
+) -> bool {
+    let pending: Vec<archviz_core::Uuid> = queued
+        .occurrences
+        .iter()
+        .filter(|(id, _)| !committed.occurrences.contains_key(id))
+        .map(|(_, o)| o.element_type)
+        .collect();
+    commands.iter().any(|c| {
+        let Ok(v) = serde_json::to_value(c) else {
+            return false;
+        };
+        v["kind"] == "place_occurrence"
+            && serde_json::from_value::<archviz_core::Uuid>(v["args"]["element_type"].clone())
+                .is_ok_and(|t| pending.contains(&t))
+    })
+}
+
 fn created_by(commands: &[archviz_core::Command]) -> Vec<Value> {
     commands
         .iter()
@@ -849,6 +875,12 @@ pub fn call_from(
             let given = archviz_core::agent_commands(basis.document(), &a.commands)
                 .map_err(|e| bad(format!("invalid arguments: {e}")))?;
             let created = created_by(&given.commands);
+            let row = a.after.is_some()
+                && repeats_a_pending_type(
+                    basis.document(),
+                    shared.project.history.document(),
+                    &given.commands,
+                );
             let r = match a.after {
                 Some(after) => {
                     shared
@@ -871,6 +903,9 @@ pub fn call_from(
                 );
                 if more > 0 {
                     map.insert("created_more".to_string(), json!(more));
+                }
+                if row {
+                    map.insert("hint".to_string(), json!(ROW_HINT));
                 }
             }
             Ok(out)

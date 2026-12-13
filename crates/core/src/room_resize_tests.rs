@@ -312,3 +312,21 @@ fn the_schema_offers_delta_beside_value() {
         "{def}"
     );
 }
+
+/// T-339 (a), spec 5.3: a model writes `source: user_stated` beside a `delta`
+/// because the user said the 2 ft. The 16 ft core works out was not said.
+#[test]
+fn a_delta_marked_user_stated_stores_the_new_length_as_derived() {
+    let r = room();
+    let stated = resize(
+        &r,
+        r.y_distance,
+        json!({"delta": "2 ft", "source": "user_stated"}),
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    assert!(matches!(
+        stated.first().map(|c| &c.action),
+        Some(crate::command::Action::SetConstraintValue(s))
+            if s.source == Some(Source::Derived) && s.value.nanometers().abs() == 16 * FT
+    ));
+}
