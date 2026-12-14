@@ -1447,3 +1447,29 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Recommendation: (a). PLAN.md is the authority on dependencies, and T-338's core change (items as targets in one call) is what the T-336 rerun of the bench-row scenario needs.
 - 2. Has the owner approved T-338 ("Drafted for the owner's approval")? It must be approved before it can run.
 - Answer: 1 (a), T-338 first, then T-336; USABILITY-2.md line 63 is corrected to "Depends on T-334". The owner's go-ahead for T-338 is given in this answer (owner, 2026-12-12).
+
+## Q-128: Installer tool, how the app starts the UE build, and the "clean machine" line (T-407, status: open)
+
+- Context: T-407's dependency T-405 is done (T-405b accepted in docs/PROGRESS.md). Three things stop the task as written, and I stopped before any code.
+  - No free installer tool is on this machine: Inno Setup, NSIS and WiX are all absent (checked `iscc`, `makensis`, `candle`, `wix` and the usual Program Files folders). Using one means downloading it, and a new tool needs a line in docs/DEPENDENCIES.md. `winget` v1.30 exists here.
+  - The Done when line says "install and uninstall on a clean Windows machine leave no residue". This machine is Windows 11 Home (no Windows Sandbox, no Hyper-V) and is not clean: it has the Rust toolchain, UE and Visual Studio. I cannot show that line here. It is the kind of check G-11 covers, but G-11 belongs to T-408.
+  - Nothing in crates/app launches the packaged UE build today (no reference to ArchVizHost or target/ue). The spec has no line on how the app finds or starts it. "Side by side with version numbers" says where the files go, not how one reaches the other. The packaged build is 1019 MB (`target/ue/Windows`), `cargo xtask ue-build` writes it, and the installer would have to take it from there.
+- 1. Which free installer tool?
+  (a) Inno Setup 6 (Pascal-script `.iss` file, BSD-like license, per-user install with `PrivilegesRequired=lowest`, uninstaller removes every file it wrote, optional LZMA2 compression for the 1 GB build). Installed with `winget install JRSoftware.InnoSetup`.
+  (b) WiX Toolset v4 (MSI, per-user possible, needs the .NET SDK, which is not installed; heavier).
+  (c) NSIS (small, script-based; uninstall completeness is on the script).
+  - Recommendation: (a). It does per-user installs and exact uninstall with the least machinery, and it needs no .NET SDK.
+- 2. May I download and install that tool here (a winget install, about 5 MB), and may `cargo xtask package` call `iscc.exe` from its default path (or `ARCHVIZ_ISCC`, the way `ue-build` uses `ARCHVIZ_UE_DIR`)?
+  - Recommendation: yes. The tool stays outside the Cargo graph, like UE, so `cargo deny` does not see it; the license goes in docs/DEPENDENCIES.md.
+- 3. How does the app reach the UE build? Layout I would use: `%LOCALAPPDATA%\Programs\ArchViz\<version>\app\` and `...\<version>\viewer\`, one folder per version, both from the same version number.
+  (a) The installer only places both; the app is not changed. A Start Menu shortcut for each. No UE launch from the app (T-407 stays about packaging).
+  (b) The app gets a "Open in 3D" button that starts `..\viewer\ArchVizHost.exe` on the exported package. That is a new feature the task does not list.
+  - Recommendation: (a). CLAUDE.md says not to add features the task does not ask for.
+- 4. What do I do about the "clean Windows machine" line?
+  (a) Prove it here with a script (`cargo xtask package --verify`, which snapshots the files under the install root, the Start Menu folder, and the HKCU Uninstall and App Paths keys, runs a silent per-user install into a temp root and then the uninstall, and fails on any difference). Say plainly in PROGRESS that it ran on this machine, not a clean one, and leave the clean-machine run as an owner gate (a new G line, or part of G-11).
+  (b) Change the Done when line to (a)'s wording. I may not edit the plan's intent unasked, so this needs your word.
+  (c) Wait until you have a clean machine or VM and run the check there with me.
+  - Recommendation: (a), with the clean-machine run done by you before T-408. The script catches every file and registry residue the installer itself can leave; what it cannot see is something already on a machine from other software.
+- 5. Version number: `0.1.0` from the workspace (Cargo.toml `workspace.package.version`) for both app and viewer. OK, or do you want one for the viewer apart from the app?
+  - Recommendation: one number, the workspace's.
+- Answer: (open, owner)
