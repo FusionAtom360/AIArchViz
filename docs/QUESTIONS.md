@@ -1551,7 +1551,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Recommendation: (a), since "each taking its dimensions as parameters" and "declared values" need a declared-dimensions record to compare against. If you choose (b), the Done when is checked against the parameters passed in.
 - Answer: 1 (a), 2 (a), 3 (a), 4 (a), 5 (a), all recommendations (owner, 2026-12-13).
 
-## Q-132: T-503 needs gate G-9 (a real STEP file and its manufacturer dimensions), which has not been run (T-503, status: open)
+## Q-132: T-503 needs gate G-9 (a real STEP file and its manufacturer dimensions), which has not been run (T-503, status: answered)
 
 - Context: T-503's dependency T-501 is in docs/PROGRESS.md. Gate G-9 ("Before T-503: provide one real STEP file of a machine and its manufacturer dimensions; report back files and source URL") has no line in docs/PROGRESS.md and no report in docs/. I searched the repository (outside target/), and found no `.step` or `.stp` file and no mention of G-9 outside docs/PLAN.md. The task's Done when says "your real STEP file normalizes to within 0.5% of its declared dimensions (S-4)". With no file and no declared dimensions, that line cannot be met or tested as written. I stopped before any code.
   - Tools on this machine: FreeCAD 1.1 (`C:\Program Files\FreeCAD 1.1\bin\freecadcmd.exe`) and Blender 4.4, 4.5, 5.1 and 5.3 under `C:\Program Files\Blender Foundation`. Neither is on PATH, and neither is recorded in docs/DEPENDENCIES.md. I have not run them. Which Blender should the task pin?
@@ -1570,7 +1570,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Open for T-504's own question: define `search_assets` as this cited-candidate lookup. SPEC.md describes "manufacturer downloads" as a source (10.3) but not an autonomous lookup, so anything beyond this needs a DECISIONS.md entry.
 - Answer: 1 (a): the owner supplied `C:\Users\Joseph\Downloads\1100m_machine_reva_1_\1100M_MACHINE_REVA\1100M_MACHINE_REVA.STEP` (and an `.IGS` beside it) with "typical system footprint of 69 in. x 56.5 in. (1,753 mm x 1,435 mm) and an overall system height of 96 in. (2,438 mm)" (owner, 2026-12-14). No source URL was given. Question 2 is unanswered. The file does not match the dimensions: see Q-133.
 
-## Q-133: The G-9 STEP file does not match the declared dimensions, and converter design points the spec leaves open (T-503, status: open)
+## Q-133: The G-9 STEP file does not match the declared dimensions, and converter design points the spec leaves open (T-503, status: answered)
 
 - Context: I read CLAUDE.md, the T-503 entry, spec 10.2, 10.3, 10.5, D-10, D-11, S-4 and Q-130. I measured the file read-only with `freecadcmd` (`Part.read`, B-rep bounding box, 3.1 s). It is SolidWorks 2016 STEP AP214, millimeters, 46 solids, 2,231 faces. Axis-aligned extents in the file's own frame:
   - x -1004.0 to 1057.7 = 2061.7 mm
@@ -1611,3 +1611,5 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Recommendation unchanged: (a) if Tormach lists machine-only dimensions (the "Technical Specifications" PDF linked on that page may; I cannot open it without your approval to download it), otherwise (d) with the DECISIONS entry, because (b) edits manufacturer geometry.
 - Answer, question 1 (owner, 2026-12-14, in chat): the Technical Specifications sheet gives only the same system figures (table 34 in. x 9.5 in., spindle to table 18 in., typical system footprint 69 in. x 56.5 in., overall system height 96 in.). "The STEP file is from the manufacturer, so trust its dimensions." It is not to be scaled. Recorded as DEC-45 (status approved by the owner in chat). Done when for the real file becomes: the converted mesh's bounding box equals the STEP's own B-rep bounding box within 0.5% at scale 1. This closes 1 (a)-(d) in favor of the owner's rule.
 - Still open: questions 2 to 5 above (axis mapping is now moot, since nothing is compared to a spec-sheet axis; OBJ parsed by core; network isolation; Blender). Waiting for your answer. Recommendations stand: 2 (a) file's frame, 3 (a), 4 (b) with fallback to (a), 5 (a).
+- Answer: 2 (a), 3 (a), 4 (b) with fallback to (a), 5 (a), all recommendations (owner, 2026-12-14). Status: answered.
+- Note (2026-12-14, T-503): Q-132 2 recommended Blender 4.5, but the 4.4 and 4.5 folders under `C:\Program Files\Blender Foundation` hold only a data folder and no executable; only 5.1.0 and 5.3.0 run. T-503 pins Blender 5.1 (DEPENDENCIES.md). Say if you want 5.3.

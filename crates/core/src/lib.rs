@@ -40,6 +40,7 @@ mod length;
 mod limit;
 mod log;
 mod measure;
+mod mesh_import;
 mod opening_size;
 mod out_of_square;
 mod params;
@@ -111,6 +112,7 @@ pub use length::{Length, LengthError};
 pub use limit::{COORDINATE_LIMIT, LimitError, check_document_limit};
 pub use log::{Event, History, LogEntry, LogError, Snapshot, Staged, log_from_jsonl, log_to_jsonl};
 pub use measure::straight_distance;
+pub use mesh_import::{ImportedMesh, MAX_OBJ_BYTES, MeshError, TRIANGLE_BUDGET, parse_obj_mm};
 pub use opening_size::SetOpeningSize;
 pub use out_of_square::{
     OutOfSquare, Report as OutOfSquareReport, TieIn, check as check_out_of_square,

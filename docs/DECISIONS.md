@@ -497,3 +497,12 @@ MegaLights on
 - Rationale: the Tormach 1100M STEP (G-9) measures 2062 x 2396 x 2017 mm and the sheet's "typical system" is 1753 x 1435 x 2438 mm. They describe different arrangements. Scaling the file to the sheet would distort an accurate model (the owner: a trusted manufacturer file "shouldn't be scaled so that it provides an accurate representation of what the model is").
 - Deviation: Done when of T-503 and S-4 name "declared dimensions"; for a manufacturer STEP the check becomes converter fidelity, not agreement with a spec-sheet figure. Q-130 (b)'s `Rejected` outcome for a manufacturer file then applies only to a figure the user states, not to the file's own box.
 - Status: approved (owner, 2026-12-14, in chat)
+
+## DEC-46: FreeCAD runs without the AppContainer network block
+- Date: 2026-12-14
+- Task or spike: T-503
+- Spec section: 10.5 (a restricted working directory, no network access, time and memory limits)
+- Decision: converter runs use a Windows job object (wall-clock, memory and process limits, kill on close), a fresh work directory, an environment holding only the variables the runner lists, and closed standard input. Blender additionally runs in an AppContainer without capabilities, which blocks the network (tested: a loopback connection from the container is refused and the same connection without it succeeds) and limits writes to the work directory. FreeCAD 1.1.4 exits with code 101 ("Unknown runtime error occurred while initializing FreeCAD") when started in an AppContainer on the owner's machine, with or without `--user-cfg`, `--system-cfg`, `--log-file` and the FREECAD_USER_* variables. I could not find the cause without Process Monitor (needs administrator rights). So the STEP converter's default policy is `JobOnly`, and `Converted.isolation` reports it.
+- Rationale: Q-133 4 chose an AppContainer, falling back to the job object with the gap recorded.
+- Deviation: spec 10.5 asks for no network access for every converter, and FreeCAD's run does not have it. It runs a fixed script of ours on a file the user chose, the environment holds no proxy or credentials, and nothing reads the network on purpose. The gap is not closed by anything else. Ways to close it, not done: find why FreeCAD fails in an AppContainer (a Process Monitor trace on an administrator shell), or a Windows Firewall outbound block rule for freecadcmd.exe (needs administrator rights at install).
+- Status: proposed (the owner approves, or says to close the gap first)
