@@ -1515,7 +1515,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Recommendation: (a) plus the `fidelity` field in scene.rs written as Proxy when the fallback applies, so the Proposed-items list is already correct in the package.
 - Answer: 1 (a), 2 (a), 3 (a), 4 (c), 5 (a) plus the `fidelity` field in scene.rs written as Proxy when the fallback applies (owner, 2026-12-13).
 
-## Q-131: What a parametric template is: mesh type, home crate, shapes, parameters, label, golden format (T-502, status: open)
+## Q-131: What a parametric template is: mesh type, home crate, shapes, parameters, label, golden format (T-502, status: answered)
 
 - Context: T-502's dependency T-501 is in docs/PROGRESS.md. I read spec 10.1, 10.2, 11.3, CLAUDE.md, crates/core/src/items.rs (`proxy_box`, Q-33) and crates/export/src/gltf.rs. Today:
   - `proxy_box` builds only an `ElementType` (name, declared width, depth, height, Proxy fidelity, no model). It has no mesh.
@@ -1549,4 +1549,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (a) Yes: `template_type(kind, params) -> ElementType` with fidelity Proxy, declared dimensions with the authority the caller passes, source "parametric template: desk" (and so on), license "n/a". The `ElementType` does not store the mesh or the parameters, since the mesh is a pure function of kind and parameters; for now the parameters live in `properties` (a BTreeMap of strings, which `ElementType` already has) as exact nanometer integers, so the mesh can be rebuilt. No schema change.
   (b) No ElementType in this task; only the mesh functions. Linking is left to T-510 and T-516.
   - Recommendation: (a), since "each taking its dimensions as parameters" and "declared values" need a declared-dimensions record to compare against. If you choose (b), the Done when is checked against the parameters passed in.
-- Answer:
+- Answer: 1 (a), 2 (a), 3 (a), 4 (a), 5 (a), all recommendations (owner, 2026-12-13).

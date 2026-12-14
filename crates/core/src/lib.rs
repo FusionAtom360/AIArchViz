@@ -55,6 +55,7 @@ mod rotate;
 mod solver;
 mod space;
 mod split;
+mod template;
 mod text_limit;
 mod underlay;
 mod units;
@@ -137,6 +138,7 @@ pub use space::{
     space_boundary, spaces_outline, update_spaces,
 };
 pub use split::{MergeRefusal, MergeWalls, SplitRefusal, SplitWall, WallEnd};
+pub use template::{MAX_LABEL_CHARS, Template, TemplateError, TemplateMesh};
 pub use text_limit::{MAX_MESSAGE_BYTES, MAX_TEXT_CHARS, bound_message};
 pub use underlay::{
     CalibrationError, CreateUnderlay, PIXEL_MAX, SetUnderlayCalibration, UNDERLAY_LICENSE,
