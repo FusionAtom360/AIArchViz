@@ -482,3 +482,5 @@ MegaLights on
 - Rationale: a packaged-build run of a model with no lights showed a black screen.
 - Deviation: adds an unspecified default to spec 12.4. The sun's direction and the template values are a viewer choice, not part of the design the document records, so two machines show the same scene.json under the same sky but a render is not a record of the lighting.
 - Status: approved (owner, 2026-12-13)
+- Amendment (2026-12-13): a package with no walk start and no bookmarks used to start the player at the plan origin, which for the L-room is inside the corner walls, so the player could not walk. The viewer now starts the player on the first slab, at the middle of the longest stretch of the line through the middle of its bounding box (always inside, even for an L), at eye height above the slab's top, facing east. A package with a walk start is unchanged.
+- Amendment status: approved (owner, 2026-12-13, in chat: option 1)

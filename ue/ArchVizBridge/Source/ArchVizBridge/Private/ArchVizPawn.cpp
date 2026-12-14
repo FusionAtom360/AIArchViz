@@ -56,6 +56,50 @@ void AArchVizPawn::Stand(const FVector& Eye, double FloorZ, double Yaw)
 	}
 }
 
+namespace
+{
+	/**
+	 * A point inside the outline: the middle of the longest stretch of the line
+	 * through the middle of its bounding box (even-odd rule), so a concave
+	 * outline cannot give a point in its notch.
+	 */
+	bool PointInside(const TArray<FVector2D>& Outline, FVector2D& Out)
+	{
+		if (Outline.Num() < 3)
+		{
+			return false;
+		}
+		double MinY = Outline[0].Y, MaxY = Outline[0].Y;
+		for (const FVector2D& P : Outline)
+		{
+			MinY = FMath::Min(MinY, P.Y);
+			MaxY = FMath::Max(MaxY, P.Y);
+		}
+		const double Y = (MinY + MaxY) / 2;
+		TArray<double> Crossings;
+		for (int32 I = 0; I < Outline.Num(); ++I)
+		{
+			const FVector2D& A = Outline[I];
+			const FVector2D& B = Outline[(I + 1) % Outline.Num()];
+			if ((A.Y <= Y) != (B.Y <= Y))
+			{
+				Crossings.Add(A.X + (Y - A.Y) / (B.Y - A.Y) * (B.X - A.X));
+			}
+		}
+		Crossings.Sort();
+		double Best = 0;
+		for (int32 I = 0; I + 1 < Crossings.Num(); I += 2)
+		{
+			if (Crossings[I + 1] - Crossings[I] > Best)
+			{
+				Best = Crossings[I + 1] - Crossings[I];
+				Out = FVector2D((Crossings[I] + Crossings[I + 1]) / 2, Y);
+			}
+		}
+		return Best > 0;
+	}
+}
+
 void AArchVizPawn::GoToStart()
 {
 	if (Viewer)
@@ -67,6 +111,18 @@ void AArchVizPawn::GoToStart()
 		{
 			Stand(Start->Eye, Start->FloorZ, Start->Yaw);
 			return;
+		}
+		// Without a walk start, on the first slab (T-405b, DEC-44), facing east.
+		for (const ArchViz::FElement& Element : Scene.Elements)
+		{
+			FVector2D At;
+			if (Element.Kind == TEXT("slab") && Element.Collision.Num() > 0 &&
+				PointInside(Element.Collision[0].Outline, At))
+			{
+				const double Floor = Element.Collision[0].ZMax;
+				Stand(FVector(At.X, At.Y, Floor + EyeHeight), Floor, 0);
+				return;
+			}
 		}
 	}
 	Stand(FVector(0, 0, EyeHeight), 0, 0);

@@ -460,6 +460,36 @@ bool FArchVizSkyTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArchVizStartTest, "ArchViz.Start", InteractionFlags)
+
+bool FArchVizStartTest::RunTest(const FString&)
+{
+	// No walk start and no bookmarks: the start is inside the first slab. The
+	// slab is an L, 6 m by 6 m with the corner x > 2, y > 2 cut away, so the
+	// middle of its bounding box (3, 3) is outside it. On the line y = 3 the
+	// slab spans x = 0 to 2: the start is at x = 1 m, UE y = -3 m, standing on
+	// the slab's top at 0.1 m.
+	const FString Json =
+		TEXT("{\"schema_version\":1,\"unit\":\"nanometer\",\"coordinate_system\":{\"handedness\":\"right\"},")
+		TEXT("\"fiducials\":[],\"elements\":[{\"id\":\"slab\",\"kind\":\"slab\",\"mesh\":null,")
+		TEXT("\"translation\":[0,0,0],\"collision\":[{\"outline\":[")
+		TEXT("[0,0],[6000000000,0],[6000000000,2000000000],[2000000000,2000000000],")
+		TEXT("[2000000000,6000000000],[0,6000000000]],\"z_min\":-100000000,\"z_max\":100000000}]}]}");
+	FPlayWorld Test;
+	AArchVizViewer* Viewer = Test.Viewer();
+	if (!TestTrue(TEXT("package"), WritePackage(Json)) || !Open(*this, *Viewer))
+	{
+		return false;
+	}
+	AArchVizPawn* Pawn = Test.Pawn(Viewer);
+	Pawn->GoToStart();
+	const FVector Eye = Pawn->EyeLocation();
+	TestEqual(TEXT("x"), Eye.X, 100.0, 0.5);
+	TestEqual(TEXT("y"), Eye.Y, -300.0, 0.5);
+	TestEqual(TEXT("eye height above the slab"), Eye.Z, 10.0 + 162.56, 0.5);
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArchVizWalkTest, "ArchViz.Walk", InteractionFlags)
 
 bool FArchVizWalkTest::RunTest(const FString&)
