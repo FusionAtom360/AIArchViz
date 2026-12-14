@@ -3,6 +3,7 @@
 mod fixtures;
 mod float_lint;
 mod overflow;
+mod package;
 mod release;
 mod slice;
 mod spike;
@@ -13,11 +14,12 @@ mod ue_build;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-const USAGE: &str = "usage: cargo xtask <check | golden | slice | ue-build | ue-spike [--render] [--megalights] [--look C]>
+const USAGE: &str = "usage: cargo xtask <check | golden | slice | ue-build | ue-spike [--render] [--megalights] [--look C] | package [--verify]>
   check  float lint, fmt, cargo deny, clippy, tests, one release build, release solver timing, release overflow check, wasm32 build of core
   golden  regenerate schemas/ (document and cli), fixtures/*/commands.txt and the insta snapshots
   slice   replay fixtures/shop and fixtures/l-room and write their DXF, GLB and Scene Package to target/slice
   ue-build  package ue/ArchVizHost for Win64 with UE 5.8 (ARCHVIZ_UE_DIR) into target/ue
+  package  build the per-user Windows installer (Inno Setup) for the app and the packaged viewer into target/package; --verify installs and uninstalls it in a temp folder and fails on residue (T-407)
   ue-spike  run the packaged build on the 500-element packages with ingest path C (DEC-41) and print the table (T-402); --render opens a window and measures frame times; --look stays open with the performance overlay";
 
 fn workspace_root() -> PathBuf {
@@ -35,6 +37,7 @@ fn main() -> ExitCode {
         Some("slice") => slice_step(),
         Some("ue-build") => ue_build_step(),
         Some("ue-spike") => ue_spike_step(args.get(1..).unwrap_or_default()),
+        Some("package") => package_step(args.get(1..).unwrap_or_default()),
         _ => Err(USAGE.to_string()),
     };
     match result {
@@ -236,6 +239,16 @@ fn ue_build_step() -> Result<(), String> {
         "xtask ue-build: packaged build in {}",
         ue_build::archive_dir(&root).display()
     );
+    Ok(())
+}
+
+fn package_step(args: &[String]) -> Result<(), String> {
+    let options = package::parse_args(args)?;
+    let installer = package::build(&workspace_root())?;
+    println!("xtask package: installer {}", installer.display());
+    if options.verify {
+        package::verify(&installer, package::VERSION)?;
+    }
     Ok(())
 }
 

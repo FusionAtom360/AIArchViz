@@ -1448,7 +1448,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - 2. Has the owner approved T-338 ("Drafted for the owner's approval")? It must be approved before it can run.
 - Answer: 1 (a), T-338 first, then T-336; USABILITY-2.md line 63 is corrected to "Depends on T-334". The owner's go-ahead for T-338 is given in this answer (owner, 2026-12-12).
 
-## Q-128: Installer tool, how the app starts the UE build, and the "clean machine" line (T-407, status: open)
+## Q-128: Installer tool, how the app starts the UE build, and the "clean machine" line (T-407, status: answered)
 
 - Context: T-407's dependency T-405 is done (T-405b accepted in docs/PROGRESS.md). Three things stop the task as written, and I stopped before any code.
   - No free installer tool is on this machine: Inno Setup, NSIS and WiX are all absent (checked `iscc`, `makensis`, `candle`, `wix` and the usual Program Files folders). Using one means downloading it, and a new tool needs a line in docs/DEPENDENCIES.md. `winget` v1.30 exists here.
@@ -1472,4 +1472,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Recommendation: (a), with the clean-machine run done by you before T-408. The script catches every file and registry residue the installer itself can leave; what it cannot see is something already on a machine from other software.
 - 5. Version number: `0.1.0` from the workspace (Cargo.toml `workspace.package.version`) for both app and viewer. OK, or do you want one for the viewer apart from the app?
   - Recommendation: one number, the workspace's.
-- Answer: (open, owner)
+- Answer: 1 (a) Inno Setup 6; 2 yes; 3 (a) the installer only places both, the app is not changed; 4 (a) `cargo xtask package --verify` here, the clean-machine run is the owner's before T-408; 5 one number, the workspace's (owner, 2026-12-13).
