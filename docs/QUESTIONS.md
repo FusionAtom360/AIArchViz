@@ -1550,3 +1550,16 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) No ElementType in this task; only the mesh functions. Linking is left to T-510 and T-516.
   - Recommendation: (a), since "each taking its dimensions as parameters" and "declared values" need a declared-dimensions record to compare against. If you choose (b), the Done when is checked against the parameters passed in.
 - Answer: 1 (a), 2 (a), 3 (a), 4 (a), 5 (a), all recommendations (owner, 2026-12-13).
+
+## Q-132: T-503 needs gate G-9 (a real STEP file and its manufacturer dimensions), which has not been run (T-503, status: open)
+
+- Context: T-503's dependency T-501 is in docs/PROGRESS.md. Gate G-9 ("Before T-503: provide one real STEP file of a machine and its manufacturer dimensions; report back files and source URL") has no line in docs/PROGRESS.md and no report in docs/. I searched the repository (outside target/), and found no `.step` or `.stp` file and no mention of G-9 outside docs/PLAN.md. The task's Done when says "your real STEP file normalizes to within 0.5% of its declared dimensions (S-4)". With no file and no declared dimensions, that line cannot be met or tested as written. I stopped before any code.
+  - Tools on this machine: FreeCAD 1.1 (`C:\Program Files\FreeCAD 1.1\bin\freecadcmd.exe`) and Blender 4.4, 4.5, 5.1 and 5.3 under `C:\Program Files\Blender Foundation`. Neither is on PATH, and neither is recorded in docs/DEPENDENCIES.md. I have not run them. Which Blender should the task pin?
+- 1. What should this session do?
+  (a) Nothing now. You supply the STEP file (a path inside the repo such as `tests/fixtures/g9/`, or tell me where it is), the manufacturer's width, depth and height with the source URL, and the unit and tolerance you trust. Then I run T-503 in full.
+  (b) Build the runner, job-object limits, fixed argument templates and failure handling now, tested with a small STEP file I write by hand (a box with known dimensions), and leave the real-file line of Done when open until G-9 is met. The task would not be marked done on PROGRESS.md until then.
+  - Recommendation: (a). The task's first Done when line depends on the file, and a hand-written box would only prove the plumbing, not S-4. If you want progress before you find the file, choose (b) and T-503 stays open.
+- 2. Which Blender version, and may FreeCAD and Blender be recorded in docs/DEPENDENCIES.md as external tools found by a configured path (not bundled)?
+  (a) Pin Blender 4.5 (the long-term-support build of the four installed) and FreeCAD 1.1, both as external tools whose paths come from app settings, with their licenses (GPL, run as separate processes only, never linked) recorded in DEPENDENCIES.md.
+  (b) Another version (say which).
+  - Recommendation: (a), confirming the license class is acceptable for separate processes.
