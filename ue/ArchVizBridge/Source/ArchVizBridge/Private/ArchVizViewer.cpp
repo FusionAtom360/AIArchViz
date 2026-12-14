@@ -4,6 +4,7 @@
 
 #include "ArchVizRuntime.h"
 #include "Components/DirectionalLightComponent.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PrimitiveComponent.h"
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/SkyLightComponent.h"
@@ -112,17 +113,36 @@ void AArchVizViewer::EnsureSky()
 	}
 	// Engine defaults, as the default template has them; the sun feeds the
 	// atmosphere and the sky light captures what the atmosphere draws.
-	ADirectionalLight* Sun = GetWorld()->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-45, 0, 0));
-	Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-	CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent())->SetAtmosphereSunLight(true);
+	// The values are those of the template's actors, as copied from the editor.
+	ADirectionalLight* Sun = GetWorld()->SpawnActor<ADirectionalLight>();
+	UDirectionalLightComponent* SunLight = CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent());
+	SunLight->SetMobility(EComponentMobility::Movable);
+	SunLight->SetAtmosphereSunLight(true);
+	SunLight->SetIntensity(6);
+	SunLight->SetUseTemperature(true);
+	SunLight->SetLightSourceAngle(0.7357f);
+	SunLight->SetDynamicShadowDistanceMovableLight(20000);
+	SunLight->DistanceFieldShadowDistance = 30000;
+	SunLight->bEnableLightShaftOcclusion = true;
+	SunLight->bCastShadowsOnClouds = true;
+	SunLight->bCastShadowsOnAtmosphere = true;
+	SunLight->SetLightFunctionScale(FVector(4235.453613, 4235.453613, 4235.453613));
+	SunLight->SetLightFunctionFadeDistance(77466.1875f);
+	SunLight->SetLightFunctionDisabledBrightness(0.696f);
+	Sun->SetActorRotation(FRotator(-16.285559, 43.731944, 112.360672));
+	AExponentialHeightFog* Fog =
+		GetWorld()->SpawnActor<AExponentialHeightFog>(FVector(-5600, -50, -6850), FRotator::ZeroRotator);
+	Fog->GetComponent()->SetFogDensity(0.0436f);
 	ASkyLight* Light = GetWorld()->SpawnActor<ASkyLight>();
 	Light->GetLightComponent()->SetMobility(EComponentMobility::Movable);
 	Light->GetLightComponent()->bRealTimeCapture = true;
 	Sky.Add(Sun);
 	Sky.Add(GetWorld()->SpawnActor<ASkyAtmosphere>());
 	Sky.Add(Light);
-	Sky.Add(GetWorld()->SpawnActor<AExponentialHeightFog>());
-	Sky.Add(GetWorld()->SpawnActor<AVolumetricCloud>());
+	Sky.Add(Fog);
+	AVolumetricCloud* Cloud = GetWorld()->SpawnActor<AVolumetricCloud>();
+	Cloud->FindComponentByClass<UVolumetricCloudComponent>()->SetReflectionViewSampleCountScale(0.104167f);
+	Sky.Add(Cloud);
 	for (AActor* Actor : Sky)
 	{
 		Actor->Tags.Add(TEXT("ArchVizSky"));

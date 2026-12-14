@@ -12,6 +12,7 @@
 #include "Components/DirectionalLightComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
+#include "Components/ExponentialHeightFogComponent.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/SkyLight.h"
 #include "Components/SkyAtmosphereComponent.h"
@@ -432,6 +433,25 @@ bool FArchVizSkyTest::RunTest(const FString&)
 		const ADirectionalLight* Sun = Test.First<ADirectionalLight>();
 		TestTrue(TEXT("the sun lights the atmosphere"),
 			Sun && Sun->GetLightComponent()->IsUsedAsAtmosphereSunLight());
+
+		// The template's values (DEC-44).
+		if (Sun)
+		{
+			const UDirectionalLightComponent* Light = CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent());
+			TestEqual(TEXT("sun intensity"), Light->Intensity, 6.0f, 1e-3f);
+			TestTrue(TEXT("sun uses temperature"), Light->bUseTemperature);
+			TestEqual(TEXT("sun source angle"), Light->LightSourceAngle, 0.7357f, 1e-4f);
+			TestEqual(TEXT("sun shadow distance"), Light->DynamicShadowDistanceMovableLight, 20000.0f, 1e-3f);
+			TestEqual(TEXT("sun distance field shadows"), Light->DistanceFieldShadowDistance, 30000.0f, 1e-3f);
+			TestTrue(TEXT("sun shadows clouds and atmosphere"),
+				Light->bCastShadowsOnClouds && Light->bCastShadowsOnAtmosphere && Light->bEnableLightShaftOcclusion);
+			const FRotator Rotation = Sun->GetActorRotation();
+			TestEqual(TEXT("sun pitch"), Rotation.Pitch, -16.285559, 1e-3);
+			TestEqual(TEXT("sun yaw"), Rotation.Yaw, 43.731944, 1e-3);
+		}
+		const AExponentialHeightFog* Fog = Test.First<AExponentialHeightFog>();
+		TestTrue(TEXT("fog density"), Fog && FMath::IsNearlyEqual(Fog->GetComponent()->FogDensity, 0.0436f, 1e-5f));
+		TestTrue(TEXT("fog place"), Fog && Fog->GetActorLocation().Equals(FVector(-5600, -50, -6850), 0.01));
 
 		// A reload keeps the one sky and adds none.
 		FString Error;
