@@ -1613,3 +1613,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Still open: questions 2 to 5 above (axis mapping is now moot, since nothing is compared to a spec-sheet axis; OBJ parsed by core; network isolation; Blender). Waiting for your answer. Recommendations stand: 2 (a) file's frame, 3 (a), 4 (b) with fallback to (a), 5 (a).
 - Answer: 2 (a), 3 (a), 4 (b) with fallback to (a), 5 (a), all recommendations (owner, 2026-12-14). Status: answered.
 - Note (2026-12-14, T-503): Q-132 2 recommended Blender 4.5, but the 4.4 and 4.5 folders under `C:\Program Files\Blender Foundation` hold only a data folder and no executable; only 5.1.0 and 5.3.0 run. T-503 pins Blender 5.1 (DEPENDENCIES.md). Say if you want 5.3.
+- Answer (owner, 2026-12-14, in chat): pin Blender 5.2.5, installed at the default path `C:\Program Files\Blender Foundation\Blender 5.2` (replaces the 5.1 pin in the note above). Closes Q-132 2 for Blender.

@@ -26,15 +26,13 @@ pub struct ToolConfig {
     pub blender: PathBuf,
     /// The text `freecadcmd --version` must contain, for example "FreeCAD 1.1".
     pub freecad_version: String,
-    /// The text `blender --version` must contain, for example "Blender 5.1".
+    /// The text `blender --version` must contain, for example "Blender 5.2.5".
     pub blender_version: String,
     pub limits: Limits,
-    /// How FreeCAD is isolated. FreeCAD 1.1.4 exits with code 101 while
-    /// initializing inside an AppContainer (cause not found), so the default
-    /// is the job object alone: limits and a fresh work directory, but the
-    /// network is NOT blocked (Q-133 4, DECISIONS.md).
+    /// How FreeCAD is isolated: an AppContainer (no network), or the job
+    /// object alone if the container cannot be set up (Q-133 4).
     pub freecad_policy: IsolationPolicy,
-    /// How Blender is isolated. It runs inside an AppContainer.
+    /// How Blender is isolated, the same way.
     pub blender_policy: IsolationPolicy,
     /// Work directories are made under here.
     pub scratch_root: PathBuf,
@@ -109,12 +107,12 @@ impl ToolConfig {
             ),
             blender: from_env(
                 "ARCHVIZ_BLENDER",
-                "C:\\Program Files\\Blender Foundation\\Blender 5.1\\blender.exe",
+                "C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe",
             ),
             freecad_version: "FreeCAD 1.1".into(),
-            blender_version: "Blender 5.1".into(),
+            blender_version: "Blender 5.2.5".into(),
             limits: Limits::default(),
-            freecad_policy: IsolationPolicy::JobOnly,
+            freecad_policy: IsolationPolicy::AppContainerOrJobOnly,
             blender_policy: IsolationPolicy::AppContainerOrJobOnly,
             scratch_root: std::env::temp_dir(),
         }
@@ -393,8 +391,7 @@ mod tests {
         let r = step_to_mesh(&config, &box_step(&config, &dir)).unwrap();
         assert_eq!(r.mesh.extents().unwrap(), [mm(100), mm(200), mm(300)]);
         assert_eq!(r.mesh.triangles.len(), 12);
-        // FreeCAD does not start inside an AppContainer here (see ToolConfig).
-        assert_eq!(r.isolation, Isolation::JobOnly);
+        assert_eq!(r.isolation, Isolation::AppContainer);
     }
 
     #[test]

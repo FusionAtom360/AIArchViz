@@ -279,19 +279,45 @@ mod windows {
     pub(super) fn run(spec: &RunSpec) -> Result<RunReport, SandboxError> {
         match spec.policy {
             IsolationPolicy::JobOnly => launch(spec, None),
-            IsolationPolicy::AppContainerOnly => {
-                let sid = container_sid()?;
-                grant_work_dir(&spec.work_dir, &sid)?;
-                launch(spec, Some(&sid))
-            }
+            IsolationPolicy::AppContainerOnly => contained(spec),
             IsolationPolicy::AppContainerOrJobOnly => {
-                let contained = container_sid().and_then(|sid| {
-                    grant_work_dir(&spec.work_dir, &sid)?;
-                    launch(spec, Some(&sid))
-                });
-                contained.or_else(|_| launch(spec, None))
+                contained(spec).or_else(|_| launch(spec, None))
             }
         }
+    }
+
+    fn contained(spec: &RunSpec) -> Result<RunReport, SandboxError> {
+        let sid = container_sid()?;
+        make_package_folders(spec)?;
+        grant_work_dir(&spec.work_dir, &sid)?;
+        launch(spec, Some(&sid))
+    }
+
+    /// Windows moves TEMP, TMP and LOCALAPPDATA of a container process to
+    /// `%LOCALAPPDATA%\Packages\<name>\AC` (and `\Temp`), taking LOCALAPPDATA
+    /// from the environment the caller passed. Programs such as FreeCAD fail
+    /// to start when that temp folder is missing, so make it, but only inside
+    /// the work directory (before the grant, so the container inherits access).
+    fn make_package_folders(spec: &RunSpec) -> Result<(), SandboxError> {
+        let Some((_, local)) = spec
+            .env
+            .iter()
+            .find(|(k, _)| k.eq_ignore_ascii_case("LOCALAPPDATA"))
+        else {
+            return Ok(());
+        };
+        let ac = Path::new(local)
+            .join("Packages")
+            .join(CONTAINER_NAME.to_lowercase())
+            .join("AC");
+        if !ac.starts_with(&spec.work_dir) {
+            return Ok(());
+        }
+        for folder in ["Temp", "INetCache", "INetCookies", "INetHistory"] {
+            std::fs::create_dir_all(ac.join(folder))
+                .map_err(|e| setup(&format!("making the container folders: {e}")))?;
+        }
+        Ok(())
     }
 
     /// The SID of this program's AppContainer, created on first use.
@@ -868,6 +894,22 @@ mod tests {
         let r = run_confined(&cmd(&dir, &script, IsolationPolicy::JobOnly)).unwrap();
         assert_eq!(r.outcome, Outcome::Exited(0));
         assert!(target.exists());
+    }
+
+    #[test]
+    fn an_app_container_gets_a_temp_folder_that_exists_and_is_writable() {
+        // Windows points TEMP of a container process under LOCALAPPDATA, which
+        // is the work directory here. Programs such as FreeCAD fail when that
+        // folder is missing.
+        let dir = work_dir("ac-temp");
+        let r = run_confined(&cmd(
+            &dir,
+            "echo x> %TEMP%\\probe.txt",
+            IsolationPolicy::AppContainerOnly,
+        ))
+        .unwrap();
+        assert_eq!(r.outcome, Outcome::Exited(0), "{}", r.stderr);
+        assert!(r.stderr.is_empty(), "{}", r.stderr);
     }
 
     /// Connects to a local listener with curl and says whether it was accepted.
