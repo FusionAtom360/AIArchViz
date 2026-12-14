@@ -488,3 +488,12 @@ MegaLights on
 - Amendment status: values supplied by the owner (2026-12-13)
 - Amendment (2026-12-13): the host's DefaultEngine.ini takes the default template's lighting settings: `r.DynamicGlobalIlluminationMethod=1` (Lumen), `r.ReflectionMethod=1` (Lumen), `r.GenerateMeshDistanceFields=True`, `r.Shadow.Virtual.Enable=1`. Before, global illumination was off, so a closed room got light only from the SkyLight. Lumen's software tracing may not see the viewer's procedural meshes; if the interior is still dark, hardware ray tracing for Lumen is the next thing to try (the project already enables ray tracing).
 - Amendment status: approved (owner, 2026-12-13, in chat: add Lumen)
+
+## DEC-45: A manufacturer STEP file is not scaled to a declared dimension
+
+- Task or spike: T-503, S-4
+- Spec section: 10.2 (a mesh is normalized so its bounding box matches declared dimensions), D-11 (manufacturer spec ranks above CAD-derived), S-4 (STEP to glTF within 0.5% of declared dimensions)
+- Decision: a STEP file that comes from the manufacturer is trusted as the manufacturer's own geometry. It is converted to a mesh at scale 1 (millimeters to nanometers, exactly) and is never scaled to a figure from a spec sheet. Its declared dimensions are the bounding box of the converted mesh (CAD-derived in D-11 terms), recorded with the source URL. A spec sheet's figures describe a configuration ("typical system") that need not be the file's, so they are provenance, not a target. S-4 is then tested as: the converter's mesh bounding box equals the STEP's own B-rep bounding box (measured independently by FreeCAD) within 0.5%, and the unit conversion is exact. The 2% non-uniform rule (10.2) still applies to a declared dimension the user states, and to library and generated assets.
+- Rationale: the Tormach 1100M STEP (G-9) measures 2062 x 2396 x 2017 mm and the sheet's "typical system" is 1753 x 1435 x 2438 mm. They describe different arrangements. Scaling the file to the sheet would distort an accurate model (the owner: a trusted manufacturer file "shouldn't be scaled so that it provides an accurate representation of what the model is").
+- Deviation: Done when of T-503 and S-4 name "declared dimensions"; for a manufacturer STEP the check becomes converter fidelity, not agreement with a spec-sheet figure. Q-130 (b)'s `Rejected` outcome for a manufacturer file then applies only to a figure the user states, not to the file's own box.
+- Status: approved (owner, 2026-12-14, in chat)
