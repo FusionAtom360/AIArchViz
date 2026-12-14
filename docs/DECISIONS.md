@@ -473,3 +473,12 @@ MegaLights on
 - Rationale: S-5 is below target after more than two tuning rounds, so pivot trigger 3 applies: agent proposals always require UI confirmation and the agent is limited to the tools that passed. This entry proposes it; the owner decides.
 - Deviation: none from the spec; the cap was raised from 40M to 60M by the owner in chat.
 - Status: approved (owner, 2026-12-12): pivot trigger 3 applies
+
+## DEC-44: Default sky in the viewer
+- Date: 2026-12-13
+- Task or spike: T-405b
+- Spec section: 12.4 (silent on ambient light)
+- Decision: when the viewer loads a package it adds the sky of the default UE5 project template: a directional light as the sun, SkyAtmosphere, a SkyLight capturing the sky, ExponentialHeightFog and VolumetricCloud, with the engine's default values (the sun is the atmosphere sun light, the SkyLight captures in real time). The five actors belong to the viewer, are made once and kept across reloads, and are tagged `ArchVizSky`. Nothing is written to scene.json or the document, and the lights in scene.json remain the only lights the document describes. A package with lights gets the sky too; the command-line switch `-ArchVizNoSky` leaves it out, so a lighting preset can be judged without it.
+- Rationale: a packaged-build run of a model with no lights showed a black screen.
+- Deviation: adds an unspecified default to spec 12.4. The sun's direction and the template values are a viewer choice, not part of the design the document records, so two machines show the same scene.json under the same sky but a render is not a record of the lighting.
+- Status: proposed, awaiting owner approval (T-405b is not done until approved)

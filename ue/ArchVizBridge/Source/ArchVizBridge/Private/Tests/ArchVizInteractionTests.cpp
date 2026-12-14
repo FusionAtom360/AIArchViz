@@ -9,8 +9,15 @@
 #include "ArchVizViewer.h"
 #include "Components/InputComponent.h"
 #include "Components/PrimitiveComponent.h"
+#include "Components/DirectionalLightComponent.h"
+#include "Engine/DirectionalLight.h"
 #include "Engine/Engine.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/SkyLight.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/VolumetricCloudComponent.h"
 #include "Engine/World.h"
+#include "Misc/CommandLine.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/WorldSettings.h"
@@ -66,6 +73,24 @@ namespace
 			AArchVizPawn* Out = World->SpawnActor<AArchVizPawn>(FVector::ZeroVector, FRotator::ZeroRotator, Params);
 			Out->SetViewer(Viewer);
 			return Out;
+		}
+
+		template <typename T>
+		int32 Count() const
+		{
+			int32 Out = 0;
+			for (TActorIterator<T> It(World); It; ++It)
+			{
+				++Out;
+			}
+			return Out;
+		}
+
+		template <typename T>
+		T* First() const
+		{
+			TActorIterator<T> It(World);
+			return It ? *It : nullptr;
 		}
 
 		int32 Tagged(const TCHAR* Id) const
@@ -376,6 +401,62 @@ bool FArchVizBookmarksTest::RunTest(const FString&)
 	Pawn->ReloadScene();
 	Pawn->GoToStart();
 	TestEqual(TEXT("origin"), Pawn->EyeLocation(), FVector(0, 0, 162.56), 1e-2f);
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArchVizSkyTest, "ArchViz.Sky", InteractionFlags)
+
+bool FArchVizSkyTest::RunTest(const FString&)
+{
+	// A package with no lights: the scene has no `lights` at all.
+	const auto Count = [](const FPlayWorld& Test) {
+		return FIntVector(Test.Count<ADirectionalLight>(), Test.Count<ASkyAtmosphere>(),
+			Test.Count<ASkyLight>());
+	};
+	const auto Others = [](const FPlayWorld& Test) {
+		return FIntPoint(Test.Count<AExponentialHeightFog>(), Test.Count<AVolumetricCloud>());
+	};
+	if (!TestTrue(TEXT("package"), WritePackage(Scene(0, TEXT("m2"), true, TEXT("null")))))
+	{
+		return false;
+	}
+	{
+		FPlayWorld Test;
+		AArchVizViewer* Viewer = Test.Viewer();
+		if (!Open(*this, *Viewer))
+		{
+			return false;
+		}
+		TestEqual(TEXT("sun, atmosphere, sky light"), Count(Test), FIntVector(1, 1, 1));
+		TestEqual(TEXT("fog, clouds"), Others(Test), FIntPoint(1, 1));
+		const ADirectionalLight* Sun = Test.First<ADirectionalLight>();
+		TestTrue(TEXT("the sun lights the atmosphere"),
+			Sun && Sun->GetLightComponent()->IsUsedAsAtmosphereSunLight());
+
+		// A reload keeps the one sky and adds none.
+		FString Error;
+		TestTrue(TEXT("reloads"), Viewer->Reload(Error));
+		TestEqual(TEXT("still one of each"), Count(Test), FIntVector(1, 1, 1));
+		TestEqual(TEXT("still one fog and cloud"), Others(Test), FIntPoint(1, 1));
+
+		// The scene document is not touched: no light of the package's own.
+		TestEqual(TEXT("the package's lights stay its own"), Viewer->Loaded().Lights.Num(), 0);
+	}
+	{
+		// The switch turns the sky off.
+		const FString Before = FCommandLine::Get();
+		FCommandLine::Append(TEXT(" -ArchVizNoSky"));
+		FPlayWorld Test;
+		AArchVizViewer* Viewer = Test.Viewer();
+		const bool bOpened = Open(*this, *Viewer);
+		FCommandLine::Set(*Before);
+		if (!bOpened)
+		{
+			return false;
+		}
+		TestEqual(TEXT("no sky actors"), Count(Test), FIntVector(0, 0, 0));
+		TestEqual(TEXT("no fog or clouds"), Others(Test), FIntPoint(0, 0));
+	}
 	return true;
 }
 

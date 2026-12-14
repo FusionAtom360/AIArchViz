@@ -40,8 +40,14 @@ public:
 	FString Describe(const FString& SlotId, const FString& ElementId) const;
 
 private:
+	/** The template's sky, once, unless `-ArchVizNoSky` (T-405b, DEC-44). */
+	void EnsureSky();
+
 	UPROPERTY()
 	TObjectPtr<AActor> SceneOwner;
+
+	UPROPERTY()
+	TArray<TObjectPtr<AActor>> Sky;
 
 	ArchViz::FLoadResult Result;
 	FString Dir;

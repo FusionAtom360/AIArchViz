@@ -3,8 +3,17 @@
 #include "ArchVizViewer.h"
 
 #include "ArchVizRuntime.h"
+#include "Components/DirectionalLightComponent.h"
 #include "Components/PrimitiveComponent.h"
+#include "Components/SkyAtmosphereComponent.h"
+#include "Components/SkyLightComponent.h"
+#include "Components/VolumetricCloudComponent.h"
+#include "Engine/DirectionalLight.h"
+#include "Engine/ExponentialHeightFog.h"
+#include "Engine/SkyLight.h"
 #include "Engine/World.h"
+#include "Misc/CommandLine.h"
+#include "Misc/Parse.h"
 #include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -91,7 +100,33 @@ bool AArchVizViewer::Reload(FString& Error)
 	{
 		Show(Result, Slot);
 	}
+	EnsureSky();
 	return true;
+}
+
+void AArchVizViewer::EnsureSky()
+{
+	if (Sky.Num() > 0 || FParse::Param(FCommandLine::Get(), TEXT("ArchVizNoSky")))
+	{
+		return;
+	}
+	// Engine defaults, as the default template has them; the sun feeds the
+	// atmosphere and the sky light captures what the atmosphere draws.
+	ADirectionalLight* Sun = GetWorld()->SpawnActor<ADirectionalLight>(FVector::ZeroVector, FRotator(-45, 0, 0));
+	Sun->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+	CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent())->SetAtmosphereSunLight(true);
+	ASkyLight* Light = GetWorld()->SpawnActor<ASkyLight>();
+	Light->GetLightComponent()->SetMobility(EComponentMobility::Movable);
+	Light->GetLightComponent()->bRealTimeCapture = true;
+	Sky.Add(Sun);
+	Sky.Add(GetWorld()->SpawnActor<ASkyAtmosphere>());
+	Sky.Add(Light);
+	Sky.Add(GetWorld()->SpawnActor<AExponentialHeightFog>());
+	Sky.Add(GetWorld()->SpawnActor<AVolumetricCloud>());
+	for (AActor* Actor : Sky)
+	{
+		Actor->Tags.Add(TEXT("ArchVizSky"));
+	}
 }
 
 FString AArchVizViewer::ElementAt(const FVector& Start, const FVector& End) const
