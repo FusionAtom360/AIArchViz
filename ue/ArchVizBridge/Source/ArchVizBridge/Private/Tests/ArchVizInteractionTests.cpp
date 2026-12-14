@@ -18,6 +18,7 @@
 #include "Components/SkyAtmosphereComponent.h"
 #include "Components/VolumetricCloudComponent.h"
 #include "Engine/World.h"
+#include "HAL/IConsoleManager.h"
 #include "Misc/CommandLine.h"
 #include "EngineUtils.h"
 #include "GameFramework/CharacterMovementComponent.h"
@@ -477,6 +478,22 @@ bool FArchVizSkyTest::RunTest(const FString&)
 		TestEqual(TEXT("no sky actors"), Count(Test), FIntVector(0, 0, 0));
 		TestEqual(TEXT("no fog or clouds"), Others(Test), FIntPoint(0, 0));
 	}
+	return true;
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArchVizLumenTest, "ArchViz.Lumen", InteractionFlags)
+
+bool FArchVizLumenTest::RunTest(const FString&)
+{
+	// The template's lighting settings, from the host's DefaultEngine.ini (DEC-44).
+	const auto Value = [](const TCHAR* Name) {
+		const IConsoleVariable* Variable = IConsoleManager::Get().FindConsoleVariable(Name);
+		return Variable ? Variable->GetInt() : -1;
+	};
+	TestEqual(TEXT("Lumen global illumination"), Value(TEXT("r.DynamicGlobalIlluminationMethod")), 1);
+	TestEqual(TEXT("Lumen reflections"), Value(TEXT("r.ReflectionMethod")), 1);
+	TestEqual(TEXT("mesh distance fields"), Value(TEXT("r.GenerateMeshDistanceFields")), 1);
+	TestEqual(TEXT("virtual shadow maps"), Value(TEXT("r.Shadow.Virtual.Enable")), 1);
 	return true;
 }
 
