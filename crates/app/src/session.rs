@@ -121,8 +121,11 @@ impl Session {
     }
 
     /// The built-in agent's tools on this project (T-306).
+    /// Its tools go up to the tier the user chose in the assets panel, T2
+    /// until then.
     pub fn tools(&self) -> HostTools {
-        HostTools::new(&self.shared)
+        let ceiling = self.lock().approvals.agent_tier();
+        HostTools::with_ceiling(&self.shared, ceiling)
     }
 
     /// Creates a project in `dir` (as `archviz new` does) and opens it.
@@ -483,6 +486,7 @@ impl Session {
             approved: names(s.approvals.approved_domains()),
             cap_cents: s.approvals.cap_cents(),
             spent_cents: s.approvals.spent_cents(),
+            agent_tier: s.approvals.agent_tier(),
             fetches: s.pending_fetches(),
             purchases: s
                 .approvals
@@ -506,6 +510,10 @@ impl Session {
 
     pub fn approve_domain(&self, domain: &str) -> Result<(), String> {
         self.lock().approve_domain(domain).map_err(|e| e.message)
+    }
+
+    pub fn set_agent_tier(&self, tier: archviz_cli::tools::Tier) -> Result<(), String> {
+        self.lock().set_agent_tier(tier).map_err(|e| e.message)
     }
 
     pub fn set_cap_cents(&self, cap: u64) -> Result<(), String> {
@@ -568,6 +576,8 @@ pub struct AssetsView {
     pub approved: Vec<String>,
     pub cap_cents: u64,
     pub spent_cents: u64,
+    /// The highest tier the built-in assistant is given.
+    pub agent_tier: archviz_cli::tools::Tier,
     pub fetches: Vec<PendingFetch>,
     pub purchases: Vec<(u32, Purchase)>,
     pub library: Vec<(String, LibraryEntry)>,

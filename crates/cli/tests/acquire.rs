@@ -782,3 +782,32 @@ proptest::proptest! {
         }
     }
 }
+
+// ----- what the built-in assistant may use (T-504)
+
+#[test]
+fn the_assistant_starts_at_t2_and_only_the_user_raises_it_and_it_is_kept() {
+    use archviz_cli::tools::Tier;
+    let (root, dir, mut shared, _) = fresh("agent-tier");
+    assert_eq!(shared.approvals.agent_tier(), Tier::T2);
+    // Below T2 would take away what the assistant has now.
+    assert!(shared.set_agent_tier(Tier::T1).is_err());
+    shared
+        .set_agent_tier(Tier::T3)
+        .unwrap_or_else(|e| panic!("{}", e.message));
+    assert_eq!(shared.approvals.agent_tier(), Tier::T3);
+    drop(shared);
+    assert_eq!(
+        open(&dir).approvals.agent_tier(),
+        Tier::T3,
+        "kept with the project"
+    );
+    // No tool takes it, and no tool call changes it.
+    let mut shared = open(&dir);
+    shared.transport = Box::new(Script::default());
+    for t in TOOLS.iter().filter(|t| t.backed) {
+        let _ = call(&mut shared, t.name, json!({"agent_tier": "T4", "tier": 4}));
+    }
+    assert_eq!(shared.approvals.agent_tier(), Tier::T3);
+    let _ = std::fs::remove_dir_all(&root);
+}

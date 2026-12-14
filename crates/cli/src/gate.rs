@@ -63,6 +63,8 @@ pub struct Approvals {
     purchases: BTreeMap<u32, (Purchase, bool)>,
     /// The number the next request takes. A number is never reused.
     next_purchase: u32,
+    /// The highest tier the built-in assistant is given. The user's choice.
+    agent_tier: Tier,
 }
 
 impl Default for Approvals {
@@ -74,13 +76,28 @@ impl Default for Approvals {
             cap_cents: 0,
             purchases: BTreeMap::new(),
             next_purchase: 0,
+            agent_tier: Tier::T2,
         }
     }
 }
 
+fn tier_number(tier: Tier) -> u8 {
+    match tier {
+        Tier::T0 => 0,
+        Tier::T1 => 1,
+        Tier::T2 => 2,
+        Tier::T3 => 3,
+        Tier::T4 => 4,
+    }
+}
+
+fn default_agent_tier() -> u8 {
+    2
+}
+
 /// What of the approvals is kept with the project: the user's decisions only.
 /// A request waits in memory, so an agent's asking never writes a file.
-#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct StoredApprovals {
     #[serde(default)]
@@ -92,6 +109,21 @@ pub struct StoredApprovals {
     /// The purchases the user approved, oldest first.
     #[serde(default)]
     pub purchases: Vec<Purchase>,
+    /// The highest tier number given to the built-in assistant, 2 to 4.
+    #[serde(default = "default_agent_tier")]
+    pub agent_tier: u8,
+}
+
+impl Default for StoredApprovals {
+    fn default() -> Self {
+        StoredApprovals {
+            allowlist: BTreeSet::new(),
+            approved_domains: BTreeSet::new(),
+            cap_cents: 0,
+            purchases: Vec::new(),
+            agent_tier: default_agent_tier(),
+        }
+    }
 }
 
 impl Approvals {
@@ -237,7 +269,24 @@ impl Approvals {
                 .filter(|(_, approved)| *approved)
                 .map(|(p, _)| p.clone())
                 .collect(),
+            agent_tier: tier_number(self.agent_tier),
         }
+    }
+
+    /// The highest tier the built-in assistant is given (T2 until the user
+    /// raises it).
+    pub fn agent_tier(&self) -> Tier {
+        self.agent_tier
+    }
+
+    /// Sets it. Only the user's side calls this. T2 to T4 only: less than T2
+    /// would take away the tools the assistant has.
+    pub fn set_agent_tier(&mut self, tier: Tier) -> bool {
+        let ok = matches!(tier, Tier::T2 | Tier::T3 | Tier::T4);
+        if ok {
+            self.agent_tier = tier;
+        }
+        ok
     }
 
     /// The approvals a project's kept decisions give. A stored approval of a
@@ -253,6 +302,11 @@ impl Approvals {
             .filter(|d| a.allowlist.contains(d))
             .collect();
         a.cap_cents = stored.cap_cents;
+        a.agent_tier = match stored.agent_tier {
+            3 => Tier::T3,
+            4 => Tier::T4,
+            _ => Tier::T2,
+        };
         for purchase in stored.purchases {
             let id = a.next_purchase;
             a.next_purchase = id.saturating_add(1);

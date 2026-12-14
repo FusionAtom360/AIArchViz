@@ -653,6 +653,15 @@ impl Shared {
         self.keep(next)
     }
 
+    /// The highest tier the built-in assistant is given, T2 to T4.
+    pub fn set_agent_tier(&mut self, tier: crate::tools::Tier) -> Result<(), CliError> {
+        let mut next = self.approvals.clone();
+        if !next.set_agent_tier(tier) {
+            return Err(bad("the assistant keeps at least T2".to_string()));
+        }
+        self.keep(next)
+    }
+
     /// The most the project may spend, in cents.
     pub fn set_cap_cents(&mut self, cap: u64) -> Result<(), CliError> {
         let mut next = self.approvals.clone();
