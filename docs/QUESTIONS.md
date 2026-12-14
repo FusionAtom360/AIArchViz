@@ -1514,3 +1514,39 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) T-501 also changes scene.rs to apply it. scene.rs has no model files yet, so this would only affect the `fidelity` field it writes today.
   - Recommendation: (a) plus the `fidelity` field in scene.rs written as Proxy when the fallback applies, so the Proposed-items list is already correct in the package.
 - Answer: 1 (a), 2 (a), 3 (a), 4 (c), 5 (a) plus the `fidelity` field in scene.rs written as Proxy when the fallback applies (owner, 2026-12-13).
+
+## Q-131: What a parametric template is: mesh type, home crate, shapes, parameters, label, golden format (T-502, status: open)
+
+- Context: T-502's dependency T-501 is in docs/PROGRESS.md. I read spec 10.1, 10.2, 11.3, CLAUDE.md, crates/core/src/items.rs (`proxy_box`, Q-33) and crates/export/src/gltf.rs. Today:
+  - `proxy_box` builds only an `ElementType` (name, declared width, depth, height, Proxy fidelity, no model). It has no mesh.
+  - crates/core has no mesh type. It cannot hold f32 or f64, so it cannot write a GLB. The only exact mesh type is `Solid`/`Face` (i128 nanometer points plus triangle indices) in crates/export/src/gltf.rs, and the GLB writer there converts to f32 (`positions`) for the file.
+  - The spec says a Proxy is "parametric box or template" and the task says "producing an exact mesh", "dimensions equal its declared values exactly" and "golden meshes exist". It does not say what a desk, shelving unit, workbench, toolbox or labeled machine box looks like, which parameters beyond width, depth and height they take, what "labeled" means for a mesh, or what a golden mesh file is.
+  I stopped before any code because these choices fix stored data and golden files, and I cannot test "exact" without a stated shape.
+- 1. Where do templates live, and what is "a mesh"?
+  (a) In crates/core, as a new `template.rs`. A pure function per template returns `TemplateMesh { points: Vec<[Length; 3]>, triangles: Vec<[u32; 3]> }` in element-local nanometers (spec 11.3), built only from integer arithmetic, with no f32 or f64. The element's bounding box is checked to equal the declared dimensions by construction and by test. The export crate converts it to a GLB later (T-516 and T-510 area), and T-502 does not touch export.
+  (b) In crates/export, reusing `Face` and `Solid`. Core would not know the templates, so core could not check the declared dimensions itself.
+  (c) A new crate.
+  - Recommendation: (a). Core is where exactness is enforced (CLAUDE.md hard rules), and it keeps the templates usable by T-510's mirror task and the validator without a dependency on export.
+- 2. Shapes. Each template is a union of axis-aligned boxes, each box 8 points and 12 triangles with outward winding, boxes not merged, so every dimension is an exact integer sum. The overall bounding box is exactly the declared width (x), depth (y) and height (z), origin at the center of the footprint on the floor (the convention T-501's footprint check uses, unless you say otherwise).
+  (a) Fixed proportions defined as parameters with defaults in the function signature, all required in the call:
+    - desk: top slab (thickness t), four square legs (side l) inset 0 at the corners. Parameters: width, depth, height, top thickness, leg side.
+    - shelving unit: two side panels, a back panel, n evenly spaced shelves including top and bottom. Parameters: width, depth, height, panel thickness, shelf count (n >= 2).
+    - workbench: top slab, four legs, a lower shelf at a given height. Parameters: width, depth, height, top thickness, leg side, lower shelf height.
+    - toolbox: a hollow open-top case is not needed; a body box plus a lid box. Parameters: width, depth, height, lid height.
+    - labeled machine box: one body box (the Proxy box) plus nothing else.
+  (b) Every template is the plain box of `proxy_box`, differing only in name and label. Simplest, but it makes a "template" no different from the box that already exists.
+  (c) You describe or sketch each shape.
+  - Recommendation: (a), with every parameter a `Length` and validated so the parts fit (leg side times 2 not above width or depth, top thickness not above height, and so on), returning a typed error, never a panic. A shape that does not fit is `Err`.
+- 3. "Labeled machine box". A mesh has no text.
+  (a) The label is data, not geometry: `TemplateMesh` carries `label: String` (the machine's name, validated non-blank and at most 64 characters), which the Scene Package already carries as the element label and UE shows. The mesh is one box. No text is modeled.
+  (b) Raised or engraved lettering on the front face. Needs a font and floats or a glyph table, and breaks "exact".
+  - Recommendation: (a).
+- 4. "Golden meshes exist". What file, and what is "exact"?
+  (a) insta snapshots of a text form of each template at fixed example parameters: one line per point as three integer nanometers, then one line per triangle, in construction order. No GLB, so there is no f32 rounding. The proptest asserts, for random valid parameters, that the minimum and maximum of every axis equal the declared values exactly, that every edge is axis-aligned, that every triangle has non-zero area, and that the same input gives equal output.
+  (b) Also snapshot a GLB per template through the export crate. This pulls T-516 work forward and adds f32 rounding to what the golden shows.
+  - Recommendation: (a).
+- 5. Link to the ElementType. `proxy_box` sets source "parametric box". Should a template produce its own ElementType?
+  (a) Yes: `template_type(kind, params) -> ElementType` with fidelity Proxy, declared dimensions with the authority the caller passes, source "parametric template: desk" (and so on), license "n/a". The `ElementType` does not store the mesh or the parameters, since the mesh is a pure function of kind and parameters; for now the parameters live in `properties` (a BTreeMap of strings, which `ElementType` already has) as exact nanometer integers, so the mesh can be rebuilt. No schema change.
+  (b) No ElementType in this task; only the mesh functions. Linking is left to T-510 and T-516.
+  - Recommendation: (a), since "each taking its dimensions as parameters" and "declared values" need a declared-dimensions record to compare against. If you choose (b), the Done when is checked against the parameters passed in.
+- Answer:
