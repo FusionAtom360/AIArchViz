@@ -1482,3 +1482,35 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (a) Nothing now. You run the clean-machine check, G-11 and the sign-off, then give me the acceptance notes and issues. I triage them into QUESTIONS.md or new tasks, append the T-408 line to PROGRESS.md, and commit.
   (b) Run G-11 in a different order than the plan says (say how).
   - Recommendation: (a). No part of the task can be met by agent action.
+
+## Q-130: T-501 rules the spec leaves open: license storage, footprint tolerance, 2% measure, beyond-2% outcome (T-501, status: open)
+
+- Context: T-501's dependency T-111 is in docs/PROGRESS.md. I read spec 10.1, 10.2, 10.4 (and 12.3, which the footprint rule cites) and crates/core/src/document.rs, create.rs, canonical.rs and crates/export/src/scene.rs. Today:
+  - `Fidelity` (Exact, Library, Generated, Proxy) and `DeclaredDimensions { width, depth, height, authority }` already exist on `ElementType`, with a free-text `source`.
+  - `license` is a free `String` on both `ElementType` ("n/a", "client-provided", "CC0-1.0") and `Asset`. There is no license class, no override note, no packaging permission and no provenance beyond `source_url` and `converter_log`.
+  - `Document` is `schema_version` 1 with `deny_unknown_fields`, and golden files carry every field. Any new field changes the canonical bytes and the JSON schema.
+  - The Scene Package builder in crates/export/src/scene.rs has no model variants yet (T-516 adds them), so the footprint validator needs a defined input.
+  I stopped before any code because four rules cannot be tested as written without a choice that changes stored data.
+- 1. Where do license class, override note, packaging permission and provenance live, and how do existing documents load?
+  (a) New fields on `Asset`: `license_class` (enum PublicDomainCc0, Attribution, Commercial, Restricted, Unknown), `license_override_note: Option<String>`, `may_package: Option<bool>` (None means unknown), and `provenance` (source URLs, model id and version, seed, input hash, all optional). The existing free-text `license` stays as the license's name. All new fields have serde defaults (Unknown, None), so existing files load, and an Asset with class Unknown and no note is blocked. `ElementType.license` stays text; the type's model Asset carries the class. `SCHEMA_VERSION` stays 1 because old files still load; goldens are regenerated and reviewed.
+  (b) Same, but bump `SCHEMA_VERSION` to 2 with a migration step in canonical.rs.
+  (c) Put the new fields on `ElementType` instead of `Asset`.
+  - Recommendation: (a). The class is a property of the file, not of the type, and defaults keep every stored document readable. The underlay image Assets (UNDERLAY_LICENSE) are not models; the block applies only to an Asset an `ElementType.model` points at.
+- 2. What is "the tolerance" in "a model variant ... shares the owner's declared footprint within the tolerance in 10.2" (12.3)? 10.2 names only the 2% non-uniform-scale limit.
+  (a) 2%, per axis, of the owner's declared width and depth, compared with the variant ElementType's declared width and depth (a quarter-turn swap of width and depth is not accepted; the owner's rotation is the slot's).
+  (b) A smaller value (say 0.5%, the S-4 figure), or exact equality.
+  - Recommendation: (a). It is the only tolerance 10.2 states. Core gets a pure `footprint_matches(owner, variant)`, and the validator in crates/export calls it for every Model-kind slot option, reading each option's ElementType from the document. It does not need T-516's mesh output; T-516 reuses it.
+- 3. How is "non-uniform scale up to 2%" measured? Per axis, s_i = declared_i / mesh_i (exact integer ratios, no floats).
+  (a) Uniform if the three ratios are equal. Otherwise the deviation is (max s_i - min s_i) / min s_i, permitted and logged at or below 2/100, beyond that not permitted. The applied scale is each axis's own s_i, so the bounding box matches the declared dimensions exactly (10.2: "matches declared dimensions").
+  (b) Deviation measured against the mean of the three ratios.
+  - Recommendation: (a). It is the strictest reading and needs no mean.
+- 4. "Beyond 2%, rejected or downgraded to Proxy": which one, and when?
+  (a) The normalizer returns `Rejected` for a user-provided file or a manufacturer file (Exact fidelity, the user chose it, so they should hear it failed) and `DowngradedToProxy` for Library and Generated assets. Both carry the measured deviation. The caller (T-503, T-505, the UI) applies it.
+  (b) Always `DowngradedToProxy`, since every type can fall back to its Proxy box (10.1).
+  (c) Always `Rejected`; the user then chooses the downgrade.
+  - Recommendation: (c). It is the most predictable, nothing changes fidelity without the user seeing it, and the Proxy box stays one command away (`CreateElementType` with fidelity Proxy). It is also less code than (a).
+- 5. Export fallback: T-501 lists "export falling back to the Proxy box and listing the item in Proposed items". The real export of models is T-516.
+  (a) T-501 adds a pure core function `package_form(type, asset) -> Packaged | Proxy { reason }` (Proxy when `may_package` is false or None, or the license class is Restricted or Unknown with no override), and the Proposed-items list gains an entry with that reason. T-516 calls it.
+  (b) T-501 also changes scene.rs to apply it. scene.rs has no model files yet, so this would only affect the `fidelity` field it writes today.
+  - Recommendation: (a) plus the `fidelity` field in scene.rs written as Proxy when the fallback applies, so the Proposed-items list is already correct in the package.
+- Answer:
