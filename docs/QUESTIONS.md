@@ -1568,3 +1568,40 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Fallback chain, each step marked with its fidelity (10.1): manufacturer STEP, library model, generator from photos plus specs (T-505), Proxy box. Product images are only generator input, with source and license recorded; the generated model takes its dimensions from a cited spec (10.2), never from the image.
   - Why not fully autonomous: product pages are untrusted text (injection), a wrong variant can pass every geometry check, scraped dimensions used silently break D-11 and 10.2, and manufacturer CAD terms often forbid redistribution (10.4).
   - Open for T-504's own question: define `search_assets` as this cited-candidate lookup. SPEC.md describes "manufacturer downloads" as a source (10.3) but not an autonomous lookup, so anything beyond this needs a DECISIONS.md entry.
+- Answer: 1 (a): the owner supplied `C:\Users\Joseph\Downloads\1100m_machine_reva_1_\1100M_MACHINE_REVA\1100M_MACHINE_REVA.STEP` (and an `.IGS` beside it) with "typical system footprint of 69 in. x 56.5 in. (1,753 mm x 1,435 mm) and an overall system height of 96 in. (2,438 mm)" (owner, 2026-12-14). No source URL was given. Question 2 is unanswered. The file does not match the dimensions: see Q-133.
+
+## Q-133: The G-9 STEP file does not match the declared dimensions, and converter design points the spec leaves open (T-503, status: open)
+
+- Context: I read CLAUDE.md, the T-503 entry, spec 10.2, 10.3, 10.5, D-10, D-11, S-4 and Q-130. I measured the file read-only with `freecadcmd` (`Part.read`, B-rep bounding box, 3.1 s). It is SolidWorks 2016 STEP AP214, millimeters, 46 solids, 2,231 faces. Axis-aligned extents in the file's own frame:
+  - x -1004.0 to 1057.7 = 2061.7 mm
+  - y -647.0 to 1749.0 = 2396.0 mm
+  - z -265.0 to 1752.4 = 2017.4 mm
+  - Declared (the manufacturer text you gave): 1753 mm, 1435 mm, 2438 mm.
+  Sorted, the model is 2017 / 2062 / 2396 and the declared set is 1435 / 1753 / 2438. Pairing sorted axes, the differences are 40.6%, 17.6% and 1.7%. No other axis assignment is closer, and no uniform scale fits. `normalize` (T-501) would return `BeyondTolerance`, so Done when "within 0.5% of its declared dimensions" cannot be met with these two inputs.
+  - Likely cause, not verified: the quoted figures are for the "typical system" (the machine plus something not in this file), while the STEP looks like the machine alone. The largest solid (#17, a base cabinet) is 1918 x 1196 x 1356 mm, and the tallest point in the file is 2017 mm against 2438 mm declared.
+  - The file is in millimeters, so metric conversion on import applies (D-13) and converted values off the 1/16 in grid display with `~` (5.3).
+  - Spec 10.4 limits fixtures and golden files to CC0 or System-generated assets (D-19). A 7.9 MB manufacturer STEP probably cannot be committed. I would keep it outside the repo and have the test read its path from an environment variable, and skip with a loud message when it is unset. Gate G-9 also asked for the source URL, which I do not have.
+- 1. What are the declared dimensions for this STEP file?
+  (a) You give the manufacturer's dimensions of the machine itself (not the "typical system"), with the source URL. The Done when then runs against those.
+  (b) The "system" figures stay, and you tell me which solids to leave out so that the rest measures 1753 x 1435 x 2438 mm. This edits manufacturer geometry to fit, which spec 10.2 does not describe (declared dimensions come from the manufacturer and the file is normalized to them).
+  (c) You supply a different STEP file whose dimensions you trust.
+  - Recommendation: (a). The 0.5% test checks the converter and the scale, so the declared dimensions must describe the same object as the file. If the manufacturer publishes no dimensions for the machine alone, (c).
+- 2. Is the declared box the axis-aligned box of the converted mesh?
+  (a) Yes. The runner returns the mesh in the file's frame. Which declared dimension is width, depth and height comes from you with the file (a mapping such as x = width, y = depth, z = height).
+  (b) Core reorients first (a ground plane and a front direction). The task does not ask for that.
+  - Recommendation: (a), with the axis mapping explicit in the test's configuration.
+- 3. How does core re-validate a converter's output, given that core has no floats?
+  Spec 10.5 says outputs are re-validated by C1, and CLAUDE.md forbids f32 and f64 in crates/core. GLB and binary STL hold f32.
+  (a) The runner writes an ASCII Wavefront OBJ in millimeters. A new pure function in core parses it with exact decimal arithmetic to integer nanometers (no rounding up to 6 decimals; more decimals are rejected). Core checks the triangle budget (default 100,000), indices in range, no degenerate triangles and a positive bounding box, and returns the extents for `normalize`. Writing a GLB is T-516's work, not this task's.
+  (b) The runner returns a GLB, and core receives only counts and a box the runner computed. Core would trust the converter's box, which re-validation is meant to avoid.
+  - Recommendation: (a).
+- 4. How is "no network" enforced? A Windows job object limits time, memory and process count and kills the child tree, but it cannot cut network access.
+  (a) Job object (memory, time, active-process limit, kill on close) plus a fresh working folder with absolute paths passed to the tool, and an environment cleared of proxies. The child runs under a restricted token (disable-max-privilege). Network is not blocked by the OS, and DECISIONS.md records that as a known limit.
+  (b) Also an AppContainer without the internet capability, which blocks the network. It needs ACLs on the working folder and read access to the FreeCAD and Blender install folders, and I do not know whether FreeCAD's Python runs under it. I would try it first and fall back to (a) if it fails.
+  (c) Accept the gap and only document it.
+  - Recommendation: (b), with the fallback to (a) and the gap recorded if it does not work.
+  - New dependency under any option: `windows-sys` 0.61.2 (already in the lockfile for archviz-agent, MIT OR Apache-2.0) with the `Win32_System_JobObjects`, `Win32_System_Threading`, `Win32_Security` and `Win32_Storage_FileSystem` features in crates/converters. It goes in docs/DEPENDENCIES.md.
+- 5. The Blender step. D-10 says the converters are never in the critical path, and S-4 is about STEP only.
+  (a) Build the Blender cleanup runner (fixed argument template, same sandbox), tested on a small hand-made OBJ, outside the STEP path. The STEP test runs FreeCAD only.
+  (b) Run the STEP output through Blender too.
+  - Recommendation: (a).
