@@ -1824,6 +1824,10 @@ pub(crate) mod tests {
                 license: "client-provided".into(),
                 fidelity: Fidelity::Proxy,
                 converter_log: Vec::new(),
+                license_class: LicenseClass::Unknown,
+                license_override_note: None,
+                may_package: None,
+                provenance: AssetProvenance::default(),
             },
         );
         doc.underlays.insert(

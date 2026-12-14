@@ -788,9 +788,48 @@ pub struct VariantSlot {
 pub struct Asset {
     pub content_hash: ContentHash,
     pub source_url: Option<String>,
+    /// The license's name or text as the source gives it.
     pub license: String,
     pub fidelity: Fidelity,
     pub converter_log: Vec<String>,
+    /// The license class (10.4). Unknown blocks use of a model.
+    #[serde(default)]
+    pub license_class: LicenseClass,
+    /// The user's recorded note that overrides a blocked Unknown class (10.4).
+    #[serde(default)]
+    pub license_override_note: Option<String>,
+    /// Whether the license lets the file go into a delivered Scene Package
+    /// (10.4); None means unknown, which exports like a refusal.
+    #[serde(default)]
+    pub may_package: Option<bool>,
+    /// Where the file came from and, for a generated one, how (10.6).
+    #[serde(default)]
+    pub provenance: AssetProvenance,
+}
+
+/// License classes (10.4).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LicenseClass {
+    PublicDomainCc0,
+    Attribution,
+    /// Purchased.
+    Commercial,
+    Restricted,
+    #[default]
+    Unknown,
+}
+
+/// Where an asset came from (10.4, 10.6).
+#[derive(Debug, Clone, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AssetProvenance {
+    pub source_urls: Vec<String>,
+    /// The generator's model id and version, for a Generated asset.
+    pub generator: Option<String>,
+    pub seed: Option<u64>,
+    /// Hash of the generator's input.
+    pub input_hash: Option<ContentHash>,
 }
 
 /// Roof pitch as rise over run, e.g. 3:12.

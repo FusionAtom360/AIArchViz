@@ -17,7 +17,39 @@
           "$ref": "#/$defs/Fidelity"
         },
         "license": {
+          "description": "The license's name or text as the source gives it.",
           "type": "string"
+        },
+        "license_class": {
+          "$ref": "#/$defs/LicenseClass",
+          "default": "unknown",
+          "description": "The license class (10.4). Unknown blocks use of a model."
+        },
+        "license_override_note": {
+          "default": null,
+          "description": "The user's recorded note that overrides a blocked Unknown class (10.4).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "may_package": {
+          "default": null,
+          "description": "Whether the license lets the file go into a delivered Scene Package\n(10.4); None means unknown, which exports like a refusal.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/AssetProvenance",
+          "default": {
+            "generator": null,
+            "input_hash": null,
+            "seed": null,
+            "source_urls": []
+          },
+          "description": "Where the file came from and, for a generated one, how (10.6)."
         },
         "source_url": {
           "type": [
@@ -31,6 +63,48 @@
         "license",
         "fidelity",
         "converter_log"
+      ],
+      "type": "object"
+    },
+    "AssetProvenance": {
+      "additionalProperties": false,
+      "description": "Where an asset came from (10.4, 10.6).",
+      "properties": {
+        "generator": {
+          "description": "The generator's model id and version, for a Generated asset.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "input_hash": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContentHash"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Hash of the generator's input."
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "source_urls": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "source_urls"
       ],
       "type": "object"
     },
@@ -849,6 +923,25 @@
       "description": "A length in nanometers.",
       "format": "int64",
       "type": "integer"
+    },
+    "LicenseClass": {
+      "description": "License classes (10.4).",
+      "oneOf": [
+        {
+          "enum": [
+            "public_domain_cc0",
+            "attribution",
+            "restricted",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "commercial",
+          "description": "Purchased.",
+          "type": "string"
+        }
+      ]
     },
     "Light": {
       "additionalProperties": false,

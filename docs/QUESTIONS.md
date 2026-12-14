@@ -1513,4 +1513,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (a) T-501 adds a pure core function `package_form(type, asset) -> Packaged | Proxy { reason }` (Proxy when `may_package` is false or None, or the license class is Restricted or Unknown with no override), and the Proposed-items list gains an entry with that reason. T-516 calls it.
   (b) T-501 also changes scene.rs to apply it. scene.rs has no model files yet, so this would only affect the `fidelity` field it writes today.
   - Recommendation: (a) plus the `fidelity` field in scene.rs written as Proxy when the fallback applies, so the Proposed-items list is already correct in the package.
-- Answer:
+- Answer: 1 (a), 2 (a), 3 (a), 4 (c), 5 (a) plus the `fidelity` field in scene.rs written as Proxy when the fallback applies (owner, 2026-12-13).

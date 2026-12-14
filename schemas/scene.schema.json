@@ -209,6 +209,26 @@
           "const": "underconstrained",
           "description": "It sits in a class of references that nothing fixes (7.3).",
           "type": "string"
+        },
+        {
+          "const": "packaging_not_permitted",
+          "description": "The model's license does not let it go into a Scene Package, so the\nexport carries the type's Proxy box (10.4).",
+          "type": "string"
+        },
+        {
+          "const": "packaging_unknown",
+          "description": "Whether the license lets the model be packaged is not known (10.4).",
+          "type": "string"
+        },
+        {
+          "const": "license_restricted",
+          "description": "The model's license class is Restricted (10.4).",
+          "type": "string"
+        },
+        {
+          "const": "license_unknown",
+          "description": "The model's license class is Unknown and no override note is\nrecorded (10.4).",
+          "type": "string"
         }
       ]
     },

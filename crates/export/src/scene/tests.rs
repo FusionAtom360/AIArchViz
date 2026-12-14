@@ -50,6 +50,10 @@ fn scene_doc() -> Document {
                 license: "CC0".into(),
                 fidelity: Fidelity::Library,
                 converter_log: vec![],
+                license_class: LicenseClass::PublicDomainCc0,
+                license_override_note: None,
+                may_package: Some(true),
+                provenance: AssetProvenance::default(),
             },
         );
     }
@@ -511,6 +515,119 @@ fn an_unknown_asset_is_an_error() {
         write_scene_package(&doc),
         Err(SceneError::UnknownAsset(uid(17, 1)))
     );
+}
+
+fn fallback_item(scene: &Value) -> Option<&Value> {
+    scene["proposed_items"]
+        .as_array()
+        .and_then(|a| a.iter().find(|p| p["field"] == "/model"))
+}
+
+#[test]
+fn a_model_that_may_not_be_packaged_exports_its_proxy_box_and_is_listed() {
+    let mut doc = scene_doc();
+    if let Some(a) = doc.assets.get_mut(&uid(17, 0)) {
+        a.may_package = Some(false);
+    }
+    let scene = scene_json(&package(&doc));
+    assert_eq!(
+        element(&scene, uid(14, 0))["occurrence"],
+        json!({
+            "element_type": uid(13, 0).to_string(),
+            "fidelity": "proxy",
+            "fixed": false,
+            "model": null,
+        })
+    );
+    let item = fallback_item(&scene).unwrap_or(&Value::Null);
+    assert_eq!(item["collection"], "element_types");
+    assert_eq!(item["entity"], uid(13, 0).to_string());
+    assert_eq!(item["reason"], "packaging_not_permitted");
+    assert!(
+        item["proposed_display"]
+            .as_str()
+            .is_some_and(|s| s.contains("Proxy box")),
+        "{item}"
+    );
+}
+
+#[test]
+fn an_unknown_packaging_permission_and_a_blocked_license_are_listed_with_their_reason() {
+    let mut doc = scene_doc();
+    if let Some(a) = doc.assets.get_mut(&uid(17, 0)) {
+        a.may_package = None;
+    }
+    let scene = scene_json(&package(&doc));
+    assert_eq!(
+        fallback_item(&scene).map(|i| &i["reason"]),
+        Some(&json!("packaging_unknown"))
+    );
+    if let Some(a) = doc.assets.get_mut(&uid(17, 0)) {
+        a.may_package = Some(true);
+        a.license_class = LicenseClass::Unknown;
+    }
+    let scene = scene_json(&package(&doc));
+    assert_eq!(
+        fallback_item(&scene).map(|i| &i["reason"]),
+        Some(&json!("license_unknown"))
+    );
+    if let Some(a) = doc.assets.get_mut(&uid(17, 0)) {
+        a.license_override_note = Some("owner approved".into());
+    }
+    let scene = scene_json(&package(&doc));
+    assert_eq!(fallback_item(&scene), None);
+    assert_eq!(
+        element(&scene, uid(14, 0))["occurrence"]["fidelity"],
+        "library"
+    );
+}
+
+fn with_model_slot(option_width: Length) -> Document {
+    let mut doc = scene_doc();
+    let owner = doc.element_types.get(&uid(13, 0)).cloned();
+    let mut option = owner.unwrap_or_else(|| panic!("no type"));
+    option.declared_dimensions.width = option_width;
+    option.model = None;
+    doc.element_types.insert(uid(13, 2), option);
+    doc.variant_slots.insert(
+        uid(18, 1),
+        VariantSlot {
+            owner: uid(14, 0),
+            kind: VariantKind::Model,
+            options: vec![uid(13, 0), uid(13, 2)],
+            selected: uid(13, 0),
+        },
+    );
+    doc
+}
+
+#[test]
+fn a_model_variant_with_the_owners_footprint_is_packaged() {
+    let doc = with_model_slot(
+        doc_width(&scene_doc()), // identical footprint
+    );
+    assert!(write_scene_package(&doc).is_ok());
+}
+
+fn doc_width(doc: &Document) -> Length {
+    doc.element_types
+        .get(&uid(13, 0))
+        .map_or(len(0), |t| t.declared_dimensions.width)
+}
+
+#[test]
+fn a_model_variant_whose_footprint_differs_beyond_the_tolerance_is_rejected() {
+    let width = doc_width(&scene_doc());
+    let doc = with_model_slot(len(width.nanometers() * 11 / 10));
+    match write_scene_package(&doc) {
+        Err(SceneError::ModelSlot(SlotProblem::Footprint { slot, option, .. })) => {
+            assert_eq!((slot, option), (uid(18, 1), uid(13, 2)));
+        }
+        other => panic!("{other:?}"),
+    }
+    // Within 2% is accepted.
+    let doc = with_model_slot(len(width.nanometers() * 101 / 100));
+    assert!(write_scene_package(&doc).is_ok());
 }
 
 #[test]

@@ -419,6 +419,10 @@ mod tests {
                 license: "client-provided".into(),
                 fidelity: Fidelity::Proxy,
                 converter_log: vec![],
+                license_class: LicenseClass::Unknown,
+                license_override_note: None,
+                may_package: None,
+                provenance: AssetProvenance::default(),
             },
         );
         doc.assets.insert(
@@ -429,6 +433,15 @@ mod tests {
                 license: "CC0-1.0".into(),
                 fidelity: Fidelity::Exact,
                 converter_log: vec!["validated: 1 photometric web".into()],
+                license_class: LicenseClass::PublicDomainCc0,
+                license_override_note: None,
+                may_package: Some(true),
+                provenance: AssetProvenance {
+                    source_urls: vec!["https://example.com/fixtures/shop-light.ies".into()],
+                    generator: None,
+                    seed: None,
+                    input_hash: None,
+                },
             },
         );
         let bench_type = id("element_type", 1);

@@ -28,6 +28,16 @@ pub enum Reason {
     Missing,
     /// It sits in a class of references that nothing fixes (7.3).
     Underconstrained,
+    /// The model's license does not let it go into a Scene Package, so the
+    /// export carries the type's Proxy box (10.4).
+    PackagingNotPermitted,
+    /// Whether the license lets the model be packaged is not known (10.4).
+    PackagingUnknown,
+    /// The model's license class is Restricted (10.4).
+    LicenseRestricted,
+    /// The model's license class is Unknown and no override note is
+    /// recorded (10.4).
+    LicenseUnknown,
 }
 
 /// The unit a parameter is given in.

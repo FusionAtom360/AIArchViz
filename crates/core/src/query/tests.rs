@@ -93,6 +93,10 @@ pub(super) fn row(rooms: u16, openings: u16, items: u16, text: &str) -> Document
             license: text.into(),
             fidelity: Fidelity::Proxy,
             converter_log: vec![text.into()],
+            license_class: LicenseClass::Unknown,
+            license_override_note: None,
+            may_package: None,
+            provenance: AssetProvenance::default(),
         },
     );
     doc.element_types.insert(

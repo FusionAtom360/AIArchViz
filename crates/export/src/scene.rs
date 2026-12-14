@@ -17,9 +17,9 @@ use std::fmt;
 use std::path::Path;
 
 use archviz_core::{
-    Boundary, CanonicalError, ContentHash, Document, Fidelity, Length, LightKind,
-    RequiredParameter, Source, Uuid, VariantKind, footprint, height_range, proposed_items,
-    to_canonical_json, to_pretty_json,
+    Boundary, CanonicalError, ContentHash, Document, Fidelity, Length, LightKind, PackageForm,
+    Reason, RequiredParameter, SlotProblem, Source, Uuid, VariantKind, footprint, height_range,
+    model_slot_problems, package_form, proposed_items, to_canonical_json, to_pretty_json,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -40,6 +40,9 @@ pub enum SceneError {
     /// A model or IES reference names an asset the document does not hold.
     UnknownAsset(Uuid),
     UnknownStorey(Uuid),
+    /// A model variant slot names something the document lacks, or an option
+    /// whose footprint differs from its owner's beyond the tolerance (12.3).
+    ModelSlot(SlotProblem),
     /// The target folder exists and is not empty.
     NotEmpty(String),
     Io(String),
@@ -53,6 +56,25 @@ impl fmt::Display for SceneError {
             SceneError::Canonical(e) => write!(f, "{e}"),
             SceneError::UnknownAsset(id) => write!(f, "unknown asset {id}"),
             SceneError::UnknownStorey(id) => write!(f, "unknown storey {id}"),
+            SceneError::ModelSlot(SlotProblem::UnknownOwner { slot, owner }) => {
+                write!(f, "variant slot {slot} has an unknown owner {owner}")
+            }
+            SceneError::ModelSlot(SlotProblem::UnknownOption { slot, option }) => {
+                write!(f, "variant slot {slot} has an unknown option {option}")
+            }
+            SceneError::ModelSlot(SlotProblem::Footprint {
+                slot,
+                option,
+                mismatch,
+            }) => write!(
+                f,
+                "variant slot {slot}: option {option} has a {:?} of {} where its owner has {}, \
+                 beyond {}%",
+                mismatch.axis,
+                archviz_core::format_length(mismatch.variant),
+                archviz_core::format_length(mismatch.owner),
+                archviz_core::TOLERANCE_PERCENT
+            ),
             SceneError::NotEmpty(p) => write!(f, "{p} exists and is not empty"),
             SceneError::Io(e) => f.write_str(e),
             SceneError::Overflow => f.write_str("a coordinate is out of range"),
@@ -375,13 +397,23 @@ fn element(doc: &Document, e: &Element) -> Result<Option<SceneElement>, SceneErr
                 return Ok(None);
             };
             let t = doc.element_types.get(&o.element_type);
-            let model = match t.and_then(|t| t.model) {
-                Some(m) => Some(asset_ref(doc, m)?),
-                None => None,
+            let (model, fallback) = match t.and_then(|t| t.model) {
+                Some(m) => {
+                    let r = asset_ref(doc, m)?;
+                    match package_form(doc.assets.get(&m)) {
+                        PackageForm::Model => (Some(r), false),
+                        PackageForm::Proxy(_) => (None, true),
+                    }
+                }
+                None => (None, false),
             };
             occurrence = Some(OccurrenceInfo {
                 element_type: o.element_type,
-                fidelity: t.map_or(Fidelity::Proxy, |t| t.fidelity),
+                fidelity: if fallback {
+                    Fidelity::Proxy
+                } else {
+                    t.map_or(Fidelity::Proxy, |t| t.fidelity)
+                },
                 fixed: o.fixed,
                 model,
             });
@@ -402,6 +434,37 @@ fn element(doc: &Document, e: &Element) -> Result<Option<SceneElement>, SceneErr
         material_slots: slots,
         occurrence,
     }))
+}
+
+/// The Proposed items of the package: every Proposed value, then each element
+/// type exported as its Proxy box because its model may not be packaged (10.4).
+fn package_proposed_items(doc: &Document) -> Result<Vec<RequiredParameter>, SceneError> {
+    let mut items = proposed_items(doc)?;
+    for (id, t) in &doc.element_types {
+        let Some(model) = t.model else { continue };
+        let PackageForm::Proxy(Some(reason)) = package_form(doc.assets.get(&model)) else {
+            continue;
+        };
+        let why = match reason {
+            Reason::PackagingNotPermitted => "its license does not permit packaging",
+            Reason::PackagingUnknown => "whether its license permits packaging is not known",
+            Reason::LicenseRestricted => "its license class is Restricted",
+            Reason::LicenseUnknown => "its license class is Unknown and has no override note",
+            Reason::ProposedDefault | Reason::Missing | Reason::Underconstrained => continue,
+        };
+        items.push(RequiredParameter {
+            collection: "element_types".to_string(),
+            entity: *id,
+            label: None,
+            field: "/model".to_string(),
+            reason,
+            proposed: None,
+            proposed_display: Some(format!("Proxy box: {why}")),
+            unit: archviz_core::Unit::None,
+            alternatives: Vec::new(),
+        });
+    }
+    Ok(items)
 }
 
 fn lights(doc: &Document) -> Result<Vec<SceneLight>, SceneError> {
@@ -436,6 +499,9 @@ fn lights(doc: &Document) -> Result<Vec<SceneLight>, SceneError> {
 
 /// The scene description and the element GLBs, by package path.
 fn scene_and_assets(doc: &Document) -> Result<(Scene, BTreeMap<String, Vec<u8>>), SceneError> {
+    if let Some(problem) = model_slot_problems(doc).into_iter().next() {
+        return Err(SceneError::ModelSlot(problem));
+    }
     let all = gltf::elements(doc)?;
     let mut fiducials = Vec::new();
     let mut elements = Vec::new();
@@ -521,7 +587,7 @@ fn scene_and_assets(doc: &Document) -> Result<(Scene, BTreeMap<String, Vec<u8>>)
             })
             .collect(),
         lights: lights(doc)?,
-        proposed_items: proposed_items(doc)?,
+        proposed_items: package_proposed_items(doc)?,
         camera_bookmarks,
         default_walk_start: doc.default_walk_start,
     };

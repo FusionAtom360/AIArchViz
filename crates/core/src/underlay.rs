@@ -12,8 +12,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::command::CommandError;
 use crate::document::{
-    Asset, CalibrationCheck, ContentHash, Direction, Document, Fidelity, KnownDistance,
-    Millidegrees, PixelPoint, Point, Underlay,
+    Asset, AssetProvenance, CalibrationCheck, ContentHash, Direction, Document, Fidelity,
+    KnownDistance, LicenseClass, Millidegrees, PixelPoint, Point, Underlay,
 };
 use crate::identity::Uuid;
 use crate::length::Length;
@@ -268,6 +268,10 @@ pub fn create_underlay(
             license: UNDERLAY_LICENSE.into(),
             fidelity: Fidelity::Proxy,
             converter_log: Vec::new(),
+            license_class: LicenseClass::Unknown,
+            license_override_note: None,
+            may_package: None,
+            provenance: AssetProvenance::default(),
         },
     );
     doc.underlays.insert(
@@ -487,6 +491,7 @@ mod tests {
         use super::*;
         use crate::command::tests::cmd;
         use crate::command::{Action, CommandError, apply};
+        use crate::document::{AssetProvenance, LicenseClass};
         use crate::echo::tests::labeled_chain;
         use crate::geometry::wall_geometry;
         use crate::log::History;
@@ -541,6 +546,10 @@ mod tests {
                     license: "client-provided".into(),
                     fidelity: Fidelity::Proxy,
                     converter_log: Vec::new(),
+                    license_class: LicenseClass::Unknown,
+                    license_override_note: None,
+                    may_package: None,
+                    provenance: AssetProvenance::default(),
                 })
             );
             let u = after
