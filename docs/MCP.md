@@ -12,11 +12,11 @@ cargo build -p archviz-mcp --release
 claude mcp add archviz -- C:\Users\Joseph\Desktop\Code\AIArchViz\target\release\archviz-mcp.exe --project C:\Users\Joseph\Desktop\G15
 ```
 
-`--max-tier T0|T1|T2` lowers the ceiling (default T2: read, propose, commit and file output). T3 and T4 are not served.
+`--max-tier T0|T1|T2|T3|T4` sets the ceiling (default T2: read, propose, commit and file output). T3 (search_assets, fetch_asset) and T4 (request_purchase) are served only when you ask for them with `--max-tier T3` or `T4` (T-504). Even then each call is checked by the host: a fetch needs a domain on the allowlist that you approved in the app, a download waits in quarantine for your review, and a purchase request is only a request that you approve in the app and check out yourself.
 
 ## What it lists
 
-The 17 tools of spec 9.1 that have a backend, and get_proposal (T-380) and determining_dimensions (T-326, the minimal dimension set of T-325 as add_constraint arguments, optionally after a pending proposal): get_scene_summary, get_entity, find_entities, get_view_context, resolve_reference, resolve_direction, measure, list_violations, required_parameters, get_proposal, determining_dimensions (T0); propose_edit, discard_proposal, apply_operator (T1); commit_proposal, undo, redo, export_dxf, export_scene_package (T2). push_to_ue, search_assets, fetch_asset, search_materials, fetch_material and request_purchase are in the tier table but not listed until their tasks land (Phase 4, T-504).
+The 17 tools of spec 9.1 that have a backend, and get_proposal (T-380) and determining_dimensions (T-326, the minimal dimension set of T-325 as add_constraint arguments, optionally after a pending proposal): get_scene_summary, get_entity, find_entities, get_view_context, resolve_reference, resolve_direction, measure, list_violations, required_parameters, get_proposal, determining_dimensions (T0); propose_edit, discard_proposal, apply_operator (T1); commit_proposal, undo, redo, export_dxf, export_scene_package (T2); with `--max-tier T3` also search_assets and fetch_asset, and with `--max-tier T4` also request_purchase (T-504). push_to_ue, search_materials and fetch_material are in the tier table but not listed until their tasks land (T-514, Phase 4).
 
 ## Rules it enforces
 

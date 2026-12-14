@@ -99,7 +99,12 @@ fn tools_list_has_the_backed_tools_with_schemas_and_fixed_descriptions() {
     let mut b = Recorder::default();
     let r = send(&mut s, &mut b, &rpc(1, "tools/list", json!({})));
     let listed = names(&r);
-    let expected: Vec<&str> = TOOLS.iter().filter(|t| t.backed).map(|t| t.name).collect();
+    // The default ceiling is T2: T3 and T4 are served only when asked for.
+    let expected: Vec<&str> = TOOLS
+        .iter()
+        .filter(|t| t.backed && t.tier <= Tier::T2)
+        .map(|t| t.name)
+        .collect();
     assert_eq!(listed, expected);
     assert_eq!(listed.len(), 19);
     for t in r["result"]["tools"].as_array().cloned().unwrap_or_default() {
@@ -111,7 +116,13 @@ fn tools_list_has_the_backed_tools_with_schemas_and_fixed_descriptions() {
 
 #[test]
 fn the_tier_gate_hides_and_refuses_tools_above_the_ceiling() {
-    for (ceiling, count) in [(Tier::T0, 11), (Tier::T1, 14), (Tier::T2, 19)] {
+    for (ceiling, count) in [
+        (Tier::T0, 11),
+        (Tier::T1, 14),
+        (Tier::T2, 19),
+        (Tier::T3, 21),
+        (Tier::T4, 22),
+    ] {
         let mut s = Server::new(ceiling);
         let mut b = Recorder::default();
         let listed = names(&send(&mut s, &mut b, &rpc(1, "tools/list", json!({}))));
@@ -133,11 +144,8 @@ fn unknown_and_unavailable_tools_are_protocol_errors_that_reach_nothing() {
     for name in [
         "nope",
         "push_to_ue",
-        "search_assets",
-        "fetch_asset",
         "search_materials",
         "fetch_material",
-        "request_purchase",
         "",
     ] {
         let r = call(&mut s, &mut b, name, json!({}));

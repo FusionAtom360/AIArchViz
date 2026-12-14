@@ -277,11 +277,16 @@ fn a_fetch_needs_an_allowed_and_approved_domain() {
         let e = call(&mut shared, name, json!({})).map_err(|e| e.code);
         assert_eq!(e.err(), Some(ErrorCode::Blocked), "{name} without a domain");
     }
+    // The allowlist ships with the manufacturer only (Q-134).
+    assert_eq!(
+        shared.approvals.approve_domain("example.org"),
+        Err(Refusal::DomainNotAllowed)
+    );
     shared.approvals.allow("example.org");
     let e = call(&mut shared, "fetch_asset", args.clone()).map_err(|e| e.code);
     assert_eq!(e.err(), Some(ErrorCode::Blocked), "allowed is not approved");
     assert_eq!(shared.approvals.approve_domain("example.org"), Ok(()));
-    // Past the gate; there is still no backend (T-504).
+    // Past the gate; the tool then wants a url (T-504).
     let e = call(&mut shared, "fetch_asset", args).map_err(|e| e.code);
     assert_eq!(e.err(), Some(ErrorCode::BadRequest));
     let _ = std::fs::remove_dir_all(&root);
@@ -289,9 +294,11 @@ fn a_fetch_needs_an_allowed_and_approved_domain() {
 
 fn purchase(price_cents: u64) -> Purchase {
     Purchase {
+        name: "Model".to_string(),
         price_cents,
         seller: "Seller".to_string(),
         license: "Commercial".to_string(),
+        url: "https://tormach.com/store".to_string(),
     }
 }
 
@@ -326,21 +333,32 @@ fn a_purchase_needs_the_users_approval_and_stays_under_the_cap() {
 }
 
 #[test]
-fn the_dispatcher_gates_a_purchase() {
+fn the_dispatcher_lets_a_purchase_only_be_asked_for() {
     let (root, _, mut shared) = fresh("buy");
+    // A bare approval number is not a request (T-504: the tool asks).
     let e = call(&mut shared, "request_purchase", json!({"purchase_id": 0})).map_err(|e| e.code);
-    assert_eq!(e.err(), Some(ErrorCode::Blocked));
-    shared.approvals.set_cap_cents(100);
-    let n = shared
-        .approvals
-        .request_purchase(purchase(100))
-        .unwrap_or_else(|e| panic!("{e:?}"));
-    let args = json!({"purchase_id": n});
+    assert_eq!(e.err(), Some(ErrorCode::BadRequest));
+    // With the cap at 0 nothing can be asked for.
+    let args = json!({
+        "name": "Model", "price_cents": 100, "seller": "Seller",
+        "license": "Commercial", "url": "https://tormach.com/store"
+    });
     let e = call(&mut shared, "request_purchase", args.clone()).map_err(|e| e.code);
-    assert_eq!(e.err(), Some(ErrorCode::Blocked), "not approved");
+    assert_eq!(e.err(), Some(ErrorCode::Blocked), "cap 0");
+    shared.approvals.set_cap_cents(100);
+    let out = ok(call(&mut shared, "request_purchase", args));
+    assert_eq!(out["status"], "pending_confirmation");
+    let n = out["purchase_id"]
+        .as_u64()
+        .map(|n| n as u32)
+        .unwrap_or(u32::MAX);
+    // Asking approved nothing; only the user's side does.
+    assert_eq!(
+        shared.approvals.check_purchase(n),
+        Err(Refusal::PurchaseNotApproved)
+    );
     assert_eq!(shared.approvals.approve_purchase(n), Ok(()));
-    let e = call(&mut shared, "request_purchase", args).map_err(|e| e.code);
-    assert_eq!(e.err(), Some(ErrorCode::BadRequest), "no backend yet");
+    assert_eq!(shared.approvals.check_purchase(n), Ok(()));
     let _ = std::fs::remove_dir_all(&root);
 }
 

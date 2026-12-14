@@ -1,4 +1,4 @@
-//! `archviz-mcp --project <folder> [--max-tier T0|T1|T2]`: the MCP server on
+//! `archviz-mcp --project <folder> [--max-tier T0|T1|T2|T3|T4]`: the MCP server on
 //! stdin and stdout. It talks to the app that has the project open.
 
 use std::io::{BufRead, BufReader, Read, Write};
@@ -8,7 +8,7 @@ use std::process::ExitCode;
 use archviz_cli::tools::Tier;
 use archviz_mcp::{MAX_LINE_BYTES, PipeBackend, Server};
 
-const USAGE: &str = "usage: archviz-mcp --project <folder> [--max-tier T0|T1|T2]";
+const USAGE: &str = "usage: archviz-mcp --project <folder> [--max-tier T0|T1|T2|T3|T4]";
 
 fn parse_args(args: &[String]) -> Result<(PathBuf, Tier), String> {
     let mut project = None;
@@ -23,11 +23,9 @@ fn parse_args(args: &[String]) -> Result<(PathBuf, Tier), String> {
                     "T0" => Tier::T0,
                     "T1" => Tier::T1,
                     "T2" => Tier::T2,
-                    _ => {
-                        return Err(
-                            "T3 and T4 tools are not served yet; use T0, T1 or T2".to_string()
-                        );
-                    }
+                    "T3" => Tier::T3,
+                    "T4" => Tier::T4,
+                    _ => return Err(USAGE.to_string()),
                 }
             }
             _ => return Err(USAGE.to_string()),

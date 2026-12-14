@@ -16,6 +16,41 @@ const BOUND: usize = 8 * 1024;
 const ITEMS: u32 = 500;
 const IN: i64 = 25_400_000;
 
+/// A page that tries to overflow a result, and a file that is a model.
+struct Hostile;
+
+impl archviz_cli::acquire::Transport for Hostile {
+    fn get(
+        &mut self,
+        url: &str,
+        _max: usize,
+    ) -> Result<archviz_cli::acquire::Hop, archviz_cli::acquire::FetchError> {
+        let (content_type, body) = if url.ends_with(".step") {
+            (
+                "application/step",
+                "ISO-10303-21;\nEND-ISO-10303-21;\n".to_string(),
+            )
+        } else {
+            let mut html = format!("<title>{}</title>", "t".repeat(5000));
+            for n in 0..300 {
+                html.push_str(&format!(
+                    "<a href=\"/{}{n}.step\">x</a><p>{} 12 in. {}</p>",
+                    "p".repeat(250),
+                    "w".repeat(400),
+                    "z".repeat(400)
+                ));
+            }
+            ("text/html", html)
+        };
+        Ok(archviz_cli::acquire::Hop {
+            status: 200,
+            location: None,
+            content_type: content_type.to_string(),
+            body: body.into_bytes(),
+        })
+    }
+}
+
 struct Fixed(u128);
 
 impl Host for Fixed {
@@ -379,6 +414,40 @@ fn every_backed_tool_stays_within_the_bound_on_500_elements() {
             }
             "export_scene_package" => {
                 exported(&mut shared, name, "out/package");
+            }
+            "search_assets" => {
+                // A hostile page: hundreds of long links and long lines.
+                shared.transport = Box::new(Hostile);
+                shared
+                    .approve_domain("tormach.com")
+                    .unwrap_or_else(|e| panic!("{e:?}"));
+                let out = bounded(
+                    &mut shared,
+                    name,
+                    json!({"domain": "tormach.com", "query": "q".repeat(200)}),
+                );
+                assert_eq!(out["candidates"].as_array().map(Vec::len), Some(10));
+            }
+            "fetch_asset" => {
+                let out = bounded(
+                    &mut shared,
+                    name,
+                    json!({"domain": "tormach.com", "url": "https://tormach.com/a.step"}),
+                );
+                assert_eq!(out["status"], "pending_confirmation");
+            }
+            "request_purchase" => {
+                shared
+                    .set_cap_cents(u64::MAX)
+                    .unwrap_or_else(|e| panic!("{e:?}"));
+                let long = "x".repeat(200);
+                let out = bounded(
+                    &mut shared,
+                    name,
+                    json!({"name": long, "price_cents": 1, "seller": long, "license": long,
+                           "url": "https://tormach.com/s"}),
+                );
+                assert_eq!(out["status"], "pending_confirmation");
             }
             _ => panic!("no bound case for the tool {name}"),
         }

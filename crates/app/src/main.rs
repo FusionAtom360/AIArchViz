@@ -85,6 +85,7 @@
 mod agent_overlay;
 mod agent_ui;
 mod assertion;
+mod assets_ui;
 mod bar_ui;
 mod camera;
 mod chat_ui;
@@ -300,6 +301,8 @@ struct App {
     assertions: assertion::State,
     /// The built-in agent's conversation (T-306).
     chat: chat_ui::Chat,
+    /// What the user types in the assets panel (T-504).
+    assets: assets_ui::AssetsUi,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -359,6 +362,7 @@ impl App {
             reported: None,
             assertions: assertion::State::default(),
             chat: chat_ui::Chat::default(),
+            assets: assets_ui::AssetsUi::default(),
         }
     }
 

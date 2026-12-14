@@ -24,6 +24,7 @@ use archviz_core::{
 use interprocess::local_socket::{GenericNamespaced, ListenerOptions, Stream, prelude::*};
 use serde::{Deserialize, Serialize};
 
+use crate::acquire::{self, Acquisitions, Transport, UreqTransport};
 use crate::exports::Exports;
 use crate::gate::Approvals;
 use crate::{CliError, ErrorCode, ExportResult, Host, respond, run, run_on, store, tools};
@@ -52,6 +53,10 @@ pub struct Shared {
     pub view: Option<ViewContext>,
     /// The user's T3 and T4 approvals (9.6).
     pub approvals: Approvals,
+    /// How the asset tools reach the web (T-504). Tests replace it.
+    pub transport: Box<dyn Transport>,
+    /// Downloads in quarantine and the library (T-504).
+    pub(crate) acquisitions: Acquisitions,
     /// Exports an agent asked for (Q-113).
     pub(crate) exports: Exports,
     /// Commits made without the user's confirmation under the project's
@@ -97,12 +102,15 @@ impl Shared {
     pub fn new(project: store::Project, host: Box<dyn Host + Send>) -> Self {
         let mut edit = EditSession::new();
         edit.set_auto_commit(project.auto_commit());
+        let (approvals, acquisitions) = acquire::load(project.dir());
         Shared {
             project,
             host,
             edit,
             view: None,
-            approvals: Approvals::default(),
+            approvals,
+            transport: Box::new(UreqTransport::new()),
+            acquisitions,
             exports: Exports::default(),
             auto_commits: Vec::new(),
             waiting: BTreeSet::new(),

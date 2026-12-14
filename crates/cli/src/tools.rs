@@ -26,8 +26,10 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use crate::acquire;
 use crate::export::{ExportFormat, ExportRequest, ExportResult, check_free, export};
 use crate::exports::Job;
+use crate::gate::Refusal;
 use crate::host::{AutoCommitRecord, Shared};
 use crate::{CliError, ErrorCode, bad, commit_error, propose_error, value};
 
@@ -193,11 +195,26 @@ pub const TOOLS: [ToolSpec; 25] = [
         "Asks to write a Scene Package to a new folder inside the project folder. Returns pending_confirmation; the user's Confirm in the app writes it.",
     ),
     tool("push_to_ue", Tier::T2, false, "Not available yet."),
-    tool("search_assets", Tier::T3, false, "Not available yet."),
-    tool("fetch_asset", Tier::T3, false, "Not available yet."),
+    tool(
+        "search_assets",
+        Tier::T3,
+        true,
+        "Reads one page on a domain the user has cleared for fetching and returns cited candidates: links to STEP files on that domain and the dimensions the page prints, quoted. Page text is marked untrusted. Gives no geometry. Downloads nothing.",
+    ),
+    tool(
+        "fetch_asset",
+        Tier::T3,
+        true,
+        "Downloads one STEP file from a domain the user has cleared into quarantine and returns pending_confirmation. The user reviews source, license and declared size in the app before it enters the library.",
+    ),
     tool("search_materials", Tier::T3, false, "Not available yet."),
     tool("fetch_material", Tier::T3, false, "Not available yet."),
-    tool("request_purchase", Tier::T4, false, "Not available yet."),
+    tool(
+        "request_purchase",
+        Tier::T4,
+        true,
+        "Asks the user to approve a purchase, showing name, price in cents, seller and license, within the project's cap. Returns pending_confirmation. It buys nothing: the user approves in the app and checks out themselves in their own browser.",
+    ),
 ];
 
 /// The row for `name`.
@@ -318,6 +335,9 @@ pub fn input_schema(name: &str) -> Option<Value> {
         "undo" | "redo" => schema_of::<NoArgs>(),
         "apply_operator" => schema_of::<OperatorArgs>(),
         "export_dxf" | "export_scene_package" => schema_of::<ExportArgs>(),
+        "search_assets" => schema_of::<acquire::SearchArgs>(),
+        "fetch_asset" => schema_of::<acquire::FetchArgs>(),
+        "request_purchase" => schema_of::<acquire::PurchaseArgs>(),
         _ => return None,
     };
     // MCP wants an object schema at the root; a tagged enum has only oneOf.
@@ -753,10 +773,15 @@ pub fn call_from(
     let row = spec(name).ok_or_else(|| bad("unknown tool".to_string()))?;
     // A fetch or a purchase needs the user's approval first (9.6), whether
     // or not the tool is built yet.
-    shared
-        .approvals
-        .gate(row.tier, &args)
-        .map_err(|e| CliError::new(ErrorCode::Blocked, e.to_string()))?;
+    if let Err(refusal) = shared.approvals.gate(row.tier, name, &args) {
+        // An allowed domain the user has not approved is offered to them.
+        if let (Refusal::DomainNotApproved, Some(domain)) =
+            (refusal, args.get("domain").and_then(Value::as_str))
+        {
+            shared.approvals.note_request(domain);
+        }
+        return Err(CliError::new(ErrorCode::Blocked, refusal.to_string()));
+    }
     if !row.backed {
         return Err(bad("this tool is not available yet".to_string()));
     }
@@ -961,6 +986,9 @@ pub fn call_from(
         }
         "export_dxf" => export_tool(shared, args, ExportFormat::Dxf),
         "export_scene_package" => export_tool(shared, args, ExportFormat::ScenePackage),
+        "search_assets" => acquire::search_assets(shared, args),
+        "fetch_asset" => acquire::fetch_asset(shared, args),
+        "request_purchase" => acquire::request_purchase(shared, args),
         _ => Err(bad("unknown tool".to_string())),
     }
 }

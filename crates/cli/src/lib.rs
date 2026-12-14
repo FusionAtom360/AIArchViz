@@ -7,6 +7,7 @@
 //! The exit status is 0 on success and fixed per error code. Ids and
 //! timestamps the request leaves out are generated here, never in core.
 
+pub mod acquire;
 pub mod export;
 mod exports;
 pub mod gate;

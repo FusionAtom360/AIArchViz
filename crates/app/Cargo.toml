@@ -12,6 +12,7 @@ workspace = true
 [dependencies]
 archviz-agent = { version = "0.1.0", path = "../agent" }
 archviz-cli = { version = "0.1.0", path = "../cli" }
+archviz-converters = { version = "0.1.0", path = "../converters" }
 archviz-core = { version = "0.1.0", path = "../core" }
 archviz-export = { version = "0.1.0", path = "../export" }
 eframe = { version = "0.37", default-features = false, features = ["wgpu", "clipboard"] }

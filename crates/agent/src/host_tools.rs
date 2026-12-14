@@ -40,8 +40,15 @@ impl HostTools {
     /// The tools up to T2: read, propose, commit and file output. Committing
     /// still waits for the user's confirmation in the app (9.4).
     pub fn new(shared: &Arc<Mutex<Shared>>) -> Self {
+        HostTools::with_ceiling(shared, Tier::T2)
+    }
+
+    /// The tools up to `ceiling`. T3 and T4 (asset search and fetch, purchase
+    /// requests) are for the user to switch on: each call still passes the
+    /// host's gate (T-504).
+    pub fn with_ceiling(shared: &Arc<Mutex<Shared>>, ceiling: Tier) -> Self {
         HostTools {
-            server: Server::new(Tier::T2),
+            server: Server::new(ceiling),
             backend: InProcess(Arc::downgrade(shared)),
         }
     }

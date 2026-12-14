@@ -120,6 +120,7 @@ version = "0.1.0"
 dependencies = [
  "archviz-agent",
  "archviz-cli",
+ "archviz-converters",
  "archviz-core",
  "archviz-export",
  "eframe",
@@ -140,9 +141,12 @@ dependencies = [
  "getrandom 0.4.3",
  "insta",
  "interprocess",
+ "log",
+ "proptest",
  "schemars",
  "serde",
  "serde_json",
+ "ureq",
  "uuid",
 ]
 

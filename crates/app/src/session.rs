@@ -14,6 +14,8 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use archviz_agent::HostTools;
+use archviz_cli::acquire::{LibraryEntry, PendingFetch, Review};
+use archviz_cli::gate::Purchase;
 use archviz_cli::host::{
     AutoCommitRecord, ConfirmAll, Confirmed as AgentConfirmed, Notify, PendingProposal, Server,
     Shared, serve,
@@ -470,6 +472,113 @@ impl Session {
     pub fn save_copy_as(&self, dest: &Path) -> Result<(), CliError> {
         self.lock().project.copy_to(dest)
     }
+
+    /// What the assets panel shows (T-504).
+    pub fn assets(&self) -> AssetsView {
+        let s = self.lock();
+        let names = |v: Vec<&str>| v.into_iter().map(str::to_string).collect();
+        AssetsView {
+            requested: names(s.approvals.requested_domains()),
+            allowed: names(s.approvals.allowed_domains()),
+            approved: names(s.approvals.approved_domains()),
+            cap_cents: s.approvals.cap_cents(),
+            spent_cents: s.approvals.spent_cents(),
+            fetches: s.pending_fetches(),
+            purchases: s
+                .approvals
+                .waiting_purchases()
+                .into_iter()
+                .map(|(id, p)| (id, p.clone()))
+                .collect(),
+            library: s
+                .library()
+                .iter()
+                .map(|(hash, e)| (hash.clone(), e.clone()))
+                .collect(),
+        }
+    }
+
+    /// The user's choices about what an agent may fetch and spend. Only the
+    /// assets panel calls these: no tool does (9.6, 10.4).
+    pub fn allow_domain(&self, domain: &str) -> Result<(), String> {
+        self.lock().allow_domain(domain).map_err(|e| e.message)
+    }
+
+    pub fn approve_domain(&self, domain: &str) -> Result<(), String> {
+        self.lock().approve_domain(domain).map_err(|e| e.message)
+    }
+
+    pub fn set_cap_cents(&self, cap: u64) -> Result<(), String> {
+        self.lock().set_cap_cents(cap).map_err(|e| e.message)
+    }
+
+    /// Approves a purchase and gives it back, so the user can open the
+    /// seller's page. Nothing is bought here.
+    pub fn approve_purchase(&self, id: u32) -> Result<Purchase, String> {
+        self.lock().approve_purchase(id).map_err(|e| e.message)
+    }
+
+    pub fn decline_purchase(&self, id: u32) -> Result<(), String> {
+        self.lock().decline_purchase(id).map_err(|e| e.message)
+    }
+
+    pub fn reject_fetch(&self, id: u32) -> Result<(), String> {
+        self.lock().reject_fetch(id).map_err(|e| e.message)
+    }
+
+    /// Accepts a download into the library on a worker thread: the host is
+    /// not held while the converter runs, so the app and the agent go on.
+    /// `done` gets the download's number and the library hash or the reason.
+    pub fn accept_fetch(
+        &self,
+        id: u32,
+        review: Review,
+        done: std::sync::mpsc::Sender<(u32, Result<String, String>)>,
+        wake: impl FnOnce() + Send + 'static,
+    ) {
+        let shared = Arc::clone(&self.shared);
+        std::thread::spawn(move || {
+            let lock = || shared.lock().unwrap_or_else(PoisonError::into_inner);
+            let result = (|| {
+                let path = lock().prepare_accept(id, &review).map_err(|e| e.message)?;
+                let converted = step_extents(&path);
+                lock()
+                    .finish_accept(id, &review, converted)
+                    .map_err(|e| e.message)
+            })();
+            let _ = done.send((id, result));
+            wake();
+        });
+    }
+
+    /// Tests give the asset tools a transport that touches no network.
+    #[cfg(test)]
+    pub(crate) fn set_transport(&self, transport: Box<dyn archviz_cli::acquire::Transport>) {
+        self.lock().transport = transport;
+    }
+}
+
+/// What the assets panel shows: the user's decisions and the agent's waiting
+/// requests.
+#[derive(Debug, Clone)]
+pub struct AssetsView {
+    /// Allowed domains an agent tried before the user approved them.
+    pub requested: Vec<String>,
+    pub allowed: Vec<String>,
+    pub approved: Vec<String>,
+    pub cap_cents: u64,
+    pub spent_cents: u64,
+    pub fetches: Vec<PendingFetch>,
+    pub purchases: Vec<(u32, Purchase)>,
+    pub library: Vec<(String, LibraryEntry)>,
+}
+
+/// The mesh extents of a STEP file through the T-503 converter, in the
+/// sandbox, in the file's own scale (DEC-45).
+fn step_extents(path: &Path) -> Result<[archviz_core::Length; 3], String> {
+    let config = archviz_converters::ToolConfig::discover();
+    let converted = archviz_converters::step_to_mesh(&config, path).map_err(|e| e.to_string())?;
+    converted.mesh.extents().map_err(|e| e.to_string())
 }
 
 #[cfg(test)]

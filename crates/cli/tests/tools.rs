@@ -98,7 +98,8 @@ fn the_table_is_the_tool_set_of_9_1() {
     }
     assert_eq!(TOOLS.len(), NAMES.len());
     let backed: Vec<&str> = TOOLS.iter().filter(|t| t.backed).map(|t| t.name).collect();
-    assert_eq!(backed.len(), 19);
+    // The 19 of T-304 and the three T-504 added.
+    assert_eq!(backed.len(), 22);
     for t in TOOLS {
         let schema = input_schema(t.name);
         assert_eq!(schema.is_some(), t.backed, "{}", t.name);
@@ -107,15 +108,11 @@ fn the_table_is_the_tool_set_of_9_1() {
             assert!(!t.description.is_empty());
         }
     }
-    for unbacked in [
-        "push_to_ue",
-        "search_assets",
-        "fetch_asset",
-        "search_materials",
-        "fetch_material",
-        "request_purchase",
-    ] {
+    for unbacked in ["push_to_ue", "search_materials", "fetch_material"] {
         assert!(!spec(unbacked).is_some_and(|t| t.backed), "{unbacked}");
+    }
+    for backed in ["search_assets", "fetch_asset", "request_purchase"] {
+        assert!(spec(backed).is_some_and(|t| t.backed), "{backed}");
     }
 }
 
