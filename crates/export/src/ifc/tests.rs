@@ -12,6 +12,7 @@ fn l_room(with_openings: bool) -> Document {
             name: "Gypsum".into(),
             asset: None,
             tile_size: None,
+            fidelity: archviz_core::Fidelity::Proxy,
             properties: Default::default(),
         },
     );

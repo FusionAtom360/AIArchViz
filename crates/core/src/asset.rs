@@ -14,12 +14,19 @@
 //! Everything here is exact integer arithmetic on nanometers, and nothing
 //! panics on bad input.
 
+use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::document::{Asset, DeclaredDimensions, Document, LicenseClass, VariantKind};
+use sha2::{Digest, Sha256};
+
+use crate::document::{
+    Asset, AssetKind, ColorSpace, ContentHash, DeclaredDimensions, Document, Fidelity,
+    LicenseClass, MapKind, Material, TextureMap, TileSize, VariantKind,
+};
 use crate::identity::Uuid;
 use crate::length::Length;
 use crate::params::Reason;
+use crate::units::format_length;
 
 /// The permitted deviation, in percent, of non-uniform scale and of a
 /// variant's footprint (10.2).
@@ -358,10 +365,278 @@ pub fn model_slot_problems(doc: &Document) -> Vec<SlotProblem> {
     out
 }
 
+// ---- Materials and texture sets (10, 10.1, 10.2, 10.4; Q-139) ----
+
+/// The content hash of a texture set: SHA-256 over one line per map, in map
+/// kind order, `<kind>:<map content hash>\n` (10).
+pub fn texture_set_hash(maps: &BTreeMap<MapKind, TextureMap>) -> ContentHash {
+    let mut hasher = Sha256::new();
+    for (kind, map) in maps {
+        hasher.update(kind.name().as_bytes());
+        hasher.update(b":");
+        hasher.update(map.content_hash.as_str().as_bytes());
+        hasher.update(b"\n");
+    }
+    ContentHash::from_digest(hasher.finalize().into())
+}
+
+/// A texture set the Scene Package cannot carry (10, 10.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextureProblem {
+    /// The asset is not a texture set, or a model asset holds maps.
+    WrongKind,
+    /// A texture set has no base color map.
+    NoBaseColor,
+    /// A map has a zero pixel dimension.
+    EmptyMap(MapKind),
+    /// A map's pixel size differs from the base color map's.
+    PixelSize {
+        kind: MapKind,
+        expected: [u32; 2],
+        found: [u32; 2],
+    },
+    /// A map's color space is wrong for its kind: base color is sRGB, every
+    /// other map is linear.
+    ColorSpace { kind: MapKind, found: ColorSpace },
+    /// The asset's content hash is not the hash of its maps.
+    Hash,
+}
+
+/// The color space a map of `kind` must carry (10).
+pub fn expected_color_space(kind: MapKind) -> ColorSpace {
+    match kind {
+        MapKind::BaseColor => ColorSpace::Srgb,
+        MapKind::Normal
+        | MapKind::Roughness
+        | MapKind::Metallic
+        | MapKind::AmbientOcclusion
+        | MapKind::Height => ColorSpace::Linear,
+    }
+}
+
+/// Every problem of a texture set: a missing base color map first, then each
+/// map in kind order (empty, pixel size, color space), then the hash. Pixel
+/// sizes are compared with the base color map's, or with the first map's
+/// when there is none.
+pub fn texture_set_problems(asset: &Asset) -> Vec<TextureProblem> {
+    if asset.kind != AssetKind::TextureSet {
+        return vec![TextureProblem::WrongKind];
+    }
+    let mut out = Vec::new();
+    let reference = asset
+        .maps
+        .get(&MapKind::BaseColor)
+        .or_else(|| asset.maps.values().next())
+        .map(|m| [m.width_px, m.height_px]);
+    if !asset.maps.contains_key(&MapKind::BaseColor) {
+        out.push(TextureProblem::NoBaseColor);
+    }
+    for (kind, map) in &asset.maps {
+        let size = [map.width_px, map.height_px];
+        if size.contains(&0) {
+            out.push(TextureProblem::EmptyMap(*kind));
+        } else if let Some(expected) = reference
+            && !expected.contains(&0)
+            && expected != size
+        {
+            out.push(TextureProblem::PixelSize {
+                kind: *kind,
+                expected,
+                found: size,
+            });
+        }
+        if map.color_space != expected_color_space(*kind) {
+            out.push(TextureProblem::ColorSpace {
+                kind: *kind,
+                found: map.color_space,
+            });
+        }
+    }
+    if asset.content_hash != texture_set_hash(&asset.maps) {
+        out.push(TextureProblem::Hash);
+    }
+    out
+}
+
+/// A material the document cannot carry (10.1, 10.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum MaterialProblem {
+    UnknownAsset {
+        material: Uuid,
+        asset: Uuid,
+    },
+    /// The material's asset is not a texture set.
+    NotATextureSet {
+        material: Uuid,
+        asset: Uuid,
+    },
+    /// The material's fidelity differs from its asset's, and it is not a
+    /// downgrade to Proxy; or it claims a fidelity above Proxy with no
+    /// asset.
+    Fidelity {
+        material: Uuid,
+        material_fidelity: Fidelity,
+    },
+    /// A tile size with a width or height that is not positive.
+    TileSizeNotPositive {
+        material: Uuid,
+    },
+}
+
+/// Every problem of every material, in material id order.
+pub fn material_problems(doc: &Document) -> Vec<MaterialProblem> {
+    let mut out = Vec::new();
+    for (id, m) in &doc.materials {
+        let material = *id;
+        if let Some(t) = &m.tile_size
+            && (t.width.nanometers() <= 0 || t.height.nanometers() <= 0)
+        {
+            out.push(MaterialProblem::TileSizeNotPositive { material });
+        }
+        let claims = m.fidelity != Fidelity::Proxy;
+        let bad_fidelity = MaterialProblem::Fidelity {
+            material,
+            material_fidelity: m.fidelity,
+        };
+        match m.asset {
+            None => {
+                if claims {
+                    out.push(bad_fidelity);
+                }
+            }
+            Some(asset) => match doc.assets.get(&asset) {
+                None => out.push(MaterialProblem::UnknownAsset { material, asset }),
+                Some(a) if a.kind != AssetKind::TextureSet => {
+                    out.push(MaterialProblem::NotATextureSet { material, asset });
+                }
+                Some(a) => {
+                    if claims && m.fidelity != a.fidelity {
+                        out.push(bad_fidelity);
+                    }
+                }
+            },
+        }
+    }
+    out
+}
+
+/// What a material exports as, given its asset if it has one (10.4). A
+/// material at fidelity Proxy exports its Proxy values whatever its asset;
+/// any other follows the same rules as a model (`package_form`).
+pub fn material_package_form(material: &Material, asset: Option<&Asset>) -> PackageForm {
+    if material.fidelity == Fidelity::Proxy {
+        return PackageForm::Proxy(None);
+    }
+    package_form(asset)
+}
+
+/// How a texture's pixel aspect compares with its tile's aspect (10.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextureScale {
+    /// The aspects are equal: a free uniform scale.
+    Exact,
+    /// The aspects differ by at most the tolerance: permitted and logged.
+    Logged { deviation_ppm: u32 },
+}
+
+impl TextureScale {
+    /// The converter-log line of a permitted aspect difference.
+    pub fn log_entry(&self, pixels: [u32; 2], tile: &TileSize) -> Option<String> {
+        match self {
+            TextureScale::Exact => None,
+            TextureScale::Logged { deviation_ppm } => Some(format!(
+                "texture aspect differs from the tile aspect by {}.{:04}% (pixels {} x {}, tile {} x {})",
+                deviation_ppm / 10_000,
+                deviation_ppm % 10_000,
+                pixels[0],
+                pixels[1],
+                format_length(tile.width),
+                format_length(tile.height)
+            )),
+        }
+    }
+}
+
+/// Why a texture set cannot be normalized to a tile.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextureError {
+    /// A pixel or tile dimension is zero or negative.
+    NotPositive,
+    /// The pixel aspect differs from the tile aspect by more than the
+    /// tolerance.
+    BeyondTolerance {
+        deviation_ppm: u64,
+    },
+    Overflow,
+}
+
+/// What to do with an imported texture set (10.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextureDecision {
+    Normalized(TextureScale),
+    /// Beyond the tolerance, with a base color map: the material becomes a
+    /// Proxy whose base color is the mean of that map.
+    Downgraded {
+        base_color: [u8; 3],
+        deviation_ppm: u64,
+    },
+    Rejected(TextureError),
+}
+
+/// Whether a texture set of `pixels` (width, height) spans `tile` (10.2).
+/// `base_color_mean` is the mean sRGB color of the base color map, computed
+/// by the texture converter (T-511); None means there is no such map.
+pub fn decide_texture(
+    pixels: [u32; 2],
+    tile: &TileSize,
+    base_color_mean: Option<[u8; 3]>,
+) -> TextureDecision {
+    let [width_px, height_px] = pixels;
+    let (tile_w, tile_h) = (tile.width.nanometers(), tile.height.nanometers());
+    if width_px == 0 || height_px == 0 || tile_w <= 0 || tile_h <= 0 {
+        return TextureDecision::Rejected(TextureError::NotPositive);
+    }
+    // The pixel aspect is width_px / height_px and the tile's is tile_w /
+    // tile_h; cross-multiplied they are a and b. Each product of a u32 and
+    // an i64 fits an i128.
+    let a = i128::from(width_px) * i128::from(tile_h);
+    let b = i128::from(height_px) * i128::from(tile_w);
+    if a == b {
+        return TextureDecision::Normalized(TextureScale::Exact);
+    }
+    let (low, high) = (a.min(b), a.max(b));
+    let excess = high - low;
+    let (Some(ppm), Some(scaled), Some(limit)) = (
+        excess.checked_mul(1_000_000).map(|e| e / low),
+        excess.checked_mul(100),
+        low.checked_mul(i128::from(TOLERANCE_PERCENT)),
+    ) else {
+        return TextureDecision::Rejected(TextureError::Overflow);
+    };
+    if scaled <= limit {
+        return match u32::try_from(ppm) {
+            Ok(deviation_ppm) => {
+                TextureDecision::Normalized(TextureScale::Logged { deviation_ppm })
+            }
+            Err(_) => TextureDecision::Rejected(TextureError::Overflow),
+        };
+    }
+    let deviation_ppm = u64::try_from(ppm).unwrap_or(u64::MAX);
+    match base_color_mean {
+        Some(base_color) => TextureDecision::Downgraded {
+            base_color,
+            deviation_ppm,
+        },
+        None => TextureDecision::Rejected(TextureError::BeyondTolerance { deviation_ppm }),
+    }
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::document::{AssetProvenance, Authority, ContentHash, Fidelity, VariantSlot};
+    use crate::document::{
+        AssetKind, AssetProvenance, Authority, ContentHash, Fidelity, VariantSlot,
+    };
     use crate::items::proxy_box;
     use crate::items::tests::{BOX, IN, base, floor, len, put, uid as kind_uid};
     use proptest::prelude::*;
@@ -386,6 +661,8 @@ mod tests {
             license_override_note: note.map(Into::into),
             may_package,
             provenance: AssetProvenance::default(),
+            kind: AssetKind::Model,
+            maps: BTreeMap::new(),
         }
     }
 
@@ -878,5 +1155,550 @@ mod tests {
             s.kind = VariantKind::Material;
         }
         assert_eq!(model_slot_problems(&doc), vec![]);
+    }
+
+    // ---- Materials and texture sets (T-509). Each test names its T-501
+    // counterpart above. ----
+
+    fn hash_of(c: char) -> ContentHash {
+        ContentHash::parse(&format!("sha256:{}", c.to_string().repeat(64)))
+            .unwrap_or_else(|| unreachable!())
+    }
+
+    fn map(c: char, w: u32, h: u32, color_space: ColorSpace) -> TextureMap {
+        TextureMap {
+            content_hash: hash_of(c),
+            width_px: w,
+            height_px: h,
+            color_space,
+        }
+    }
+
+    /// A texture set of base color (sRGB) and normal (linear) maps, 1024 x
+    /// 512, with a correct content hash.
+    fn texture_set() -> Asset {
+        let maps: BTreeMap<MapKind, TextureMap> = [
+            (MapKind::BaseColor, map('c', 1024, 512, ColorSpace::Srgb)),
+            (MapKind::Normal, map('d', 1024, 512, ColorSpace::Linear)),
+        ]
+        .into();
+        let mut a = asset(LicenseClass::PublicDomainCc0, None, Some(true));
+        a.content_hash = texture_set_hash(&maps);
+        a.kind = AssetKind::TextureSet;
+        a.maps = maps;
+        a
+    }
+
+    fn with_maps(f: impl FnOnce(&mut BTreeMap<MapKind, TextureMap>)) -> Asset {
+        let mut a = texture_set();
+        f(&mut a.maps);
+        a.content_hash = texture_set_hash(&a.maps);
+        a
+    }
+
+    fn material(fidelity: Fidelity, asset: Option<Uuid>) -> Material {
+        Material {
+            name: "Oak".into(),
+            asset,
+            tile_size: Some(TileSize::square(len(24 * IN), Authority::ManufacturerSpec)),
+            fidelity,
+            properties: Default::default(),
+        }
+    }
+
+    fn tex_id() -> Uuid {
+        uid(60)
+    }
+
+    fn mat_id() -> Uuid {
+        uid(61)
+    }
+
+    /// The base document with a texture set and one material that names it.
+    fn tex_doc(material: Material, set: Asset) -> Document {
+        let mut doc = base();
+        doc.assets.insert(tex_id(), set);
+        doc.materials.insert(mat_id(), material);
+        doc
+    }
+
+    // Counterpart: the_four_fidelity_tiers_round_trip_by_name,
+    // declared_dimensions_carry_their_authority_and_the_type_its_source.
+
+    #[test]
+    fn a_material_carries_fidelity_and_a_missing_one_reads_as_proxy() {
+        let m = material(Fidelity::Library, Some(tex_id()));
+        let json = serde_json::to_string(&m).unwrap_or_default();
+        assert!(json.contains(r#""fidelity":"library""#), "{json}");
+        assert_eq!(serde_json::from_str::<Material>(&json).ok(), Some(m));
+        // Proxy is the stored default: a material without textures is written
+        // as it was before T-509.
+        let proxy = material(Fidelity::Proxy, None);
+        let json = serde_json::to_string(&proxy).unwrap_or_default();
+        assert!(!json.contains("fidelity"), "{json}");
+        let old = r#"{"name":"Oak","asset":null,"tile_size":null,"properties":{}}"#;
+        let read: Material = serde_json::from_str(old).unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(read.fidelity, Fidelity::Proxy);
+    }
+
+    #[test]
+    fn a_tile_size_is_a_width_and_height_with_an_authority() {
+        let t = TileSize {
+            width: len(48 * IN),
+            height: len(8 * IN),
+            authority: Authority::ManufacturerSpec,
+        };
+        let json = serde_json::to_string(&t).unwrap_or_default();
+        assert_eq!(
+            json,
+            format!(
+                r#"{{"width":{},"height":{},"authority":"manufacturer_spec"}}"#,
+                48 * IN,
+                8 * IN
+            )
+        );
+        assert_eq!(serde_json::from_str::<TileSize>(&json).ok(), Some(t));
+        let extra = r#"{"width":1,"height":1,"authority":"proposed_default","x":1}"#;
+        assert!(serde_json::from_str::<TileSize>(extra).is_err());
+    }
+
+    #[test]
+    fn the_old_one_length_tile_size_reads_as_a_square_with_the_authority_of_its_source() {
+        for (source, authority) in [
+            ("user_stated", Authority::UserStatedExact),
+            // A library-published size ranks as measured (D-11, 10.2).
+            ("measured", Authority::MeasuredWithTolerance),
+            ("imported", Authority::MeasuredWithTolerance),
+            ("proposed", Authority::ProposedDefault),
+            ("derived", Authority::MeshDerived),
+        ] {
+            let old = format!(r#"{{"value":{},"source":"{source}"}}"#, 12 * IN);
+            let t: TileSize = serde_json::from_str(&old).unwrap_or_else(|e| panic!("{e}"));
+            assert_eq!(t, TileSize::square(len(12 * IN), authority), "{source}");
+        }
+    }
+
+    #[test]
+    fn a_texture_set_is_an_asset_kind_and_a_model_is_the_default() {
+        let model: Asset = serde_json::from_str(&format!(
+            r#"{{"content_hash":"sha256:{}","source_url":null,"license":"x","fidelity":"proxy","converter_log":[]}}"#,
+            "a".repeat(64)
+        ))
+        .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(model.kind, AssetKind::Model);
+        assert!(model.maps.is_empty());
+        let json = serde_json::to_string(&model).unwrap_or_default();
+        assert!(!json.contains("kind") && !json.contains("maps"), "{json}");
+        let set = texture_set();
+        let json = serde_json::to_string(&set).unwrap_or_default();
+        assert!(json.contains(r#""kind":"texture_set""#), "{json}");
+        assert!(json.contains(r#""color_space":"srgb""#), "{json}");
+        assert_eq!(serde_json::from_str::<Asset>(&json).ok(), Some(set));
+    }
+
+    #[test]
+    fn the_hash_of_a_texture_set_is_the_sha256_of_its_map_kinds_and_hashes() {
+        // printf 'base_color:sha256:<64 c>\nnormal:sha256:<64 d>\n' | sha256sum
+        assert_eq!(
+            texture_set().content_hash.as_str(),
+            "sha256:3057a948d936acb5fd882e1aaba0ca6ef6412a323d1d241a75823ddc8d8caf92"
+        );
+        let changed = with_maps(|m| {
+            m.insert(MapKind::Normal, map('e', 1024, 512, ColorSpace::Linear));
+        });
+        assert_ne!(changed.content_hash, texture_set().content_hash);
+    }
+
+    // Counterpart: unknown_is_blocked_without_a_note and the three after it.
+
+    #[test]
+    fn an_unknown_texture_set_is_blocked_unless_the_user_recorded_a_note() {
+        let mut set = texture_set();
+        set.license_class = LicenseClass::Unknown;
+        assert_eq!(check_license(&set), Err(LicenseBlocked));
+        set.license_override_note = Some("bought from the supplier".into());
+        assert_eq!(check_license(&set), Ok(()));
+    }
+
+    // Counterpart: a_permitted_model_exports_as_its_model and the five after.
+
+    #[test]
+    fn a_permitted_texture_set_exports_as_its_files() {
+        let m = material(Fidelity::Library, Some(tex_id()));
+        assert_eq!(
+            material_package_form(&m, Some(&texture_set())),
+            PackageForm::Model
+        );
+    }
+
+    #[test]
+    fn a_material_without_an_asset_exports_its_proxy_values_with_no_reason() {
+        let m = material(Fidelity::Proxy, None);
+        assert_eq!(material_package_form(&m, None), PackageForm::Proxy(None));
+    }
+
+    #[test]
+    fn a_texture_set_that_may_not_be_packaged_falls_back_to_the_proxy_values() {
+        let m = material(Fidelity::Library, Some(tex_id()));
+        let mut set = texture_set();
+        set.may_package = Some(false);
+        assert_eq!(
+            material_package_form(&m, Some(&set)),
+            PackageForm::Proxy(Some(Reason::PackagingNotPermitted))
+        );
+        set.may_package = None;
+        assert_eq!(
+            material_package_form(&m, Some(&set)),
+            PackageForm::Proxy(Some(Reason::PackagingUnknown))
+        );
+    }
+
+    #[test]
+    fn a_restricted_or_blocked_texture_set_falls_back_even_when_marked_permitted() {
+        let m = material(Fidelity::Library, Some(tex_id()));
+        let mut set = texture_set();
+        set.license_class = LicenseClass::Restricted;
+        assert_eq!(
+            material_package_form(&m, Some(&set)),
+            PackageForm::Proxy(Some(Reason::LicenseRestricted))
+        );
+        set.license_class = LicenseClass::Unknown;
+        assert_eq!(
+            material_package_form(&m, Some(&set)),
+            PackageForm::Proxy(Some(Reason::LicenseUnknown))
+        );
+        set.license_override_note = Some("approved".into());
+        assert_eq!(material_package_form(&m, Some(&set)), PackageForm::Model);
+    }
+
+    #[test]
+    fn a_material_downgraded_to_proxy_exports_its_proxy_values_whatever_its_asset() {
+        let m = material(Fidelity::Proxy, Some(tex_id()));
+        assert_eq!(
+            material_package_form(&m, Some(&texture_set())),
+            PackageForm::Proxy(None)
+        );
+    }
+
+    // Counterpart: equal_ratios_are_a_free_uniform_scale and the normalization
+    // tests after it.
+
+    fn tile(w: i64, h: i64) -> TileSize {
+        TileSize {
+            width: len(w),
+            height: len(h),
+            authority: Authority::ManufacturerSpec,
+        }
+    }
+
+    const MEAN: [u8; 3] = [120, 80, 40];
+
+    #[test]
+    fn equal_aspects_are_a_free_uniform_scale() {
+        // 1024 x 512 over a 4 ft x 2 ft tile, and a square over a square.
+        for (px, t) in [
+            ([1024, 512], tile(48 * IN, 24 * IN)),
+            ([512, 512], tile(IN, IN)),
+            ([1024, 128], tile(48 * IN, 6 * IN)),
+        ] {
+            let d = decide_texture(px, &t, Some(MEAN));
+            assert_eq!(
+                d,
+                TextureDecision::Normalized(TextureScale::Exact),
+                "{px:?}"
+            );
+        }
+        assert_eq!(TextureScale::Exact.log_entry([1, 1], &tile(IN, IN)), None);
+    }
+
+    #[test]
+    fn an_aspect_difference_of_exactly_two_percent_is_permitted_and_logged() {
+        // Pixels 1_020_000 x 1_000_000 over a square tile: 1.02 over 1.
+        let px = [1_020_000, 1_000_000];
+        let t = tile(IN, IN);
+        let d = decide_texture(px, &t, Some(MEAN));
+        let scale = TextureScale::Logged {
+            deviation_ppm: 20_000,
+        };
+        assert_eq!(d, TextureDecision::Normalized(scale));
+        let log = scale.log_entry(px, &t).unwrap_or_default();
+        assert!(
+            log.contains("aspect") && log.contains("2.0000%") && log.contains("1020000 x 1000000"),
+            "{log}"
+        );
+        // Either axis may be the larger.
+        let d = decide_texture([1_000_000, 1_020_000], &t, None);
+        assert_eq!(d, TextureDecision::Normalized(scale));
+    }
+
+    #[test]
+    fn an_aspect_difference_just_beyond_two_percent_downgrades_with_a_base_color_map() {
+        let d = decide_texture([1_020_001, 1_000_000], &tile(IN, IN), Some(MEAN));
+        assert_eq!(
+            d,
+            TextureDecision::Downgraded {
+                base_color: MEAN,
+                deviation_ppm: 20_001
+            }
+        );
+    }
+
+    #[test]
+    fn an_aspect_difference_beyond_two_percent_is_rejected_without_a_base_color_map() {
+        let d = decide_texture([1_020_001, 1_000_000], &tile(IN, IN), None);
+        assert_eq!(
+            d,
+            TextureDecision::Rejected(TextureError::BeyondTolerance {
+                deviation_ppm: 20_001
+            })
+        );
+    }
+
+    #[test]
+    fn a_wildly_different_aspect_is_not_normalized() {
+        // A square texture on a 2:1 tile.
+        let d = decide_texture([512, 512], &tile(2 * IN, IN), Some(MEAN));
+        assert!(matches!(d, TextureDecision::Downgraded { .. }), "{d:?}");
+    }
+
+    #[test]
+    fn a_zero_or_negative_size_is_rejected_even_with_a_base_color_map() {
+        let ok = tile(IN, IN);
+        for (px, t) in [
+            ([0, 512], ok),
+            ([512, 0], ok),
+            ([512, 512], tile(0, IN)),
+            ([512, 512], tile(IN, -1)),
+        ] {
+            assert_eq!(
+                decide_texture(px, &t, Some(MEAN)),
+                TextureDecision::Rejected(TextureError::NotPositive),
+                "{px:?} {t:?}"
+            );
+        }
+    }
+
+    #[test]
+    fn sizes_at_the_integer_limits_are_an_answer_not_a_panic() {
+        let t = tile(i64::MAX, i64::MAX - 1);
+        let d = decide_texture([u32::MAX, u32::MAX], &t, Some(MEAN));
+        assert!(
+            matches!(
+                d,
+                TextureDecision::Normalized(_)
+                    | TextureDecision::Downgraded { .. }
+                    | TextureDecision::Rejected(_)
+            ),
+            "{d:?}"
+        );
+    }
+
+    proptest! {
+        /// A texture whose pixels are a whole multiple of any rational tile
+        /// aspect is always an exact fit, and every decision agrees with an
+        /// exact cross-multiplied oracle for the 2% rule.
+        #[test]
+        fn the_decision_matches_an_exact_oracle(
+            pw in 1u32..100_000,
+            ph in 1u32..100_000,
+            tw in 1i64..1_000_000_000_000,
+            th in 1i64..1_000_000_000_000,
+        ) {
+            let t = tile(tw, th);
+            let d = decide_texture([pw, ph], &t, Some(MEAN));
+            let a = i128::from(pw) * i128::from(th);
+            let b = i128::from(ph) * i128::from(tw);
+            let (lo, hi) = (a.min(b), a.max(b));
+            let within = (hi - lo) * 100 <= lo * 2;
+            match d {
+                TextureDecision::Normalized(TextureScale::Exact) => prop_assert_eq!(a, b),
+                TextureDecision::Normalized(TextureScale::Logged { deviation_ppm }) => {
+                    prop_assert!(within && a != b);
+                    prop_assert_eq!(i128::from(deviation_ppm), (hi - lo) * 1_000_000 / lo);
+                }
+                TextureDecision::Downgraded { base_color, .. } => {
+                    prop_assert!(!within);
+                    prop_assert_eq!(base_color, MEAN);
+                }
+                TextureDecision::Rejected(e) => prop_assert!(false, "{:?}", e),
+            }
+        }
+
+        /// A tile whose sides are the pixel counts times one length has the
+        /// texture's aspect exactly.
+        #[test]
+        fn a_tile_in_proportion_to_the_pixels_is_an_exact_fit(
+            pw in 1u32..100_000,
+            ph in 1u32..100_000,
+            unit in 1i64..1_000_000,
+        ) {
+            let t = tile(i64::from(pw) * unit, i64::from(ph) * unit);
+            prop_assert_eq!(
+                decide_texture([pw, ph], &t, None),
+                TextureDecision::Normalized(TextureScale::Exact)
+            );
+        }
+    }
+
+    // Counterpart: the Scene Package validator rejecting a bad Model variant
+    // (a_model_option_with_another_footprint_is_a_problem).
+
+    #[test]
+    fn a_consistent_texture_set_has_no_problems() {
+        assert_eq!(texture_set_problems(&texture_set()), vec![]);
+        // Optional height, linear.
+        let with_height = with_maps(|m| {
+            m.insert(MapKind::Height, map('f', 1024, 512, ColorSpace::Linear));
+            m.insert(MapKind::Roughness, map('a', 1024, 512, ColorSpace::Linear));
+            m.insert(MapKind::Metallic, map('b', 1024, 512, ColorSpace::Linear));
+            m.insert(
+                MapKind::AmbientOcclusion,
+                map('9', 1024, 512, ColorSpace::Linear),
+            );
+        });
+        assert_eq!(texture_set_problems(&with_height), vec![]);
+    }
+
+    #[test]
+    fn maps_of_different_pixel_sizes_are_a_problem_naming_the_map() {
+        let a = with_maps(|m| {
+            m.insert(MapKind::Normal, map('d', 512, 512, ColorSpace::Linear));
+        });
+        assert_eq!(
+            texture_set_problems(&a),
+            vec![TextureProblem::PixelSize {
+                kind: MapKind::Normal,
+                expected: [1024, 512],
+                found: [512, 512],
+            }]
+        );
+    }
+
+    #[test]
+    fn a_map_in_the_wrong_color_space_for_its_kind_is_a_problem() {
+        let a = with_maps(|m| {
+            m.insert(MapKind::BaseColor, map('c', 1024, 512, ColorSpace::Linear));
+            m.insert(MapKind::Normal, map('d', 1024, 512, ColorSpace::Srgb));
+            m.insert(MapKind::Roughness, map('a', 1024, 512, ColorSpace::Srgb));
+        });
+        assert_eq!(
+            texture_set_problems(&a),
+            vec![
+                TextureProblem::ColorSpace {
+                    kind: MapKind::BaseColor,
+                    found: ColorSpace::Linear
+                },
+                TextureProblem::ColorSpace {
+                    kind: MapKind::Normal,
+                    found: ColorSpace::Srgb
+                },
+                TextureProblem::ColorSpace {
+                    kind: MapKind::Roughness,
+                    found: ColorSpace::Srgb
+                },
+            ]
+        );
+    }
+
+    #[test]
+    fn a_texture_set_needs_a_base_color_map_and_non_empty_maps() {
+        let no_base = with_maps(|m| {
+            m.remove(&MapKind::BaseColor);
+        });
+        assert_eq!(
+            texture_set_problems(&no_base),
+            vec![TextureProblem::NoBaseColor]
+        );
+        let empty = with_maps(|m| m.clear());
+        assert_eq!(
+            texture_set_problems(&empty),
+            vec![TextureProblem::NoBaseColor]
+        );
+        let zero = with_maps(|m| {
+            m.insert(MapKind::Normal, map('d', 0, 512, ColorSpace::Linear));
+        });
+        assert!(texture_set_problems(&zero).contains(&TextureProblem::EmptyMap(MapKind::Normal)));
+    }
+
+    #[test]
+    fn a_texture_set_whose_hash_is_not_the_hash_of_its_maps_is_a_problem() {
+        let mut a = texture_set();
+        a.content_hash = hash_of('0');
+        assert_eq!(texture_set_problems(&a), vec![TextureProblem::Hash]);
+    }
+
+    #[test]
+    fn a_model_with_maps_or_a_set_called_a_model_is_the_wrong_kind() {
+        let mut model = texture_set();
+        model.kind = AssetKind::Model;
+        assert_eq!(
+            texture_set_problems(&model),
+            vec![TextureProblem::WrongKind]
+        );
+    }
+
+    #[test]
+    fn a_material_that_names_a_consistent_texture_set_has_no_problems() {
+        let doc = tex_doc(material(Fidelity::Library, Some(tex_id())), texture_set());
+        assert_eq!(material_problems(&doc), vec![]);
+    }
+
+    #[test]
+    fn a_material_naming_a_missing_asset_or_a_model_is_a_problem() {
+        let doc = tex_doc(material(Fidelity::Library, Some(uid(99))), texture_set());
+        assert_eq!(
+            material_problems(&doc),
+            vec![MaterialProblem::UnknownAsset {
+                material: mat_id(),
+                asset: uid(99)
+            }]
+        );
+        let mut model = texture_set();
+        model.kind = AssetKind::Model;
+        model.maps.clear();
+        let doc = tex_doc(material(Fidelity::Library, Some(tex_id())), model);
+        assert_eq!(
+            material_problems(&doc),
+            vec![MaterialProblem::NotATextureSet {
+                material: mat_id(),
+                asset: tex_id()
+            }]
+        );
+    }
+
+    #[test]
+    fn a_material_fidelity_must_match_its_asset_unless_it_was_downgraded_to_proxy() {
+        // The asset is Library; Exact claims more than it has.
+        let doc = tex_doc(material(Fidelity::Exact, Some(tex_id())), texture_set());
+        assert_eq!(
+            material_problems(&doc),
+            vec![MaterialProblem::Fidelity {
+                material: mat_id(),
+                material_fidelity: Fidelity::Exact
+            }]
+        );
+        // A downgrade keeps its asset on record.
+        let doc = tex_doc(material(Fidelity::Proxy, Some(tex_id())), texture_set());
+        assert_eq!(material_problems(&doc), vec![]);
+        // A textured fidelity needs a texture set.
+        let doc = tex_doc(material(Fidelity::Generated, None), texture_set());
+        assert_eq!(
+            material_problems(&doc),
+            vec![MaterialProblem::Fidelity {
+                material: mat_id(),
+                material_fidelity: Fidelity::Generated
+            }]
+        );
+    }
+
+    #[test]
+    fn a_tile_size_that_is_not_positive_is_a_problem() {
+        let mut m = material(Fidelity::Library, Some(tex_id()));
+        m.tile_size = Some(tile(0, IN));
+        let doc = tex_doc(m, texture_set());
+        assert_eq!(
+            material_problems(&doc),
+            vec![MaterialProblem::TileSizeNotPositive { material: mat_id() }]
+        );
     }
 }

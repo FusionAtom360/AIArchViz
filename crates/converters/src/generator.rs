@@ -213,6 +213,8 @@ pub fn generate_model(
             seed: Some(input.seed),
             input_hash: Some(input_hash),
         },
+        kind: Default::default(),
+        maps: Default::default(),
     };
     Ok(GeneratedModel {
         mesh,

@@ -82,6 +82,7 @@ pub(super) fn row(rooms: u16, openings: u16, items: u16, text: &str) -> Document
             name: text.into(),
             asset: Some(id(11, 0)),
             tile_size: None,
+            fidelity: Fidelity::Proxy,
             properties: [(text.to_string(), PropertyValue::String(text.into()))].into(),
         },
     );
@@ -97,6 +98,8 @@ pub(super) fn row(rooms: u16, openings: u16, items: u16, text: &str) -> Document
             license_override_note: None,
             may_package: None,
             provenance: AssetProvenance::default(),
+            kind: Default::default(),
+            maps: Default::default(),
         },
     );
     doc.element_types.insert(

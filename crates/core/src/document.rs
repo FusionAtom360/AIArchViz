@@ -165,6 +165,15 @@ impl ContentHash {
         ok.then(|| ContentHash(text.to_string()))
     }
 
+    /// The hash of a 32-byte SHA-256 digest.
+    pub fn from_digest(digest: [u8; 32]) -> Self {
+        let mut text = String::from("sha256:");
+        for byte in digest {
+            text.push_str(&format!("{byte:02x}"));
+        }
+        ContentHash(text)
+    }
+
     pub fn as_str(&self) -> &str {
         &self.0
     }
@@ -543,15 +552,108 @@ pub struct Space {
     pub finishes: Finishes,
 }
 
-/// A material (Q-6).
+/// A material (Q-6, Q-139).
+///
+/// Its license class, packaging permission and provenance are those of the
+/// texture-set Asset it names (`asset`), as for a model (T-501); a material
+/// with no asset is a Proxy and always packages (10.1, 10.4).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct Material {
     pub name: String,
+    /// The texture-set Asset (`texture_set_ref`), if any.
     pub asset: Option<Uuid>,
-    /// Real-world size of one texture tile (12.4).
-    pub tile_size: Option<Sourced<Length>>,
+    /// Real-world size of one texture repeat, with its authority (10.2,
+    /// 12.4).
+    pub tile_size: Option<TileSize>,
+    /// Absent from the stored form while Proxy, so a document without
+    /// textures is byte for byte what it was before T-509.
+    #[serde(default = "proxy_fidelity", skip_serializing_if = "is_proxy")]
+    pub fidelity: Fidelity,
     pub properties: Properties,
+}
+
+fn proxy_fidelity() -> Fidelity {
+    Fidelity::Proxy
+}
+
+fn is_proxy(f: &Fidelity) -> bool {
+    *f == Fidelity::Proxy
+}
+
+/// The physical width and height of one texture repeat, with its D-11
+/// authority (10.2).
+///
+/// A single length in the old form `{value, source}` reads as a square tile
+/// whose authority follows the source (Q-139): user_stated is
+/// UserStatedExact, measured and imported (a library-published size ranks as
+/// measured) are MeasuredWithTolerance, proposed is ProposedDefault and
+/// derived is MeshDerived.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(from = "TileSizeRepr")]
+pub struct TileSize {
+    pub width: Length,
+    pub height: Length,
+    pub authority: Authority,
+}
+
+impl TileSize {
+    /// A square tile.
+    pub fn square(side: Length, authority: Authority) -> Self {
+        TileSize {
+            width: side,
+            height: side,
+            authority,
+        }
+    }
+}
+
+/// The two forms a tile size is read from.
+#[derive(Deserialize, JsonSchema)]
+#[serde(untagged)]
+enum TileSizeRepr {
+    Full(TileFields),
+    /// The form before T-509: one length, so a square tile.
+    Square(Sourced<Length>),
+}
+
+#[derive(Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+struct TileFields {
+    width: Length,
+    height: Length,
+    authority: Authority,
+}
+
+impl From<TileSizeRepr> for TileSize {
+    fn from(r: TileSizeRepr) -> Self {
+        match r {
+            TileSizeRepr::Full(f) => TileSize {
+                width: f.width,
+                height: f.height,
+                authority: f.authority,
+            },
+            TileSizeRepr::Square(s) => TileSize::square(
+                s.value,
+                match s.source {
+                    Source::UserStated => Authority::UserStatedExact,
+                    Source::Measured | Source::Imported => Authority::MeasuredWithTolerance,
+                    Source::Proposed => Authority::ProposedDefault,
+                    Source::Derived => Authority::MeshDerived,
+                },
+            ),
+        }
+    }
+}
+
+impl JsonSchema for TileSize {
+    fn schema_name() -> Cow<'static, str> {
+        "TileSize".into()
+    }
+
+    fn json_schema(generator: &mut SchemaGenerator) -> Schema {
+        TileSizeRepr::json_schema(generator)
+    }
 }
 
 /// Asset fidelity tiers (10.1).
@@ -859,6 +961,74 @@ pub struct Asset {
     /// Where the file came from and, for a generated one, how (10.6).
     #[serde(default)]
     pub provenance: AssetProvenance,
+    /// What the asset is (10). Absent from the stored form for a model.
+    #[serde(default, skip_serializing_if = "is_model")]
+    pub kind: AssetKind,
+    /// The maps of a texture set, by kind (10); empty for a model. The
+    /// asset's own `content_hash` is `asset::texture_set_hash` of them.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub maps: BTreeMap<MapKind, TextureMap>,
+}
+
+fn is_model(k: &AssetKind) -> bool {
+    *k == AssetKind::Model
+}
+
+/// The two kinds of asset (10).
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum AssetKind {
+    /// A mesh an element type references.
+    #[default]
+    Model,
+    /// The image maps a material references.
+    TextureSet,
+}
+
+/// The kind of a texture map (10).
+#[derive(
+    Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, Deserialize, JsonSchema,
+)]
+#[serde(rename_all = "snake_case")]
+pub enum MapKind {
+    BaseColor,
+    Normal,
+    Roughness,
+    Metallic,
+    AmbientOcclusion,
+    Height,
+}
+
+impl MapKind {
+    /// The name the kind is written under.
+    pub fn name(self) -> &'static str {
+        match self {
+            MapKind::BaseColor => "base_color",
+            MapKind::Normal => "normal",
+            MapKind::Roughness => "roughness",
+            MapKind::Metallic => "metallic",
+            MapKind::AmbientOcclusion => "ambient_occlusion",
+            MapKind::Height => "height",
+        }
+    }
+}
+
+/// How a map's pixel values are read (10).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ColorSpace {
+    Srgb,
+    Linear,
+}
+
+/// One image of a texture set.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct TextureMap {
+    pub content_hash: ContentHash,
+    pub width_px: u32,
+    pub height_px: u32,
+    pub color_space: ColorSpace,
 }
 
 /// License classes (10.4).

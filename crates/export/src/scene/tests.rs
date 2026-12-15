@@ -30,6 +30,7 @@ fn scene_doc() -> Document {
                 name: name.into(),
                 asset: None,
                 tile_size: None,
+                fidelity: Fidelity::Proxy,
                 properties: Default::default(),
             },
         );
@@ -54,6 +55,8 @@ fn scene_doc() -> Document {
                 license_override_note: None,
                 may_package: Some(true),
                 provenance: AssetProvenance::default(),
+                kind: Default::default(),
+                maps: Default::default(),
             },
         );
     }
@@ -627,6 +630,123 @@ fn a_model_variant_whose_footprint_differs_beyond_the_tolerance_is_rejected() {
     }
     // Within 2% is accepted.
     let doc = with_model_slot(len(width.nanometers() * 101 / 100));
+    assert!(write_scene_package(&doc).is_ok());
+}
+
+/// The scene document with the Oak material (uid(6, 1)) naming a texture
+/// set (uid(17, 5)) of base color and normal maps, `f` applied to the maps.
+fn with_texture_set(f: impl FnOnce(&mut BTreeMap<MapKind, TextureMap>)) -> Document {
+    let mut doc = scene_doc();
+    let map = |c: char, color_space| TextureMap {
+        content_hash: hash(c),
+        width_px: 1024,
+        height_px: 1024,
+        color_space,
+    };
+    let mut maps: BTreeMap<MapKind, TextureMap> = [
+        (MapKind::BaseColor, map('c', ColorSpace::Srgb)),
+        (MapKind::Normal, map('d', ColorSpace::Linear)),
+    ]
+    .into();
+    f(&mut maps);
+    doc.assets.insert(
+        uid(17, 5),
+        Asset {
+            content_hash: texture_set_hash(&maps),
+            source_url: None,
+            license: "CC0".into(),
+            fidelity: Fidelity::Library,
+            converter_log: vec![],
+            license_class: LicenseClass::PublicDomainCc0,
+            license_override_note: None,
+            may_package: Some(true),
+            provenance: AssetProvenance::default(),
+            kind: AssetKind::TextureSet,
+            maps,
+        },
+    );
+    if let Some(m) = doc.materials.get_mut(&uid(6, 1)) {
+        m.asset = Some(uid(17, 5));
+        m.fidelity = Fidelity::Library;
+        m.tile_size = Some(TileSize::square(len(24 * IN), Authority::ManufacturerSpec));
+    }
+    doc
+}
+
+#[test]
+fn a_consistent_texture_set_is_accepted() {
+    let doc = with_texture_set(|_| {});
+    assert!(write_scene_package(&doc).is_ok());
+}
+
+#[test]
+fn a_texture_set_whose_maps_differ_in_pixel_size_is_rejected() {
+    let doc = with_texture_set(|maps| {
+        if let Some(m) = maps.get_mut(&MapKind::Normal) {
+            m.width_px = 512;
+        }
+    });
+    assert_eq!(
+        write_scene_package(&doc).err(),
+        Some(SceneError::TextureSet {
+            asset: uid(17, 5),
+            problem: TextureProblem::PixelSize {
+                kind: MapKind::Normal,
+                expected: [1024, 1024],
+                found: [512, 1024],
+            }
+        })
+    );
+}
+
+#[test]
+fn a_texture_set_with_a_map_in_the_wrong_color_space_is_rejected() {
+    let doc = with_texture_set(|maps| {
+        if let Some(m) = maps.get_mut(&MapKind::Normal) {
+            m.color_space = ColorSpace::Srgb;
+        }
+    });
+    let err = write_scene_package(&doc).err();
+    assert_eq!(
+        err,
+        Some(SceneError::TextureSet {
+            asset: uid(17, 5),
+            problem: TextureProblem::ColorSpace {
+                kind: MapKind::Normal,
+                found: ColorSpace::Srgb,
+            }
+        })
+    );
+    let text = err.map(|e| e.to_string()).unwrap_or_default();
+    assert!(text.contains("normal") && text.contains("Linear"), "{text}");
+}
+
+#[test]
+fn a_material_that_claims_a_fidelity_its_texture_set_lacks_is_rejected() {
+    let mut doc = with_texture_set(|_| {});
+    if let Some(m) = doc.materials.get_mut(&uid(6, 1)) {
+        m.fidelity = Fidelity::Exact;
+    }
+    assert_eq!(
+        write_scene_package(&doc).err(),
+        Some(SceneError::Material(MaterialProblem::Fidelity {
+            material: uid(6, 1),
+            material_fidelity: Fidelity::Exact,
+        }))
+    );
+}
+
+#[test]
+fn a_texture_set_no_material_uses_is_not_checked() {
+    let mut doc = with_texture_set(|maps| {
+        if let Some(m) = maps.get_mut(&MapKind::Normal) {
+            m.width_px = 512;
+        }
+    });
+    if let Some(m) = doc.materials.get_mut(&uid(6, 1)) {
+        m.asset = None;
+        m.fidelity = Fidelity::Proxy;
+    }
     assert!(write_scene_package(&doc).is_ok());
 }
 

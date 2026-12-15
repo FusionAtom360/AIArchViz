@@ -11,7 +11,8 @@
 use serde_json::Value;
 
 use crate::canonical::CanonicalError;
-use crate::document::Document;
+use crate::defaults::TILE_SIDE;
+use crate::document::{Authority, Document, Material, TileSize};
 use crate::identity::{Label, Uuid};
 use crate::length::Length;
 use crate::units::format_length;
@@ -190,6 +191,11 @@ pub fn required_parameters(document: &Document) -> Result<Vec<RequiredParameter>
                     alternatives: Vec::new(),
                 });
             }
+            if *collection == "materials"
+                && let Some(item) = document.materials.get(&id).and_then(|m| tile_item(id, m))
+            {
+                out.push(item);
+            }
             // A roof needs a pitch or a low edge (6.5, Q-44).
             let absent = |k: &str| entity.get(k).is_none_or(Value::is_null);
             if *collection == "roofs" && absent("pitch") && absent("low_edge_height") {
@@ -208,6 +214,41 @@ pub fn required_parameters(document: &Document) -> Result<Vec<RequiredParameter>
         }
     }
     Ok(out)
+}
+
+/// A material's tile size when it is a Proposed value: stored with authority
+/// ProposedDefault, or missing from a material that names a texture set
+/// (10.2, Q-139). A tile size under any other authority is stated.
+fn tile_item(id: Uuid, m: &Material) -> Option<RequiredParameter> {
+    let size = match m.tile_size {
+        Some(t) if t.authority == Authority::ProposedDefault => t,
+        Some(_) => return None,
+        None if m.asset.is_some() => TileSize::square(TILE_SIDE, Authority::ProposedDefault),
+        None => return None,
+    };
+    let display = if size.width == size.height {
+        format_length(size.width)
+    } else {
+        format!(
+            "{} by {}",
+            format_length(size.width),
+            format_length(size.height)
+        )
+    };
+    Some(RequiredParameter {
+        collection: "materials".to_string(),
+        entity: id,
+        label: None,
+        field: "/tile_size".to_string(),
+        reason: Reason::ProposedDefault,
+        proposed: Some(serde_json::json!({
+            "width": size.width.nanometers(),
+            "height": size.height.nanometers(),
+        })),
+        proposed_display: Some(display),
+        unit: Unit::Length,
+        alternatives: Vec::new(),
+    })
 }
 
 /// The unit of the value at `path`.
@@ -465,5 +506,85 @@ mod tests {
             Some(1)
         );
         Ok(())
+    }
+
+    /// A document with material 90 (textured iff `asset`) and `tile_size`.
+    fn tile_doc(asset: bool, tile_size: Option<TileSize>) -> Document {
+        let (mut doc, _, _) = with_wall();
+        doc.materials.insert(
+            uid(90),
+            Material {
+                name: "Oak".into(),
+                asset: asset.then(|| uid(91)),
+                tile_size,
+                fidelity: if asset {
+                    Fidelity::Library
+                } else {
+                    Fidelity::Proxy
+                },
+                properties: Default::default(),
+            },
+        );
+        doc
+    }
+
+    fn tile_items(doc: &Document) -> Vec<RequiredParameter> {
+        required_parameters(doc)
+            .unwrap_or_default()
+            .into_iter()
+            .filter(|p| p.collection == "materials")
+            .collect()
+    }
+
+    /// Spec 10.2: a missing tile size is a Proposed value, confirmed by the
+    /// user before commit.
+    #[test]
+    fn a_textured_material_without_a_tile_size_lists_a_proposed_two_feet() {
+        let items = tile_items(&tile_doc(true, None));
+        assert_eq!(items.len(), 1, "{items:?}");
+        let p = &items[0];
+        assert_eq!((p.entity, p.field.as_str()), (uid(90), "/tile_size"));
+        assert_eq!(p.reason, Reason::ProposedDefault);
+        assert_eq!(p.unit, Unit::Length);
+        assert_eq!(p.proposed_display.as_deref(), Some("2'-0\""));
+        assert_eq!(
+            p.proposed,
+            Some(serde_json::json!({ "width": 24 * IN, "height": 24 * IN }))
+        );
+        assert!(is_provisional(&tile_doc(true, None)));
+    }
+
+    #[test]
+    fn a_proposed_tile_size_is_listed_with_its_stored_values() {
+        let t = TileSize {
+            width: Length::from_nanometers(48 * IN),
+            height: Length::from_nanometers(8 * IN),
+            authority: Authority::ProposedDefault,
+        };
+        let items = tile_items(&tile_doc(true, Some(t)));
+        assert_eq!(items.len(), 1, "{items:?}");
+        assert_eq!(
+            items[0].proposed_display.as_deref(),
+            Some("4'-0\" by 0'-8\"")
+        );
+    }
+
+    #[test]
+    fn a_tile_size_with_any_other_authority_and_an_untextured_material_are_not_listed() {
+        for authority in [
+            Authority::UserStatedExact,
+            Authority::ManufacturerSpec,
+            Authority::CadDerived,
+            Authority::MeasuredWithTolerance,
+            Authority::MeshDerived,
+        ] {
+            let t = TileSize::square(Length::from_nanometers(24 * IN), authority);
+            assert_eq!(
+                tile_items(&tile_doc(true, Some(t))),
+                vec![],
+                "{authority:?}"
+            );
+        }
+        assert_eq!(tile_items(&tile_doc(false, None)), vec![]);
     }
 }

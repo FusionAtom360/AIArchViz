@@ -12,14 +12,15 @@
 //!
 //! [`write_scene_package`] is pure: the same document gives the same bytes.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::path::Path;
 
 use archviz_core::{
-    Boundary, CanonicalError, ContentHash, Document, Fidelity, Length, LightKind, PackageForm,
-    Reason, RequiredParameter, SlotProblem, Source, Uuid, VariantKind, footprint, height_range,
-    model_slot_problems, package_form, proposed_items, to_canonical_json, to_pretty_json,
+    Boundary, CanonicalError, ContentHash, Document, Fidelity, Length, LightKind, MaterialProblem,
+    PackageForm, Reason, RequiredParameter, SlotProblem, Source, TextureProblem, Uuid, VariantKind,
+    expected_color_space, footprint, height_range, material_problems, model_slot_problems,
+    package_form, proposed_items, texture_set_problems, to_canonical_json, to_pretty_json,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -43,6 +44,15 @@ pub enum SceneError {
     /// A model variant slot names something the document lacks, or an option
     /// whose footprint differs from its owner's beyond the tolerance (12.3).
     ModelSlot(SlotProblem),
+    /// A material names an asset that is missing, is not a texture set, or
+    /// claims a fidelity its asset does not have (10.1, 10.2).
+    Material(MaterialProblem),
+    /// A material's texture set has maps of different pixel sizes, a map in
+    /// the wrong color space for its kind, or another inconsistency (10.3).
+    TextureSet {
+        asset: Uuid,
+        problem: TextureProblem,
+    },
     /// The target folder exists and is not empty.
     NotEmpty(String),
     Io(String),
@@ -75,10 +85,61 @@ impl fmt::Display for SceneError {
                 archviz_core::format_length(mismatch.owner),
                 archviz_core::TOLERANCE_PERCENT
             ),
+            SceneError::Material(p) => write!(f, "{}", material_problem_text(p)),
+            SceneError::TextureSet { asset, problem } => {
+                write!(f, "texture set {asset}: {}", texture_problem_text(problem))
+            }
             SceneError::NotEmpty(p) => write!(f, "{p} exists and is not empty"),
             SceneError::Io(e) => f.write_str(e),
             SceneError::Overflow => f.write_str("a coordinate is out of range"),
         }
+    }
+}
+
+fn material_problem_text(p: &MaterialProblem) -> String {
+    match p {
+        MaterialProblem::UnknownAsset { material, asset } => {
+            format!("material {material} names an unknown asset {asset}")
+        }
+        MaterialProblem::NotATextureSet { material, asset } => {
+            format!("material {material} names asset {asset}, which is not a texture set")
+        }
+        MaterialProblem::Fidelity {
+            material,
+            material_fidelity,
+        } => format!(
+            "material {material} claims fidelity {material_fidelity:?}, which its texture set \
+             does not have"
+        ),
+        MaterialProblem::TileSizeNotPositive { material } => {
+            format!("material {material} has a tile size that is not positive")
+        }
+    }
+}
+
+fn texture_problem_text(p: &TextureProblem) -> String {
+    match p {
+        TextureProblem::WrongKind => "the asset is not a texture set".to_string(),
+        TextureProblem::NoBaseColor => "it has no base color map".to_string(),
+        TextureProblem::EmptyMap(kind) => format!("its {} map has no pixels", kind.name()),
+        TextureProblem::PixelSize {
+            kind,
+            expected,
+            found,
+        } => format!(
+            "its {} map is {} x {} px where the others are {} x {} px",
+            kind.name(),
+            found[0],
+            found[1],
+            expected[0],
+            expected[1]
+        ),
+        TextureProblem::ColorSpace { kind, found } => format!(
+            "its {} map is {found:?}, but that kind is {:?}",
+            kind.name(),
+            expected_color_space(*kind)
+        ),
+        TextureProblem::Hash => "its content hash is not the hash of its maps".to_string(),
     }
 }
 
@@ -501,6 +562,20 @@ fn lights(doc: &Document) -> Result<Vec<SceneLight>, SceneError> {
 fn scene_and_assets(doc: &Document) -> Result<(Scene, BTreeMap<String, Vec<u8>>), SceneError> {
     if let Some(problem) = model_slot_problems(doc).into_iter().next() {
         return Err(SceneError::ModelSlot(problem));
+    }
+    if let Some(problem) = material_problems(doc).into_iter().next() {
+        return Err(SceneError::Material(problem));
+    }
+    // Only the texture sets a material names go into the package.
+    let used: BTreeSet<Uuid> = doc.materials.values().filter_map(|m| m.asset).collect();
+    for id in used {
+        let problem = doc
+            .assets
+            .get(&id)
+            .and_then(|a| texture_set_problems(a).into_iter().next());
+        if let Some(problem) = problem {
+            return Err(SceneError::TextureSet { asset: id, problem });
+        }
     }
     let all = gltf::elements(doc)?;
     let mut fiducials = Vec::new();

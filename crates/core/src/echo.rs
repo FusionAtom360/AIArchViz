@@ -19,10 +19,10 @@ use crate::command::{Action, Command, DimensionTarget, Motion, SetConstraintValu
 use crate::create::{AddConstraint, CreateRoof, CreateWall, PlaceOccurrence};
 use crate::delete::DeleteEntity;
 use crate::document::{
-    Axis, Boundary, ConstraintKind, ConstraintStatus, CoveringHost, CoveringKind, DatumGeometry,
-    Direction, Document, Function, ItemSide, KnownDistance, Layer, LightKind, OpeningEdge,
-    OpeningKind, Placement, Point, PropertyValue, Provenance, Reference, Source, Sourced,
-    VariantKind, ViolationKey, ViolationKind, WallSide, WallTop,
+    Authority, Axis, Boundary, ConstraintKind, ConstraintStatus, CoveringHost, CoveringKind,
+    DatumGeometry, Direction, Document, Function, ItemSide, KnownDistance, Layer, LightKind,
+    OpeningEdge, OpeningKind, Placement, Point, PropertyValue, Provenance, Reference, Source,
+    Sourced, TileSize, VariantKind, ViolationKey, ViolationKind, WallSide, WallTop,
 };
 use crate::edit::{MoveOutcome, displacement, request_for};
 use crate::identity::Uuid;
@@ -143,6 +143,20 @@ fn len(l: Length) -> String {
 /// A length with `(Proposed)` after it when its source is Proposed.
 fn sourced(s: &Sourced<Length>) -> String {
     format!("{}{}", len(s.value), proposed(s.source))
+}
+
+/// A tile size: one length for a square tile, else width by height.
+fn tile(t: &TileSize) -> String {
+    let marker = if t.authority == Authority::ProposedDefault {
+        " (Proposed)"
+    } else {
+        ""
+    };
+    if t.width == t.height {
+        format!("{}{marker}", len(t.width))
+    } else {
+        format!("{} by {}{marker}", len(t.width), len(t.height))
+    }
 }
 
 fn proposed(source: Source) -> &'static str {
@@ -870,7 +884,7 @@ impl<'a> Names<'a> {
                 }
             },
             Action::CreateMaterial(a) => match &a.tile_size {
-                Some(t) => format!("Create material {:?}, tile size {}", a.name, sourced(t)),
+                Some(t) => format!("Create material {:?}, tile size {}", a.name, tile(t)),
                 None => format!("Create material {:?}", a.name),
             },
             Action::CreateSpace(a) => {
@@ -1853,6 +1867,7 @@ pub(crate) mod tests {
                     name: name.into(),
                     asset: None,
                     tile_size: None,
+                    fidelity: Fidelity::Proxy,
                     properties: Properties::new(),
                 },
             );
@@ -1923,6 +1938,8 @@ pub(crate) mod tests {
                 license_override_note: None,
                 may_package: None,
                 provenance: AssetProvenance::default(),
+                kind: Default::default(),
+                maps: Default::default(),
             },
         );
         doc.underlays.insert(
@@ -2382,10 +2399,30 @@ pub(crate) mod tests {
             (
                 Action::CreateMaterial(CreateMaterial {
                     name: "Tile".into(),
-                    tile_size: Some(user(12 * IN)),
+                    tile_size: Some(TileSize::square(l(12 * IN), Authority::UserStatedExact)),
                     properties: Properties::new(),
                 }),
                 r#"Create material "Tile", tile size 1'-0""#,
+            ),
+            (
+                Action::CreateMaterial(CreateMaterial {
+                    name: "Plank".into(),
+                    tile_size: Some(TileSize {
+                        width: l(48 * IN),
+                        height: l(8 * IN),
+                        authority: Authority::ManufacturerSpec,
+                    }),
+                    properties: Properties::new(),
+                }),
+                r#"Create material "Plank", tile size 4'-0" by 0'-8""#,
+            ),
+            (
+                Action::CreateMaterial(CreateMaterial {
+                    name: "Slate".into(),
+                    tile_size: Some(TileSize::square(l(24 * IN), Authority::ProposedDefault)),
+                    properties: Properties::new(),
+                }),
+                r#"Create material "Slate", tile size 2'-0" (Proposed)"#,
             ),
             (
                 Action::CreateSpace(CreateSpace {

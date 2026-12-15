@@ -20,7 +20,7 @@ use crate::document::{
     Boundary, Ceiling, Clearance, Constraint, ConstraintKind, ConstraintStatus, Datum,
     DatumGeometry, DeclaredDimensions, Direction, Document, ElementType, Fidelity, Finishes,
     Function, Layer, LayerSet, Light, Material, Occurrence, Overhang, Pitch, Placement, Point,
-    Properties, Provenance, Reference, Roof, Slab, Source, Sourced, Space, Wall, WallTop,
+    Properties, Provenance, Reference, Roof, Slab, Source, Sourced, Space, TileSize, Wall, WallTop,
 };
 use crate::identity::Uuid;
 use crate::length::Length;
@@ -97,7 +97,7 @@ pub struct CreateDatum {
 pub struct CreateMaterial {
     pub name: String,
     #[serde(default)]
-    pub tile_size: Option<Sourced<Length>>,
+    pub tile_size: Option<TileSize>,
     #[serde(default)]
     pub properties: Properties,
 }
@@ -408,6 +408,7 @@ pub fn create_wall(
                 name: (*name).to_string(),
                 asset: None,
                 tile_size: None,
+                fidelity: Fidelity::Proxy,
                 properties: Properties::new(),
             },
         );
@@ -570,7 +571,8 @@ pub fn create_material(
         Material {
             name: args.name.clone(),
             asset: None,
-            tile_size: args.tile_size.clone(),
+            tile_size: args.tile_size,
+            fidelity: Fidelity::Proxy,
             properties: args.properties.clone(),
         },
     );

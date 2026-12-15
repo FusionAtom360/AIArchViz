@@ -16,6 +16,10 @@
         "fidelity": {
           "$ref": "#/$defs/Fidelity"
         },
+        "kind": {
+          "$ref": "#/$defs/AssetKind",
+          "description": "What the asset is (10). Absent from the stored form for a model."
+        },
         "license": {
           "description": "The license's name or text as the source gives it.",
           "type": "string"
@@ -32,6 +36,31 @@
             "string",
             "null"
           ]
+        },
+        "maps": {
+          "additionalProperties": false,
+          "description": "The maps of a texture set, by kind (10); empty for a model. The\nasset's own `content_hash` is `asset::texture_set_hash` of them.",
+          "properties": {
+            "ambient_occlusion": {
+              "$ref": "#/$defs/TextureMap"
+            },
+            "base_color": {
+              "$ref": "#/$defs/TextureMap"
+            },
+            "height": {
+              "$ref": "#/$defs/TextureMap"
+            },
+            "metallic": {
+              "$ref": "#/$defs/TextureMap"
+            },
+            "normal": {
+              "$ref": "#/$defs/TextureMap"
+            },
+            "roughness": {
+              "$ref": "#/$defs/TextureMap"
+            }
+          },
+          "type": "object"
         },
         "may_package": {
           "default": null,
@@ -65,6 +94,21 @@
         "converter_log"
       ],
       "type": "object"
+    },
+    "AssetKind": {
+      "description": "The two kinds of asset (10).",
+      "oneOf": [
+        {
+          "const": "model",
+          "description": "A mesh an element type references.",
+          "type": "string"
+        },
+        {
+          "const": "texture_set",
+          "description": "The image maps a material references.",
+          "type": "string"
+        }
+      ]
     },
     "AssetProvenance": {
       "additionalProperties": false,
@@ -311,6 +355,14 @@
         "right"
       ],
       "type": "object"
+    },
+    "ColorSpace": {
+      "description": "How a map's pixel values are read (10).",
+      "enum": [
+        "srgb",
+        "linear"
+      ],
+      "type": "string"
     },
     "Constraint": {
       "additionalProperties": false,
@@ -1110,7 +1162,7 @@
     },
     "Material": {
       "additionalProperties": false,
-      "description": "A material (Q-6).",
+      "description": "A material (Q-6, Q-139).\n\nIts license class, packaging permission and provenance are those of the\ntexture-set Asset it names (`asset`), as for a model (T-501); a material\nwith no asset is a Proxy and always packages (10.1, 10.4).",
       "properties": {
         "asset": {
           "anyOf": [
@@ -1120,7 +1172,12 @@
             {
               "type": "null"
             }
-          ]
+          ],
+          "description": "The texture-set Asset (`texture_set_ref`), if any."
+        },
+        "fidelity": {
+          "$ref": "#/$defs/Fidelity",
+          "description": "Absent from the stored form while Proxy, so a document without\ntextures is byte for byte what it was before T-509."
         },
         "name": {
           "type": "string"
@@ -1134,13 +1191,13 @@
         "tile_size": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Sourced"
+              "$ref": "#/$defs/TileSize"
             },
             {
               "type": "null"
             }
           ],
-          "description": "Real-world size of one texture tile (12.4)."
+          "description": "Real-world size of one texture repeat, with its authority (10.2,\n12.4)."
         }
       },
       "required": [
@@ -1993,6 +2050,67 @@
         "default_ceiling_height"
       ],
       "type": "object"
+    },
+    "TextureMap": {
+      "additionalProperties": false,
+      "description": "One image of a texture set.",
+      "properties": {
+        "color_space": {
+          "$ref": "#/$defs/ColorSpace"
+        },
+        "content_hash": {
+          "$ref": "#/$defs/ContentHash"
+        },
+        "height_px": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "width_px": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "content_hash",
+        "width_px",
+        "height_px",
+        "color_space"
+      ],
+      "type": "object"
+    },
+    "TileFields": {
+      "additionalProperties": false,
+      "properties": {
+        "authority": {
+          "$ref": "#/$defs/Authority"
+        },
+        "height": {
+          "$ref": "#/$defs/Length"
+        },
+        "width": {
+          "$ref": "#/$defs/Length"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "authority"
+      ],
+      "type": "object"
+    },
+    "TileSize": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TileFields"
+        },
+        {
+          "$ref": "#/$defs/Sourced",
+          "description": "The form before T-509: one length, so a square tile."
+        }
+      ],
+      "description": "The two forms a tile size is read from."
     },
     "Underlay": {
       "additionalProperties": false,

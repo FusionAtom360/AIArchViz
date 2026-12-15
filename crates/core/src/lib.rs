@@ -71,9 +71,12 @@ pub use acknowledge::AcknowledgeViolations;
 pub use agent_args::{AgentArgError, AgentCommands, agent_commands, agent_propose_schema};
 pub use assertion::{ClearanceReading, clearance};
 pub use asset::{
-    AnchoredScale, FootprintAxis, FootprintMismatch, LicenseBlocked, NormalizeError, PackageForm,
-    Ratio, Scale, ScaleAxis, SlotProblem, TOLERANCE_PERCENT, check_license, footprint_mismatch,
-    model_slot_problems, normalize, normalize_to_axis, package_form,
+    AnchoredScale, FootprintAxis, FootprintMismatch, LicenseBlocked, MaterialProblem,
+    NormalizeError, PackageForm, Ratio, Scale, ScaleAxis, SlotProblem, TOLERANCE_PERCENT,
+    TextureDecision, TextureError, TextureProblem, TextureScale, check_license, decide_texture,
+    expected_color_space, footprint_mismatch, material_package_form, material_problems,
+    model_slot_problems, normalize, normalize_to_axis, package_form, texture_set_hash,
+    texture_set_problems,
 };
 pub use canonical::{
     CanonicalError, document_schema_json, from_canonical_json, to_canonical_json, to_pretty_json,
@@ -91,7 +94,8 @@ pub use create::{
 pub use defaults::{
     CATALOG_VERSION, CEILING_HEIGHT, CEILING_THICKNESS, CLEARANCE, EAVE_OVERHANG, EYE_HEIGHT,
     FASCIA_DEPTH, FLOOR_TO_FLOOR, MEASURED_TOLERANCE, MIN_JAMB_DISTANCE, OpeningSize,
-    ROOF_THICKNESS, SLAB_THICKNESS, WALL_BASE_OFFSET, interior_wall, opening_size, proposed,
+    ROOF_THICKNESS, SLAB_THICKNESS, TILE_SIDE, WALL_BASE_OFFSET, interior_wall, opening_size,
+    proposed,
 };
 pub use delete::{DeleteEntity, EntitySet, Undeletable};
 pub use determine::{MinimalSet, introduced, minimal_determining_set};

@@ -457,8 +457,11 @@ pub(super) fn fields(doc: &Document, kind: EntityKind, id: Uuid) -> Result<Vec<F
             let m = doc.materials.get(&id).ok_or(gone)?;
             f.text("name", &m.name)?;
             f.optional("asset", m.asset)?;
+            f.plain("fidelity", &m.fidelity)?;
             if let Some(size) = &m.tile_size {
-                f.sourced("tile_size", size);
+                f.length("tile_width", size.width);
+                f.length("tile_height", size.height);
+                f.plain("tile_authority", &size.authority)?;
             }
             for (key, value) in &m.properties {
                 f.property("property", key, value)?;

@@ -246,7 +246,14 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
             s.sourced("/args/floor_to_floor", &st.floor_to_floor);
             s.sourced("/args/default_ceiling_height", &st.default_ceiling_height);
         }
-        Action::CreateMaterial(m) => s.option("/args/tile_size", &m.tile_size),
+        Action::CreateMaterial(m) => {
+            if let Some(t) = &m.tile_size
+                && t.authority == Authority::UserStatedExact
+            {
+                s.always("/args/tile_size/width", t.width);
+                s.always("/args/tile_size/height", t.height);
+            }
+        }
         Action::CreateSlab(sl) => {
             s.option("/args/thickness", &sl.thickness);
             s.option("/args/elevation", &sl.elevation);
@@ -345,6 +352,16 @@ mod tests {
             "source": "G-2",
             "license": "n/a",
         })
+    }
+
+    /// A create_material with `field` of its tile size set to `v`.
+    fn tile(field: &str, v: i64, authority: &str) -> Action {
+        let mut size = json!({ "width": ON, "height": ON, "authority": authority });
+        size[field] = json!(v);
+        action(
+            "create_material",
+            json!({ "name": "Tile", "tile_size": size }),
+        )
     }
 
     fn constraint(source: &str, v: i64) -> Value {
@@ -583,13 +600,12 @@ mod tests {
                 }),
             ),
             (
-                "/args/tile_size",
-                Box::new(|v| {
-                    action(
-                        "create_material",
-                        json!({ "name": "Tile", "tile_size": user(v) }),
-                    )
-                }),
+                "/args/tile_size/width",
+                Box::new(|v| tile("width", v, "user_stated_exact")),
+            ),
+            (
+                "/args/tile_size/height",
+                Box::new(|v| tile("height", v, "user_stated_exact")),
             ),
             (
                 "/args/thickness",
@@ -700,6 +716,27 @@ mod tests {
             )),
             Ok(())
         );
+    }
+
+    #[test]
+    fn a_tile_size_is_on_the_grid_only_when_user_stated_exact() {
+        let off = ON + 1;
+        for field in ["width", "height"] {
+            assert!(check_user_grid(&tile(field, off, "user_stated_exact")).is_err());
+            for authority in [
+                "manufacturer_spec",
+                "measured_with_tolerance",
+                "proposed_default",
+            ] {
+                assert_eq!(check_user_grid(&tile(field, off, authority)), Ok(()));
+            }
+        }
+        // The old one-length form is a user-stated square.
+        let old = action(
+            "create_material",
+            json!({ "name": "T", "tile_size": user(off) }),
+        );
+        assert!(check_user_grid(&old).is_err());
     }
 
     #[test]

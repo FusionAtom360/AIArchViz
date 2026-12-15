@@ -59,6 +59,7 @@ pub(crate) fn base(mut doc: Document) -> History {
             name: "Stud".into(),
             asset: None,
             tile_size: None,
+            fidelity: archviz_core::Fidelity::Proxy,
             properties: Properties::new(),
         },
     );
@@ -265,7 +266,11 @@ fn templates() -> Vec<(&'static str, Value)> {
         ),
         (
             "create_material",
-            json!({ "name": "Tile", "tile_size": s(), "properties": { "gauge": { "length": L } } }),
+            json!({
+                "name": "Tile",
+                "tile_size": { "width": L, "height": L, "authority": "manufacturer_spec" },
+                "properties": { "gauge": { "length": L } }
+            }),
         ),
         (
             "create_space",

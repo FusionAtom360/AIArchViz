@@ -1683,7 +1683,7 @@
         "tile_size": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Sourced"
+              "$ref": "#/$defs/TileSize"
             },
             {
               "type": "null"
@@ -4976,6 +4976,38 @@
         "offset"
       ],
       "type": "object"
+    },
+    "TileFields": {
+      "additionalProperties": false,
+      "properties": {
+        "authority": {
+          "$ref": "#/$defs/Authority"
+        },
+        "height": {
+          "$ref": "#/$defs/Length"
+        },
+        "width": {
+          "$ref": "#/$defs/Length"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "authority"
+      ],
+      "type": "object"
+    },
+    "TileSize": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TileFields"
+        },
+        {
+          "$ref": "#/$defs/Sourced",
+          "description": "The form before T-509: one length, so a square tile."
+        }
+      ],
+      "description": "The two forms a tile size is read from."
     },
     "Turns": {
       "maximum": 3,

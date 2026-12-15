@@ -11,7 +11,7 @@ use crate::identity::Uuid;
 use crate::length::Length;
 
 /// The catalog version; bump it whenever a default changes.
-pub const CATALOG_VERSION: u32 = 3;
+pub const CATALOG_VERSION: u32 = 4;
 
 const IN: i64 = 25_400_000;
 
@@ -42,6 +42,9 @@ pub const EAVE_OVERHANG: Length = Length::from_nanometers(12 * IN);
 
 /// Shed roof pitch when neither a pitch nor a low edge is given (Q-91): 3:12.
 pub const ROOF_PITCH: Pitch = Pitch { rise: 3, run: 12 };
+
+/// Side of a square texture tile whose size is not given (10.2, Q-139): 2 ft.
+pub const TILE_SIDE: Length = Length::from_nanometers(24 * IN);
 
 /// Tolerance of a Measured constraint that states none (7.5): 1/4 in.
 pub const MEASURED_TOLERANCE: Length = Length::from_nanometers(IN / 4);
@@ -112,7 +115,8 @@ mod tests {
 
     #[test]
     fn catalog_v1_values() {
-        assert_eq!(CATALOG_VERSION, 3);
+        assert_eq!(CATALOG_VERSION, 4);
+        assert_eq!(format_length(TILE_SIDE), "2'-0\"");
         assert_eq!(ROOF_PITCH, Pitch { rise: 3, run: 12 });
         assert_eq!(
             text(opening_size(OpeningKind::Door)),

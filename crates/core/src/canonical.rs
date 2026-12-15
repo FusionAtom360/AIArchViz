@@ -281,12 +281,13 @@ mod tests {
                     name: name.into(),
                     asset: None,
                     tile_size: None,
+                    fidelity: Fidelity::Proxy,
                     properties: BTreeMap::new(),
                 },
             );
         }
         doc.materials.entry(paint).and_modify(|m| {
-            m.tile_size = Some(proposed(2 * FT));
+            m.tile_size = Some(TileSize::square(len(2 * FT), Authority::ProposedDefault));
             m.properties
                 .insert("finish".into(), PropertyValue::String("eggshell".into()));
             m.properties
@@ -423,6 +424,41 @@ mod tests {
                 license_override_note: None,
                 may_package: None,
                 provenance: AssetProvenance::default(),
+                kind: AssetKind::Model,
+                maps: BTreeMap::new(),
+            },
+        );
+        let maps: BTreeMap<MapKind, TextureMap> = [
+            (MapKind::BaseColor, 'c', ColorSpace::Srgb),
+            (MapKind::Normal, 'd', ColorSpace::Linear),
+        ]
+        .into_iter()
+        .map(|(kind, h, color_space)| {
+            (
+                kind,
+                TextureMap {
+                    content_hash: hash(h),
+                    width_px: 1024,
+                    height_px: 512,
+                    color_space,
+                },
+            )
+        })
+        .collect();
+        doc.assets.insert(
+            id("asset", 3),
+            Asset {
+                content_hash: crate::asset::texture_set_hash(&maps),
+                source_url: None,
+                license: "CC0-1.0".into(),
+                fidelity: Fidelity::Library,
+                converter_log: vec![],
+                license_class: LicenseClass::PublicDomainCc0,
+                license_override_note: None,
+                may_package: Some(true),
+                provenance: AssetProvenance::default(),
+                kind: AssetKind::TextureSet,
+                maps,
             },
         );
         doc.assets.insert(
@@ -442,6 +478,8 @@ mod tests {
                     seed: None,
                     input_hash: None,
                 },
+                kind: AssetKind::Model,
+                maps: BTreeMap::new(),
             },
         );
         let bench_type = id("element_type", 1);

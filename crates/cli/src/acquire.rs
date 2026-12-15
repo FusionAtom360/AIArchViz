@@ -753,6 +753,8 @@ impl Shared {
                 source_urls: vec![fetch.source_url.clone()],
                 ..AssetProvenance::default()
             },
+            kind: Default::default(),
+            maps: Default::default(),
         })
     }
 

@@ -272,6 +272,8 @@ pub fn create_underlay(
             license_override_note: None,
             may_package: None,
             provenance: AssetProvenance::default(),
+            kind: Default::default(),
+            maps: Default::default(),
         },
     );
     doc.underlays.insert(
@@ -550,6 +552,8 @@ mod tests {
                     license_override_note: None,
                     may_package: None,
                     provenance: AssetProvenance::default(),
+                    kind: Default::default(),
+                    maps: Default::default(),
                 })
             );
             let u = after
