@@ -1740,3 +1740,35 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Also assumed, unless you say otherwise: a missing tile size becomes a Proposed value (`required_parameters` does not list it today; the default is the 2 ft the canonical fixture uses, so this adds an entry there), and the Scene Package validator (`scene.rs`) rejects, with new error variants and tests beside the T-501 ones, a texture set whose maps differ in pixel size or carry the wrong color space. T-509 does not decode images (T-511) and does not change scene.json's `materials` entries (T-510).
 - Waiting for your answer. T-509 is not started.
 - Answer: 1 (a), 2 (a), 3 (a), 4 (a), 5 (a), and the assumptions as written, as recommended (owner, 2026-12-14).
+
+## Q-140: Where a Proxy material's values are declared, how they are written without floats, and what the catalog materials' values are (T-510, status: open)
+
+- Context: I read CLAUDE.md, the T-510 entry in docs/PLAN.md, spec 6 (Material), 10.1, 10.2, 10.4 and 12.4, and Q-139 (answer 4: the stored Proxy form is T-510's). T-510's dependency T-509 is in docs/PROGRESS.md. I read `Material` in crates/core/src/document.rs, `catalog_materials` in crates/core/src/create.rs, `create_material`, and the Scene Package writer in crates/export/src/scene.rs. I stopped before any code. Today:
+  - `Material` has `name`, `asset`, `tile_size`, `fidelity` and free-form `properties` (no decimals, Q-8). It has no base color, roughness or metallic.
+  - scene.json has no `materials` table; element slots carry only material ids (`material_slots`). Q-121 option 3(b) deferred the table to T-510.
+  - The two catalog materials ("Gypsum board", "Wood stud") get ids derived from the project id; the walls name them, but no code creates the Material rows on first use. The task says "created on first use as catalog materials are today", and I find no such creation, so the premise does not match the code.
+  - core allows no f32 or f64, so roughness and metallic cannot be stored as decimals.
+- 1. Where do the Proxy values live?
+  (a) A new field on `Material`, `proxy: ProxyValues { base_color: [u8; 3] (sRGB), roughness: Permille, metallic: Permille }`, always present, serialized in every document. A document without it reads with the defaults in question 3, so older documents still load, and the canonical snapshot changes once.
+  (b) The same, but stored only when it differs from the defaults (as `fidelity` is stored only above Proxy). Smaller documents, but a reader cannot tell a declared value from a default.
+  (c) In `properties` under reserved names. No schema change, but an unchecked string convention, and a decimal cannot be a property value (Q-8).
+  - Recommendation: (a). The Done-when compares scene.json with "the declared ones exactly", which needs one declared place that is always there.
+- 2. How are roughness and metallic written without floats?
+  (a) A new integer type `Unit1000` (0 to 1000, thousandths), stored as an integer in the document and written to scene.json as an integer in thousandths (`"roughness": 800`). UE divides by 1000 on load (T-513).
+  (b) A decimal string such as "0.8", validated by core. Matches how glTF reads, but it is a string parsed everywhere.
+  (c) `u8` 0 to 255. Coarser, and no exact 0.5.
+  - Recommendation: (a). It is exact, sorts, and keeps core free of floats.
+- 3. What are the catalog materials' values, and the default for a material created without values?
+  (a) Gypsum board: base color 235, 235, 230, roughness 900, metallic 0. Wood stud: 196, 154, 108, roughness 800, metallic 0. Any other Proxy material with no values: mid grey 128, 128, 128, roughness 500, metallic 0. These are System defaults and show in Proposed items as catalog defaults (6.4), so you can change them.
+  (b) You give the values.
+  - Recommendation: (a), then change any you dislike in the catalog (bump CATALOG_VERSION).
+- 4. Who creates the catalog Material rows?
+  (a) An import-time step in core: whenever a command makes a wall layer, finish or roof slot name a catalog id that has no row, the same command also inserts the row (Proxy, catalog values, tile size None). One undo step. This is the "first use" the task describes.
+  (b) The Scene Package writer fills in a missing catalog material at export. Does not touch the document, but a wall then names an id that the document does not contain, which the checker already flags.
+  - Recommendation: (a).
+- 5. Which scene.json entries, and what do "every slot resolves" and the package golden files cover?
+  (a) `materials`: an array sorted by id, one entry for every Material row, `{id, name, fidelity, base_color, roughness, metallic}` plus the texture set later (T-512). A slot naming an id with no row is a SceneError (as unknown model slots are today). The Done-when's fixtures (shop and L-room) are checked by a test that every slot resolves and every entry equals the declared values. The golden files for both fixtures are regenerated and I list every diff for your review.
+  (b) Only materials some slot uses. Smaller, but a material the user created and has not used yet vanishes from the package.
+  - Recommendation: (a).
+- Also assumed unless you say otherwise: the schema files (schemas/document.schema.json, the CLI schemas, schemas/scene.schema.json) are regenerated; CreateMaterial gains an optional `proxy` argument (absent means the question 3 default); the downgrade of 10.2 stores the mean base color into `proxy.base_color` through a core function, with T-511 supplying the mean.
+- Waiting for your answer. T-510 is not started; no code or tests were written.
