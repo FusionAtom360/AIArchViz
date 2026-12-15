@@ -42,6 +42,9 @@ mod log;
 mod measure;
 mod mesh_import;
 mod opening_size;
+mod operator;
+#[cfg(test)]
+mod operator_tests;
 mod out_of_square;
 mod params;
 mod proposal;
@@ -114,6 +117,9 @@ pub use log::{Event, History, LogEntry, LogError, Snapshot, Staged, log_from_jso
 pub use measure::straight_distance;
 pub use mesh_import::{ImportedMesh, MAX_OBJ_BYTES, MeshError, TRIANGLE_BUDGET, parse_obj_mm};
 pub use opening_size::SetOpeningSize;
+pub use operator::{
+    ApplyOperator, OperatorSchema, ParameterSchema, RemoveOperator, operator_schemas,
+};
 pub use out_of_square::{
     OutOfSquare, Report as OutOfSquareReport, TieIn, check as check_out_of_square,
 };

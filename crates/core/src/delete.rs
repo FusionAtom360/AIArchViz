@@ -37,7 +37,8 @@ use serde::{Deserialize, Serialize};
 
 use crate::command::CommandError;
 use crate::document::{
-    Axis, Boundary, ConstraintKind, DatumGeometry, Document, Placement, Reference, WallTop,
+    Axis, Boundary, ConstraintKind, CoveringHost, DatumGeometry, Document, Placement, Reference,
+    WallTop,
 };
 use crate::identity::Uuid;
 
@@ -246,6 +247,14 @@ pub(crate) fn uses(doc: &Document) -> Vec<(Uuid, Uuid)> {
         add(*id, &f.targets);
         add(*id, &f.children);
     }
+    for (id, c) in &doc.coverings {
+        add(*id, &[c.storey, c.feature]);
+        match c.host {
+            CoveringHost::Wall { wall, .. } => add(*id, &[wall]),
+            CoveringHost::Slab { slab } => add(*id, &[slab]),
+        }
+        add(*id, &c.material.into_iter().collect::<Vec<_>>());
+    }
     for (id, c) in &doc.constraints {
         add(*id, &named(&c.kind));
     }
@@ -422,6 +431,17 @@ fn closure(doc: &Document, requested: &BTreeSet<Uuid>) -> BTreeSet<Uuid> {
                 add.extend(f.children.iter().copied());
             }
         }
+        // A covering derived onto a removed wall or slab goes with it, even
+        // when its feature keeps other targets (Q-137).
+        add.extend(
+            doc.coverings
+                .iter()
+                .filter(|(_, c)| match c.host {
+                    CoveringHost::Wall { wall, .. } => gone(&wall),
+                    CoveringHost::Slab { slab } => gone(&slab),
+                })
+                .map(|(id, _)| *id),
+        );
         let size = removed.len();
         removed.extend(add);
         if removed.len() == size {
@@ -464,6 +484,7 @@ pub(crate) fn delete(doc: &Document, args: &DeleteEntity) -> Result<Deletion, Co
     drop_ids(&mut after.element_types, &removed);
     drop_ids(&mut after.occurrences, &removed);
     drop_ids(&mut after.features, &removed);
+    drop_ids(&mut after.coverings, &removed);
     drop_ids(&mut after.constraints, &removed);
     drop_ids(&mut after.variant_slots, &removed);
     drop_ids(&mut after.assets, &removed);
@@ -489,6 +510,7 @@ pub(crate) fn delete(doc: &Document, args: &DeleteEntity) -> Result<Deletion, Co
     for (id, f) in &mut after.features {
         let count = f.targets.len();
         f.targets.retain(|t| !removed.contains(t));
+        f.children.retain(|c| !removed.contains(c));
         if f.targets.len() != count {
             retargeted.insert(*id);
         }
@@ -741,6 +763,7 @@ mod tests {
                 parameters: Properties::new(),
                 targets: vec![uid(2, 2)],
                 children: vec![window],
+                proposed: Vec::new(),
             },
         );
         let refused = |id: Uuid, reason| {
@@ -775,6 +798,7 @@ mod tests {
                 parameters: Properties::new(),
                 targets: vec![w2, w3],
                 children: vec![child],
+                proposed: Vec::new(),
             },
         );
         let after = run(&doc, &[w2])?;

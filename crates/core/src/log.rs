@@ -217,6 +217,7 @@ fn extend_baseline(baseline: &mut Document, document: &Document) {
         element_types,
         occurrences,
         features,
+        coverings,
         constraints,
         variant_slots,
         assets,
@@ -240,6 +241,7 @@ fn extend_baseline(baseline: &mut Document, document: &Document) {
     extend(&mut baseline.element_types, element_types);
     extend(&mut baseline.occurrences, occurrences);
     extend(&mut baseline.features, features);
+    extend(&mut baseline.coverings, coverings);
     extend(&mut baseline.constraints, constraints);
     extend(&mut baseline.variant_slots, variant_slots);
     extend(&mut baseline.assets, assets);
@@ -526,7 +528,12 @@ pub fn log_from_jsonl(text: &str) -> Result<Vec<LogEntry>, CanonicalError> {
 mod tests {
     use super::*;
     use crate::command::tests::{cmd, create_node, genesis, set_storey};
-    use crate::command::{Action, NoArgs, SetProjectUnits};
+    use crate::command::{Action, SetProjectUnits};
+    use crate::operator::RemoveOperator;
+
+    fn uid(n: u8) -> Uuid {
+        Uuid::from_bytes([n; 16])
+    }
     use crate::units::ProjectUnit;
     use proptest::prelude::*;
 
@@ -778,13 +785,16 @@ mod tests {
         let mut h = History::new(genesis());
         let failing = commit(vec![
             cmd(1, create_node(0, 0)),
-            cmd(2, Action::ApplyOperator(NoArgs {})),
+            cmd(
+                2,
+                Action::RemoveOperator(RemoveOperator { feature: uid(99) }),
+            ),
         ]);
         assert_eq!(
             h.apply_entry(&entry(1, failing)),
             Err(LogError::Command {
                 index: 1,
-                error: CommandError::NotYetImplemented("apply_operator")
+                error: CommandError::UnknownEntity(uid(99))
             })
         );
         assert_eq!(bytes(h.document()), bytes(&genesis()));

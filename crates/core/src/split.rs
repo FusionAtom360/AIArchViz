@@ -1016,6 +1016,7 @@ mod tests {
                 parameters: Default::default(),
                 targets: vec![new, w3],
                 children: vec![],
+                proposed: vec![],
             },
         );
         let change = merge(&halves, &MergeWalls { walls: [new, w3] })?;
@@ -1132,6 +1133,7 @@ mod tests {
                 parameters: Default::default(),
                 targets: vec![cut],
                 children: vec![],
+                proposed: vec![],
             },
         );
         refused(

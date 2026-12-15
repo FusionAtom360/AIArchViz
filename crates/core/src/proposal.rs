@@ -115,6 +115,8 @@ fn derive_from(document: Document, solution: Solution) -> Result<Derived, Derive
         }
     }
     crate::roof::derive_roofs(&mut doc);
+    // Operators regenerate their children from what is now solved (8.5).
+    crate::operator::regenerate(&mut doc);
     let violations = validate(&doc, MIN_JAMB_DISTANCE).map_err(DeriveError::Geometry)?;
     prune_acknowledged(&mut doc, &violations);
     Ok(Derived {
@@ -578,6 +580,13 @@ pub(crate) fn propose_with_context(
                         && let Ok(d) = crate::delete::delete(&next, args)
                     {
                         consequences.extend(d.consequences(&args.entities));
+                    }
+                    // RemoveOperator lists the children and constraints it
+                    // removes (Q-85 (7)).
+                    if let Action::RemoveOperator(args) = &r.action
+                        && let Ok((_, removed)) = crate::operator::remove_operator(&next, args)
+                    {
+                        consequences.extend(removed);
                     }
                     // A split or merge lists what it re-hosts or removes (Q-85 (5)(a)).
                     let change = match &r.action {
@@ -1087,6 +1096,7 @@ pub(crate) const COLLECTIONS: &[&str] = &[
     "camera_bookmarks",
     "ceilings",
     "constraints",
+    "coverings",
     "datums",
     "element_types",
     "features",

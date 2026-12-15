@@ -12,10 +12,10 @@
 //! T-209 adds DeleteEntity (Q-85, module `delete`); T-210 adds SplitWall
 //! and MergeWalls (Q-85, module `split`); T-211 adds RotateOccurrence
 //! (Q-85, module `rotate`); T-213 adds AcknowledgeViolations and the
-//! optional `status` of SetConstraintValue (DEC-17, module `acknowledge`).
-//! Every other v1 command parses with empty `args` and returns
-//! [`CommandError::NotYetImplemented`]; its arguments are defined by the task
-//! that implements it.
+//! optional `status` of SetConstraintValue (DEC-17, module `acknowledge`);
+//! T-506 adds ApplyOperator and RemoveOperator (Q-85 (7), module `operator`),
+//! the last of the 8.2 set. [`CommandError::NotYetImplemented`] is kept for a
+//! command a later spec change adds before its task.
 
 use std::fmt;
 
@@ -35,6 +35,7 @@ use crate::document::{
 use crate::identity::Uuid;
 use crate::length::Length;
 use crate::opening_size::SetOpeningSize;
+use crate::operator::{ApplyOperator, RemoveOperator};
 use crate::roof_edit::SetRoof;
 use crate::room_edit::{SetCeiling, SetSlab, SetSpace};
 use crate::rotate::{RotateOccurrence, RotateRefusal};
@@ -331,8 +332,8 @@ pub enum Action {
     RemoveConstraint(RemoveConstraint),
     SetConstraintValue(SetConstraintValue),
     SetStorey(SetStorey),
-    ApplyOperator(NoArgs),
-    RemoveOperator(NoArgs),
+    ApplyOperator(ApplyOperator),
+    RemoveOperator(RemoveOperator),
     SetVariantSelection(SetVariantSelection),
     SetProjectUnits(SetProjectUnits),
     CreateDatum(CreateDatum),
@@ -893,7 +894,8 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
         Action::SetCeiling(args) => crate::room_edit::set_ceiling(&mut doc, args)?,
         Action::SetWallTop(args) => crate::wall_top::set_wall_top(&mut doc, args)?,
         Action::SetRoof(args) => crate::roof_edit::set_roof(&mut doc, args)?,
-        other => return Err(CommandError::NotYetImplemented(other.kind())),
+        Action::ApplyOperator(args) => crate::operator::apply_operator(&mut doc, args, new_id(0))?,
+        Action::RemoveOperator(args) => doc = crate::operator::remove_operator(&doc, args)?.0,
     }
     crate::exportable::check_changed(document, &doc)?;
     Ok(doc)
@@ -1213,22 +1215,25 @@ pub(crate) mod tests {
         Ok(())
     }
 
-    fn unimplemented_actions() -> Vec<Action> {
-        let n = || NoArgs {};
-        vec![Action::ApplyOperator(n()), Action::RemoveOperator(n())]
-    }
-
+    /// T-506: the last two commands of 8.2 are implemented, so every one of
+    /// the 20 is, and a command's own errors replace NotYetImplemented.
     #[test]
-    fn the_rest_of_the_v1_set_is_not_yet_implemented() {
-        let actions = unimplemented_actions();
-        assert_eq!(actions.len() + 18, 20, "8.2 lists 20 commands");
-        for action in actions {
-            let kind = action.kind();
-            assert_eq!(
-                apply(&genesis(), &cmd(1, action)),
-                Err(CommandError::NotYetImplemented(kind))
-            );
-        }
+    fn every_v1_command_is_implemented() {
+        let apply_operator = Action::ApplyOperator(ApplyOperator {
+            operator: "baseboard".into(),
+            version: 1,
+            parameters: Default::default(),
+            targets: vec![uid(99)],
+        });
+        let remove_operator = Action::RemoveOperator(RemoveOperator { feature: uid(98) });
+        assert_eq!(
+            apply(&genesis(), &cmd(1, apply_operator)),
+            Err(CommandError::UnknownEntity(uid(99)))
+        );
+        assert_eq!(
+            apply(&genesis(), &cmd(2, remove_operator)),
+            Err(CommandError::UnknownEntity(uid(98)))
+        );
     }
 
     /// Q-82 (a): RemoveConstraint removes exactly that constraint, refuses
@@ -1328,9 +1333,17 @@ pub(crate) mod tests {
         );
         let back: Command = serde_json::from_str(&text).map_err(|e| e.to_string())?;
         assert_eq!(back, c);
-        let empty = cmd(2, Action::ApplyOperator(NoArgs {}));
+        let empty = cmd(
+            2,
+            Action::SetProjectUnits(SetProjectUnits {
+                default_unit: ProjectUnit::Feet,
+            }),
+        );
         let text = to_canonical_json(&empty).map_err(|e| e.to_string())?;
-        assert!(text.contains(r#""args":{},"#), "{text}");
+        assert!(
+            text.contains(r#""args":{"default_unit":"feet"},"#),
+            "{text}"
+        );
         let back: Command = serde_json::from_str(&text).map_err(|e| e.to_string())?;
         assert_eq!(back, empty);
         Ok(())

@@ -19,15 +19,16 @@ use crate::command::{Action, Command, DimensionTarget, Motion, SetConstraintValu
 use crate::create::{AddConstraint, CreateRoof, CreateWall, PlaceOccurrence};
 use crate::delete::DeleteEntity;
 use crate::document::{
-    Axis, Boundary, ConstraintKind, ConstraintStatus, DatumGeometry, Direction, Document, Function,
-    ItemSide, KnownDistance, Layer, LightKind, OpeningEdge, OpeningKind, Placement, Point,
-    Provenance, Reference, Source, Sourced, VariantKind, ViolationKey, ViolationKind, WallSide,
-    WallTop,
+    Axis, Boundary, ConstraintKind, ConstraintStatus, CoveringHost, CoveringKind, DatumGeometry,
+    Direction, Document, Function, ItemSide, KnownDistance, Layer, LightKind, OpeningEdge,
+    OpeningKind, Placement, Point, PropertyValue, Provenance, Reference, Source, Sourced,
+    VariantKind, ViolationKey, ViolationKind, WallSide, WallTop,
 };
 use crate::edit::{MoveOutcome, displacement, request_for};
 use crate::identity::Uuid;
 use crate::length::Length;
 use crate::opening_size::SetOpeningSize;
+use crate::operator::{ApplyOperator, RemoveOperator};
 use crate::roof_edit::SetRoof;
 use crate::room_edit::SetSpace;
 use crate::rotate::RotateOccurrence;
@@ -245,6 +246,11 @@ fn function(f: Function) -> &'static str {
     }
 }
 
+/// An operator id as words: `ceiling_light_grid` is `ceiling light grid`.
+fn operator_words(operator: &str) -> String {
+    operator.replace('_', " ")
+}
+
 fn turns(n: u8) -> String {
     if n == 1 {
         "rotated 1 quarter turn".into()
@@ -337,8 +343,25 @@ impl<'a> Names<'a> {
                 self.entity(x.owner, d)
             );
         }
-        if self.get(|x| &x.features, id).is_some() {
-            return "an operator".into();
+        if let Some(x) = self.get(|x| &x.features, id) {
+            return format!(
+                "the {} on {}",
+                operator_words(&x.operator),
+                self.targets(&x.targets, d)
+            );
+        }
+        if let Some(x) = self.get(|x| &x.coverings, id) {
+            let kind = match x.kind {
+                CoveringKind::Baseboard => "baseboard",
+                CoveringKind::WallFinish => "wall finish",
+                CoveringKind::FloorFinish => "floor finish",
+            };
+            return match x.host {
+                CoveringHost::Wall { wall, side: s, .. } => {
+                    format!("the {kind} on {} {} face", self.entity(wall, d), side(s))
+                }
+                CoveringHost::Slab { slab } => format!("the {kind} on {}", self.entity(slab, d)),
+            };
         }
         if self.get(|x| &x.assets, id).is_some() {
             return "an asset".into();
@@ -821,8 +844,8 @@ impl<'a> Names<'a> {
                     Some(old) => format!("Set storey {:?}: name {:?}, {values}", old.name, a.name),
                 }
             }
-            Action::ApplyOperator(_) => "Apply an operator".into(),
-            Action::RemoveOperator(_) => "Remove an operator".into(),
+            Action::ApplyOperator(a) => self.apply_operator(a),
+            Action::RemoveOperator(a) => self.remove_operator(a),
             Action::SetVariantSelection(a) => format!(
                 "Select {} for {}",
                 self.entity(a.selected, 0),
@@ -1246,6 +1269,78 @@ impl<'a> Names<'a> {
         }
         names.sort();
         names
+    }
+
+    /// The targets of a feature, by name, in id order.
+    fn targets(&self, targets: &[Uuid], depth: u8) -> String {
+        let mut ids = targets.to_vec();
+        ids.sort();
+        ids.dedup();
+        join(ids.into_iter().map(|t| self.entity(t, depth)))
+    }
+
+    /// One parameter value: a length in feet-inches, an entity by name, or
+    /// the plain value.
+    fn parameter(&self, value: &PropertyValue) -> String {
+        match value {
+            PropertyValue::Length(l) => len(*l),
+            PropertyValue::Integer(i) => i.to_string(),
+            PropertyValue::Boolean(b) => b.to_string(),
+            PropertyValue::String(s) => {
+                let id = serde_json::from_value::<Uuid>(serde_json::Value::String(s.clone())).ok();
+                let name = id.and_then(|id| {
+                    self.get(|x| &x.materials, id)
+                        .map(|m| &m.name)
+                        .or_else(|| self.get(|x| &x.element_types, id).map(|t| &t.name))
+                });
+                match name {
+                    Some(name) => format!("{name:?}"),
+                    None => s.clone(),
+                }
+            }
+        }
+    }
+
+    /// `Apply baseboard to W-001, W-002: height 0'-4" (Proposed), side both
+    /// (Proposed)`: the parameters as the feature stores them (Q-85 (7)).
+    fn apply_operator(&self, a: &ApplyOperator) -> String {
+        let feature = self.created(|x| &x.features);
+        let (parameters, proposed) = match feature {
+            Some(f) => (&f.parameters, f.proposed.as_slice()),
+            None => (&a.parameters, &[][..]),
+        };
+        let list = join(parameters.iter().map(|(name, value)| {
+            let mark = if proposed.contains(name) {
+                " (Proposed)"
+            } else {
+                ""
+            };
+            format!("{} {}{mark}", name.replace('_', " "), self.parameter(value))
+        }));
+        let head = format!(
+            "Apply {} to {}",
+            operator_words(&a.operator),
+            self.targets(&a.targets, 0)
+        );
+        if list.is_empty() {
+            head
+        } else {
+            format!("{head}: {list}")
+        }
+    }
+
+    /// `Remove the baseboard on W-001 and its 2 derived items`.
+    fn remove_operator(&self, a: &RemoveOperator) -> String {
+        let Some(f) = self.before.features.get(&a.feature) else {
+            return "Remove an operator".into();
+        };
+        let n = f.children.len();
+        let items = if n == 1 { "item" } else { "items" };
+        format!(
+            "Remove the {} on {} and its {n} derived {items}",
+            operator_words(&f.operator),
+            self.targets(&f.targets, 0)
+        )
     }
 
     /// `Rotate EQ-001 180° about its center at (8'-0", 4'-0"); set the
@@ -1680,7 +1775,7 @@ pub(crate) mod tests {
     use crate::canonical::to_canonical_json;
     use crate::command::tests::cmd;
     use crate::command::{
-        CreateNode, CreateOpening, MoveOccurrence, MoveOpening, MoveWall, NoArgs, RemoveConstraint,
+        CreateNode, CreateOpening, MoveOccurrence, MoveOpening, MoveWall, RemoveConstraint,
         SetProjectUnits, SetStorey, SetVariantSelection, SetWallFunction, SetWallLayers, apply,
     };
     use crate::create::{
@@ -1976,7 +2071,6 @@ pub(crate) mod tests {
     ) -> Vec<(Action, &'static str)> {
         let [a, b, c] = walls;
         let [_, c2, c3] = constraints;
-        let none = NoArgs {};
         vec![
             (
                 Action::CreateNode(CreateNode {
@@ -2208,8 +2302,63 @@ pub(crate) mod tests {
                 }),
                 r#"Set storey "Ground": name "Level 1", elevation 0'-0", floor to floor 10'-0", ceiling height 9'-0""#,
             ),
-            (Action::ApplyOperator(none.clone()), "Apply an operator"),
-            (Action::RemoveOperator(none), "Remove an operator"),
+            (
+                Action::ApplyOperator(ApplyOperator {
+                    operator: "baseboard".into(),
+                    version: 1,
+                    parameters: BTreeMap::from([(
+                        "height".to_string(),
+                        PropertyValue::Length(l(6 * IN)),
+                    )]),
+                    targets: vec![b, a],
+                }),
+                r#"Apply baseboard to W-001, W-002: height 0'-6", side both (Proposed), thickness 0'-0 3/4" (Proposed)"#,
+            ),
+            (
+                Action::ApplyOperator(ApplyOperator {
+                    operator: "wall_finish".into(),
+                    version: 1,
+                    parameters: BTreeMap::from([
+                        (
+                            "material".to_string(),
+                            PropertyValue::String(OAK.to_string()),
+                        ),
+                        ("side".to_string(), PropertyValue::String("left".into())),
+                    ]),
+                    targets: vec![c],
+                }),
+                r#"Apply wall finish to W-003: material "Oak", side left, thickness 0'-0 1/2" (Proposed)"#,
+            ),
+            (
+                Action::ApplyOperator(ApplyOperator {
+                    operator: "floor_finish".into(),
+                    version: 1,
+                    parameters: BTreeMap::new(),
+                    targets: vec![FLOOR],
+                }),
+                r#"Apply floor finish to the slab on storey "Ground": thickness 0'-0 1/2" (Proposed)"#,
+            ),
+            (
+                Action::ApplyOperator(ApplyOperator {
+                    operator: "ceiling_light_grid".into(),
+                    version: 1,
+                    parameters: BTreeMap::from([
+                        (
+                            "fixture".to_string(),
+                            PropertyValue::String(SAW_TYPE.to_string()),
+                        ),
+                        ("spacing_x".to_string(), PropertyValue::Length(l(60 * IN))),
+                    ]),
+                    targets: vec![SHOP],
+                }),
+                r#"Apply ceiling light grid to space "Shop": fixture "Band saw", kelvin 3500 (Proposed), lumens 3000 (Proposed), spacing x 5'-0", spacing y 4'-0" (Proposed)"#,
+            ),
+            // Nothing to remove yet, so only the request is named; the
+            // removal itself is in `removing_an_operator_is_echoed`.
+            (
+                Action::RemoveOperator(RemoveOperator { feature: SLOT }),
+                "Remove an operator",
+            ),
             (
                 Action::SetVariantSelection(SetVariantSelection {
                     slot: SLOT,

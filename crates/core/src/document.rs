@@ -676,9 +676,63 @@ pub struct Occurrence {
 pub struct Feature {
     pub operator: String,
     pub version: u32,
+    /// The parameters as resolved: every one the operator declares a
+    /// default for is here, whether the command gave it or not.
     pub parameters: Properties,
     pub targets: Vec<Uuid>,
     pub children: Vec<Uuid>,
+    /// The names of the parameters that took the operator's default (9.2).
+    /// Sorted; absent when the command gave every one.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub proposed: Vec<String>,
+}
+
+/// What a covering is (IfcCovering).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum CoveringKind {
+    Baseboard,
+    WallFinish,
+    FloorFinish,
+}
+
+/// What a covering lies on, with the extent derived from it and stored
+/// (Q-7).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum CoveringHost {
+    /// A stretch of one finished face of a wall. `face` is the face's
+    /// coordinate across the wall's axis, and `start` and `end` (start
+    /// below end) are the stretch's coordinates along it, both in plan.
+    Wall {
+        wall: Uuid,
+        side: WallSide,
+        face: Length,
+        start: Length,
+        end: Length,
+    },
+    /// The top of a slab, over its whole boundary.
+    Slab { slab: Uuid },
+}
+
+/// A strip or layer that an operator derives onto a wall face or a slab
+/// (Q-137). Only a Feature creates one, and regenerates it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Covering {
+    /// The Feature that derives this covering.
+    pub feature: Uuid,
+    pub kind: CoveringKind,
+    pub storey: Uuid,
+    pub host: CoveringHost,
+    /// Absolute elevation of the covering's underside.
+    pub bottom: Length,
+    /// Its extent upward from `bottom`; a floor finish's is its thickness.
+    pub height: Length,
+    /// How far it stands out from its host's face, or for a floor finish
+    /// how thick it is.
+    pub thickness: Length,
+    pub material: Option<Uuid>,
 }
 
 /// Driving or Reference (7.2).
@@ -979,6 +1033,9 @@ pub struct Document {
     pub element_types: BTreeMap<Uuid, ElementType>,
     pub occurrences: BTreeMap<Uuid, Occurrence>,
     pub features: BTreeMap<Uuid, Feature>,
+    /// Derived by features (Q-137); absent from the file while there are none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub coverings: BTreeMap<Uuid, Covering>,
     pub constraints: BTreeMap<Uuid, Constraint>,
     pub variant_slots: BTreeMap<Uuid, VariantSlot>,
     pub assets: BTreeMap<Uuid, Asset>,
@@ -1025,6 +1082,7 @@ impl Document {
             element_types: BTreeMap::new(),
             occurrences: BTreeMap::new(),
             features: BTreeMap::new(),
+            coverings: BTreeMap::new(),
             constraints: BTreeMap::new(),
             variant_slots: BTreeMap::new(),
             assets: BTreeMap::new(),

@@ -475,6 +475,7 @@ fn every_stored_string_carries_the_untrusted_marker() {
             parameters: [(MARK.to_string(), PropertyValue::String(MARK.into()))].into(),
             targets: vec![id(2, 0)],
             children: Vec::new(),
+            proposed: Vec::new(),
         },
     );
     doc.roofs.insert(

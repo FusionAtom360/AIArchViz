@@ -3,7 +3,8 @@
 
 use super::*;
 use crate::document::{
-    Axis, Boundary, ConstraintKind, Direction, Placement, Point, PropertyValue, Sourced, WallTop,
+    Axis, Boundary, ConstraintKind, CoveringHost, Direction, Placement, Point, PropertyValue,
+    Sourced, WallTop,
 };
 use crate::items::bounding_rect;
 use crate::space::{boundary_outline, bounding_walls};
@@ -87,6 +88,7 @@ pub(super) fn all_entities(doc: &Document) -> Vec<(EntityKind, Uuid)> {
     out.extend(of(&doc.element_types, K::ElementType));
     out.extend(of(&doc.constraints, K::Constraint));
     out.extend(of(&doc.features, K::Feature));
+    out.extend(of(&doc.coverings, K::Covering));
     out.extend(of(&doc.variant_slots, K::VariantSlot));
     out.extend(of(&doc.assets, K::Asset));
     out.extend(of(&doc.underlays, K::Underlay));
@@ -562,6 +564,34 @@ pub(super) fn fields(doc: &Document, kind: EntityKind, id: Uuid) -> Result<Vec<F
             }
             for child in &x.children {
                 f.entity("child", *child)?;
+            }
+        }
+        K::Covering => {
+            let c = doc.coverings.get(&id).ok_or(gone)?;
+            f.plain("covering_kind", &c.kind)?;
+            f.entity("feature", c.feature)?;
+            f.entity("storey", c.storey)?;
+            match c.host {
+                CoveringHost::Wall {
+                    wall,
+                    side,
+                    face,
+                    start,
+                    end,
+                } => {
+                    f.entity("wall", wall)?;
+                    f.plain("side", &side)?;
+                    f.length("face", face);
+                    f.length("start", start);
+                    f.length("end", end);
+                }
+                CoveringHost::Slab { slab } => f.entity("slab", slab)?,
+            }
+            f.length("bottom", c.bottom);
+            f.length("height", c.height);
+            f.length("thickness", c.thickness);
+            if let Some(m) = c.material {
+                f.entity("material", m)?;
             }
         }
         K::VariantSlot => {

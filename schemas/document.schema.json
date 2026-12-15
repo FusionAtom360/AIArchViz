@@ -541,6 +541,123 @@
       "pattern": "^sha256:[0-9a-f]{64}$",
       "type": "string"
     },
+    "Covering": {
+      "additionalProperties": false,
+      "description": "A strip or layer that an operator derives onto a wall face or a slab\n(Q-137). Only a Feature creates one, and regenerates it.",
+      "properties": {
+        "bottom": {
+          "$ref": "#/$defs/Length",
+          "description": "Absolute elevation of the covering's underside."
+        },
+        "feature": {
+          "$ref": "#/$defs/Uuid",
+          "description": "The Feature that derives this covering."
+        },
+        "height": {
+          "$ref": "#/$defs/Length",
+          "description": "Its extent upward from `bottom`; a floor finish's is its thickness."
+        },
+        "host": {
+          "$ref": "#/$defs/CoveringHost"
+        },
+        "kind": {
+          "$ref": "#/$defs/CoveringKind"
+        },
+        "material": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "storey": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "thickness": {
+          "$ref": "#/$defs/Length",
+          "description": "How far it stands out from its host's face, or for a floor finish\nhow thick it is."
+        }
+      },
+      "required": [
+        "feature",
+        "kind",
+        "storey",
+        "host",
+        "bottom",
+        "height",
+        "thickness"
+      ],
+      "type": "object"
+    },
+    "CoveringHost": {
+      "description": "What a covering lies on, with the extent derived from it and stored\n(Q-7).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A stretch of one finished face of a wall. `face` is the face's\ncoordinate across the wall's axis, and `start` and `end` (start\nbelow end) are the stretch's coordinates along it, both in plan.",
+          "properties": {
+            "end": {
+              "$ref": "#/$defs/Length"
+            },
+            "face": {
+              "$ref": "#/$defs/Length"
+            },
+            "kind": {
+              "const": "wall",
+              "type": "string"
+            },
+            "side": {
+              "$ref": "#/$defs/WallSide"
+            },
+            "start": {
+              "$ref": "#/$defs/Length"
+            },
+            "wall": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "wall",
+            "side",
+            "face",
+            "start",
+            "end"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "The top of a slab, over its whole boundary.",
+          "properties": {
+            "kind": {
+              "const": "slab",
+              "type": "string"
+            },
+            "slab": {
+              "$ref": "#/$defs/Uuid"
+            }
+          },
+          "required": [
+            "kind",
+            "slab"
+          ],
+          "type": "object"
+        }
+      ]
+    },
+    "CoveringKind": {
+      "description": "What a covering is (IfcCovering).",
+      "enum": [
+        "baseboard",
+        "wall_finish",
+        "floor_finish"
+      ],
+      "type": "string"
+    },
     "Datum": {
       "additionalProperties": false,
       "description": "A named point or line anchoring an axis (IfcGrid).",
@@ -720,7 +837,15 @@
           "additionalProperties": {
             "$ref": "#/$defs/PropertyValue"
           },
+          "description": "The parameters as resolved: every one the operator declares a\ndefault for is here, whether the command gave it or not.",
           "type": "object"
+        },
+        "proposed": {
+          "description": "The names of the parameters that took the operator's default (9.2).\nSorted; absent when the command gave every one.",
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
         },
         "targets": {
           "items": {
@@ -2190,6 +2315,13 @@
       "additionalProperties": {
         "$ref": "#/$defs/Constraint"
       },
+      "type": "object"
+    },
+    "coverings": {
+      "additionalProperties": {
+        "$ref": "#/$defs/Covering"
+      },
+      "description": "Derived by features (Q-137); absent from the file while there are none.",
       "type": "object"
     },
     "datums": {

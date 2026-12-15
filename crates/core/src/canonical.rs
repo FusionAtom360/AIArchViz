@@ -664,7 +664,27 @@ mod tests {
                 version: 1,
                 parameters: BTreeMap::from([("height".into(), PropertyValue::Length(len(4 * IN)))]),
                 targets: vec![wall],
-                children: vec![Uuid::derive(wall, "baseboard", "left")],
+                children: vec![Uuid::derive(wall, "baseboard", "left:0")],
+                proposed: vec!["thickness".into()],
+            },
+        );
+        doc.coverings.insert(
+            Uuid::derive(wall, "baseboard", "left:0"),
+            Covering {
+                feature: id("feature", 1),
+                kind: CoveringKind::Baseboard,
+                storey,
+                host: CoveringHost::Wall {
+                    wall,
+                    side: WallSide::Left,
+                    face: len(IN),
+                    start: len(0),
+                    end: len(10 * FT),
+                },
+                bottom: len(0),
+                height: len(4 * IN),
+                thickness: len(3 * IN / 4),
+                material: None,
             },
         );
         doc.variant_slots.insert(

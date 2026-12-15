@@ -62,6 +62,43 @@
       ],
       "type": "object"
     },
+    "ApplyOperator": {
+      "additionalProperties": false,
+      "description": "Creates a Feature: one operator on one or more targets (8.2).",
+      "properties": {
+        "operator": {
+          "description": "baseboard, ceiling_light_grid, floor_finish or wall_finish.",
+          "type": "string"
+        },
+        "parameters": {
+          "additionalProperties": {
+            "$ref": "#/$defs/PropertyValue"
+          },
+          "default": {},
+          "description": "Only the parameters the user states; the operator fills in the rest\nas Proposed defaults.",
+          "type": "object"
+        },
+        "targets": {
+          "description": "Walls, slabs or spaces, as the operator declares.",
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": "array"
+        },
+        "version": {
+          "description": "The operator's version; only the current one is accepted.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "operator",
+        "version",
+        "targets"
+      ],
+      "type": "object"
+    },
     "Authority": {
       "description": "Dimension authority, highest first (D-11).",
       "enum": [
@@ -578,7 +615,7 @@
           "additionalProperties": false,
           "properties": {
             "args": {
-              "$ref": "#/$defs/NoArgs"
+              "$ref": "#/$defs/ApplyOperator"
             },
             "id": {
               "$ref": "#/$defs/Uuid"
@@ -603,7 +640,7 @@
           "additionalProperties": false,
           "properties": {
             "args": {
-              "$ref": "#/$defs/NoArgs"
+              "$ref": "#/$defs/RemoveOperator"
             },
             "id": {
               "$ref": "#/$defs/Uuid"
@@ -2399,11 +2436,6 @@
       ],
       "type": "object"
     },
-    "NoArgs": {
-      "additionalProperties": false,
-      "description": "Arguments of a command whose arguments are not defined yet.",
-      "type": "object"
-    },
     "OpeningEdge": {
       "description": "An edge or the center of an opening along its host wall.",
       "enum": [
@@ -2942,6 +2974,19 @@
       },
       "required": [
         "constraint"
+      ],
+      "type": "object"
+    },
+    "RemoveOperator": {
+      "additionalProperties": false,
+      "description": "Removes a Feature, its children and the constraints that name them (8.2).",
+      "properties": {
+        "feature": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "feature"
       ],
       "type": "object"
     },

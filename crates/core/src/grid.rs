@@ -17,7 +17,8 @@
 use crate::command::{Action, CommandError, Motion};
 use crate::create::{CreateRoof, CreateWall};
 use crate::document::{
-    Authority, Clearance, ConstraintKind, Layer, Overhang, Placement, Source, Sourced, WallTop,
+    Authority, Clearance, ConstraintKind, Layer, Overhang, Placement, PropertyValue, Source,
+    Sourced, WallTop,
 };
 use crate::length::Length;
 use crate::units::{GRID_NM, round_half_even};
@@ -139,11 +140,18 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
         | Action::RemoveConstraint(_)
         | Action::SetWallFunction(_)
         | Action::AcknowledgeViolations(_)
-        | Action::ApplyOperator(_)
         | Action::RemoveOperator(_)
         | Action::SetVariantSelection(_)
         | Action::SetProjectUnits(_)
         | Action::CreateDatum(_) => {}
+        // A stated parameter is the user's; a default is filled in later.
+        Action::ApplyOperator(a) => {
+            for (name, value) in &a.parameters {
+                if let PropertyValue::Length(l) = value {
+                    s.always(&format!("/args/parameters/{name}"), *l);
+                }
+            }
+        }
         Action::CreateSpace(sp) => {
             s.always("/args/seed/x", sp.seed.x);
             s.always("/args/seed/y", sp.seed.y);

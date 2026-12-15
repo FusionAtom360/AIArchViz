@@ -1676,7 +1676,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Recommendation: (a), with (b) open: the adapter takes a `MeshGenerator`, so a second local model is a new script and config, not a redesign.
 - Waiting for your answer. T-505 is built on 1 (a), 2 (a), 3 (a) and is marked so in docs/PROGRESS.md.
 
-## Q-137: What the children of baseboard, wall_finish and floor_finish are, because the document has no entity kind for them (T-506, status: open)
+## Q-137: What the children of baseboard, wall_finish and floor_finish are, because the document has no entity kind for them (T-506, status: answered)
 
 - Context: I read CLAUDE.md, the T-506 entry, spec 8.5, 8.1, 8.2, and Q-85 (7). T-506's dependency T-112 is in docs/PROGRESS.md. I stopped before any code.
   - 8.5 says a Feature "owns derived children with UUIDv5 ids", and `Feature.children` is a `Vec<Uuid>` (crates/core/src/document.rs:676). A child id must name a stored entity, because everything that follows depends on that: T-209's DeleteEntity refuses a "feature child" by looking its id up in the entity maps, a constraint can only name an Opening, Occurrence, Wall, Node or Datum (`Reference`), the Scene Package and the plan and 3D views draw stored entities, and T-506b needs "a selected feature child selects its feature".
@@ -1696,4 +1696,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (a) baseboard: one covering per wall face and per run between openings (a door interrupts it, a window does not, as the sill is above its top); wall_finish and floor_finish: one covering per face or per slab. Child ids are `Uuid::derive(target, "<operator>", "<side>:<ordinal>")`, so the same inputs give the same ids, and a run that remains after an edit keeps its id when its ordinal does not change.
   (b) Anything else (say which).
   - Recommendation: (a).
-- Waiting for your answer. No code is written. The task stays at T-506 with no PROGRESS line.
+- Answer: 1 (b), 2 (a), 3 (a), as recommended (owner, 2026-12-14).
