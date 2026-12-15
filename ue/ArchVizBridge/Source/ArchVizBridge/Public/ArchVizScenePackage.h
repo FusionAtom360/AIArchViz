@@ -97,9 +97,29 @@ namespace ArchViz
 		double Yaw = 0;
 	};
 
+	/** A material of scene.json (spec 10.1, 11.3). */
+	struct FMaterial
+	{
+		FString Id;
+		FString Name;
+		/** "exact", "library", "generated" or "proxy". */
+		FString Fidelity;
+		/** The Proxy values: sRGB base color, roughness and metallic in 0 to 1. */
+		FColor BaseColor = FColor(128, 128, 128);
+		float Roughness = 0.5f;
+		float Metallic = 0;
+		/** One texture repeat in UE centimeters; only when bHasTile. */
+		bool bHasTile = false;
+		double TileWidthCm = 0;
+		double TileHeightCm = 0;
+		/** Package paths of the texture files, by map kind ("base_color", "normal", ...). */
+		TMap<FString, FString> Textures;
+	};
+
 	struct FScene
 	{
 		FString ProjectId;
+		TArray<FMaterial> Materials;
 		TArray<FVariantSlot> VariantSlots;
 		/** By name, then id. */
 		TArray<FBookmark> Bookmarks;

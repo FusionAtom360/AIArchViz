@@ -1,5 +1,5 @@
 # SPDX-License-Identifier: MIT
-"""Creates the plugin's master material (T-404), developer tooling (spec 12.2).
+"""Creates the plugin's master material (T-404, T-513), developer tooling (spec 12.2).
 
 Run from the repository root, after `cargo xtask ue-build` has linked the
 plugin into the host project:
@@ -9,9 +9,23 @@ plugin into the host project:
         -script=<root>/ue/ArchVizBridge/Scripts/make_master_material.py
 
 The material is world-aligned: its pattern is laid out in world centimeters on
-the plane each face is closest to, so it does not depend on mesh UVs, and
-`TileSize` is the side of one tile in centimeters. Until materials carry
-values (T-510, T-513), a tile is a checker square of `Color`.
+the plane each face is closest to, so it does not depend on mesh UVs.
+`TileWidth` and `TileHeight` are the sides of one repeat in centimeters, from
+the material's tile size in scene.json, so one repeat spans exactly that
+length in the world. The face is mapped as seen from outside: u runs east
+(walls facing north or south), north (walls facing east or west) or east
+(floors), and v runs down the wall or south on a floor, as an image's rows do.
+
+A material has either maps or values:
+
+* `Checker` 1 draws a square checker of `Color` (a material the scene does not
+  describe); 0 draws `Color` flat (a Proxy: its values).
+* `Use<Map>Map` 1 takes the map's texture over the value (`Color`, `Roughness`,
+  `Metallic`, 1 for occlusion, the face's own normal).
+
+The package's normal maps are OpenGL (green up the image), as glTF has them,
+and are read in world space on the plane each face is closest to, so the
+material needs no tangents from the mesh.
 """
 
 import unreal
@@ -21,55 +35,144 @@ NAME = "M_ArchVizWorldAligned"
 PATH = f"{FOLDER}/{NAME}"
 TILE_SIZE_CM = 30.48
 
-CODE = """
+# Defaults for the texture parameters, so the material compiles with no maps:
+# the instance overrides each one it has a file for.
+WHITE = "/Engine/EngineResources/WhiteSquareTexture"
+
+UV_CODE = """
 float3 A = abs(N);
-float2 UV = A.z >= A.x && A.z >= A.y ? P.xy : (A.x >= A.y ? P.yz : P.xz);
-int2 Cell = int2(floor(UV / TileSize));
-return Color * (((Cell.x + Cell.y) & 1) ? 0.7 : 1.0);
+float2 UV = A.z >= A.x && A.z >= A.y ? float2(P.x, P.y) : (A.x >= A.y ? float2(P.y, -P.z) : float2(P.x, -P.z));
+return UV / float2(TileWidth, TileHeight);
+"""
+
+CHECKER_CODE = """
+int2 Cell = int2(floor(UV));
+return Color * ((Checker > 0.5 && ((Cell.x + Cell.y) & 1)) ? 0.7 : 1.0);
+"""
+
+NORMAL_CODE = """
+float3 Face = normalize(N);
+float3 A = abs(N);
+float3 T, B;
+if (A.z >= A.x && A.z >= A.y) { T = float3(1, 0, 0); B = float3(0, -1, 0); }
+else if (A.x >= A.y) { T = float3(0, 1, 0); B = float3(0, 0, 1); }
+else { T = float3(1, 0, 0); B = float3(0, 0, 1); }
+float3 Map = normalize(S * 2 - 1);
+return Use > 0.5 ? normalize(T * Map.x + B * Map.y + Face * Map.z) : Face;
 """
 
 
 def main():
     library = unreal.MaterialEditingLibrary
-    if unreal.EditorAssetLibrary.does_asset_exist(PATH):
-        unreal.EditorAssetLibrary.delete_asset(PATH)
-    material = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
-        NAME, FOLDER, unreal.Material, unreal.MaterialFactoryNew()
-    )
+    # An existing material is emptied and built again in place: an unattended
+    # editor cannot replace an asset it has loaded.
+    # (The asset registry of a commandlet may not have scanned it yet, so
+    # loading it by path is the test, not `does_asset_exist`.)
+    material = unreal.load_asset(PATH)
+    if material:
+        library.delete_all_material_expressions(material)
+    else:
+        material = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
+            NAME, FOLDER, unreal.Material, unreal.MaterialFactoryNew()
+        )
+    # The normal is in world space, not in the tangent space of the mesh.
+    material.set_editor_property("tangent_space_normal", False)
 
     def node(kind, x, y):
         return library.create_material_expression(material, kind, x, y)
 
-    position = node(unreal.MaterialExpressionWorldPosition, -600, 0)
-    normal = node(unreal.MaterialExpressionVertexNormalWS, -600, 150)
-    tile = node(unreal.MaterialExpressionScalarParameter, -600, 300)
-    tile.set_editor_property("parameter_name", "TileSize")
-    tile.set_editor_property("default_value", TILE_SIZE_CM)
-    color = node(unreal.MaterialExpressionVectorParameter, -600, 400)
+    def scalar(name, default, y):
+        parameter = node(unreal.MaterialExpressionScalarParameter, -900, y)
+        parameter.set_editor_property("parameter_name", name)
+        parameter.set_editor_property("default_value", default)
+        return parameter
+
+    def texture(name, sampler, y, uv):
+        parameter = node(unreal.MaterialExpressionTextureSampleParameter2D, -250, y)
+        parameter.set_editor_property("parameter_name", name)
+        parameter.set_editor_property("sampler_type", sampler)
+        parameter.set_editor_property("texture", unreal.load_asset(WHITE))
+        connect(uv, "", parameter, "UVs")
+        return parameter
+
+    def connect(source, output, target, pin):
+        if not library.connect_material_expressions(source, output, target, pin):
+            raise RuntimeError(f"cannot connect {pin}")
+
+    def custom(inputs, code, kind, x, y):
+        pins = []
+        for name in inputs:
+            pin = unreal.CustomInput()
+            pin.set_editor_property("input_name", name)
+            pins.append(pin)
+        expression = node(unreal.MaterialExpressionCustom, x, y)
+        expression.set_editor_property("inputs", pins)
+        expression.set_editor_property("code", code)
+        expression.set_editor_property("output_type", kind)
+        for name, source in inputs.items():
+            connect(source, "", expression, name)
+        return expression
+
+    def lerp(a, a_output, b, b_output, alpha, x, y):
+        expression = node(unreal.MaterialExpressionLinearInterpolate, x, y)
+        connect(a, a_output, expression, "A")
+        connect(b, b_output, expression, "B")
+        connect(alpha, "", expression, "Alpha")
+        return expression
+
+    position = node(unreal.MaterialExpressionWorldPosition, -900, 0)
+    normal = node(unreal.MaterialExpressionVertexNormalWS, -900, 100)
+    tile_width = scalar("TileWidth", TILE_SIZE_CM, 200)
+    tile_height = scalar("TileHeight", TILE_SIZE_CM, 300)
+    checker = scalar("Checker", 1.0, 400)
+    use_base = scalar("UseBaseColorMap", 0.0, 500)
+    use_normal = scalar("UseNormalMap", 0.0, 600)
+    use_roughness = scalar("UseRoughnessMap", 0.0, 700)
+    use_metallic = scalar("UseMetallicMap", 0.0, 800)
+    use_occlusion = scalar("UseAmbientOcclusionMap", 0.0, 900)
+    roughness = scalar("Roughness", 0.8, 1000)
+    metallic = scalar("Metallic", 0.0, 1100)
+    color = node(unreal.MaterialExpressionVectorParameter, -900, 1200)
     color.set_editor_property("parameter_name", "Color")
     color.set_editor_property("default_value", unreal.LinearColor(0.5, 0.5, 0.5, 1.0))
+    one = node(unreal.MaterialExpressionConstant, -900, 1300)
+    one.set_editor_property("r", 1.0)
 
-    sources = {"P": position, "N": normal, "TileSize": tile, "Color": color}
-    inputs = []
-    for name in sources:
-        pin = unreal.CustomInput()
-        pin.set_editor_property("input_name", name)
-        inputs.append(pin)
-    custom = node(unreal.MaterialExpressionCustom, -250, 100)
-    custom.set_editor_property("inputs", inputs)
-    custom.set_editor_property("code", CODE)
-    custom.set_editor_property("output_type", unreal.CustomMaterialOutputType.CMOT_FLOAT3)
-    for name, source in sources.items():
-        if not library.connect_material_expressions(source, "", custom, name):
-            raise RuntimeError(f"cannot connect {name}")
+    types = unreal.CustomMaterialOutputType
+    uv = custom(
+        {"P": position, "N": normal, "TileWidth": tile_width, "TileHeight": tile_height},
+        UV_CODE,
+        types.CMOT_FLOAT2,
+        -600,
+        100,
+    )
+    flat = custom({"UV": uv, "Color": color, "Checker": checker}, CHECKER_CODE, types.CMOT_FLOAT3, -250, 0)
 
-    roughness = node(unreal.MaterialExpressionConstant, -250, 400)
-    roughness.set_editor_property("r", 0.8)
+    sampler = unreal.MaterialSamplerType
+    base_map = texture("BaseColorTexture", sampler.SAMPLERTYPE_COLOR, 100, uv)
+    normal_map = texture("NormalTexture", sampler.SAMPLERTYPE_LINEAR_COLOR, 400, uv)
+    roughness_map = texture("RoughnessTexture", sampler.SAMPLERTYPE_LINEAR_COLOR, 700, uv)
+    metallic_map = texture("MetallicTexture", sampler.SAMPLERTYPE_LINEAR_COLOR, 1000, uv)
+    occlusion_map = texture("AmbientOcclusionTexture", sampler.SAMPLERTYPE_LINEAR_COLOR, 1300, uv)
+
+    base = lerp(flat, "", base_map, "RGB", use_base, 100, 0)
+    rough = lerp(roughness, "", roughness_map, "R", use_roughness, 100, 300)
+    metal = lerp(metallic, "", metallic_map, "R", use_metallic, 100, 600)
+    occlusion = lerp(one, "", occlusion_map, "R", use_occlusion, 100, 900)
+    world_normal = custom(
+        {"S": normal_map, "N": normal, "Use": use_normal}, NORMAL_CODE, types.CMOT_FLOAT3, 100, 1200
+    )
+
     properties = unreal.MaterialProperty
-    if not library.connect_material_property(custom, "", properties.MP_BASE_COLOR):
-        raise RuntimeError("cannot connect the base color")
-    if not library.connect_material_property(roughness, "", properties.MP_ROUGHNESS):
-        raise RuntimeError("cannot connect the roughness")
+    for source, prop in (
+        (base, properties.MP_BASE_COLOR),
+        (rough, properties.MP_ROUGHNESS),
+        (metal, properties.MP_METALLIC),
+        (occlusion, properties.MP_AMBIENT_OCCLUSION),
+        (world_normal, properties.MP_NORMAL),
+    ):
+        if not library.connect_material_property(source, "", prop):
+            raise RuntimeError(f"cannot connect {prop}")
 
     library.recompile_material(material)
     if not unreal.EditorAssetLibrary.save_asset(PATH, only_if_is_dirty=False):

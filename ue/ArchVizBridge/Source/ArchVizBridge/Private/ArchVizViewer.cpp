@@ -46,7 +46,7 @@ namespace
 			UPrimitiveComponent* Mesh = Cast<UPrimitiveComponent>(Loaded.Elements.FindRef(Element.Id));
 			if (Mesh && Owns(Slot, Element))
 			{
-				ArchViz::SetStandInMaterial(*Mesh, Slot.Selected);
+				Loaded.Materials->Apply(*Mesh, Slot.Selected);
 			}
 		}
 	}

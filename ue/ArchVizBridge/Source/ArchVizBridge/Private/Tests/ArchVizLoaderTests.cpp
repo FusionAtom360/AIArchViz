@@ -168,11 +168,14 @@ bool FArchVizMasterMaterialTest::RunTest(const FString&)
 		}
 		TestEqual(TEXT("parent"), Material->Parent->GetPathName(),
 			FString(TEXT("/ArchVizBridge/M_ArchVizWorldAligned.M_ArchVizWorldAligned")));
-		float TileSize = 0;
-		TestTrue(TEXT("has TileSize"), Material->GetScalarParameterValue(FName(TEXT("TileSize")), TileSize));
-		TestEqual(TEXT("12 in in cm"), TileSize, 30.48f, 1e-4f);
-		// The instance's value, not only the parent's default.
-		TestEqual(TEXT("TileSize is set"), Material->ScalarParameterValues.Num(), 1);
+		// A material the scene does not describe: the 12 in stand-in checker.
+		float TileWidth = 0, TileHeight = 0, Checker = 0;
+		TestTrue(TEXT("has TileWidth"), Material->GetScalarParameterValue(FName(TEXT("TileWidth")), TileWidth));
+		TestTrue(TEXT("has TileHeight"), Material->GetScalarParameterValue(FName(TEXT("TileHeight")), TileHeight));
+		TestTrue(TEXT("has Checker"), Material->GetScalarParameterValue(FName(TEXT("Checker")), Checker));
+		TestEqual(TEXT("12 in wide in cm"), TileWidth, 30.48f, 1e-4f);
+		TestEqual(TEXT("12 in tall in cm"), TileHeight, 30.48f, 1e-4f);
+		TestEqual(TEXT("a checker"), Checker, 1.0f);
 	}
 	UMaterialInstanceDynamic* Material =
 		Cast<UMaterialInstanceDynamic>(Cast<UPrimitiveComponent>(Loaded.Elements[TEXT("wall")])->GetMaterial(0));

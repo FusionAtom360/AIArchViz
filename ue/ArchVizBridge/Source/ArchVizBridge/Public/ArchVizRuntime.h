@@ -5,7 +5,10 @@
 
 #pragma once
 
+#include "ArchVizScenePackage.h"
 #include "CoreMinimal.h"
+#include "Engine/Texture2D.h"
+#include "UObject/StrongObjectPtr.h"
 
 class AActor;
 class ULightComponent;
@@ -53,4 +56,43 @@ namespace ArchViz
 	 * master material in the material id's stand-in color.
 	 */
 	ARCHVIZBRIDGE_API bool SetStandInMaterial(UPrimitiveComponent& Component, const FString& MaterialId);
+
+	/**
+	 * The scene's materials as the master material shows them (spec 12.4): the
+	 * package's texture files read once, the tile size of scene.json, and the
+	 * Proxy values for a material whose textures cannot be shown.
+	 */
+	class ARCHVIZBRIDGE_API FMaterialSet
+	{
+	public:
+		/**
+		 * Reads every texture file of the scene's materials from the package
+		 * folder. A file that cannot be read leaves its material in Proxy form
+		 * and adds a line to `Notes()`; a Generated material adds one too.
+		 */
+		static TSharedRef<FMaterialSet> Load(const FString& PackageDir, const FScene& Scene);
+
+		/**
+		 * Gives every section of `Component` an instance of the master material
+		 * showing `MaterialId`. An id the scene has no row for takes its
+		 * stand-in checker. False when the master material is missing.
+		 */
+		bool Apply(UPrimitiveComponent& Component, const FString& MaterialId) const;
+
+		/** Lines for the on-screen Proposed list (spec 12.4). */
+		const TArray<FString>& Notes() const { return NoteLines; }
+
+	private:
+		struct FLook
+		{
+			FMaterial Material;
+			/** Texture parameter name to texture, for the maps that were read. */
+			TMap<FName, TStrongObjectPtr<UTexture2D>> Maps;
+			/** Whether to show the maps; false for a Proxy. */
+			bool bTextured = false;
+		};
+
+		TMap<FString, FLook> Looks;
+		TArray<FString> NoteLines;
+	};
 }

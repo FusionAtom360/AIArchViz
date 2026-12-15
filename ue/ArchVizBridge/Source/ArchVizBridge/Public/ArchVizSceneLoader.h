@@ -34,6 +34,8 @@ namespace ArchViz
 		TArray<FString> Proposed;
 		/** The scene.json the load read. */
 		FScene Scene;
+		/** The scene's materials with their textures read; null before a load. */
+		TSharedPtr<class FMaterialSet> Materials;
 	};
 
 	/** Destroys `Owner` and every element actor a load attached to it. */

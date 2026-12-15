@@ -192,6 +192,63 @@ namespace ArchViz
 			return true;
 		}
 
+		/** One row of `materials`. */
+		bool ParseMaterial(const FJsonObject& Object, FMaterial& Out, FString& Error)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Color = nullptr;
+			double Roughness = 0, Metallic = 0;
+			if (!Object.TryGetStringField(TEXT("id"), Out.Id) || !Object.TryGetStringField(TEXT("name"), Out.Name) ||
+				!Object.TryGetStringField(TEXT("fidelity"), Out.Fidelity) ||
+				!Object.TryGetArrayField(TEXT("base_color"), Color) || Color->Num() != 3 ||
+				!Object.TryGetNumberField(TEXT("roughness"), Roughness) ||
+				!Object.TryGetNumberField(TEXT("metallic"), Metallic))
+			{
+				return Fail(Error, TEXT("scene.json: a material is incomplete"));
+			}
+			double Channels[3] = {};
+			for (int32 I = 0; I < 3; ++I)
+			{
+				if (!(*Color)[I]->TryGetNumber(Channels[I]) || Channels[I] < 0 || Channels[I] > 255)
+				{
+					return Fail(Error, TEXT("scene.json: a material's base color is not three bytes"));
+				}
+			}
+			Out.BaseColor = FColor(static_cast<uint8>(Channels[0]), static_cast<uint8>(Channels[1]),
+				static_cast<uint8>(Channels[2]));
+			Out.Roughness = static_cast<float>(Roughness / 1000);
+			Out.Metallic = static_cast<float>(Metallic / 1000);
+
+			// null without a tile size.
+			const TSharedPtr<FJsonObject>* Tile = nullptr;
+			if (Object.TryGetObjectField(TEXT("tile_size"), Tile))
+			{
+				double Width = 0, Height = 0;
+				if (!(*Tile)->TryGetNumberField(TEXT("width"), Width) ||
+					!(*Tile)->TryGetNumberField(TEXT("height"), Height) || !(Width > 0) || !(Height > 0))
+				{
+					return Fail(Error, TEXT("scene.json: a material's tile size is not two lengths"));
+				}
+				Out.bHasTile = true;
+				Out.TileWidthCm = Width / NmPerCm;
+				Out.TileHeightCm = Height / NmPerCm;
+			}
+			const TSharedPtr<FJsonObject>* Maps = nullptr;
+			if (Object.TryGetObjectField(TEXT("textures"), Maps))
+			{
+				for (const auto& Map : (*Maps)->Values)
+				{
+					FString Path;
+					if (!Map.Value->TryGetString(Path) || !Inside(Path))
+					{
+						return Fail(Error, FString::Printf(
+							TEXT("scene.json: texture path of material '%s' leaves the package"), *Out.Name));
+					}
+					Out.Textures.Add(FString(Map.Key), Path);
+				}
+			}
+			return true;
+		}
+
 		/** The variant slots, bookmarks and walk start; all may be absent. */
 		bool ParseInteraction(const FJsonObject& Root, FScene& Out, FString& Error)
 		{
@@ -374,6 +431,20 @@ namespace ArchViz
 			}
 			Out.Lights.Add(MoveTemp(Light));
 		}
+		FObjects Materials;
+		if (Root->HasField(TEXT("materials")) && !Objects(*Root, TEXT("materials"), Materials))
+		{
+			return Fail(Error, TEXT("scene.json: materials is not a list"));
+		}
+		for (const TSharedPtr<FJsonObject>& M : Materials)
+		{
+			FMaterial Material;
+			if (!ParseMaterial(*M, Material, Error))
+			{
+				return false;
+			}
+			Out.Materials.Add(MoveTemp(Material));
+		}
 		FObjects Proposed;
 		if (Root->HasField(TEXT("proposed_items")) && !Objects(*Root, TEXT("proposed_items"), Proposed))
 		{
@@ -387,6 +458,16 @@ namespace ArchViz
 					!P->TryGetStringField(TEXT("collection"), Item.Subject)))
 			{
 				return Fail(Error, TEXT("scene.json: a Proposed item is incomplete"));
+			}
+			// A material has no label: its name says which.
+			FString Entity;
+			if (Item.Subject == TEXT("materials") && P->TryGetStringField(TEXT("entity"), Entity))
+			{
+				if (const FMaterial* Named = Out.Materials.FindByPredicate(
+						[&](const FMaterial& M) { return M.Id == Entity; }))
+				{
+					Item.Subject = Named->Name;
+				}
 			}
 			// null for a value with no default.
 			P->TryGetStringField(TEXT("proposed_display"), Item.Display);
@@ -412,6 +493,13 @@ namespace ArchViz
 			if (Element.bGenerated)
 			{
 				Out.Add(FString::Printf(TEXT("%s model: Generated"), *Name(Element)));
+			}
+		}
+		for (const FMaterial& Material : Scene.Materials)
+		{
+			if (Material.Fidelity == TEXT("generated"))
+			{
+				Out.Add(FString::Printf(TEXT("%s material: Generated"), *Material.Name));
 			}
 		}
 		for (const FLight& Light : Scene.Lights)

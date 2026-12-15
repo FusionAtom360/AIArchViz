@@ -69,6 +69,7 @@ namespace ArchViz
 					}
 				}
 
+				Out.Materials = FMaterialSet::Load(PackageDir, Scene);
 				PlaceFiducials(Owner, Scene, Out);
 				for (int32 I = 0; I < Scene.Elements.Num(); ++I)
 				{
@@ -89,7 +90,7 @@ namespace ArchViz
 					TArray<FString> Slots;
 					Element.MaterialSlots.GetKeys(Slots);
 					Slots.Sort();
-					if (!SetStandInMaterial(*Component,
+					if (!Out.Materials->Apply(*Component,
 							Slots.IsEmpty() ? FString() : Element.MaterialSlots[Slots[0]]))
 					{
 						Error = TEXT("the master material is missing from this build");
@@ -100,6 +101,7 @@ namespace ArchViz
 				AddLights(Owner, Scene, Out.Lights, Out.Actors);
 				StopFixtureShadows(Scene, Out.Elements);
 				Out.Proposed = ProposedList(Scene);
+				Out.Proposed.Append(Out.Materials->Notes());
 				Out.Scene = MoveTemp(Scene);
 				return true;
 			}

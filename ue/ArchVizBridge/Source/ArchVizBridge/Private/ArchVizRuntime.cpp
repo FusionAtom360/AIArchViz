@@ -11,7 +11,11 @@
 #include "Engine/CollisionProfile.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
+#include "IImageWrapper.h"
+#include "IImageWrapperModule.h"
 #include "Misc/Crc.h"
+#include "Misc/FileHelper.h"
+#include "Modules/ModuleManager.h"
 #include "ProceduralMeshComponent.h"
 
 namespace ArchViz
@@ -145,21 +149,195 @@ namespace ArchViz
 		return FLinearColor::MakeFromHSV8(static_cast<uint8>(Hash), static_cast<uint8>(128 + (Hash >> 8) % 100), 220);
 	}
 
-	bool SetStandInMaterial(UPrimitiveComponent& Component, const FString& MaterialId)
+	namespace
 	{
-		UMaterialInterface* Base = LoadObject<UMaterialInterface>(
-			nullptr, TEXT("/ArchVizBridge/M_ArchVizWorldAligned.M_ArchVizWorldAligned"));
-		if (!Base)
+		/** The map kinds of scene.json the master material has a slot for. */
+		struct FMapSlot
+		{
+			const TCHAR* Kind;
+			const TCHAR* Texture;
+			const TCHAR* Use;
+			/** Base color is sRGB; the others are data. */
+			bool bSrgb;
+		};
+
+		const FMapSlot MapSlots[] = {
+			{ TEXT("base_color"), TEXT("BaseColorTexture"), TEXT("UseBaseColorMap"), true },
+			{ TEXT("normal"), TEXT("NormalTexture"), TEXT("UseNormalMap"), false },
+			{ TEXT("roughness"), TEXT("RoughnessTexture"), TEXT("UseRoughnessMap"), false },
+			{ TEXT("metallic"), TEXT("MetallicTexture"), TEXT("UseMetallicMap"), false },
+			{ TEXT("ambient_occlusion"), TEXT("AmbientOcclusionTexture"), TEXT("UseAmbientOcclusionMap"), false },
+		};
+
+		/** One repeat when a textured material has no tile size: 2 ft, the catalog default. */
+		constexpr double DefaultTileCm = 60.96;
+
+		/** A new instance of the master material on every section, all maps off. */
+		UMaterialInstanceDynamic* NewInstance(UPrimitiveComponent& Component)
+		{
+			UMaterialInterface* Base = LoadObject<UMaterialInterface>(
+				nullptr, TEXT("/ArchVizBridge/M_ArchVizWorldAligned.M_ArchVizWorldAligned"));
+			if (!Base)
+			{
+				return nullptr;
+			}
+			UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Base, &Component);
+			for (const FMapSlot& Slot : MapSlots)
+			{
+				Material->SetScalarParameterValue(Slot.Use, 0);
+			}
+			for (int32 I = 0; I < FMath::Max(1, Component.GetNumMaterials()); ++I)
+			{
+				Component.SetMaterial(I, Material);
+			}
+			return Material;
+		}
+
+		/** A PNG file of the package as a texture; null with `Why` when it cannot be. */
+		UTexture2D* ReadTexture(const FString& File, bool bSrgb, FString& Why)
+		{
+			TArray<uint8> Bytes;
+			if (!FFileHelper::LoadFileToArray(Bytes, *File))
+			{
+				Why = TEXT("file cannot be read");
+				return nullptr;
+			}
+			IImageWrapperModule& Module = FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
+			const TSharedPtr<IImageWrapper> Wrapper = Module.CreateImageWrapper(EImageFormat::PNG);
+			TArray64<uint8> Raw;
+			if (!Wrapper || !Wrapper->SetCompressed(Bytes.GetData(), Bytes.Num()) || Wrapper->GetBitDepth() != 8 ||
+				Wrapper->GetWidth() <= 0 || Wrapper->GetHeight() <= 0)
+			{
+				Why = TEXT("file is not a readable 8-bit PNG");
+				return nullptr;
+			}
+			const ERGBFormat Format = Wrapper->GetFormat();
+			const int32 Channels = Format == ERGBFormat::Gray ? 1 : 4;
+			if ((Format != ERGBFormat::Gray && Format != ERGBFormat::BGRA && Format != ERGBFormat::RGBA) ||
+				!Wrapper->GetRaw(Raw) || Raw.Num() != static_cast<int64>(Wrapper->GetWidth()) * Wrapper->GetHeight() * Channels)
+			{
+				Why = TEXT("file is not a readable 8-bit PNG");
+				return nullptr;
+			}
+			// To BGRA, the transient texture's format.
+			TArray64<uint8> Pixels;
+			Pixels.SetNumUninitialized(static_cast<int64>(Wrapper->GetWidth()) * Wrapper->GetHeight() * 4);
+			for (int64 I = 0; I < Raw.Num() / Channels; ++I)
+			{
+				const uint8* From = Raw.GetData() + I * Channels;
+				uint8* To = Pixels.GetData() + I * 4;
+				if (Format == ERGBFormat::Gray)
+				{
+					To[0] = To[1] = To[2] = From[0];
+					To[3] = 255;
+				}
+				else
+				{
+					To[0] = Format == ERGBFormat::RGBA ? From[2] : From[0];
+					To[1] = From[1];
+					To[2] = Format == ERGBFormat::RGBA ? From[0] : From[2];
+					To[3] = From[3];
+				}
+			}
+			UTexture2D* Texture = UTexture2D::CreateTransient(
+				Wrapper->GetWidth(), Wrapper->GetHeight(), PF_B8G8R8A8, NAME_None, Pixels);
+			if (!Texture)
+			{
+				Why = TEXT("image cannot be used as a texture");
+				return nullptr;
+			}
+			Texture->SRGB = bSrgb;
+			Texture->AddressX = TA_Wrap;
+			Texture->AddressY = TA_Wrap;
+			Texture->Filter = TF_Trilinear;
+			Texture->UpdateResource();
+			return Texture;
+		}
+	}
+
+	TSharedRef<FMaterialSet> FMaterialSet::Load(const FString& PackageDir, const FScene& Scene)
+	{
+		TSharedRef<FMaterialSet> Out = MakeShared<FMaterialSet>();
+		for (const FMaterial& Material : Scene.Materials)
+		{
+			FLook& Look = Out->Looks.Add(Material.Id);
+			Look.Material = Material;
+			FString Why;
+			// A Proxy never shows its maps, which the package does not hold.
+			if (Material.Fidelity != TEXT("proxy") && !Material.Textures.IsEmpty())
+			{
+				Look.bTextured = true;
+				for (const FMapSlot& Slot : MapSlots)
+				{
+					const FString* Path = Material.Textures.Find(Slot.Kind);
+					UTexture2D* Texture = Path ? ReadTexture(PackageDir / *Path, Slot.bSrgb, Why) : nullptr;
+					if (Path && !Texture)
+					{
+						Look.bTextured = false;
+						Why = FString::Printf(TEXT("%s: %s"), **Path, *Why);
+						break;
+					}
+					if (Texture)
+					{
+						Look.Maps.Add(Slot.Texture, TStrongObjectPtr<UTexture2D>(Texture));
+					}
+				}
+			}
+			if (!Look.bTextured)
+			{
+				Look.Maps.Empty();
+				if (!Why.IsEmpty())
+				{
+					Out->NoteLines.Add(FString::Printf(TEXT("%s material: Proxy (%s)"), *Material.Name, *Why));
+				}
+			}
+		}
+		return Out;
+	}
+
+	bool FMaterialSet::Apply(UPrimitiveComponent& Component, const FString& MaterialId) const
+	{
+		const FLook* Look = Looks.Find(MaterialId);
+		if (!Look)
+		{
+			return SetStandInMaterial(Component, MaterialId);
+		}
+		UMaterialInstanceDynamic* Instance = NewInstance(Component);
+		if (!Instance)
 		{
 			return false;
 		}
-		UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Base, &Component);
-		Material->SetScalarParameterValue(TEXT("TileSize"), TileSizeCm);
-		Material->SetVectorParameterValue(TEXT("Color"), StandInColor(MaterialId));
-		for (int32 I = 0; I < FMath::Max(1, Component.GetNumMaterials()); ++I)
+		const FMaterial& Material = Look->Material;
+		Instance->SetScalarParameterValue(TEXT("Checker"), 0);
+		Instance->SetVectorParameterValue(TEXT("Color"), FLinearColor::FromSRGBColor(Material.BaseColor));
+		Instance->SetScalarParameterValue(TEXT("Roughness"), Material.Roughness);
+		Instance->SetScalarParameterValue(TEXT("Metallic"), Material.Metallic);
+		Instance->SetScalarParameterValue(TEXT("TileWidth"),
+			static_cast<float>(Material.bHasTile ? Material.TileWidthCm : DefaultTileCm));
+		Instance->SetScalarParameterValue(TEXT("TileHeight"),
+			static_cast<float>(Material.bHasTile ? Material.TileHeightCm : DefaultTileCm));
+		for (const FMapSlot& Slot : MapSlots)
 		{
-			Component.SetMaterial(I, Material);
+			if (const TStrongObjectPtr<UTexture2D>* Texture = Look->Maps.Find(Slot.Texture))
+			{
+				Instance->SetTextureParameterValue(Slot.Texture, Texture->Get());
+				Instance->SetScalarParameterValue(Slot.Use, 1);
+			}
 		}
+		return true;
+	}
+
+	bool SetStandInMaterial(UPrimitiveComponent& Component, const FString& MaterialId)
+	{
+		UMaterialInstanceDynamic* Material = NewInstance(Component);
+		if (!Material)
+		{
+			return false;
+		}
+		Material->SetScalarParameterValue(TEXT("Checker"), 1);
+		Material->SetScalarParameterValue(TEXT("TileWidth"), TileSizeCm);
+		Material->SetScalarParameterValue(TEXT("TileHeight"), TileSizeCm);
+		Material->SetVectorParameterValue(TEXT("Color"), StandInColor(MaterialId));
 		return true;
 	}
 }
