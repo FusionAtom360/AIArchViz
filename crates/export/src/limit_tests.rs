@@ -11,8 +11,8 @@ use serde_json::{Value, json};
 
 use crate::gltf::tests::{IN, l_room, l_room_under_roof, len, uid, user};
 use crate::{
-    DxfError, GltfError, SceneError, scene, solids, write_dxf, write_glb, write_scene_package,
-    write_scene_package_dir,
+    DxfError, GltfError, SceneError, scene, solids, write_dxf, write_glb, write_ifc,
+    write_scene_package, write_scene_package_dir,
 };
 
 /// The largest magnitude a command may give.
@@ -400,6 +400,7 @@ fn exercise(history: &History) {
     let doc = history.document();
     let _ = write_dxf(doc);
     let _ = write_glb(doc);
+    let _ = write_ifc(doc);
     let _ = write_scene_package(doc);
     let _ = solids(doc);
     let _ = scene(doc);

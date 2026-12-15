@@ -44,9 +44,9 @@ use archviz_core::{
 use serde_json::{Map, Value, json};
 
 /// A door panel's thickness: 1 3/4 in.
-const DOOR_THICKNESS: i64 = 44_450_000;
+pub(crate) const DOOR_THICKNESS: i64 = 44_450_000;
 /// A window pane's thickness: 1/4 in.
-const WINDOW_THICKNESS: i64 = 6_350_000;
+pub(crate) const WINDOW_THICKNESS: i64 = 6_350_000;
 const NM_PER_M: f64 = 1e9;
 
 /// Why a document cannot be exported.
