@@ -11,7 +11,7 @@
 
 use std::collections::BTreeSet;
 
-use archviz_core::{Document, Length, Uuid, format_length};
+use archviz_core::{Direction, Document, Length, Uuid, VariantKind, format_length};
 
 use crate::camera::{Camera, P3, V3, cross, dot};
 
@@ -27,6 +27,9 @@ pub struct Item {
     pub edges: Vec<[P3; 2]>,
     /// Where the section plane cuts the element's faces.
     pub cuts: Vec<[P3; 2]>,
+    /// The base color of the material on each triangle (sRGB); None draws
+    /// the kind's color.
+    pub colors: Vec<Option<[u8; 3]>>,
 }
 
 impl Item {
@@ -42,6 +45,47 @@ impl Item {
             (lo, hi)
         }))
     }
+}
+
+/// The color of each triangle of element `id`: the selected option of its
+/// material variant slot on all of it (DEC-50), else its surfaces'
+/// materials. A wall face that looks to the left takes the left material,
+/// one that looks to the right the right one; its top and ends take the left
+/// one, as the Unreal loader colors a whole wall.
+fn paint(doc: &Document, id: Uuid, kind: &str, triangles: &[[P3; 3]]) -> Vec<Option<[u8; 3]>> {
+    let color = |m: &Uuid| doc.materials.get(m).map(|m| m.proxy.base_color);
+    let selected = doc
+        .variant_slots
+        .values()
+        .find(|s| s.owner == id && s.kind == VariantKind::Material);
+    if let Some(slot) = selected {
+        return vec![color(&slot.selected); triangles.len()];
+    }
+    let slots = archviz_export::material_slots(doc, id, kind);
+    let direction = doc.walls.get(&id).map(|w| w.direction);
+    let (Some(left), Some(right), Some(direction)) =
+        (slots.get("left"), slots.get("right"), direction)
+    else {
+        let one = slots.values().next().and_then(color);
+        return vec![one; triangles.len()];
+    };
+    // The plan normal 90 degrees counterclockwise from the wall's direction.
+    let (nx, ny) = match direction {
+        Direction::PosX => (0, 1),
+        Direction::PosY => (-1, 0),
+        Direction::NegX => (0, -1),
+        Direction::NegY => (1, 0),
+    };
+    triangles
+        .iter()
+        .map(|[a, b, c]| {
+            let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
+            let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
+            let x = u[1] * v[2] - u[2] * v[1];
+            let y = u[2] * v[0] - u[0] * v[2];
+            color(if x * nx + y * ny < 0 { right } else { left })
+        })
+        .collect()
 }
 
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -138,6 +182,7 @@ impl Model {
                         }
                     }
                 }
+                let colors = paint(doc, s.id, s.kind, &triangles);
                 Item {
                     id: s.id,
                     kind: s.kind,
@@ -145,6 +190,7 @@ impl Model {
                     triangles,
                     edges: edges.into_iter().collect(),
                     cuts: Vec::new(),
+                    colors,
                 }
             })
             .collect();
@@ -172,8 +218,10 @@ impl Model {
             .iter()
             .map(|item| {
                 let mut triangles = Vec::new();
+                let mut colors = Vec::new();
                 let mut cuts = BTreeSet::new();
-                for t in &item.triangles {
+                for (index, t) in item.triangles.iter().enumerate() {
+                    let color = item.colors.get(index).copied().flatten();
                     let mut poly: Vec<P3> = Vec::with_capacity(4);
                     let mut crossings = Vec::with_capacity(2);
                     for i in 0..3 {
@@ -197,6 +245,7 @@ impl Model {
                         let tri = [poly[0], poly[i], poly[i + 1]];
                         if tri[0] != tri[1] && tri[1] != tri[2] && tri[0] != tri[2] {
                             triangles.push(tri);
+                            colors.push(color);
                         }
                     }
                 }
@@ -218,6 +267,7 @@ impl Model {
                     triangles,
                     edges,
                     cuts: cuts.into_iter().collect(),
+                    colors,
                 }
             })
             .collect();

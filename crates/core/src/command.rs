@@ -43,6 +43,7 @@ use crate::solver::{LayerA, SolveError, Solver};
 use crate::split::{MergeRefusal, MergeWalls, SplitRefusal, SplitWall};
 use crate::underlay::{self, CreateUnderlay, SetUnderlayCalibration};
 use crate::units::ProjectUnit;
+use crate::variant_slot::SetVariantSlot;
 use crate::wall_top::SetWallTop;
 
 /// One command.
@@ -353,6 +354,7 @@ pub enum Action {
     SetCeiling(SetCeiling),
     SetWallTop(SetWallTop),
     SetRoof(SetRoof),
+    SetVariantSlot(SetVariantSlot),
 }
 
 impl Action {
@@ -396,6 +398,7 @@ impl Action {
             Action::SetCeiling(_) => "set_ceiling",
             Action::SetWallTop(_) => "set_wall_top",
             Action::SetRoof(_) => "set_roof",
+            Action::SetVariantSlot(_) => "set_variant_slot",
         }
     }
 }
@@ -898,6 +901,9 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
         Action::SetCeiling(args) => crate::room_edit::set_ceiling(&mut doc, args)?,
         Action::SetWallTop(args) => crate::wall_top::set_wall_top(&mut doc, args)?,
         Action::SetRoof(args) => crate::roof_edit::set_roof(&mut doc, args)?,
+        Action::SetVariantSlot(args) => {
+            crate::variant_slot::set_variant_slot(&mut doc, args, new_id(0))?;
+        }
         Action::ApplyOperator(args) => crate::operator::apply_operator(&mut doc, args, new_id(0))?,
         Action::RemoveOperator(args) => doc = crate::operator::remove_operator(&doc, args)?.0,
     }

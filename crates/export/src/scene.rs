@@ -460,9 +460,66 @@ fn boundary_space(b: &Boundary) -> Option<Uuid> {
     }
 }
 
+/// The material on each named surface of element `id` of `kind` (as
+/// [`crate::Solid::kind`]): a wall's outer layers, a slab's floor finish, a
+/// ceiling's ceiling finish and a roof's own slots. Other kinds have none.
+/// The Scene Package writes these, and the app's 3D view draws them.
+pub fn material_slots(doc: &Document, id: Uuid, kind: &str) -> BTreeMap<String, Uuid> {
+    let mut slots = BTreeMap::new();
+    let finish = |b: &Boundary| {
+        boundary_space(b)
+            .and_then(|id| doc.spaces.get(&id))
+            .map(|sp| &sp.finishes)
+    };
+    match kind {
+        "wall" => {
+            let layers = doc
+                .walls
+                .get(&id)
+                .and_then(|w| doc.layer_sets.get(&w.layer_set))
+                .map(|s| &s.layers);
+            if let Some((first, last)) = layers.and_then(|l| l.first().zip(l.last())) {
+                slots.insert("left".to_string(), first.material);
+                slots.insert("right".to_string(), last.material);
+            }
+        }
+        "slab" => {
+            // A slab under several rooms shows one finish only when they
+            // all have the same.
+            let floor = match doc.slabs.get(&id).map(|s| &s.boundary) {
+                Some(Boundary::FromSpaces { spaces }) => {
+                    let mut found = spaces
+                        .iter()
+                        .map(|id| doc.spaces.get(id).and_then(|s| s.finishes.floor));
+                    let first = found.next().flatten();
+                    first.filter(|m| found.all(|other| other == Some(*m)))
+                }
+                Some(b) => finish(b).and_then(|f| f.floor),
+                None => None,
+            };
+            if let Some(m) = floor {
+                slots.insert("floor".to_string(), m);
+            }
+        }
+        "ceiling" => {
+            let ceiling = doc.ceilings.get(&id).and_then(|c| finish(&c.boundary));
+            if let Some(m) = ceiling.and_then(|f| f.ceiling) {
+                slots.insert("ceiling".to_string(), m);
+            }
+        }
+        "roof" => {
+            if let Some(r) = doc.roofs.get(&id) {
+                slots.extend(r.material_slots.iter().map(|(k, v)| (k.clone(), *v)));
+            }
+        }
+        _ => {}
+    }
+    slots
+}
+
 /// The scene.json entry of one exported element.
 fn element(doc: &Document, e: &Element) -> Result<Option<SceneElement>, SceneError> {
-    let mut slots = BTreeMap::new();
+    let slots = material_slots(doc, e.id, e.kind);
     let mut occurrence = None;
     let mut label = None;
     let (kind, storey) = match e.kind {
@@ -470,11 +527,6 @@ fn element(doc: &Document, e: &Element) -> Result<Option<SceneElement>, SceneErr
             let Some(w) = doc.walls.get(&e.id) else {
                 return Ok(None);
             };
-            let layers = doc.layer_sets.get(&w.layer_set).map(|s| &s.layers);
-            if let Some((first, last)) = layers.and_then(|l| l.first().zip(l.last())) {
-                slots.insert("left".to_string(), first.material);
-                slots.insert("right".to_string(), last.material);
-            }
             label = Some(w.label.to_string());
             (ElementKind::Wall, w.storey)
         }
@@ -494,31 +546,18 @@ fn element(doc: &Document, e: &Element) -> Result<Option<SceneElement>, SceneErr
             let Some(s) = doc.slabs.get(&e.id) else {
                 return Ok(None);
             };
-            let finish = boundary_space(&s.boundary)
-                .and_then(|id| doc.spaces.get(&id))
-                .and_then(|sp| sp.finishes.floor);
-            if let Some(m) = finish {
-                slots.insert("floor".to_string(), m);
-            }
             (ElementKind::Slab, s.storey)
         }
         "ceiling" => {
             let Some(c) = doc.ceilings.get(&e.id) else {
                 return Ok(None);
             };
-            let finish = boundary_space(&c.boundary)
-                .and_then(|id| doc.spaces.get(&id))
-                .and_then(|sp| sp.finishes.ceiling);
-            if let Some(m) = finish {
-                slots.insert("ceiling".to_string(), m);
-            }
             (ElementKind::Ceiling, c.storey)
         }
         "roof" => {
             let Some(r) = doc.roofs.get(&e.id) else {
                 return Ok(None);
             };
-            slots.extend(r.material_slots.iter().map(|(k, v)| (k.clone(), *v)));
             (ElementKind::Roof, r.storey)
         }
         "occurrence" => {

@@ -14,11 +14,12 @@
 use serde::{Deserialize, Serialize};
 
 use crate::command::CommandError;
-use crate::document::{Boundary, Document, Point, Source, Sourced};
+use crate::create::ensure_material;
+use crate::document::{Boundary, Document, Finishes, Point, Source, Sourced};
 use crate::identity::Uuid;
 use crate::length::Length;
 
-/// Renames a space or moves its seed (Q-89).
+/// Renames a space, moves its seed or sets its finishes (Q-89, DEC-50).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetSpace {
@@ -27,6 +28,10 @@ pub struct SetSpace {
     pub name: Option<String>,
     /// The new seed, a point inside the room; absent leaves it as is.
     pub seed: Option<Point>,
+    /// The three finish materials, replaced together (DEC-50); absent
+    /// leaves them as they are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub finishes: Option<Finishes>,
 }
 
 /// Sets a slab's thickness and elevation (Q-89).
@@ -82,11 +87,19 @@ fn some_given(any: bool, names: &str) -> Result<(), CommandError> {
 }
 
 pub(crate) fn set_space(doc: &mut Document, args: &SetSpace) -> Result<(), CommandError> {
-    some_given(args.name.is_some() || args.seed.is_some(), "name and seed")?;
+    some_given(
+        args.name.is_some() || args.seed.is_some() || args.finishes.is_some(),
+        "name, seed and finishes",
+    )?;
     if args.name.as_deref().is_some_and(|n| n.trim().is_empty()) {
         return Err(CommandError::InvalidArguments(
             "name must not be blank".into(),
         ));
+    }
+    if let Some(f) = &args.finishes {
+        for material in [f.floor, f.walls, f.ceiling].into_iter().flatten() {
+            ensure_material(doc, material)?;
+        }
     }
     let space = doc
         .spaces
@@ -97,6 +110,9 @@ pub(crate) fn set_space(doc: &mut Document, args: &SetSpace) -> Result<(), Comma
     }
     if let Some(seed) = args.seed {
         space.seed = seed;
+    }
+    if let Some(finishes) = &args.finishes {
+        space.finishes = finishes.clone();
     }
     Ok(())
 }
@@ -257,6 +273,7 @@ pub(crate) mod tests {
             space: SPACE,
             name: name.map(str::to_string),
             seed,
+            finishes: None,
         })
     }
 
@@ -314,6 +331,33 @@ pub(crate) mod tests {
         committed(&mut h, space_edit(None, Some(at(30, 30))))?;
         let s = h.document().spaces.get(&SPACE).ok_or("space")?;
         assert_eq!((s.name.as_str(), s.seed), ("Room", at(30, 30)));
+        Ok(())
+    }
+
+    /// T-510b, DEC-50: a room's finishes are replaced after it is made.
+    #[test]
+    fn finishes_alone_change_only_the_finishes() -> Result<(), String> {
+        let (mut h, _, _) = built()?;
+        let before = h.document().clone();
+        let [(gypsum, _), (stud, _)] = crate::create::catalog_materials(before.project.id);
+        let finishes = crate::document::Finishes {
+            floor: Some(stud),
+            walls: None,
+            ceiling: Some(gypsum),
+        };
+        committed(
+            &mut h,
+            Action::SetSpace(SetSpace {
+                space: SPACE,
+                name: None,
+                seed: None,
+                finishes: Some(finishes.clone()),
+            }),
+        )?;
+        let s = h.document().spaces.get(&SPACE).ok_or("space")?;
+        assert_eq!(s.finishes, finishes);
+        assert_eq!(s.name, before.spaces[&SPACE].name);
+        assert!(h.document().materials.contains_key(&stud));
         Ok(())
     }
 

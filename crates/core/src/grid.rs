@@ -142,6 +142,7 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
         | Action::AcknowledgeViolations(_)
         | Action::RemoveOperator(_)
         | Action::SetVariantSelection(_)
+        | Action::SetVariantSlot(_)
         | Action::SetProjectUnits(_)
         | Action::CreateDatum(_) => {}
         // A stated parameter is the user's; a default is filled in later.

@@ -224,6 +224,7 @@ pub fn roof_action(
         overhang: length(3)?,
         thickness: length(4)?,
         fascia_depth: length(5)?,
+        material_slots: None,
     };
     let blank = edit.high_edge_height.is_none()
         && edit.low_edge_height.is_none()

@@ -1169,3 +1169,36 @@ fn golden_scene_package() {
     let scene = scene_json(&files);
     insta::assert_snapshot!("scene", to_pretty_json(&scene).unwrap_or_default());
 }
+
+/// T-510b: the app makes a floor slab `FromSpaces` (DEC-5), so its floor
+/// finish comes from those spaces; one slab can show one, so it takes it
+/// only when they agree.
+#[test]
+fn a_slab_from_spaces_takes_the_floor_finish_its_spaces_share() {
+    let mut doc = scene_doc();
+    let (space, floor) = (uid(11, 0), uid(6, 1));
+    let slab = doc.slabs.keys().next().copied().unwrap_or(uid(0, 0));
+    let over = |doc: &mut Document, spaces: Vec<Uuid>| {
+        if let Some(s) = doc.slabs.get_mut(&slab) {
+            s.boundary = Boundary::FromSpaces { spaces };
+        }
+    };
+    over(&mut doc, vec![space]);
+    assert_eq!(
+        material_slots(&doc, slab, "slab").get("floor"),
+        Some(&floor)
+    );
+    let other = uid(11, 1);
+    if let Some(mut s) = doc.spaces.get(&space).cloned() {
+        doc.spaces.insert(other, s.clone());
+        over(&mut doc, vec![space, other]);
+        assert_eq!(
+            material_slots(&doc, slab, "slab").get("floor"),
+            Some(&floor)
+        );
+        s.finishes.floor = None;
+        doc.spaces.insert(other, s);
+        assert_eq!(material_slots(&doc, slab, "slab").get("floor"), None);
+    }
+    assert!(doc.spaces.contains_key(&other));
+}

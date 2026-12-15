@@ -21,14 +21,18 @@
 //! proposal shows the error before Confirm and nothing panics. Whether the
 //! result is a well-defined roof is `propose`'s re-derivation (7.7).
 
+use std::collections::BTreeMap;
+
 use serde::{Deserialize, Serialize};
 
 use crate::command::CommandError;
+use crate::create::ensure_material;
 use crate::document::{Document, Pitch, Source, Sourced};
 use crate::identity::Uuid;
 use crate::length::Length;
 
-/// Changes a roof's heights, pitch, overhang, thickness and fascia (DEC-23).
+/// Changes a roof's heights, pitch, overhang, thickness, fascia and materials
+/// (DEC-23, DEC-50).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetRoof {
@@ -45,6 +49,10 @@ pub struct SetRoof {
     pub thickness: Option<Length>,
     /// The new fascia depth, user-stated; absent leaves it as is.
     pub fascia_depth: Option<Length>,
+    /// The roof's materials by slot name, replaced together (DEC-50);
+    /// absent leaves them as they are.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material_slots: Option<BTreeMap<String, Uuid>>,
 }
 
 fn stated(value: Length) -> Sourced<Length> {
@@ -69,10 +77,14 @@ pub(crate) fn set_roof(doc: &mut Document, args: &SetRoof) -> Result<(), Command
     .iter()
     .all(Option::is_none)
         && args.pitch.is_none()
+        && args.material_slots.is_none()
     {
         return Err(invalid(
-            "none of high edge height, low edge height, pitch, overhang, thickness and fascia depth is given",
+            "none of high edge height, low edge height, pitch, overhang, thickness, fascia depth and materials is given",
         ));
+    }
+    for material in args.material_slots.iter().flat_map(BTreeMap::values) {
+        ensure_material(doc, *material)?;
     }
     for (name, value) in [
         ("thickness", args.thickness),
@@ -130,6 +142,9 @@ pub(crate) fn set_roof(doc: &mut Document, args: &SetRoof) -> Result<(), Command
     }
     if let Some(v) = args.fascia_depth {
         roof.fascia_depth = stated(v);
+    }
+    if let Some(slots) = &args.material_slots {
+        roof.material_slots = slots.clone();
     }
     if args.high_edge_height.is_some() || args.low_edge_height.is_some() {
         low_below_high(&roof.high_edge_height, roof.low_edge_height.as_ref())?;
@@ -209,6 +224,7 @@ pub(crate) mod tests {
             overhang: None,
             thickness: None,
             fascia_depth: None,
+            material_slots: None,
         }
     }
 
@@ -609,6 +625,45 @@ pub(crate) mod tests {
                 }
             }
         }
+    }
+
+    /// T-510b, DEC-50: the roof's materials alone are replaced.
+    #[test]
+    fn material_slots_alone_change_only_the_materials() -> Result<(), String> {
+        let doc = under_a_roof()?;
+        let [(gypsum, _), _] = crate::create::catalog_materials(doc.project.id);
+        let slots = std::collections::BTreeMap::from([("roof".to_string(), gypsum)]);
+        let after = apply(
+            &doc,
+            &cmd(
+                1,
+                Action::SetRoof(SetRoof {
+                    material_slots: Some(slots.clone()),
+                    ..none()
+                }),
+            ),
+        )
+        .map_err(|e| format!("{e:?}"))?;
+        assert!(after.materials.contains_key(&gypsum));
+        let mut expect = doc.roofs[&ROOF].clone();
+        expect.material_slots = slots;
+        assert_eq!(after.roofs[&ROOF], expect);
+        let unknown = std::collections::BTreeMap::from([("roof".to_string(), ROOF)]);
+        assert_eq!(
+            apply(
+                &doc,
+                &cmd(
+                    1,
+                    Action::SetRoof(SetRoof {
+                        material_slots: Some(unknown),
+                        ..none()
+                    }),
+                ),
+            )
+            .err(),
+            Some(crate::command::CommandError::UnknownEntity(ROOF))
+        );
+        Ok(())
     }
 
     #[test]

@@ -1248,6 +1248,31 @@
             "idempotency_key"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetVariantSlot"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_variant_slot",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -4312,7 +4337,7 @@
     },
     "SetRoof": {
       "additionalProperties": false,
-      "description": "Changes a roof's heights, pitch, overhang, thickness and fascia (DEC-23).",
+      "description": "Changes a roof's heights, pitch, overhang, thickness, fascia and materials\n(DEC-23, DEC-50).",
       "properties": {
         "fascia_depth": {
           "anyOf": [
@@ -4346,6 +4371,16 @@
             }
           ],
           "description": "The underside at the low side, user-stated; absent leaves it as is."
+        },
+        "material_slots": {
+          "additionalProperties": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "description": "The roof's materials by slot name, replaced together (DEC-50);\nabsent leaves them as they are.",
+          "type": [
+            "object",
+            "null"
+          ]
         },
         "overhang": {
           "anyOf": [
@@ -4436,8 +4471,19 @@
     },
     "SetSpace": {
       "additionalProperties": false,
-      "description": "Renames a space or moves its seed (Q-89).",
+      "description": "Renames a space, moves its seed or sets its finishes (Q-89, DEC-50).",
       "properties": {
+        "finishes": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Finishes"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The three finish materials, replaced together (DEC-50); absent\nleaves them as they are."
+        },
         "name": {
           "description": "The new name; absent leaves it as is.",
           "type": [
@@ -4550,6 +4596,50 @@
       "required": [
         "slot",
         "selected"
+      ],
+      "type": "object"
+    },
+    "SetVariantSlot": {
+      "additionalProperties": false,
+      "description": "Creates, replaces or removes a material variant slot.",
+      "properties": {
+        "options": {
+          "description": "Two or more materials; empty removes the slot.",
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": "array"
+        },
+        "owner": {
+          "$ref": "#/$defs/Uuid",
+          "description": "The wall, slab, ceiling or roof the slot's materials cover."
+        },
+        "selected": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "One of the options; null when removing."
+        },
+        "slot": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Null creates a slot; an existing one is replaced, or removed."
+        }
+      },
+      "required": [
+        "owner",
+        "options"
       ],
       "type": "object"
     },

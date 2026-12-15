@@ -1,0 +1,318 @@
+//! SetVariantSlot (spec 6, 12.3; Q-144, DEC-50): creates, replaces and removes
+//! the material variant slot of a wall, slab, ceiling or roof. Which option
+//! is selected afterwards is changed by SetVariantSelection.
+
+use std::collections::BTreeSet;
+
+use serde::{Deserialize, Serialize};
+
+use crate::command::CommandError;
+use crate::create::ensure_material;
+use crate::document::{Document, VariantKind, VariantSlot};
+use crate::identity::Uuid;
+
+/// Creates, replaces or removes a material variant slot.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SetVariantSlot {
+    /// Null creates a slot; an existing one is replaced, or removed.
+    pub slot: Option<Uuid>,
+    /// The wall, slab, ceiling or roof the slot's materials cover.
+    pub owner: Uuid,
+    /// Two or more materials; empty removes the slot.
+    pub options: Vec<Uuid>,
+    /// One of the options; null when removing.
+    pub selected: Option<Uuid>,
+}
+
+fn invalid(text: &str) -> CommandError {
+    CommandError::InvalidArguments(text.to_string())
+}
+
+/// The named slot, which must be `owner`'s material slot.
+fn own_slot(doc: &Document, slot: Uuid, owner: Uuid) -> Result<(), CommandError> {
+    let found = doc
+        .variant_slots
+        .get(&slot)
+        .ok_or(CommandError::UnknownEntity(slot))?;
+    if found.kind != VariantKind::Material {
+        return Err(invalid("only a material slot can be set"));
+    }
+    if found.owner != owner {
+        return Err(invalid("a slot keeps its owner"));
+    }
+    Ok(())
+}
+
+/// `owner` is something a material can cover.
+fn check_owner(doc: &Document, owner: Uuid) -> Result<(), CommandError> {
+    if doc.walls.contains_key(&owner)
+        || doc.slabs.contains_key(&owner)
+        || doc.ceilings.contains_key(&owner)
+        || doc.roofs.contains_key(&owner)
+    {
+        return Ok(());
+    }
+    if doc.openings.contains_key(&owner)
+        || doc.occurrences.contains_key(&owner)
+        || doc.spaces.contains_key(&owner)
+        || doc.materials.contains_key(&owner)
+    {
+        return Err(invalid("the owner must be a wall, slab, ceiling or roof"));
+    }
+    Err(CommandError::UnknownEntity(owner))
+}
+
+pub(crate) fn set_variant_slot(
+    doc: &mut Document,
+    args: &SetVariantSlot,
+    new_id: Uuid,
+) -> Result<(), CommandError> {
+    if args.options.is_empty() {
+        let slot = args
+            .slot
+            .ok_or_else(|| invalid("a new slot needs two or more options"))?;
+        if args.selected.is_some() {
+            return Err(invalid("removing a slot takes no selected option"));
+        }
+        own_slot(doc, slot, args.owner)?;
+        doc.variant_slots.remove(&slot);
+        return Ok(());
+    }
+    check_owner(doc, args.owner)?;
+    let distinct: BTreeSet<&Uuid> = args.options.iter().collect();
+    if args.options.len() < 2 || distinct.len() != args.options.len() {
+        return Err(invalid("a slot needs two or more different options"));
+    }
+    let selected = args
+        .selected
+        .filter(|s| args.options.contains(s))
+        .ok_or_else(|| invalid("the selected material must be one of the options"))?;
+    for material in &args.options {
+        ensure_material(doc, *material)?;
+    }
+    let id = match args.slot {
+        Some(slot) => {
+            own_slot(doc, slot, args.owner)?;
+            slot
+        }
+        None => {
+            if doc
+                .variant_slots
+                .values()
+                .any(|s| s.owner == args.owner && s.kind == VariantKind::Material)
+            {
+                return Err(invalid("the owner already has a material slot"));
+            }
+            if doc.variant_slots.contains_key(&new_id) {
+                return Err(CommandError::IdCollision(new_id));
+            }
+            new_id
+        }
+    };
+    doc.variant_slots.insert(
+        id,
+        VariantSlot {
+            owner: args.owner,
+            kind: VariantKind::Material,
+            options: args.options.clone(),
+            selected,
+        },
+    );
+    Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    use crate::canonical::to_canonical_json;
+    use crate::command::tests::{cmd, uid};
+    use crate::command::{Action, apply};
+    use crate::create::{CreateMaterial, catalog_materials};
+    use crate::delete::{DeleteEntity, EntitySet};
+    use crate::document::Properties;
+    use crate::room_edit::tests::built;
+    use proptest::prelude::*;
+
+    fn material(n: u8, doc: &Document) -> Result<(Document, Uuid), String> {
+        let command = cmd(
+            n,
+            Action::CreateMaterial(CreateMaterial {
+                name: format!("M{n}"),
+                tile_size: None,
+                proxy: None,
+                properties: Properties::new(),
+            }),
+        );
+        let id = Uuid::derive(command.idempotency_key, "command", "0");
+        let doc = apply(doc, &command).map_err(|e| format!("{e:?}"))?;
+        Ok((doc, id))
+    }
+
+    /// A room with two materials, and its first wall, slab and ceiling.
+    fn setup() -> Result<(Document, [Uuid; 3], [Uuid; 2]), String> {
+        let (h, slab, ceiling) = built()?;
+        let doc = h.document().clone();
+        let wall = *doc.walls.keys().next().ok_or("no wall")?;
+        let (doc, a) = material(70, &doc)?;
+        let (doc, b) = material(71, &doc)?;
+        Ok((doc, [wall, slab, ceiling], [a, b]))
+    }
+
+    fn set(slot: Option<Uuid>, owner: Uuid, options: &[Uuid], selected: Option<Uuid>) -> Action {
+        Action::SetVariantSlot(SetVariantSlot {
+            slot,
+            owner,
+            options: options.to_vec(),
+            selected,
+        })
+    }
+
+    fn run(doc: &Document, n: u8, action: Action) -> Result<Document, CommandError> {
+        apply(doc, &cmd(n, action))
+    }
+
+    fn new_id(n: u8) -> Uuid {
+        Uuid::derive(
+            cmd(n, set(None, uid(1), &[], None)).idempotency_key,
+            "command",
+            "0",
+        )
+    }
+
+    #[test]
+    fn a_slot_is_created_replaced_and_removed() -> Result<(), String> {
+        let (doc, owners, [a, b]) = setup()?;
+        for owner in owners {
+            let made =
+                run(&doc, 1, set(None, owner, &[a, b], Some(b))).map_err(|e| format!("{e:?}"))?;
+            let id = new_id(1);
+            let slot = made.variant_slots.get(&id).ok_or("no slot")?;
+            assert_eq!(slot.owner, owner);
+            assert_eq!(slot.kind, VariantKind::Material);
+            assert_eq!(slot.options, vec![a, b]);
+            assert_eq!(slot.selected, b);
+            let replaced = run(&made, 2, set(Some(id), owner, &[b, a], Some(a)))
+                .map_err(|e| format!("{e:?}"))?;
+            assert_eq!(replaced.variant_slots.len(), 1);
+            assert_eq!(replaced.variant_slots[&id].options, vec![b, a]);
+            let removed =
+                run(&made, 3, set(Some(id), owner, &[], None)).map_err(|e| format!("{e:?}"))?;
+            assert_eq!(
+                to_canonical_json(&removed).map_err(|e| e.to_string())?,
+                to_canonical_json(&doc).map_err(|e| e.to_string())?
+            );
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_catalog_material_option_is_created_on_first_use() -> Result<(), String> {
+        let (mut doc, [wall, ..], [a, _]) = setup()?;
+        let [(gypsum, _), _] = catalog_materials(doc.project.id);
+        doc.materials.remove(&gypsum);
+        let made =
+            run(&doc, 1, set(None, wall, &[a, gypsum], Some(a))).map_err(|e| format!("{e:?}"))?;
+        assert!(made.materials.contains_key(&gypsum));
+        Ok(())
+    }
+
+    #[test]
+    fn what_the_command_refuses() -> Result<(), String> {
+        let (doc, [wall, slab, _], [a, b]) = setup()?;
+        let invalid = |action: Action| {
+            let got = run(&doc, 1, action.clone());
+            assert!(
+                matches!(got, Err(CommandError::InvalidArguments(_))),
+                "{action:?}: {got:?}"
+            );
+        };
+        invalid(set(None, wall, &[a], Some(a)));
+        invalid(set(None, wall, &[a, a], Some(a)));
+        invalid(set(None, wall, &[a, b], None));
+        invalid(set(None, wall, &[a, b], Some(uid(99))));
+        invalid(set(None, wall, &[], None));
+        // A material is not an owner.
+        invalid(set(None, a, &[a, b], Some(a)));
+        assert_eq!(
+            run(&doc, 1, set(None, uid(99), &[a, b], Some(a))).err(),
+            Some(CommandError::UnknownEntity(uid(99)))
+        );
+        assert_eq!(
+            run(&doc, 1, set(None, wall, &[a, uid(98)], Some(a))).err(),
+            Some(CommandError::UnknownEntity(uid(98)))
+        );
+        assert_eq!(
+            run(&doc, 1, set(Some(uid(97)), wall, &[a, b], Some(a))).err(),
+            Some(CommandError::UnknownEntity(uid(97)))
+        );
+        // One material slot per owner, and a slot keeps its owner.
+        let made = run(&doc, 1, set(None, wall, &[a, b], Some(a))).map_err(|e| format!("{e:?}"))?;
+        for action in [
+            set(None, wall, &[a, b], Some(a)),
+            set(Some(new_id(1)), slab, &[a, b], Some(a)),
+        ] {
+            assert!(matches!(
+                run(&made, 2, action),
+                Err(CommandError::InvalidArguments(_))
+            ));
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn a_material_in_a_slot_cannot_be_deleted_and_the_owner_takes_the_slot() -> Result<(), String> {
+        let (doc, [_, slab, _], [a, b]) = setup()?;
+        let made = run(&doc, 1, set(None, slab, &[a, b], Some(a))).map_err(|e| format!("{e:?}"))?;
+        let delete = |id| {
+            EntitySet::new([id])
+                .map(|entities| Action::DeleteEntity(DeleteEntity { entities }))
+                .ok_or("no entity")
+        };
+        assert!(matches!(
+            run(&made, 2, delete(b)?),
+            Err(CommandError::InUse { .. })
+        ));
+        let gone = run(&made, 3, delete(slab)?).map_err(|e| format!("{e:?}"))?;
+        assert!(gone.variant_slots.is_empty());
+        Ok(())
+    }
+
+    proptest! {
+        /// Whatever is sent, accepted or refused: an owner has at most one
+        /// material slot, and every slot shows one of its two or more
+        /// different materials.
+        #[test]
+        fn a_slot_always_holds_a_valid_choice(
+            steps in prop::collection::vec(
+                (
+                    0usize..3,
+                    any::<bool>(),
+                    prop::collection::vec(0usize..2, 0..3),
+                    prop::option::of(0usize..2),
+                ),
+                1..8,
+            )
+        ) {
+            let (mut doc, owners, materials) = setup().map_err(TestCaseError::fail)?;
+            for (n, (owner, existing, options, selected)) in (100u8..).zip(steps) {
+                let owner = owners[owner];
+                let slot = existing
+                    .then(|| doc.variant_slots.keys().next().copied())
+                    .flatten();
+                let options: Vec<Uuid> = options.iter().map(|i| materials[*i]).collect();
+                let action = set(slot, owner, &options, selected.map(|i| materials[i]));
+                if let Ok(next) = run(&doc, n, action) {
+                    doc = next;
+                }
+                let mut seen = BTreeSet::new();
+                for s in doc.variant_slots.values() {
+                    prop_assert!(seen.insert(s.owner));
+                    prop_assert!(s.options.contains(&s.selected));
+                    let distinct: BTreeSet<&Uuid> = s.options.iter().collect();
+                    prop_assert!(distinct.len() == s.options.len() && distinct.len() >= 2);
+                }
+            }
+        }
+    }
+}

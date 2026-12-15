@@ -107,6 +107,7 @@ mod info_ui;
 mod interview;
 mod interview_ui;
 mod join;
+mod materials_ui;
 mod measure;
 mod model3d;
 mod names;
@@ -303,6 +304,8 @@ struct App {
     chat: chat_ui::Chat,
     /// What the user types in the assets panel (T-504).
     assets: assets_ui::AssetsUi,
+    /// The material form and the options ticked (T-510b).
+    materials: materials_ui::Panel,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -363,6 +366,7 @@ impl App {
             assertions: assertion::State::default(),
             chat: chat_ui::Chat::default(),
             assets: assets_ui::AssetsUi::default(),
+            materials: materials_ui::Panel::default(),
         }
     }
 
@@ -394,6 +398,7 @@ impl App {
         self.draft_preview = None;
         self.equipment = equipment::Panel::default();
         self.room = room::Panel::default();
+        self.materials = materials_ui::Panel::default();
         self.roof = None;
         self.settings_panel = settings::Panel::default();
         self.report = None;

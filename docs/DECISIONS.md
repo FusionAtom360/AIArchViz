@@ -545,3 +545,12 @@ MegaLights on
 - Rationale: the writer is plain text (no new dependency). The unit tests cannot say the schema accepts the file; the validator can, and it rejected a copy with one attribute removed, so a pass means something.
 - Deviation: (1) a wall is exported as its footprint extruded from its base to the highest point of its top edge. A wall that follows a shed roof (DEC-6) has a sloped top in the glTF and the Scene Package and a level top here, so it is too tall by the slope on its low side. Ways to fix, not done: clip the solid with an IfcPolygonalBoundedHalfSpace on the top edge's plane. (2) Slabs, ceilings, roofs and coverings are not written: the task and 11.2 list walls, openings, doors, windows, spaces and furniture proxies. (3) Every occurrence is an IfcBuildingElementProxy with an IfcBuildingElementProxyType, a light fixture too (its kind, lumens and kelvin go in its property set), not an IfcLightFixture. Spec 6 lists three analogs and 11.2 names proxies.
 - Status: approved (owner, 2026-12-14, in chat: all three deviations)
+
+## DEC-50: SetVariantSlot, room finishes on SetSpace, and a roof's materials on SetRoof
+- Date: 2026-12-15
+- Task or spike: T-510b
+- Spec section: 6 (VariantSlot), 8.2 (v1 command set), 12.3
+- Decision: (1) a new command `SetVariantSlot {slot, owner, options, selected}`, for kind material only. The owner is a wall, slab, ceiling or roof. A null `slot` creates; a named one is replaced, and keeps its owner; empty `options` (with a null `selected`) removes it. Options are two or more different materials, `selected` is one of them, and an owner has at most one material slot. (2) A material slot covers its owner's whole element. (3) `SetSpace` gains optional `finishes`, which replaces the three finishes, and `SetRoof` gains optional `material_slots`, which replaces the roof's map; the app uses the one slot name `roof`.
+- Rationale: without (1) no project can hold a variant slot, and without (3) the materials of an existing room or roof cannot change (Q-144).
+- Deviation: 8.2 lists the v1 commands; SetVariantSlot is added to them.
+- Status: approved (owner, Q-144, 2026-12-15)

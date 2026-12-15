@@ -66,6 +66,7 @@ mod texture_import;
 mod underlay;
 mod units;
 mod validity;
+mod variant_slot;
 mod view;
 mod wall_top;
 
@@ -173,5 +174,6 @@ pub use units::{
 pub use validity::{
     Detail, Violation, WallTopProblem, blocks_commit, prune_acknowledged, validate,
 };
+pub use variant_slot::SetVariantSlot;
 pub use view::{CameraPitch, CameraPose, ViewContext, ViewFrame};
 pub use wall_top::SetWallTop;

@@ -330,7 +330,12 @@ pub fn space_action(
     if name.is_none() && seed.is_none() {
         return Ok(None);
     }
-    Ok(Some(Action::SetSpace(SetSpace { space, name, seed })))
+    Ok(Some(Action::SetSpace(SetSpace {
+        space,
+        name,
+        seed,
+        finishes: None,
+    })))
 }
 
 /// SetSlab or SetCeiling for the thickness and elevation typed on `entity`

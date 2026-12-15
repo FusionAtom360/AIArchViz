@@ -245,6 +245,7 @@ mod tests {
                         space: uid(5),
                         name: Some(t.into()),
                         seed: None,
+                        finishes: None,
                     })
                 },
                 "/args/name",

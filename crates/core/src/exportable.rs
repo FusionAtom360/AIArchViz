@@ -151,6 +151,7 @@ mod tests {
             overhang: None,
             thickness: None,
             fascia_depth: None,
+            material_slots: None,
         }
     }
 

@@ -77,6 +77,12 @@ fn color(kind: &str) -> [f32; 4] {
     }
 }
 
+/// A material's sRGB base color as a vertex color, which the screen shows
+/// as given.
+fn srgb([r, g, b]: [u8; 3]) -> [f32; 4] {
+    [r, g, b, 255].map(|v| f32::from(v) / 255.0)
+}
+
 fn meters(v: V3) -> [f32; 3] {
     [
         (v[0] / 1e9) as f32,
@@ -433,18 +439,23 @@ impl Viewer {
         let cam = &self.camera;
         let (mut fills, mut lines) = (Vec::new(), Vec::new());
         for item in &model.items {
-            let mut c = color(item.kind);
-            if Some(item.id) == self.selected {
-                c = [1.0, 0.6, 0.2, 1.0];
-            } else if Some(item.id) == self.hovered {
-                c = [
-                    c[0] * 0.85 + 0.15,
-                    c[1] * 0.85 + 0.15,
-                    c[2] * 0.85 + 0.15,
-                    1.0,
-                ];
-            }
-            for t in &item.triangles {
+            for (index, t) in item.triangles.iter().enumerate() {
+                let mut c = item
+                    .colors
+                    .get(index)
+                    .copied()
+                    .flatten()
+                    .map_or_else(|| color(item.kind), srgb);
+                if Some(item.id) == self.selected {
+                    c = [1.0, 0.6, 0.2, 1.0];
+                } else if Some(item.id) == self.hovered {
+                    c = [
+                        c[0] * 0.85 + 0.15,
+                        c[1] * 0.85 + 0.15,
+                        c[2] * 0.85 + 0.15,
+                        1.0,
+                    ];
+                }
                 // The normal from exact edge vectors.
                 let e = |p: &P3, q: &P3| [0, 1, 2].map(|k| (q[k] - p[k]) as f64);
                 let n = cross(e(&t[0], &t[1]), e(&t[0], &t[2]));

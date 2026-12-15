@@ -34,6 +34,7 @@ use crate::room_edit::SetSpace;
 use crate::rotate::RotateOccurrence;
 use crate::split::{MergeWalls, SplitWall, WallEnd};
 use crate::units::{ProjectUnit, format_length};
+use crate::variant_slot::SetVariantSlot;
 
 /// Beyond this nesting a referenced entity is named only by its kind, so a
 /// cycle of references (an Equal naming itself) cannot recurse forever.
@@ -830,6 +831,7 @@ impl<'a> Names<'a> {
             }
             Action::SetCeiling(a) => self.set_surface(a.ceiling, a.thickness, a.elevation, None),
             Action::SetRoof(a) => self.set_roof(a),
+            Action::SetVariantSlot(a) => self.set_variant_slot(a),
             Action::SetWallTop(a) => {
                 let was = self
                     .before
@@ -1124,7 +1126,39 @@ impl<'a> Names<'a> {
                 old.map(|r| sourced(&r.fascia_depth)),
             ));
         }
+        if let Some(slots) = &a.material_slots {
+            for (name, material) in slots {
+                let was = old.and_then(|r| r.material_slots.get(name).copied());
+                parts.push(format!(
+                    "{name} {} (was {})",
+                    self.entity(*material, 0),
+                    self.material_or_none(was)
+                ));
+            }
+            if slots.is_empty() {
+                parts.push("no materials".to_string());
+            }
+        }
         format!("Edit {}: {}", self.entity(a.roof, 0), parts.join(", "))
+    }
+
+    fn material_or_none(&self, id: Option<Uuid>) -> String {
+        id.map_or_else(|| "none".to_string(), |id| self.entity(id, 0))
+    }
+
+    /// `Offer material "Oak" or material "Ash" on W-001, showing material
+    /// "Oak"`, or the removal of those options (DEC-50).
+    fn set_variant_slot(&self, a: &SetVariantSlot) -> String {
+        let owner = self.entity(a.owner, 0);
+        let Some(selected) = a.selected else {
+            return format!("Remove the material options of {owner}");
+        };
+        let options: Vec<String> = a.options.iter().map(|m| self.entity(*m, 0)).collect();
+        format!(
+            "Offer {} on {owner}, showing {}",
+            options.join(" or "),
+            self.entity(selected, 0)
+        )
     }
 
     fn set_space(&self, a: &SetSpace) -> String {
@@ -1141,6 +1175,22 @@ impl<'a> Names<'a> {
                 Some(o) => format!("seed {} (was {})", point(s), point(&o.seed)),
                 None => format!("seed {}", point(s)),
             });
+        }
+        if let Some(f) = &a.finishes {
+            let was = old.map(|o| &o.finishes);
+            for (name, new, was) in [
+                ("floor finish", f.floor, was.and_then(|w| w.floor)),
+                ("wall finish", f.walls, was.and_then(|w| w.walls)),
+                ("ceiling finish", f.ceiling, was.and_then(|w| w.ceiling)),
+            ] {
+                if new != was {
+                    parts.push(format!(
+                        "{name} {} (was {})",
+                        self.material_or_none(new),
+                        self.material_or_none(was)
+                    ));
+                }
+            }
         }
         format!("Edit {}: {}", self.entity(a.space, 0), parts.join(", "))
     }
@@ -1799,6 +1849,7 @@ pub(crate) mod tests {
     use crate::edit::tests::{EAST, IN, STOREY, center, chain, datum, uid};
     use crate::room_edit::{SetCeiling, SetSlab};
     use crate::underlay::{CreateUnderlay, SetUnderlayCalibration};
+    use crate::variant_slot::SetVariantSlot;
 
     fn l(nm: i64) -> Length {
         Length::from_nanometers(nm)
@@ -2572,6 +2623,7 @@ pub(crate) mod tests {
                         x: l(72 * IN),
                         y: l(36 * IN),
                     }),
+                    finishes: None,
                 }),
                 r#"Edit space "Shop": name "Office" (was "Shop"), seed (6'-0", 3'-0") (was (5'-0", 3'-0"))"#,
             ),
@@ -2610,6 +2662,7 @@ pub(crate) mod tests {
                     overhang: Some(l(IN)),
                     thickness: Some(l(8 * IN)),
                     fascia_depth: None,
+                    material_slots: None,
                 }),
                 r#"Edit the roof on storey "Ground": pitch 4:12 (was 3:12 (Proposed)), overhang 0'-1" (was 1'-0" (Proposed)), thickness 0'-8" (was 0'-6" (Proposed))"#,
             ),
@@ -2625,6 +2678,50 @@ pub(crate) mod tests {
                 }),
                 r#"Set the top of W-001 to a height of 8'-0" (was the storey height)"#,
             ),
+            (
+                Action::SetVariantSlot(SetVariantSlot {
+                    slot: None,
+                    owner: walls[0],
+                    options: vec![OAK, STUD],
+                    selected: Some(OAK),
+                }),
+                r#"Offer material "Oak" or material "Stud" on W-001, showing material "Oak""#,
+            ),
+            (
+                Action::SetVariantSlot(SetVariantSlot {
+                    slot: Some(SLOT),
+                    owner: walls[0],
+                    options: Vec::new(),
+                    selected: None,
+                }),
+                "Remove the material options of W-001",
+            ),
+            (
+                Action::SetSpace(SetSpace {
+                    space: SHOP,
+                    name: None,
+                    seed: None,
+                    finishes: Some(Finishes {
+                        floor: Some(OAK),
+                        walls: None,
+                        ceiling: None,
+                    }),
+                }),
+                r#"Edit space "Shop": floor finish material "Oak" (was none)"#,
+            ),
+            (
+                Action::SetRoof(SetRoof {
+                    roof: ROOF,
+                    high_edge_height: None,
+                    low_edge_height: None,
+                    pitch: None,
+                    overhang: None,
+                    thickness: None,
+                    fascia_depth: None,
+                    material_slots: Some(BTreeMap::from([("roof".to_string(), OAK)])),
+                }),
+                r#"Edit the roof on storey "Ground": roof material "Oak" (was none)"#,
+            ),
         ]
     }
 
@@ -2636,7 +2733,7 @@ pub(crate) mod tests {
         let rows = table(walls, constraints, window);
         let covered: BTreeSet<String> = rows.iter().map(|(a, _)| a.kind().to_string()).collect();
         assert_eq!(covered, all_kinds());
-        assert_eq!(covered.len(), 37);
+        assert_eq!(covered.len(), 38);
         for (action, expected) in rows {
             let (text, c, after) = echo(&doc, action);
             assert_eq!(text, expected, "{}", c.action.kind());

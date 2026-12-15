@@ -292,7 +292,7 @@ fn editing_a_room_that_is_not_there_is_refused() {
         (
             "set_space",
             format!(r#"{{"space":"{id}","name":null,"seed":null}}"#),
-            "command 0: invalid arguments: none of name and seed is given".to_string(),
+            "command 0: invalid arguments: none of name, seed and finishes is given".to_string(),
         ),
         (
             "set_slab",

@@ -1783,3 +1783,58 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Waiting for your answer. T-511 is not started.
 - Answer: the owner supplied the material (2026-12-14): Poliigon WoodVeneerOak 7760, 4K, in `target/test/Poliigon_WoodVeneerOak_7760/` (outside the repository, which its license forbids redistributing), physical size 2.5 x 2.5 m, license Commercial License (Individual). T-511 runs in full.
 - Assumed by T-511, for the owner to correct: (1) the plain-named `Normal.png` is OpenGL, declared by the importer's `normal_default`, because a tangent-space map's convention cannot be read from its pixels; a file named `NormalDX` or `NormalGL` states its own. (2) `may_package` is Some(false) for this material, since the license forbids redistribution and a delivered Scene Package redistributes, so export uses its Proxy form (10.4). (3) The source note is a line of the asset's `converter_log`, because `Asset` has no note field. (4) The TIFF height map is not PNG or JPEG and is listed as skipped. (5) The mean base color is taken from the source pixels before resizing; mean and seam are computed by core functions the worker calls, and core re-reads the report and the PNG header, but cannot recompute them without decoding.
+
+## Q-142: No task lets a real project import a textured material or export it, so gate G-13 cannot run on a library material (T-513b, status: answered)
+
+- Context: T-511 to T-513 are done, but the chain has no start or end in the product. (1) `import_texture_folder` is called only by its tests. (2) No command adds a texture-set Asset to a document, and `CreateMaterial` has no texture set, license or fidelity argument, so a project cannot hold a textured material. (3) CLI `export` (which the app's export must match byte for byte) calls `write_scene_package`, which has no texture source. docs/PLAN.md has no task for any of the three: T-510b creates Proxy materials only, and T-514 is web acquisition. Spec 11.3 says files are copied "from the project library" and T-511 says "stored by content hash", but neither says where that library is. DEC-47 already uses `<project>/library/` for STEP files (`<sha256>.step`), and `import_texture_folder` names its files `<sha256>.png`.
+- Also for G-13: the G-12 material (Poliigon WoodVeneerOak) is recorded `may_package` = false (Q-141, assumption 2), so a correct export writes its Proxy form and it will not show textured.
+- 1. Which task closes the gap?
+  (a) A new task **T-513b Textured materials from the project library**, before G-13. Spec 10.2 to 10.4, 11.3. Depends on T-511, T-512, T-510b. Build: the project library is `<project>/library/`; a core command that adds an imported texture set with its material (name, tile size from the user, license class, source note, packaging permission); a CLI `import_material` command and an app "import texture folder" action that run `import_texture_folder` into that folder; CLI, app and MCP export read `<project>/library/<sha256>.png` and pass it to the writer. Done when: a folder of CC0 maps imported through the CLI gives a textured material that can be put on a wall; the app and CLI export identical bytes, and identical bytes on repeat; a missing library folder or file is an error naming the material and file, not a panic; a material that may not be packaged exports as Proxy and appears in Proposed items; then gate G-13.
+  (b) The same, split in two: T-513b (command, CLI import, export) and T-513c (the app import action). G-13 can run after T-513b.
+  (c) Pass the library on export only. Smaller, but no project could have anything to export, so G-13 stays blocked.
+  - Recommendation: (a). Choose (b) if you want G-13 before the app screen exists.
+- 2. Where is the project library?
+  (a) `<project>/library/`, shared with the STEP files. It moves with the project folder.
+  (b) A per-user library shared by all projects. Saves copies, but a moved project loses its textures, and the path needs a setting.
+  - Recommendation: (a).
+- 3. Which material is used for G-13?
+  (a) A CC0 material you pick (folder, physical tile size, source URL).
+  (b) The Poliigon material, if you have checked that your license allows its files in a package you deliver; it is then imported with packaging permitted.
+  (c) The Poliigon material with packaging permitted for a local look only, the package never delivered. This records a permission the license may not give.
+  - Recommendation: (a).
+- Answer: 1 (a), 2 (a), 3 (a), as recommended (owner, 2026-12-15, "Yes, one T-513b task"). The CC0 material for G-13 is not yet named.
+
+## Q-143: T-513b depends on T-510b, which is not done (T-513b, status: open)
+
+- Context: the T-513b entry in docs/PLAN.md, as proposed in Q-142, lists "Depends on T-511, T-512, T-510b". T-510b (materials and variants in the app) has no line in docs/PROGRESS.md, no commit, and the app has no material picker. That dependency was my error in Q-142. Nothing in T-513b's Done when needs T-510b: the CLI `apply` command can already put a material on a wall layer. What is missing without it is a way to put the imported material on a wall inside the app.
+- 1. What should happen?
+  (a) Remove T-510b from T-513b's dependencies and build T-513b now, app import action included. For G-13 the material is put on the wall with the CLI; the app picker lists it once T-510b exists.
+  (b) Build T-510b first, then T-513b. You can then do all of G-13 in the app, but G-13 waits, and T-510b has its own open question to write first (how variant slots are created).
+  (c) Build T-513b now without the app import action, and move that action into T-510b.
+  - Recommendation: (a).
+- Waiting for your answer. No code was written for T-513b.
+
+## Q-144: How variant slots are created, and how the materials of an existing room or roof are changed (T-510b, status: answered)
+
+- Context: I read CLAUDE.md, the T-510b entry in docs/PLAN.md, spec 6, 8.2, 10.1, 11.3 and 12.3, and Q-86 (10), Q-121 to Q-123. T-510b's dependencies, T-510 and T-219, are in docs/PROGRESS.md. I stopped before any code. In the code today:
+  - No command creates, changes or removes a VariantSlot. SetVariantSelection only picks among the options of a slot that already exists, so no real project can have a slot.
+  - A wall's materials come from its layer set and can be changed (SetWallLayers).
+  - A room's finishes are set only by CreateSpace (SetSpace takes name and seed). A roof's `material_slots` are set only by CreateRoof (SetRoof has no such field), the app creates roofs with none, and no slot names are defined.
+  - The Scene Package puts a room's floor finish on its slab and its ceiling finish on its ceiling. The `walls` finish is written nowhere.
+  - crates/app/src/model3d.rs has no material coloring. T-510b adds it; that needs no decision.
+- 1. How are variant slots created? (The second Done when line can only be met in a real project once something creates one.)
+  (a) In T-510b: a new command SetVariantSlot {slot?, owner, options, selected}, for kind material only; empty options removes the slot. The owner is a wall, slab, ceiling or roof. The app offers it on the selected element: choose two or more materials as options. A contract change, with an entry in docs/DECISIONS.md. Model slots come with T-517, lighting slots with T-518.
+  (b) The same command and form as a separate task, T-510c, after T-510b. T-510b builds only the selector, tested on a hand-built document.
+  (c) No material variants in v1: drop the selector from T-510b.
+  - Recommendation: (a). It is one command, and without it the selector has nothing to select.
+- 2. Which surface does a material slot drive? Q-121 left this to T-510b.
+  (a) The owner's whole element: the selected option's material covers all of it, in the app's 3D view and in UE, as the loader does now. A surface name can be added later as an optional field.
+  (b) VariantSlot gains an optional `surface` (a `material_slots` key such as `left` or `floor`): a change to core, scene.json and their schemas now. UE cannot show one surface of a mesh until T-517.
+  - Recommendation: (a).
+- 3. How are the finishes of an existing room and the material of an existing roof changed? The Build line asks for pickers for both.
+  (a) SetSpace gains optional `finishes` (floor and ceiling), and SetRoof gains optional `material_slots`, with one slot named `roof`. A contract change, in the same DECISIONS.md entry. No wall-finish picker, since nothing shows that finish.
+  (b) Pickers only in the creation forms (Add room, Shed roof). Existing rooms and roofs cannot change.
+  (c) T-510b covers wall layers only.
+  - Recommendation: (a).
+- Note on Q-143: running T-510b now matches its option (b). I have left Q-143 open for you to answer.
+- Answer: 1 (a), 2 (a), 3 (a), as recommended (owner, 2026-12-15, "Yes, all recommended"). Recorded as DEC-50.
