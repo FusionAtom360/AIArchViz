@@ -134,7 +134,8 @@ pub fn step_to_mesh(config: &ToolConfig, step: &Path) -> Result<Converted, Impor
         return Err(ImportError::InputTooLarge);
     }
     run_tool(
-        config,
+        &config.limits,
+        &config.scratch_root,
         &Tool {
             program: &config.freecadcmd,
             policy: config.freecad_policy,
@@ -144,6 +145,8 @@ pub fn step_to_mesh(config: &ToolConfig, step: &Path) -> Result<Converted, Impor
             script: ("step_to_obj.py", STEP_SCRIPT),
             input: Input::Copy(step),
             input_name: "input.step",
+            extra_files: &[],
+            extra_env: &[],
         },
     )
 }
@@ -155,7 +158,8 @@ pub fn clean_mesh(config: &ToolConfig, obj: &[u8]) -> Result<Converted, ImportEr
         return Err(ImportError::InputTooLarge);
     }
     run_tool(
-        config,
+        &config.limits,
+        &config.scratch_root,
         &Tool {
             program: &config.blender,
             policy: config.blender_policy,
@@ -172,25 +176,31 @@ pub fn clean_mesh(config: &ToolConfig, obj: &[u8]) -> Result<Converted, ImportEr
             script: ("clean_obj.py", CLEAN_SCRIPT),
             input: Input::Bytes(obj),
             input_name: "input.obj",
+            extra_files: &[],
+            extra_env: &[],
         },
     )
 }
 
-enum Input<'a> {
+pub(crate) enum Input<'a> {
     Copy(&'a Path),
     Bytes(&'a [u8]),
 }
 
 /// One tool run: fixed arguments, a fixed script and one input file.
-struct Tool<'a> {
-    program: &'a Path,
-    policy: IsolationPolicy,
-    version_args: &'a [&'a str],
-    expected_version: &'a str,
-    args: &'a [&'a str],
-    script: (&'a str, &'a str),
-    input: Input<'a>,
-    input_name: &'a str,
+pub(crate) struct Tool<'a> {
+    pub(crate) program: &'a Path,
+    pub(crate) policy: IsolationPolicy,
+    pub(crate) version_args: &'a [&'a str],
+    pub(crate) expected_version: &'a str,
+    pub(crate) args: &'a [&'a str],
+    pub(crate) script: (&'a str, &'a str),
+    pub(crate) input: Input<'a>,
+    pub(crate) input_name: &'a str,
+    /// More files for the work directory (name, bytes), written before the run.
+    pub(crate) extra_files: &'a [(&'a str, &'a [u8])],
+    /// More environment, after the fixed block.
+    pub(crate) extra_env: &'a [(String, String)],
 }
 
 /// A work directory removed when dropped.
@@ -255,18 +265,25 @@ fn detail(report: &RunReport) -> String {
     trimmed.chars().skip(skip).collect()
 }
 
-fn run_tool(config: &ToolConfig, tool: &Tool<'_>) -> Result<Converted, ImportError> {
+/// Run a tool and return the bytes of its `output.obj`, not yet validated.
+pub(crate) fn run_tool_bytes(
+    limits: &Limits,
+    scratch_root: &Path,
+    tool: &Tool<'_>,
+) -> Result<(Vec<u8>, Isolation), ImportError> {
     if !tool.program.exists() {
         return Err(ImportError::ToolMissing(tool.program.display().to_string()));
     }
-    let work = WorkDir::create(&config.scratch_root)?;
+    let work = WorkDir::create(scratch_root)?;
     let run = |args: &[&str]| -> Result<RunReport, ImportError> {
+        let mut env = tool_env(tool.program, &work.0);
+        env.extend(tool.extra_env.iter().cloned());
         let spec = RunSpec {
             program: tool.program.to_path_buf(),
             args: args.iter().map(|a| (*a).to_string()).collect(),
             work_dir: work.0.clone(),
-            env: tool_env(tool.program, &work.0),
-            limits: config.limits.clone(),
+            env,
+            limits: limits.clone(),
             policy: tool.policy,
         };
         let report = run_confined(&spec).map_err(ImportError::Sandbox)?;
@@ -303,6 +320,10 @@ fn run_tool(config: &ToolConfig, tool: &Tool<'_>) -> Result<Converted, ImportErr
     .map_err(|e| ImportError::Io(format!("{}: {e}", tool.input_name)))?;
     std::fs::write(work.0.join(tool.script.0), tool.script.1)
         .map_err(|e| ImportError::Io(format!("{}: {e}", tool.script.0)))?;
+    for (name, bytes) in tool.extra_files {
+        std::fs::write(work.0.join(name), bytes)
+            .map_err(|e| ImportError::Io(format!("{name}: {e}")))?;
+    }
 
     let report = run(tool.args)?;
     let output = work.0.join("output.obj");
@@ -313,11 +334,18 @@ fn run_tool(config: &ToolConfig, tool: &Tool<'_>) -> Result<Converted, ImportErr
         return Err(ImportError::Mesh(MeshError::TooLarge));
     }
     let bytes = std::fs::read(&output).map_err(|e| ImportError::Io(format!("output.obj: {e}")))?;
+    Ok((bytes, report.isolation))
+}
+
+/// Run a tool and re-validate its output with core.
+fn run_tool(
+    limits: &Limits,
+    scratch_root: &Path,
+    tool: &Tool<'_>,
+) -> Result<Converted, ImportError> {
+    let (bytes, isolation) = run_tool_bytes(limits, scratch_root, tool)?;
     let mesh = parse_obj_mm(&bytes, TRIANGLE_BUDGET).map_err(ImportError::Mesh)?;
-    Ok(Converted {
-        mesh,
-        isolation: report.isolation,
-    })
+    Ok(Converted { mesh, isolation })
 }
 
 #[cfg(all(test, windows))]

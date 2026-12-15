@@ -68,9 +68,9 @@ pub use acknowledge::AcknowledgeViolations;
 pub use agent_args::{AgentArgError, AgentCommands, agent_commands, agent_propose_schema};
 pub use assertion::{ClearanceReading, clearance};
 pub use asset::{
-    FootprintAxis, FootprintMismatch, LicenseBlocked, NormalizeError, PackageForm, Ratio, Scale,
-    SlotProblem, TOLERANCE_PERCENT, check_license, footprint_mismatch, model_slot_problems,
-    normalize, package_form,
+    AnchoredScale, FootprintAxis, FootprintMismatch, LicenseBlocked, NormalizeError, PackageForm,
+    Ratio, Scale, ScaleAxis, SlotProblem, TOLERANCE_PERCENT, check_license, footprint_mismatch,
+    model_slot_problems, normalize, normalize_to_axis, package_form,
 };
 pub use canonical::{
     CanonicalError, document_schema_json, from_canonical_json, to_canonical_json, to_pretty_json,
