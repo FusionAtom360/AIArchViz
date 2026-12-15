@@ -12,9 +12,9 @@ The material is world-aligned: its pattern is laid out in world centimeters on
 the plane each face is closest to, so it does not depend on mesh UVs.
 `TileWidth` and `TileHeight` are the sides of one repeat in centimeters, from
 the material's tile size in scene.json, so one repeat spans exactly that
-length in the world. The face is mapped as seen from outside: u runs east
-(walls facing north or south), north (walls facing east or west) or east
-(floors), and v runs down the wall or south on a floor, as an image's rows do.
+length in the world. Each face is mapped as its viewer sees it, on whichever
+side they stand: u runs to their right and v runs down the wall, as an image's
+rows do (on a floor, with north up, v runs south).
 
 A material has either maps or values:
 
@@ -41,7 +41,9 @@ WHITE = "/Engine/EngineResources/WhiteSquareTexture"
 
 UV_CODE = """
 float3 A = abs(N);
-float2 UV = A.z >= A.x && A.z >= A.y ? float2(P.x, P.y) : (A.x >= A.y ? float2(P.y, -P.z) : float2(P.x, -P.z));
+// u runs to the viewer's right on whichever side of the face they stand.
+float2 UV = A.z >= A.x && A.z >= A.y ? float2(sign(N.z) * P.x, P.y)
+    : (A.x >= A.y ? float2(-sign(N.x) * P.y, -P.z) : float2(sign(N.y) * P.x, -P.z));
 return UV / float2(TileWidth, TileHeight);
 """
 
@@ -54,9 +56,10 @@ NORMAL_CODE = """
 float3 Face = normalize(N);
 float3 A = abs(N);
 float3 T, B;
-if (A.z >= A.x && A.z >= A.y) { T = float3(1, 0, 0); B = float3(0, -1, 0); }
-else if (A.x >= A.y) { T = float3(0, 1, 0); B = float3(0, 0, 1); }
-else { T = float3(1, 0, 0); B = float3(0, 0, 1); }
+// T is the direction u grows, B the way up the image, as in the UV code.
+if (A.z >= A.x && A.z >= A.y) { T = float3(sign(N.z), 0, 0); B = float3(0, -1, 0); }
+else if (A.x >= A.y) { T = float3(0, -sign(N.x), 0); B = float3(0, 0, 1); }
+else { T = float3(sign(N.y), 0, 0); B = float3(0, 0, 1); }
 float3 Map = normalize(S * 2 - 1);
 return Use > 0.5 ? normalize(T * Map.x + B * Map.y + Face * Map.z) : Face;
 """
@@ -148,12 +151,16 @@ def main():
     )
     flat = custom({"UV": uv, "Color": color, "Checker": checker}, CHECKER_CODE, types.CMOT_FLOAT3, -250, 0)
 
-    sampler = unreal.MaterialSamplerType
-    base_map = texture("BaseColorTexture", sampler.SAMPLERTYPE_COLOR, 100, uv)
-    normal_map = texture("NormalTexture", sampler.SAMPLERTYPE_LINEAR_COLOR, 400, uv)
-    roughness_map = texture("RoughnessTexture", sampler.SAMPLERTYPE_LINEAR_COLOR, 700, uv)
-    metallic_map = texture("MetallicTexture", sampler.SAMPLERTYPE_LINEAR_COLOR, 1000, uv)
-    occlusion_map = texture("AmbientOcclusionTexture", sampler.SAMPLERTYPE_LINEAR_COLOR, 1300, uv)
+    # Every node says Color, the sampler type its default texture has: the
+    # compiler refuses a node whose type disagrees with its default, and the
+    # material then draws as the engine's default material. Whether a map is
+    # read as sRGB is the texture's own flag, set when the plugin loads it.
+    color_type = unreal.MaterialSamplerType.SAMPLERTYPE_COLOR
+    base_map = texture("BaseColorTexture", color_type, 100, uv)
+    normal_map = texture("NormalTexture", color_type, 400, uv)
+    roughness_map = texture("RoughnessTexture", color_type, 700, uv)
+    metallic_map = texture("MetallicTexture", color_type, 1000, uv)
+    occlusion_map = texture("AmbientOcclusionTexture", color_type, 1300, uv)
 
     base = lerp(flat, "", base_map, "RGB", use_base, 100, 0)
     rough = lerp(roughness, "", roughness_map, "R", use_roughness, 100, 300)
