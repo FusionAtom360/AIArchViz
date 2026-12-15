@@ -60,6 +60,7 @@ pub(crate) fn base(mut doc: Document) -> History {
             asset: None,
             tile_size: None,
             fidelity: archviz_core::Fidelity::Proxy,
+            proxy: Default::default(),
             properties: Properties::new(),
         },
     );
@@ -733,7 +734,19 @@ fn assert_every_export_refuses(doc: &Document, at: &str) {
 /// return an error, whichever entity holds the value.
 #[test]
 fn a_document_outside_the_limit_fails_each_export() {
-    let ok = l_room(true);
+    let mut ok = l_room(true);
+    // Every material slot must resolve to a material (10.1, T-510).
+    ok.materials.insert(
+        uid(6, 0),
+        Material {
+            name: "Stud".into(),
+            asset: None,
+            tile_size: None,
+            fidelity: archviz_core::Fidelity::Proxy,
+            proxy: Default::default(),
+            properties: Properties::new(),
+        },
+    );
     assert!(write_dxf(&ok).is_ok() && write_glb(&ok).is_ok() && write_scene_package(&ok).is_ok());
 
     let mut node = ok.clone();

@@ -23,6 +23,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::identity::{Label, LabelAllocator, Uuid};
 use crate::length::Length;
+use crate::proxy::ProxyValues;
 use crate::units::ProjectUnit;
 
 /// The schema version this build reads and writes.
@@ -570,7 +571,20 @@ pub struct Material {
     /// textures is byte for byte what it was before T-509.
     #[serde(default = "proxy_fidelity", skip_serializing_if = "is_proxy")]
     pub fidelity: Fidelity,
+    /// The Proxy form (10.1, Q-140): always stored, so every slot resolves.
+    /// A document from before T-510 reads with the default values.
+    #[serde(default)]
+    pub proxy: ProxyValues,
     pub properties: Properties,
+}
+
+impl Material {
+    /// Downgrades to Proxy (10.2): the fidelity becomes Proxy and the base
+    /// color the mean of the base color map. The asset stays on record.
+    pub fn downgrade_to_proxy(&mut self, mean_base_color: [u8; 3]) {
+        self.fidelity = Fidelity::Proxy;
+        self.proxy = self.proxy.with_base_color(mean_base_color);
+    }
 }
 
 fn proxy_fidelity() -> Fidelity {

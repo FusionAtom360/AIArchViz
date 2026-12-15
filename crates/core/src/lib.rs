@@ -48,6 +48,7 @@ mod operator_tests;
 mod out_of_square;
 mod params;
 mod proposal;
+mod proxy;
 pub mod query;
 mod report;
 mod roof;
@@ -136,6 +137,7 @@ pub use proposal::{
     Flag, Proposal, ProposeError, ProposedAction, commit, derive, prepare, prepare_grouped,
     propose,
 };
+pub use proxy::{GYPSUM_BOARD, ProxyValues, Thousandths, WOOD_STUD};
 pub use report::{LengthChange, ReportError, diff, length_changes};
 pub use roof::{RoofGeometry, RoofProblem, derive_roofs, roof_geometry, roof_outline};
 pub use roof_edit::SetRoof;

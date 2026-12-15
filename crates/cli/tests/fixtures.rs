@@ -293,6 +293,50 @@ fn shop_replays_to_identical_bytes() {
 }
 
 /// The two tests above cover every fixture script there is.
+/// T-510: every material slot of the fixture resolves to a scene.json
+/// material whose Proxy values equal the declared ones exactly.
+fn slots_resolve_to_declared_values(name: &str) {
+    let dir = replay(name, "materials");
+    let doc: archviz_core::Document = serde_json::from_value(query(&dir))
+        .unwrap_or_else(|e| panic!("{name}: the document does not read: {e}"));
+    let scene = archviz_export::scene(&doc).unwrap_or_else(|e| panic!("{name}: {e}"));
+    let scene = serde_json::to_value(&scene).unwrap_or(Value::Null);
+    let written = scene["materials"].as_array().cloned().unwrap_or_default();
+    assert!(!written.is_empty(), "{name}: no materials written");
+    assert_eq!(written.len(), doc.materials.len(), "{name}");
+    let mut slots = 0;
+    for e in scene["elements"].as_array().into_iter().flatten() {
+        for (slot, id) in e["material_slots"].as_object().into_iter().flatten() {
+            let m = written.iter().find(|m| &m["id"] == id);
+            assert!(m.is_some(), "{name}: slot {slot} names {id}");
+            slots += 1;
+        }
+    }
+    assert!(slots > 0, "{name}: no material slots");
+    for m in &written {
+        let id = m["id"].as_str().unwrap_or_default();
+        let declared = doc
+            .materials
+            .iter()
+            .find(|(k, _)| k.to_string() == id)
+            .map(|(_, v)| serde_json::to_value(v.proxy).unwrap_or(Value::Null))
+            .unwrap_or(Value::Null);
+        for key in ["base_color", "roughness", "metallic"] {
+            assert_eq!(m[key], declared[key], "{name}: material {id} {key}");
+        }
+    }
+}
+
+#[test]
+fn l_room_slots_resolve_to_declared_values() {
+    slots_resolve_to_declared_values("l-room");
+}
+
+#[test]
+fn shop_slots_resolve_to_declared_values() {
+    slots_resolve_to_declared_values("shop");
+}
+
 #[test]
 fn every_fixture_has_a_replay_test() {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures");

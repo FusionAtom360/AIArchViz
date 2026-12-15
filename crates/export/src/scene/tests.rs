@@ -31,6 +31,7 @@ fn scene_doc() -> Document {
                 asset: None,
                 tile_size: None,
                 fidelity: Fidelity::Proxy,
+                proxy: Default::default(),
                 properties: Default::default(),
             },
         );
@@ -182,7 +183,19 @@ fn schema_file_is_current() -> Result<(), CanonicalError> {
 fn the_schema_validates_the_output() -> Result<(), serde_json::Error> {
     let schema: Value = serde_json::from_str(SCHEMA_FILE)?;
     let validator = jsonschema::validator_for(&schema).unwrap_or_else(|e| panic!("schema: {e}"));
-    for doc in [scene_doc(), l_room(false)] {
+    let mut bare = l_room(false);
+    bare.materials.insert(
+        uid(6, 0),
+        Material {
+            name: "Stud".into(),
+            asset: None,
+            tile_size: None,
+            fidelity: Fidelity::Proxy,
+            proxy: Default::default(),
+            properties: Default::default(),
+        },
+    );
+    for doc in [scene_doc(), bare] {
         let scene = scene_json(&package(&doc));
         let errors: Vec<String> = validator
             .iter_errors(&scene)
@@ -517,6 +530,90 @@ fn an_unknown_asset_is_an_error() {
     assert_eq!(
         write_scene_package(&doc),
         Err(SceneError::UnknownAsset(uid(17, 1)))
+    );
+}
+
+fn with_proxies() -> Document {
+    let mut doc = scene_doc();
+    for (n, color, rough, metal) in [
+        (0u8, [235, 235, 230], 900, 0),
+        (1, [160, 110, 60], 350, 0),
+        (2, [250, 250, 250], 1000, 1000),
+    ] {
+        if let (Some(m), Some(p)) = (
+            doc.materials.get_mut(&uid(6, n)),
+            ProxyValues::new(color, rough, metal),
+        ) {
+            m.proxy = p;
+        }
+    }
+    doc
+}
+
+#[test]
+fn every_material_is_written_with_its_declared_proxy_values_sorted_by_id() {
+    let doc = with_proxies();
+    let scene = scene_json(&package(&doc));
+    assert_eq!(
+        scene["materials"],
+        json!([
+            {"id": uid(6, 0).to_string(), "name": "Gypsum", "fidelity": "proxy",
+             "base_color": [235, 235, 230], "roughness": 900, "metallic": 0},
+            {"id": uid(6, 1).to_string(), "name": "Oak", "fidelity": "proxy",
+             "base_color": [160, 110, 60], "roughness": 350, "metallic": 0},
+            {"id": uid(6, 2).to_string(), "name": "Paint", "fidelity": "proxy",
+             "base_color": [250, 250, 250], "roughness": 1000, "metallic": 1000},
+        ])
+    );
+}
+
+#[test]
+fn every_slot_of_every_element_resolves_to_a_written_material() {
+    let scene = scene_json(&package(&with_proxies()));
+    let ids: Vec<&Value> = scene["materials"]
+        .as_array()
+        .map(|a| a.iter().map(|m| &m["id"]).collect())
+        .unwrap_or_default();
+    let mut seen = 0;
+    for e in scene["elements"].as_array().into_iter().flatten() {
+        for (slot, id) in e["material_slots"].as_object().into_iter().flatten() {
+            assert!(ids.contains(&id), "slot {slot} names {id}");
+            seen += 1;
+        }
+    }
+    assert!(seen >= 5, "{seen}");
+}
+
+#[test]
+fn a_slot_naming_a_material_the_document_lacks_is_an_error() {
+    let mut doc = with_proxies();
+    doc.materials.remove(&uid(6, 1));
+    assert_eq!(
+        write_scene_package(&doc),
+        Err(SceneError::UnknownMaterial(uid(6, 1)))
+    );
+}
+
+#[test]
+fn a_material_no_slot_uses_is_still_written() {
+    let mut doc = with_proxies();
+    doc.materials.insert(
+        uid(6, 9),
+        Material {
+            name: "Spare".into(),
+            asset: None,
+            tile_size: None,
+            fidelity: Fidelity::Proxy,
+            proxy: ProxyValues::default(),
+            properties: Default::default(),
+        },
+    );
+    let scene = scene_json(&package(&doc));
+    assert_eq!(scene["materials"].as_array().map(Vec::len), Some(4));
+    assert_eq!(
+        scene["materials"][3],
+        json!({"id": uid(6, 9).to_string(), "name": "Spare", "fidelity": "proxy",
+               "base_color": [128, 128, 128], "roughness": 500, "metallic": 0})
     );
 }
 

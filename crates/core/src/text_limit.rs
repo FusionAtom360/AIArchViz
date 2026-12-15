@@ -196,6 +196,7 @@ mod tests {
                     Action::CreateMaterial(CreateMaterial {
                         name: t.into(),
                         tile_size: None,
+                        proxy: None,
                         properties: Properties::new(),
                     })
                 },
@@ -207,6 +208,7 @@ mod tests {
                     Action::CreateMaterial(CreateMaterial {
                         name: "Oak".into(),
                         tile_size: None,
+                        proxy: None,
                         properties: props(t, "x"),
                     })
                 },
@@ -218,6 +220,7 @@ mod tests {
                     Action::CreateMaterial(CreateMaterial {
                         name: "Oak".into(),
                         tile_size: None,
+                        proxy: None,
                         properties: props("finish", t),
                     })
                 },

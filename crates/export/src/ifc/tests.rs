@@ -13,6 +13,7 @@ fn l_room(with_openings: bool) -> Document {
             asset: None,
             tile_size: None,
             fidelity: archviz_core::Fidelity::Proxy,
+            proxy: Default::default(),
             properties: Default::default(),
         },
     );

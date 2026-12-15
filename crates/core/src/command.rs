@@ -771,6 +771,10 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
         Action::SetProjectUnits(args) => doc.project.default_unit = args.default_unit,
         Action::SetConstraintValue(args) => set_dimension(&mut doc, args)?,
         Action::SetWallLayers(args) => {
+            // A catalog material with no row is created on first use (Q-140).
+            for layer in &args.layers {
+                crate::create::insert_catalog_material(&mut doc, layer.material);
+            }
             let wall = doc
                 .walls
                 .get(&args.wall)

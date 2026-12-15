@@ -1868,6 +1868,7 @@ pub(crate) mod tests {
                     asset: None,
                     tile_size: None,
                     fidelity: Fidelity::Proxy,
+                    proxy: Default::default(),
                     properties: Properties::new(),
                 },
             );
@@ -2400,6 +2401,7 @@ pub(crate) mod tests {
                 Action::CreateMaterial(CreateMaterial {
                     name: "Tile".into(),
                     tile_size: Some(TileSize::square(l(12 * IN), Authority::UserStatedExact)),
+                    proxy: None,
                     properties: Properties::new(),
                 }),
                 r#"Create material "Tile", tile size 1'-0""#,
@@ -2412,6 +2414,7 @@ pub(crate) mod tests {
                         height: l(8 * IN),
                         authority: Authority::ManufacturerSpec,
                     }),
+                    proxy: None,
                     properties: Properties::new(),
                 }),
                 r#"Create material "Plank", tile size 4'-0" by 0'-8""#,
@@ -2420,6 +2423,7 @@ pub(crate) mod tests {
                 Action::CreateMaterial(CreateMaterial {
                     name: "Slate".into(),
                     tile_size: Some(TileSize::square(l(24 * IN), Authority::ProposedDefault)),
+                    proxy: None,
                     properties: Properties::new(),
                 }),
                 r#"Create material "Slate", tile size 2'-0" (Proposed)"#,

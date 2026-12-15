@@ -1202,6 +1202,7 @@ mod tests {
             asset,
             tile_size: Some(TileSize::square(len(24 * IN), Authority::ManufacturerSpec)),
             fidelity,
+            proxy: Default::default(),
             properties: Default::default(),
         }
     }

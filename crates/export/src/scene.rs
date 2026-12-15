@@ -18,9 +18,10 @@ use std::path::Path;
 
 use archviz_core::{
     Boundary, CanonicalError, ContentHash, Document, Fidelity, Length, LightKind, MaterialProblem,
-    PackageForm, Reason, RequiredParameter, SlotProblem, Source, TextureProblem, Uuid, VariantKind,
-    expected_color_space, footprint, height_range, material_problems, model_slot_problems,
-    package_form, proposed_items, texture_set_problems, to_canonical_json, to_pretty_json,
+    PackageForm, Reason, RequiredParameter, SlotProblem, Source, TextureProblem, Thousandths, Uuid,
+    VariantKind, expected_color_space, footprint, height_range, material_problems,
+    model_slot_problems, package_form, proposed_items, texture_set_problems, to_canonical_json,
+    to_pretty_json,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -41,6 +42,8 @@ pub enum SceneError {
     /// A model or IES reference names an asset the document does not hold.
     UnknownAsset(Uuid),
     UnknownStorey(Uuid),
+    /// An element's material slot names a material the document lacks (10.1).
+    UnknownMaterial(Uuid),
     /// A model variant slot names something the document lacks, or an option
     /// whose footprint differs from its owner's beyond the tolerance (12.3).
     ModelSlot(SlotProblem),
@@ -66,6 +69,9 @@ impl fmt::Display for SceneError {
             SceneError::Canonical(e) => write!(f, "{e}"),
             SceneError::UnknownAsset(id) => write!(f, "unknown asset {id}"),
             SceneError::UnknownStorey(id) => write!(f, "unknown storey {id}"),
+            SceneError::UnknownMaterial(id) => {
+                write!(f, "a material slot names unknown material {id}")
+            }
             SceneError::ModelSlot(SlotProblem::UnknownOwner { slot, owner }) => {
                 write!(f, "variant slot {slot} has an unknown owner {owner}")
             }
@@ -278,6 +284,20 @@ pub struct SceneElement {
     pub occurrence: Option<OccurrenceInfo>,
 }
 
+/// A material and its Proxy values (10.1, Q-140). Roughness and metallic are
+/// integer thousandths, 0 to 1000.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneMaterial {
+    pub id: Uuid,
+    pub name: String,
+    pub fidelity: Fidelity,
+    /// sRGB.
+    pub base_color: [u8; 3],
+    pub roughness: Thousandths,
+    pub metallic: Thousandths,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SceneVariantSlot {
@@ -336,6 +356,8 @@ pub struct Scene {
     pub storeys: Vec<SceneStorey>,
     pub fiducials: Vec<Fiducial>,
     pub elements: Vec<SceneElement>,
+    /// Every material, by id; every material slot of an element names one.
+    pub materials: Vec<SceneMaterial>,
     pub variant_slots: Vec<SceneVariantSlot>,
     pub lights: Vec<SceneLight>,
     /// Every value still at its Proposed default (7.4, 12.4).
@@ -600,6 +622,28 @@ fn scene_and_assets(doc: &Document) -> Result<(Scene, BTreeMap<String, Vec<u8>>)
         elements.push(se);
     }
     elements.sort_by_key(|e| (e.kind, e.id));
+    // Every slot resolves (10.1).
+    for e in &elements {
+        if let Some(missing) = e
+            .material_slots
+            .values()
+            .find(|m| !doc.materials.contains_key(m))
+        {
+            return Err(SceneError::UnknownMaterial(*missing));
+        }
+    }
+    let materials = doc
+        .materials
+        .iter()
+        .map(|(id, m)| SceneMaterial {
+            id: *id,
+            name: m.name.clone(),
+            fidelity: m.fidelity,
+            base_color: m.proxy.base_color,
+            roughness: m.proxy.roughness,
+            metallic: m.proxy.metallic,
+        })
+        .collect();
     let storeys = doc
         .storeys
         .iter()
@@ -650,6 +694,7 @@ fn scene_and_assets(doc: &Document) -> Result<(Scene, BTreeMap<String, Vec<u8>>)
         storeys,
         fiducials,
         elements,
+        materials,
         variant_slots: doc
             .variant_slots
             .iter()

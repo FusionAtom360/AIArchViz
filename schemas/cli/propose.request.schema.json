@@ -1451,6 +1451,18 @@
           "default": {},
           "type": "object"
         },
+        "proxy": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ProxyValues"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "Null takes the default Proxy values (Q-140)."
+        },
         "tile_size": {
           "anyOf": [
             {
@@ -2816,6 +2828,36 @@
         }
       ]
     },
+    "ProxyValues": {
+      "additionalProperties": false,
+      "description": "The Proxy values of a material: sRGB base color, roughness and metallic.",
+      "properties": {
+        "base_color": {
+          "description": "sRGB, 0 to 255 per channel.",
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "metallic": {
+          "$ref": "#/$defs/Thousandths"
+        },
+        "roughness": {
+          "$ref": "#/$defs/Thousandths"
+        }
+      },
+      "required": [
+        "base_color",
+        "roughness",
+        "metallic"
+      ],
+      "type": "object"
+    },
     "QuarterTurns": {
       "maximum": 3,
       "minimum": 0,
@@ -3531,6 +3573,11 @@
         "offset"
       ],
       "type": "object"
+    },
+    "Thousandths": {
+      "maximum": 1000,
+      "minimum": 0,
+      "type": "integer"
     },
     "TileFields": {
       "additionalProperties": false,

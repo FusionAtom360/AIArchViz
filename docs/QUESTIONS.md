@@ -1741,7 +1741,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Waiting for your answer. T-509 is not started.
 - Answer: 1 (a), 2 (a), 3 (a), 4 (a), 5 (a), and the assumptions as written, as recommended (owner, 2026-12-14).
 
-## Q-140: Where a Proxy material's values are declared, how they are written without floats, and what the catalog materials' values are (T-510, status: open)
+## Q-140: Where a Proxy material's values are declared, how they are written without floats, and what the catalog materials' values are (T-510, status: answered)
 
 - Context: I read CLAUDE.md, the T-510 entry in docs/PLAN.md, spec 6 (Material), 10.1, 10.2, 10.4 and 12.4, and Q-139 (answer 4: the stored Proxy form is T-510's). T-510's dependency T-509 is in docs/PROGRESS.md. I read `Material` in crates/core/src/document.rs, `catalog_materials` in crates/core/src/create.rs, `create_material`, and the Scene Package writer in crates/export/src/scene.rs. I stopped before any code. Today:
   - `Material` has `name`, `asset`, `tile_size`, `fidelity` and free-form `properties` (no decimals, Q-8). It has no base color, roughness or metallic.
@@ -1771,4 +1771,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) Only materials some slot uses. Smaller, but a material the user created and has not used yet vanishes from the package.
   - Recommendation: (a).
 - Also assumed unless you say otherwise: the schema files (schemas/document.schema.json, the CLI schemas, schemas/scene.schema.json) are regenerated; CreateMaterial gains an optional `proxy` argument (absent means the question 3 default); the downgrade of 10.2 stores the mean base color into `proxy.base_color` through a core function, with T-511 supplying the mean.
-- Waiting for your answer. T-510 is not started; no code or tests were written.
+- Answer: 1 (a), 2 (a), 3 (a), 4 (a), 5 (a), and the assumptions as written, as recommended (owner, 2026-12-14).

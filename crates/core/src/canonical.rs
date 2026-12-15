@@ -282,6 +282,7 @@ mod tests {
                     asset: None,
                     tile_size: None,
                     fidelity: Fidelity::Proxy,
+                    proxy: Default::default(),
                     properties: BTreeMap::new(),
                 },
             );

@@ -11,7 +11,10 @@ use crate::identity::Uuid;
 use crate::length::Length;
 
 /// The catalog version; bump it whenever a default changes.
-pub const CATALOG_VERSION: u32 = 4;
+///
+/// Version 5 adds the Proxy values of the catalog materials and the default
+/// for a material with none (Q-140; see `proxy.rs`).
+pub const CATALOG_VERSION: u32 = 5;
 
 const IN: i64 = 25_400_000;
 
@@ -115,7 +118,7 @@ mod tests {
 
     #[test]
     fn catalog_v1_values() {
-        assert_eq!(CATALOG_VERSION, 4);
+        assert_eq!(CATALOG_VERSION, 5);
         assert_eq!(format_length(TILE_SIDE), "2'-0\"");
         assert_eq!(ROOF_PITCH, Pitch { rise: 3, run: 12 });
         assert_eq!(

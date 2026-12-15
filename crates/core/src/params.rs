@@ -522,6 +522,7 @@ mod tests {
                 } else {
                     Fidelity::Proxy
                 },
+                proxy: Default::default(),
                 properties: Default::default(),
             },
         );

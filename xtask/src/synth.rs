@@ -244,6 +244,7 @@ pub fn document(changed: bool) -> Result<Document, String> {
         b.apply(Action::CreateMaterial(archviz_core::CreateMaterial {
             name: name.into(),
             tile_size: None,
+            proxy: None,
             properties: Properties::new(),
         }))
     });

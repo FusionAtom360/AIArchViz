@@ -24,6 +24,7 @@ use crate::document::{
 };
 use crate::identity::Uuid;
 use crate::length::Length;
+use crate::proxy::{GYPSUM_BOARD, ProxyValues, WOOD_STUD};
 use crate::solver::{LayerA, Solver};
 
 /// Creates a wall between two existing nodes (6.1, Q-66).
@@ -98,6 +99,9 @@ pub struct CreateMaterial {
     pub name: String,
     #[serde(default)]
     pub tile_size: Option<TileSize>,
+    /// Null takes the default Proxy values (Q-140).
+    #[serde(default)]
+    pub proxy: Option<ProxyValues>,
     #[serde(default)]
     pub properties: Properties,
 }
@@ -193,6 +197,38 @@ pub fn catalog_materials(project: Uuid) -> [(Uuid, &'static str); 2] {
         ),
         (Uuid::derive(project, "catalog", "wood stud"), "Wood stud"),
     ]
+}
+
+/// Inserts the row of catalog material `id` if the document has none, with
+/// its catalog Proxy values (Q-140). True if `id` is a catalog material.
+pub(crate) fn insert_catalog_material(doc: &mut Document, id: Uuid) -> bool {
+    let catalog = catalog_materials(doc.project.id);
+    let Some(((_, name), values)) = catalog
+        .into_iter()
+        .zip([GYPSUM_BOARD, WOOD_STUD])
+        .find(|((catalog_id, _), _)| *catalog_id == id)
+    else {
+        return false;
+    };
+    doc.materials.entry(id).or_insert_with(|| Material {
+        name: name.to_string(),
+        asset: None,
+        tile_size: None,
+        fidelity: Fidelity::Proxy,
+        proxy: values,
+        properties: Properties::new(),
+    });
+    true
+}
+
+/// `id` names a material row: an existing one, or a catalog material, which
+/// is created on first use (Q-66, Q-140). Anything else is unknown.
+pub(crate) fn ensure_material(doc: &mut Document, id: Uuid) -> Result<(), CommandError> {
+    if doc.materials.contains_key(&id) || insert_catalog_material(doc, id) {
+        Ok(())
+    } else {
+        Err(CommandError::UnknownEntity(id))
+    }
 }
 
 fn invalid(text: &str) -> CommandError {
@@ -393,25 +429,8 @@ pub fn create_wall(
     if let WallTop::Roof { roof } = &top {
         need(&doc.roofs, *roof)?;
     }
-    let catalog = catalog_materials(doc.project.id);
     for layer in &layers {
-        if doc.materials.contains_key(&layer.material) {
-            continue;
-        }
-        let (id, name) = catalog
-            .iter()
-            .find(|(id, _)| *id == layer.material)
-            .ok_or(CommandError::UnknownEntity(layer.material))?;
-        doc.materials.insert(
-            *id,
-            Material {
-                name: (*name).to_string(),
-                asset: None,
-                tile_size: None,
-                fidelity: Fidelity::Proxy,
-                properties: Properties::new(),
-            },
-        );
+        ensure_material(doc, layer.material)?;
     }
     let id = fresh(&doc.walls, new_id(0))?;
     let set = fresh(&doc.layer_sets, new_id(1))?;
@@ -573,6 +592,7 @@ pub fn create_material(
             asset: None,
             tile_size: args.tile_size,
             fidelity: Fidelity::Proxy,
+            proxy: args.proxy.unwrap_or_default(),
             properties: args.properties.clone(),
         },
     );
@@ -590,7 +610,7 @@ pub fn create_space(doc: &mut Document, args: &CreateSpace, id: Uuid) -> Result<
         .into_iter()
         .flatten()
     {
-        need(&doc.materials, m)?;
+        ensure_material(doc, m)?;
     }
     let id = fresh(&doc.spaces, id)?;
     doc.spaces.insert(
@@ -1050,6 +1070,166 @@ mod tests {
             resolved = apply(&resolved, c).map_err(|e| e.to_string())?;
         }
         assert_eq!(resolved, build(room())?);
+        Ok(())
+    }
+
+    fn proxy_of(doc: &Document, id: Uuid) -> Result<crate::proxy::ProxyValues, String> {
+        doc.materials
+            .get(&id)
+            .map(|m| m.proxy)
+            .ok_or_else(|| format!("no material {id}"))
+    }
+
+    #[test]
+    fn catalog_walls_create_their_materials_with_the_catalog_proxy_values() -> Result<(), String> {
+        let doc = build(room())?;
+        let [(gypsum, name_g), (stud, name_s)] = catalog_materials(doc.project.id);
+        assert_eq!(proxy_of(&doc, gypsum)?, crate::proxy::GYPSUM_BOARD);
+        assert_eq!(proxy_of(&doc, stud)?, crate::proxy::WOOD_STUD);
+        assert_eq!(
+            doc.materials.get(&gypsum).map(|m| m.name.as_str()),
+            Some(name_g)
+        );
+        assert_eq!(
+            doc.materials.get(&stud).map(|m| m.name.as_str()),
+            Some(name_s)
+        );
+        Ok(())
+    }
+
+    #[test]
+    fn set_wall_layers_creates_a_missing_catalog_material_in_the_same_command() -> Result<(), String>
+    {
+        let mut doc = build(vec![
+            set_storey(None, "Ground"),
+            node(0, 0),
+            node(100, 0),
+            wall(1, 2, Direction::PosX),
+        ])?;
+        let [(gypsum, _), (stud, _)] = catalog_materials(doc.project.id);
+        doc.materials.clear();
+        let wall_id = id(3);
+        let (layers, left) = crate::defaults::interior_wall(gypsum, stud);
+        let after = apply(
+            &doc,
+            &command(
+                9,
+                Action::SetWallLayers(crate::command::SetWallLayers {
+                    wall: wall_id,
+                    layers,
+                    left_extent: left,
+                }),
+            ),
+        )
+        .map_err(|e| e.to_string())?;
+        assert_eq!(proxy_of(&after, gypsum)?, crate::proxy::GYPSUM_BOARD);
+        assert_eq!(proxy_of(&after, stud)?, crate::proxy::WOOD_STUD);
+        Ok(())
+    }
+
+    #[test]
+    fn a_finish_naming_a_catalog_material_with_no_row_creates_it() -> Result<(), String> {
+        let mut doc = build(vec![set_storey(None, "Ground")])?;
+        let [(gypsum, _), _] = catalog_materials(doc.project.id);
+        doc.materials.clear();
+        let after = apply(
+            &doc,
+            &command(
+                9,
+                Action::CreateSpace(CreateSpace {
+                    storey: id(0),
+                    name: "Room".into(),
+                    seed: Point {
+                        x: len(1),
+                        y: len(1),
+                    },
+                    finishes: Some(Finishes {
+                        floor: Some(gypsum),
+                        walls: None,
+                        ceiling: None,
+                    }),
+                }),
+            ),
+        )
+        .map_err(|e| e.to_string())?;
+        assert_eq!(proxy_of(&after, gypsum)?, crate::proxy::GYPSUM_BOARD);
+        Ok(())
+    }
+
+    #[test]
+    fn a_finish_naming_an_unknown_material_is_still_refused() -> Result<(), String> {
+        let doc = build(vec![set_storey(None, "Ground")])?;
+        let result = apply(
+            &doc,
+            &command(
+                9,
+                Action::CreateSpace(CreateSpace {
+                    storey: id(0),
+                    name: "Room".into(),
+                    seed: Point {
+                        x: len(1),
+                        y: len(1),
+                    },
+                    finishes: Some(Finishes {
+                        floor: Some(id(7)),
+                        walls: None,
+                        ceiling: None,
+                    }),
+                }),
+            ),
+        );
+        assert!(matches!(result, Err(CommandError::UnknownEntity(_))));
+        Ok(())
+    }
+
+    #[test]
+    fn create_material_takes_the_given_proxy_values_or_the_default() -> Result<(), String> {
+        let given = crate::proxy::ProxyValues::new([10, 20, 30], 250, 1000).ok_or("range")?;
+        let doc = build(vec![
+            Action::CreateMaterial(CreateMaterial {
+                name: "Steel".into(),
+                tile_size: None,
+                proxy: Some(given),
+                properties: Properties::new(),
+            }),
+            Action::CreateMaterial(CreateMaterial {
+                name: "Plain".into(),
+                tile_size: None,
+                proxy: None,
+                properties: Properties::new(),
+            }),
+        ])?;
+        assert_eq!(proxy_of(&doc, id(0))?, given);
+        assert_eq!(proxy_of(&doc, id(1))?, crate::proxy::ProxyValues::default());
+        Ok(())
+    }
+
+    #[test]
+    fn create_material_reads_without_a_proxy_argument() -> Result<(), serde_json::Error> {
+        let args: CreateMaterial = serde_json::from_str(r#"{"name":"Plain"}"#)?;
+        assert_eq!(args.proxy, None);
+        Ok(())
+    }
+
+    #[test]
+    fn a_downgrade_to_proxy_keeps_the_asset_and_takes_the_mean_color() -> Result<(), String> {
+        let mut doc = build(vec![Action::CreateMaterial(CreateMaterial {
+            name: "Oak".into(),
+            tile_size: None,
+            proxy: None,
+            properties: Properties::new(),
+        })])?;
+        let m = doc.materials.get_mut(&id(0)).ok_or("no material")?;
+        m.asset = Some(id(5));
+        m.fidelity = Fidelity::Library;
+        m.downgrade_to_proxy([120, 80, 40]);
+        assert_eq!(m.fidelity, Fidelity::Proxy);
+        assert_eq!(m.asset, Some(id(5)));
+        assert_eq!(m.proxy.base_color, [120, 80, 40]);
+        assert_eq!(
+            m.proxy.roughness,
+            crate::proxy::ProxyValues::default().roughness
+        );
         Ok(())
     }
 

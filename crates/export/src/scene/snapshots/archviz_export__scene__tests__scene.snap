@@ -748,6 +748,44 @@ expression: to_pretty_json(&scene).unwrap_or_default()
       ]
     }
   ],
+  "materials": [
+    {
+      "base_color": [
+        128,
+        128,
+        128
+      ],
+      "fidelity": "proxy",
+      "id": "06000000-0000-0000-0000-000000000000",
+      "metallic": 0,
+      "name": "Gypsum",
+      "roughness": 500
+    },
+    {
+      "base_color": [
+        128,
+        128,
+        128
+      ],
+      "fidelity": "proxy",
+      "id": "06000000-0000-0000-0000-000000000001",
+      "metallic": 0,
+      "name": "Oak",
+      "roughness": 500
+    },
+    {
+      "base_color": [
+        128,
+        128,
+        128
+      ],
+      "fidelity": "proxy",
+      "id": "06000000-0000-0000-0000-000000000002",
+      "metallic": 0,
+      "name": "Paint",
+      "roughness": 500
+    }
+  ],
   "project": {
     "id": "09000000-0000-0000-0000-000000000000",
     "name": "L-room"

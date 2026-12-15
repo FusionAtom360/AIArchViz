@@ -466,6 +466,48 @@
       ],
       "type": "object"
     },
+    "SceneMaterial": {
+      "additionalProperties": false,
+      "description": "A material and its Proxy values (10.1, Q-140). Roughness and metallic are\ninteger thousandths, 0 to 1000.",
+      "properties": {
+        "base_color": {
+          "description": "sRGB.",
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "fidelity": {
+          "$ref": "#/$defs/Fidelity"
+        },
+        "id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "metallic": {
+          "$ref": "#/$defs/Thousandths"
+        },
+        "name": {
+          "type": "string"
+        },
+        "roughness": {
+          "$ref": "#/$defs/Thousandths"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "fidelity",
+        "base_color",
+        "roughness",
+        "metallic"
+      ],
+      "type": "object"
+    },
     "SceneProject": {
       "additionalProperties": false,
       "properties": {
@@ -540,6 +582,11 @@
         "selected"
       ],
       "type": "object"
+    },
+    "Thousandths": {
+      "maximum": 1000,
+      "minimum": 0,
+      "type": "integer"
     },
     "Unit": {
       "description": "The unit of every length in scene.json.",
@@ -623,6 +670,13 @@
       },
       "type": "array"
     },
+    "materials": {
+      "description": "Every material, by id; every material slot of an element names one.",
+      "items": {
+        "$ref": "#/$defs/SceneMaterial"
+      },
+      "type": "array"
+    },
     "project": {
       "$ref": "#/$defs/SceneProject"
     },
@@ -662,6 +716,7 @@
     "storeys",
     "fiducials",
     "elements",
+    "materials",
     "variant_slots",
     "lights",
     "proposed_items",

@@ -154,6 +154,7 @@ impl Script {
         self.apply(Action::CreateMaterial(CreateMaterial {
             name: name.into(),
             tile_size: None,
+            proxy: None,
             properties: Properties::new(),
         }))
     }

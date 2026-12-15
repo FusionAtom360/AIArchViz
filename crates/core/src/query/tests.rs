@@ -83,6 +83,7 @@ pub(super) fn row(rooms: u16, openings: u16, items: u16, text: &str) -> Document
             asset: Some(id(11, 0)),
             tile_size: None,
             fidelity: Fidelity::Proxy,
+            proxy: Default::default(),
             properties: [(text.to_string(), PropertyValue::String(text.into()))].into(),
         },
     );
