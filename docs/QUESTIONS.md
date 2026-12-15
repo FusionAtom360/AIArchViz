@@ -1697,3 +1697,19 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) Anything else (say which).
   - Recommendation: (a).
 - Answer: 1 (b), 2 (a), 3 (a), as recommended (owner, 2026-12-14).
+
+## Q-138: T-508 runs last, and 14 of the tasks it depends on are not in docs/PROGRESS.md (T-508, status: open)
+
+- Context: I read CLAUDE.md, the T-508 entry in docs/PLAN.md and its Phase 5 ordering paragraph ("T-508 runs last. Exit: T-501 to T-517, T-506b and T-510b done and gates G-9, G-10, G-12, G-13, G-14 and G-17 passed."). T-508 "Depends on every other Phase 5 task". I stopped before any code.
+  - In docs/PROGRESS.md: T-501, T-502, T-503, T-504, T-505 and T-506 are present.
+  - Not in docs/PROGRESS.md: T-506b, T-507, T-509, T-510, T-510b, T-511, T-512, T-513, T-514, T-515, T-516, T-517, T-518 and T-519.
+  - T-507 has uncommitted work in this checkout (crates/export/src/ifc.rs and ifc/, edits to gltf.rs, lib.rs, limit_tests.rs and docs/DECISIONS.md), so another session is probably on it. I did not touch it.
+  - Gates G-12, G-13, G-14 and G-17 have not been passed, and G-10 is waiting on Q-136 (open).
+  - The 500-element performance test would cover "solve, export and load", and the export and load paths change in T-507, T-512 and T-516, so budgets measured now would have to be measured again. The user guide's screenshots would show the material picker (T-510b), operators (T-506b) and textured models (T-513, T-517), none of which exist yet.
+  - The "Done when" (budgets met, documents reviewed) can be met as written only once those tasks land.
+- 1. What should T-508 do now?
+  (a) Wait. Run T-508 after the dependencies above are in docs/PROGRESS.md. Recommended, because the plan says it runs last and the budgets and screenshots depend on them.
+  (b) Split it. Run the part that does not depend on the missing tasks now (the developer README, and the 500-element performance test against today's solve, export and load), and leave the user guide and the final budget check for a later session. This changes the task's shape, so it needs a new task ID (for example T-508a) in docs/PLAN.md, written by the owner.
+  (c) Run it as written anyway, with the missing tasks listed as not covered. Not recommended: the results would have to be redone.
+  - Recommendation: (a).
+- Answer:
