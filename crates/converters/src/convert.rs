@@ -409,7 +409,9 @@ mod tests {
 
     #[test]
     fn the_step_script_uses_core_triangle_budget() {
-        assert!(STEP_SCRIPT.contains(&format!("MAX_TRIANGLES = {TRIANGLE_BUDGET}\n")));
+        // CI checks files out with CRLF line endings; the script's text is the same.
+        let script = STEP_SCRIPT.replace("\r\n", "\n");
+        assert!(script.contains(&format!("MAX_TRIANGLES = {TRIANGLE_BUDGET}\n")));
     }
 
     #[test]
