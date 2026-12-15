@@ -43,8 +43,9 @@ with torch.no_grad():
             break
 t_done = time.time()
 v = np.asarray(mesh.vertices, dtype=np.float64); f = np.asarray(mesh.faces)
-# TripoSR output is z up and faces -x; this scene is z up and faces -y: (x, y, z) -> (-y, x, z)
-v = np.stack([-v[:, 1], v[:, 0], v[:, 2]], axis=1)
+# TripoSR output is z up and faces +x (checked on the Tormach photo: its pendant arm is on the
+# photo's right); this scene is z up and faces -y: (x, y, z) -> (y, -x, z), a rotation.
+v = np.stack([v[:, 1], -v[:, 0], v[:, 2]], axis=1)
 v = v - v.min(axis=0)
 v = v * (1000.0 / v.max())          # largest extent 1000 mm; core scales it
 with open("output.obj", "w") as o:
