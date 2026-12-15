@@ -17,11 +17,11 @@ use std::fmt;
 use std::path::Path;
 
 use archviz_core::{
-    Boundary, CanonicalError, ContentHash, Document, Fidelity, Length, LightKind, MaterialProblem,
-    PackageForm, Reason, RequiredParameter, SlotProblem, Source, TextureProblem, Thousandths, Uuid,
-    VariantKind, expected_color_space, footprint, height_range, material_problems,
-    model_slot_problems, package_form, proposed_items, texture_set_problems, to_canonical_json,
-    to_pretty_json,
+    Boundary, CanonicalError, ContentHash, Document, Fidelity, Length, LightKind, MapKind,
+    MaterialProblem, PackageForm, Reason, RequiredParameter, SlotProblem, Source, TextureProblem,
+    Thousandths, Uuid, VariantKind, expected_color_space, footprint, height_range,
+    material_package_form, material_problems, model_slot_problems, package_form, proposed_items,
+    texture_set_problems, to_canonical_json, to_pretty_json,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -56,11 +56,31 @@ pub enum SceneError {
         asset: Uuid,
         problem: TextureProblem,
     },
+    /// A texture file a packaged material needs cannot go into the package.
+    TextureFile {
+        hash: ContentHash,
+        problem: TextureFileProblem,
+    },
     /// The target folder exists and is not empty.
     NotEmpty(String),
     Io(String),
     Overflow,
 }
+
+/// Why a texture file cannot be copied into the package (11.3).
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum TextureFileProblem {
+    /// The project library has no file for the hash.
+    Missing,
+    /// The file's bytes do not hash to the name the document records.
+    HashMismatch,
+    /// The file is not a PNG.
+    NotPng,
+}
+
+/// The project library's texture files: the bytes stored under a content
+/// hash, or None when it has none.
+pub type TextureSource<'a> = &'a dyn Fn(&ContentHash) -> Option<Vec<u8>>;
 
 impl fmt::Display for SceneError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
@@ -94,6 +114,14 @@ impl fmt::Display for SceneError {
             SceneError::Material(p) => write!(f, "{}", material_problem_text(p)),
             SceneError::TextureSet { asset, problem } => {
                 write!(f, "texture set {asset}: {}", texture_problem_text(problem))
+            }
+            SceneError::TextureFile { hash, problem } => {
+                let why = match problem {
+                    TextureFileProblem::Missing => "is not in the project library",
+                    TextureFileProblem::HashMismatch => "does not hash to its name",
+                    TextureFileProblem::NotPng => "is not a PNG",
+                };
+                write!(f, "texture file {} {why}", hash.as_str())
             }
             SceneError::NotEmpty(p) => write!(f, "{p} exists and is not empty"),
             SceneError::Io(e) => f.write_str(e),
@@ -284,8 +312,19 @@ pub struct SceneElement {
     pub occurrence: Option<OccurrenceInfo>,
 }
 
-/// A material and its Proxy values (10.1, Q-140). Roughness and metallic are
-/// integer thousandths, 0 to 1000.
+/// The physical size of one texture repeat, in nanometers (10.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneTileSize {
+    pub width: Length,
+    pub height: Length,
+}
+
+/// A material (10.1, 11.3, Q-140). The Proxy values are always written, as
+/// the form a runtime falls back to; `textures` is present only when the
+/// material is packaged with its texture set, and then `fidelity` is its own.
+/// A material exported in its Proxy form has fidelity Proxy and no textures.
+/// Roughness and metallic are integer thousandths, 0 to 1000.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SceneMaterial {
@@ -296,6 +335,13 @@ pub struct SceneMaterial {
     pub base_color: [u8; 3],
     pub roughness: Thousandths,
     pub metallic: Thousandths,
+    /// One texture repeat, when the material has a tile size.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tile_size: Option<SceneTileSize>,
+    /// Package paths of the texture files by map kind, e.g.
+    /// "assets/textures/<sha256 hex>.png".
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub textures: BTreeMap<MapKind, String>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
@@ -528,12 +574,8 @@ fn package_proposed_items(doc: &Document) -> Result<Vec<RequiredParameter>, Scen
         let PackageForm::Proxy(Some(reason)) = package_form(doc.assets.get(&model)) else {
             continue;
         };
-        let why = match reason {
-            Reason::PackagingNotPermitted => "its license does not permit packaging",
-            Reason::PackagingUnknown => "whether its license permits packaging is not known",
-            Reason::LicenseRestricted => "its license class is Restricted",
-            Reason::LicenseUnknown => "its license class is Unknown and has no override note",
-            Reason::ProposedDefault | Reason::Missing | Reason::Underconstrained => continue,
+        let Some(why) = packaging_why(reason) else {
+            continue;
         };
         items.push(RequiredParameter {
             collection: "element_types".to_string(),
@@ -547,7 +589,99 @@ fn package_proposed_items(doc: &Document) -> Result<Vec<RequiredParameter>, Scen
             alternatives: Vec::new(),
         });
     }
+    for (id, m) in &doc.materials {
+        let asset = m.asset.and_then(|a| doc.assets.get(&a));
+        let PackageForm::Proxy(Some(reason)) = material_package_form(m, asset) else {
+            continue;
+        };
+        let Some(why) = packaging_why(reason) else {
+            continue;
+        };
+        items.push(RequiredParameter {
+            collection: "materials".to_string(),
+            entity: *id,
+            label: None,
+            field: "/asset".to_string(),
+            reason,
+            proposed: None,
+            proposed_display: Some(format!("Proxy values: {why}")),
+            unit: archviz_core::Unit::None,
+            alternatives: Vec::new(),
+        });
+    }
     Ok(items)
+}
+
+/// Why an asset exports in its Proxy form, for the Proposed-items list.
+fn packaging_why(reason: Reason) -> Option<&'static str> {
+    match reason {
+        Reason::PackagingNotPermitted => Some("its license does not permit packaging"),
+        Reason::PackagingUnknown => Some("whether its license permits packaging is not known"),
+        Reason::LicenseRestricted => Some("its license class is Restricted"),
+        Reason::LicenseUnknown => Some("its license class is Unknown and has no override note"),
+        Reason::ProposedDefault | Reason::Missing | Reason::Underconstrained => None,
+    }
+}
+
+const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
+
+/// One texture file for the package: its path, named by content hash, and its
+/// bytes exactly as the library holds them (11.3).
+fn texture_file(
+    hash: &ContentHash,
+    source: TextureSource<'_>,
+) -> Result<(String, Vec<u8>), SceneError> {
+    let fail = |problem| SceneError::TextureFile {
+        hash: hash.clone(),
+        problem,
+    };
+    let bytes = source(hash).ok_or_else(|| fail(TextureFileProblem::Missing))?;
+    let hex = sha256_hex(&bytes);
+    if hash.as_str().strip_prefix("sha256:") != Some(hex.as_str()) {
+        return Err(fail(TextureFileProblem::HashMismatch));
+    }
+    if !bytes.starts_with(&PNG_SIGNATURE) {
+        return Err(fail(TextureFileProblem::NotPng));
+    }
+    Ok((format!("assets/textures/{hex}.png"), bytes))
+}
+
+/// The package's materials and the texture files they need, by path.
+type Materials = (Vec<SceneMaterial>, BTreeMap<String, Vec<u8>>);
+
+/// The materials of the package and the texture files they need. A material
+/// whose texture set may be packaged carries its textures; any other is
+/// written in its Proxy form (10.4).
+fn materials(doc: &Document, source: TextureSource<'_>) -> Result<Materials, SceneError> {
+    let mut out = Vec::new();
+    let mut files = BTreeMap::new();
+    for (id, m) in &doc.materials {
+        let asset = m.asset.and_then(|a| doc.assets.get(&a));
+        let mut textures = BTreeMap::new();
+        let mut fidelity = Fidelity::Proxy;
+        if let (PackageForm::Model, Some(a)) = (material_package_form(m, asset), asset) {
+            fidelity = m.fidelity;
+            for (kind, map) in &a.maps {
+                let (path, bytes) = texture_file(&map.content_hash, source)?;
+                files.insert(path.clone(), bytes);
+                textures.insert(*kind, path);
+            }
+        }
+        out.push(SceneMaterial {
+            id: *id,
+            name: m.name.clone(),
+            fidelity,
+            base_color: m.proxy.base_color,
+            roughness: m.proxy.roughness,
+            metallic: m.proxy.metallic,
+            tile_size: m.tile_size.map(|t| SceneTileSize {
+                width: t.width,
+                height: t.height,
+            }),
+            textures,
+        });
+    }
+    Ok((out, files))
 }
 
 fn lights(doc: &Document) -> Result<Vec<SceneLight>, SceneError> {
@@ -581,7 +715,10 @@ fn lights(doc: &Document) -> Result<Vec<SceneLight>, SceneError> {
 }
 
 /// The scene description and the element GLBs, by package path.
-fn scene_and_assets(doc: &Document) -> Result<(Scene, BTreeMap<String, Vec<u8>>), SceneError> {
+fn scene_and_assets(
+    doc: &Document,
+    source: TextureSource<'_>,
+) -> Result<(Scene, BTreeMap<String, Vec<u8>>), SceneError> {
     if let Some(problem) = model_slot_problems(doc).into_iter().next() {
         return Err(SceneError::ModelSlot(problem));
     }
@@ -632,18 +769,8 @@ fn scene_and_assets(doc: &Document) -> Result<(Scene, BTreeMap<String, Vec<u8>>)
             return Err(SceneError::UnknownMaterial(*missing));
         }
     }
-    let materials = doc
-        .materials
-        .iter()
-        .map(|(id, m)| SceneMaterial {
-            id: *id,
-            name: m.name.clone(),
-            fidelity: m.fidelity,
-            base_color: m.proxy.base_color,
-            roughness: m.proxy.roughness,
-            metallic: m.proxy.metallic,
-        })
-        .collect();
+    let (materials, texture_files) = materials(doc, source)?;
+    assets.extend(texture_files);
     let storeys = doc
         .storeys
         .iter()
@@ -715,8 +842,10 @@ fn scene_and_assets(doc: &Document) -> Result<(Scene, BTreeMap<String, Vec<u8>>)
 }
 
 /// The scene.json description of `document`.
+/// A material that would carry textures is an error here, as in
+/// [`write_scene_package`].
 pub fn scene(document: &Document) -> Result<Scene, SceneError> {
-    Ok(scene_and_assets(document)?.0)
+    Ok(scene_and_assets(document, &|_| None)?.0)
 }
 
 /// Lowercase hex SHA-256 of `bytes`.
@@ -729,8 +858,20 @@ pub fn sha256_hex(bytes: &[u8]) -> String {
 
 /// Every file of the Scene Package for `document`, by path relative to the
 /// package folder (forward slashes). The same document gives the same bytes.
+///
+/// This form has no texture library: a material that would be packaged with
+/// textures is an error here. Use [`write_scene_package_with`] for those.
 pub fn write_scene_package(document: &Document) -> Result<BTreeMap<String, Vec<u8>>, SceneError> {
-    let (scene, mut files) = scene_and_assets(document)?;
+    write_scene_package_with(document, &|_| None)
+}
+
+/// Like [`write_scene_package`], with the project library's texture files
+/// (11.3). Each is checked against its content hash and copied unchanged.
+pub fn write_scene_package_with(
+    document: &Document,
+    textures: TextureSource<'_>,
+) -> Result<BTreeMap<String, Vec<u8>>, SceneError> {
+    let (scene, mut files) = scene_and_assets(document, textures)?;
     files.insert(
         SCENE_FILE.to_string(),
         to_canonical_json(&scene)?.into_bytes(),
@@ -746,7 +887,16 @@ pub fn write_scene_package(document: &Document) -> Result<BTreeMap<String, Vec<u
 /// Writes the Scene Package for `document` into `dir`, which must not exist
 /// or be empty, so no file from an earlier export is left behind.
 pub fn write_scene_package_dir(document: &Document, dir: &Path) -> Result<(), SceneError> {
-    let files = write_scene_package(document)?;
+    write_scene_package_dir_with(document, dir, &|_| None)
+}
+
+/// Like [`write_scene_package_dir`], with the project library's texture files.
+pub fn write_scene_package_dir_with(
+    document: &Document,
+    dir: &Path,
+    textures: TextureSource<'_>,
+) -> Result<(), SceneError> {
+    let files = write_scene_package_with(document, textures)?;
     let io = |p: &Path, e: std::io::Error| SceneError::Io(format!("{}: {e}", p.display()));
     if dir.exists() {
         let mut entries = std::fs::read_dir(dir).map_err(|e| io(dir, e))?;

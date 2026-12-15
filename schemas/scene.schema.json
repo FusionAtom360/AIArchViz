@@ -468,7 +468,7 @@
     },
     "SceneMaterial": {
       "additionalProperties": false,
-      "description": "A material and its Proxy values (10.1, Q-140). Roughness and metallic are\ninteger thousandths, 0 to 1000.",
+      "description": "A material (10.1, 11.3, Q-140). The Proxy values are always written, as\nthe form a runtime falls back to; `textures` is present only when the\nmaterial is packaged with its texture set, and then `fidelity` is its own.\nA material exported in its Proxy form has fidelity Proxy and no textures.\nRoughness and metallic are integer thousandths, 0 to 1000.",
       "properties": {
         "base_color": {
           "description": "sRGB.",
@@ -496,6 +496,42 @@
         },
         "roughness": {
           "$ref": "#/$defs/Thousandths"
+        },
+        "textures": {
+          "additionalProperties": false,
+          "description": "Package paths of the texture files by map kind, e.g.\n\"assets/textures/<sha256 hex>.png\".",
+          "properties": {
+            "ambient_occlusion": {
+              "type": "string"
+            },
+            "base_color": {
+              "type": "string"
+            },
+            "height": {
+              "type": "string"
+            },
+            "metallic": {
+              "type": "string"
+            },
+            "normal": {
+              "type": "string"
+            },
+            "roughness": {
+              "type": "string"
+            }
+          },
+          "type": "object"
+        },
+        "tile_size": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SceneTileSize"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "One texture repeat, when the material has a tile size."
         }
       },
       "required": [
@@ -549,6 +585,23 @@
         "elevation",
         "floor_to_floor",
         "default_ceiling_height"
+      ],
+      "type": "object"
+    },
+    "SceneTileSize": {
+      "additionalProperties": false,
+      "description": "The physical size of one texture repeat, in nanometers (10.2).",
+      "properties": {
+        "height": {
+          "$ref": "#/$defs/Length"
+        },
+        "width": {
+          "$ref": "#/$defs/Length"
+        }
+      },
+      "required": [
+        "width",
+        "height"
       ],
       "type": "object"
     },
