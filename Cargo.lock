@@ -155,6 +155,8 @@ name = "archviz-converters"
 version = "0.1.0"
 dependencies = [
  "archviz-core",
+ "image",
+ "png",
  "sha2",
  "windows-sys 0.61.2",
 ]

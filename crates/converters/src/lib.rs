@@ -3,6 +3,8 @@
 mod convert;
 mod generator;
 pub mod sandbox;
+mod texture;
+pub mod texture_work;
 
 pub use convert::{Converted, ImportError, ToolConfig, clean_mesh, step_to_mesh};
 pub use generator::{
@@ -11,4 +13,8 @@ pub use generator::{
 };
 pub use sandbox::{
     Isolation, IsolationPolicy, Limits, Outcome, RunReport, RunSpec, SandboxError, run_confined,
+};
+pub use texture::{
+    ConvertedMap, FolderImport, FolderOutcome, ImportedTextureSet, TextureConfig,
+    TextureImportError, convert_map, import_texture_folder,
 };

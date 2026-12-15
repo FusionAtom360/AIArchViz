@@ -204,10 +204,10 @@ pub(crate) struct Tool<'a> {
 }
 
 /// A work directory removed when dropped.
-struct WorkDir(PathBuf);
+pub(crate) struct WorkDir(pub(crate) PathBuf);
 
 impl WorkDir {
-    fn create(root: &Path) -> Result<WorkDir, ImportError> {
+    pub(crate) fn create(root: &Path) -> Result<WorkDir, ImportError> {
         static NEXT: AtomicU64 = AtomicU64::new(0);
         let n = NEXT.fetch_add(1, Ordering::Relaxed);
         let dir = root.join(format!("archviz-conv-{}-{n}", std::process::id()));
@@ -225,7 +225,7 @@ impl Drop for WorkDir {
 
 /// The only environment a tool gets. Every profile and temp folder is the
 /// work directory.
-fn tool_env(program: &Path, work: &Path) -> Vec<(String, String)> {
+pub(crate) fn tool_env(program: &Path, work: &Path) -> Vec<(String, String)> {
     let root = std::env::var("SystemRoot").unwrap_or_else(|_| "C:\\Windows".into());
     let tool_dir = program
         .parent()
@@ -254,7 +254,7 @@ fn tool_env(program: &Path, work: &Path) -> Vec<(String, String)> {
 }
 
 /// The last 400 characters of what the tool said, error stream first.
-fn detail(report: &RunReport) -> String {
+pub(crate) fn detail(report: &RunReport) -> String {
     let text = if report.stderr.trim().is_empty() {
         &report.stdout
     } else {

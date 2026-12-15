@@ -62,6 +62,7 @@ mod space;
 mod split;
 mod template;
 mod text_limit;
+mod texture_import;
 mod underlay;
 mod units;
 mod validity;
@@ -154,6 +155,13 @@ pub use space::{
 pub use split::{MergeRefusal, MergeWalls, SplitRefusal, SplitWall, WallEnd};
 pub use template::{MAX_LABEL_CHARS, Template, TemplateError, TemplateMesh};
 pub use text_limit::{MAX_MESSAGE_BYTES, MAX_TEXT_CHARS, bound_message};
+pub use texture_import::{
+    MAX_DECODED_BYTES, MAX_SOURCE_FILE_BYTES, MAX_SOURCE_PIXELS, MAX_TEXTURE_SIDE,
+    NormalConvention, ReportError as TextureReportError, SEAM_WARNING_PPM, SourceLimit,
+    TextureReport, check_source_size, directx_to_opengl, map_kind_from_name, mean_srgb,
+    parse_texture_report, power_of_two_side, render_texture_report, seam_score_ppm,
+    validate_texture_map,
+};
 pub use underlay::{
     CalibrationError, CreateUnderlay, PIXEL_MAX, SetUnderlayCalibration, UNDERLAY_LICENSE,
     check_known, direction_of, heading_of, residual, scaled_length,
