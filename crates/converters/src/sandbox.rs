@@ -948,7 +948,7 @@ mod tests {
                 "-NoProfile",
                 "-NonInteractive",
                 "-Command",
-                "$ErrorActionPreference = 'Stop'; $a = New-Object byte[] 900MB; $a[0] = 1",
+                "$ErrorActionPreference = 'Stop'; $a = [byte[]]::new(900MB); $a[0] = 1", // no cmdlet lookup
             ],
             IsolationPolicy::JobOnly,
         );
