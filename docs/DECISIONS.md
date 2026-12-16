@@ -589,7 +589,7 @@ MegaLights on
 - Date: 2026-12-16
 - Task or spike: T-521
 - Spec section: none (CLAUDE.md)
-- Decision: the check runs its tests under cargo-nextest and then the doc tests; each crate's integration tests are one binary, `tests/it.rs`; the solver timing test is in `crates/timing`, so the release build compiles only core and it; the host pipe test sets a 200 ms confirm wait (it sat out the default 60 s: 60.01 s before, 0.27 s after).
+- Decision: the check runs its tests under cargo-nextest and no doc tests (see below); each crate's integration tests are one binary, `tests/it.rs`; the solver timing test is in `crates/timing`, so the release build compiles only core and it; the host pipe test sets a 200 ms confirm wait (it sat out the default 60 s: 60.01 s before, 0.27 s after).
 - Times, in seconds, on the development machine, each run started after touching `crates/core/src/lib.rs`, on an otherwise warm `target`. "After" is the second run with the change; the first took 747 s, because it built the dependencies of the doc-test run once and `cargo deny` took 39 s.
 
   | Step | Local before | Local after |
@@ -625,5 +625,6 @@ MegaLights on
 
 - CI shows no speedup that stands out from the spread between runners (the two "before" runs differ by 220 s). The release build and the test build are shorter; the doc-test run adds about two minutes, and the runner's four cores gain little from running tests in parallel.
 - Two tests failed in CI only, under parallel load, and neither limit was raised: the texture time-limit test now converts a 4096 px image, and the sandbox memory-limit test runs with nothing beside it (`.config/nextest.toml`). The second starts PowerShell twice and took 43 to 46 s for both in CI, so each start has some 8 s to spare under its 30 s limit.
-- Deviation: none from the spec.
-- Status: recorded (T-521)
+- Doc tests removed (2026-12-16), after the times above, which still include them: the check no longer runs `cargo test --doc`, and every library crate sets `doctest = false`, so `cargo test` does not run them either. There were none. A code example in a doc comment is therefore never compiled; CLAUDE.md tells agents not to write one. No check enforces it. The times without the step are not measured.
+- Deviation: none from the spec. T-521's build line 4 says to keep the doc-test run; the owner removed it.
+- Status: approved (owner, 2026-12-16, "remove the doc-test support entirely")

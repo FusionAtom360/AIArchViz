@@ -16,6 +16,9 @@ path = "tests/it.rs"
 name = "archviz-mcp"
 path = "src/main.rs"
 
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 

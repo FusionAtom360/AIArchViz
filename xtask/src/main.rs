@@ -4,7 +4,6 @@ mod fixtures;
 mod float_lint;
 mod golden;
 mod line_limit;
-mod nextest;
 mod overflow;
 mod package;
 mod release;
@@ -120,9 +119,8 @@ impl Step {
                     "warnings",
                 ],
             ),
-            Step::Test => nextest::RUNS
-                .iter()
-                .try_for_each(|args| cargo(root, name, args)),
+            // No doc tests (DEC-53): every library sets `doctest = false`.
+            Step::Test => cargo(root, name, &["nextest", "run", "--workspace", "--locked"]),
             Step::ReleaseBuild => step(name, || release::build(root)),
             Step::Timing => step(name, || timing::step(root)),
             Step::Overflow => step(name, || overflow::step(root)),

@@ -16,6 +16,9 @@ path = "tests/it.rs"
 name = "archviz"
 path = "src/main.rs"
 
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 

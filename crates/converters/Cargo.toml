@@ -12,6 +12,9 @@ autotests = false
 name = "it"
 path = "tests/it.rs"
 
+[lib]
+doctest = false
+
 [lints]
 workspace = true
 
