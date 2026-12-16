@@ -38,7 +38,7 @@ use serde::{Deserialize, Serialize};
 use crate::command::CommandError;
 use crate::document::{
     Axis, Constraint, ConstraintKind, ConstraintStatus, Direction, Document, JoinType, Node,
-    Placement, Reference, Source, Sourced, Wall,
+    Placement, Reference, Source, Sourced, VariantKind, Wall,
 };
 use crate::identity::Uuid;
 use crate::length::Length;
@@ -516,6 +516,14 @@ pub(crate) fn merge(doc: &Document, args: &MergeWalls) -> Result<Change, Command
         }
         f.targets = targets;
     }
+    // A wall has one material slot (DEC-50): the kept wall's stays.
+    let kept_has_materials = after
+        .variant_slots
+        .values()
+        .any(|s| s.owner == keep && s.kind == VariantKind::Material);
+    after
+        .variant_slots
+        .retain(|_, s| !(kept_has_materials && s.owner == gone && s.kind == VariantKind::Material));
     for slot in after.variant_slots.values_mut() {
         if slot.owner == gone {
             slot.owner = keep;
@@ -581,7 +589,7 @@ pub(crate) fn merge(doc: &Document, args: &MergeWalls) -> Result<Change, Command
 mod tests {
     use super::*;
     use crate::command::{Action, Command, apply};
-    use crate::document::{Feature, Function, Point, WallSide, WallTop};
+    use crate::document::{Feature, Function, Point, VariantSlot, WallSide, WallTop};
     use crate::echo::tests::labeled_chain;
     use crate::edit::tests::{IN, center, dist, len, uid};
     use crate::log::{Event, History, LogEntry};
@@ -975,6 +983,41 @@ mod tests {
             assert_ne!(back.labels, doc.labels, "W-004 is retired");
             assert_eq!(with_labels(back, &doc), doc, "{from:?}");
         }
+        Ok(())
+    }
+
+    /// DEC-50: a wall has one material slot, so the kept wall's stays and
+    /// the removed wall's goes; alone, the removed wall's moves over.
+    #[test]
+    fn a_merge_leaves_one_material_slot() -> Result<(), CommandError> {
+        let (doc, [_, _, w3], _) = chain();
+        let halves = run(&doc, 1, split_action(w3, WallEnd::NodeA, 12 * 16))?;
+        let new = new_id(1, 0);
+        let slot = |owner| VariantSlot {
+            owner,
+            kind: VariantKind::Material,
+            options: Vec::new(),
+            selected: uid(3, 1),
+        };
+        let (kept, removed) = (uid(3, 70), uid(3, 71));
+        let on_the_wall = |d: &Document| -> Vec<Uuid> {
+            d.variant_slots
+                .iter()
+                .filter(|(_, s)| s.owner == w3)
+                .map(|(id, _)| *id)
+                .collect()
+        };
+        let mut both = halves.clone();
+        both.variant_slots.insert(kept, slot(w3));
+        both.variant_slots.insert(removed, slot(new));
+        let merged = run(&both, 2, merge_action(new, w3))?;
+        assert_eq!(on_the_wall(&merged), [kept]);
+        assert!(!merged.variant_slots.contains_key(&removed));
+
+        let mut one = halves;
+        one.variant_slots.insert(removed, slot(new));
+        let merged = run(&one, 2, merge_action(new, w3))?;
+        assert_eq!(on_the_wall(&merged), [removed]);
         Ok(())
     }
 
