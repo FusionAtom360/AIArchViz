@@ -2,6 +2,8 @@
 
 mod convert;
 mod generator;
+mod material_gen;
+mod material_runner;
 pub mod sandbox;
 mod texture;
 pub mod texture_work;
@@ -11,6 +13,11 @@ pub use generator::{
     GenerateError, GenerateInput, GeneratedModel, GeneratorId, HostedGenerator, LocalConfig,
     LocalGenerator, Locality, MAX_IMAGE_BYTES, MeshGenerator, generate_model, sha256_content_hash,
 };
+pub use material_gen::{
+    GeneratedMaterial, HostedMaterialGenerator, MaterialGenerateError, MaterialGenerator,
+    MaterialInput, MaterialSource, generate_material,
+};
+pub use material_runner::{LocalMaterialConfig, LocalMaterialGenerator};
 pub use sandbox::{
     Isolation, IsolationPolicy, Limits, Outcome, RunReport, RunSpec, SandboxError, run_confined,
 };

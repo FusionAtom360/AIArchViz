@@ -580,5 +580,6 @@ MegaLights on
   | CHORD (Ubisoft) | research only | not run | not run | not run | not run | Excluded by 10.6 |
 
   A repeated run with the same seed gave the same bytes (StableMaterials and MatFuse at 50 steps). Quality is from the builder's look at the outputs.
+- How it runs (T-515): `archviz_converters::generate_material` takes a PNG or JPEG photo or a text prompt, and one length. The photo is decoded in the texture sandbox and refused if more than 2% from square (Q-145 2 (a)). The maps go through the T-511 folder import. The tile is square at the user's length, the asset is Generated, license class Unknown, packaging unknown. The script runs under the job object alone, as in DEC-48 (deviation from 10.5: the network is not blocked by the OS; the Hugging Face libraries are told to stay offline). The model folder's `pipeline.py` is run code, so its hash is checked before every run. Through the adapter a material took about 35 s, including Python start and model load.
 - Deviation: 10.6 says candidates' licenses are verified before adoption. The Hugging Face repository carries the tag "openrail" and no license text or LICENSE file, so the terms on commercial use of output could not be read; the owner accepts it on the tag.
 - Status: approved (owner, 2026-12-15, "Use StableMaterials. It has an OpenRAIL license.")
