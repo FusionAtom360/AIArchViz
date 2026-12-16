@@ -1838,3 +1838,33 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Recommendation: (a).
 - Note on Q-143: running T-510b now matches its option (b). I have left Q-143 open for you to answer.
 - Answer: 1 (a), 2 (a), 3 (a), as recommended (owner, 2026-12-15, "Yes, all recommended"). Recorded as DEC-50.
+
+## Q-145: T-515 needs gate G-14 (a material generator benchmark and a photo of a real surface with one known dimension), which has not been run (T-515, status: open)
+
+- Context: I read CLAUDE.md, the T-515 entry, spec 10.6, D-18, S-8 and the G-14 row. T-511 is in docs/PROGRESS.md. G-14 has no line there and the repository holds no photo or dimension for it, so the second Done when line cannot be met as written. I stopped before any code. Nothing was downloaded or run.
+  - This machine: RTX 4050 Laptop, 6141 MiB (5920 MiB free today), the same one Q-135 benchmarked on.
+  - Candidates, from their Hugging Face pages on 2026-12-15:
+
+    | Candidate | License as listed | Inputs | Tileable (claimed) | Download | VRAM |
+    | --- | --- | --- | --- | --- | --- |
+    | MatFuse (gvecchio/MatFuse) | MIT | text, image (and sketch, palette) | yes | about 2.1 GB in safetensors (unet 1.58 GB, vae 529 MB, small files), plus the encoders its script fetches (not checked); 9.81 GB with the pickle checkpoints, not needed | not stated |
+    | StableMaterials (gvecchio/StableMaterials) | "openrail" tag only; no variant or license text on the page | text, image | yes; 512 x 512 | 8.93 GB | not stated |
+    | CHORD (Ubisoft) | research-only | | | gated | excluded by 10.6 |
+
+    MatForger's page refused access (401); it is described elsewhere as the predecessor of StableMaterials. None of the pages says anything about commercial use of output in words.
+  - Both candidates make a new material that resembles the input photo. Neither promises that the tile shows the same physical area or feature size as the photo, so "tile size equals the known dimension" is exact as a number while the grain inside the tile may not be at true scale.
+- 1. The photo and its dimension.
+  (a) You photograph a flat surface in the shop head-on in even light, and give me the file, the length in feet and inches, and what that length spans. Best: a square area with tape marks at its corners, the length being one side.
+  (b) I build what needs no model now (adapter interface, fake-generator tests, hosted stub, both input modes), and both Done when lines stay open, as was done for T-505.
+  - Recommendation: (a).
+- 2. What the known dimension means for tile_size (one length, a square tile, Q-139).
+  (a) The photo is cropped to a square whose side is the known dimension, and tile_size is that length. If your photo is wider than the marked square, you crop it before giving it to me; the app takes a square image in v1.
+  (b) The user gives two points and a length on any photo, and the System rectifies and crops it. A new UI and image step that the task does not ask for.
+  - Recommendation: (a). The generator mark and DECISIONS.md would say that the scale of the features inside the tile is not verified.
+- 3. The benchmark. May I download, into a folder outside the repository, from huggingface.co: (i) MatFuse's safetensors files and scripts, about 2.1 GB plus its encoders; (ii) the whole StableMaterials repository, 8.93 GB; and any Python packages they need from PyPI and download.pytorch.org?
+  (a) Both, and I run them here and record time, VRAM, seam score and license. You judge quality from the output images.
+  (b) MatFuse only.
+  (c) You run the benchmark on another NVIDIA machine and give me the numbers.
+  - Recommendation: (a). I would read the full license text of each before running it, and drop StableMaterials if its OpenRAIL terms restrict commercial use of output.
+- Q-136 (T-505, open) and DEC-48 (waiting for approval) cover the same adapter shape; an answer there before T-515 is built avoids doing it twice.
+- Answer:
