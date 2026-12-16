@@ -10,14 +10,13 @@ use std::path::Path;
 use std::process::Command;
 
 /// The packages and targets both steps select: the solver timing test lives
-/// in archviz-xtask's binary, the overflow test in archviz-core's library.
-const SELECTION: [&str; 7] = [
+/// in archviz-timing's library, the overflow test in archviz-core's.
+const SELECTION: [&str; 6] = [
     "-p",
-    "archviz-xtask",
+    "archviz-timing",
     "-p",
     "archviz-core",
     "--lib",
-    "--bins",
     "--locked",
 ];
 
@@ -76,8 +75,12 @@ mod tests {
         assert_eq!(&a[..2], ["test", "--release"]);
         assert!(a.contains(&"--no-run".to_string()));
         assert!(!a.contains(&"--".to_string()));
-        for needle in ["archviz-xtask", "archviz-core", "--lib", "--locked"] {
+        for needle in ["archviz-timing", "archviz-core", "--lib", "--locked"] {
             assert!(a.contains(&needle.to_string()), "{needle} missing: {a:?}");
+        }
+        // T-521: selecting xtask would compile archviz-cli in release.
+        for unwanted in ["archviz-xtask", "archviz-cli", "--bins", "--workspace"] {
+            assert!(!a.contains(&unwanted.to_string()), "{unwanted} in {a:?}");
         }
     }
 
@@ -106,7 +109,7 @@ mod tests {
     #[test]
     fn a_run_names_exactly_one_test() {
         let a = args(&Run::Test {
-            name: "timing::tests::x",
+            name: "tests::x",
             nocapture: true,
         });
         let tail: Vec<&str> = a
@@ -114,7 +117,7 @@ mod tests {
             .skip_while(|x| *x != "--")
             .map(String::as_str)
             .collect();
-        assert_eq!(tail, ["--", "--exact", "timing::tests::x", "--nocapture"]);
+        assert_eq!(tail, ["--", "--exact", "tests::x", "--nocapture"]);
         let quiet = args(&Run::Test {
             name: "o::t",
             nocapture: false,

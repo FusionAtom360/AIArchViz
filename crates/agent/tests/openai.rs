@@ -1,7 +1,7 @@
 //! The OpenAI adapter against a local server, and the rule that no key
 //! appears in logs, errors, history or project files.
 
-mod common;
+use crate::common;
 
 use std::io::{BufRead, BufReader, Read, Write};
 use std::net::TcpListener;

@@ -1,0 +1,23 @@
+//! The crate's integration tests, built as one binary (T-521). Each module is
+//! a file beside this one: add a new file here or it does not run.
+
+mod common;
+
+mod agent;
+mod budget;
+mod centered;
+mod confirm_wait;
+mod defaults;
+mod dimensions;
+mod eval;
+mod holds;
+mod injection;
+mod lengths;
+mod live;
+mod material_injection;
+mod openai;
+mod placement;
+mod proposals;
+mod questions;
+mod scripted;
+mod usability;

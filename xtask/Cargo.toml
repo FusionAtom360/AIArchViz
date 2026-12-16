@@ -17,4 +17,6 @@ workspace = true
 archviz-core = { path = "../crates/core" }
 archviz-cli = { path = "../crates/cli" }
 archviz-export = { path = "../crates/export" }
+# The timing step's limit and line prefix, shared with the test (T-521).
+archviz-timing = { path = "../crates/timing" }
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }

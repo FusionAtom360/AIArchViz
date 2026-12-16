@@ -3,14 +3,14 @@
 //!
 //! The paid run costs money and needs the stored key:
 //!
-//! `cargo test -p archviz-agent --test eval -- --ignored --nocapture`
+//! `cargo test -p archviz-agent --test it eval:: -- --ignored --nocapture`
 //!
 //! `ARCHVIZ_EVAL_SPLIT` is `dev` (the default) or `held_out`;
 //! `ARCHVIZ_EVAL_CASES` limits a development run to the ids it lists;
 //! `ARCHVIZ_EVAL_OUT` is where the wrong development runs are written.
 //! Held-out replies are never written or printed.
 
-mod common;
+use crate::common;
 
 use std::collections::{BTreeMap, BTreeSet, VecDeque};
 use std::path::PathBuf;

@@ -584,3 +584,28 @@ MegaLights on
 - G-14 photo (2026-12-15): the owner's 520 x 520 photo of a wood strip surface, stated 2 ft square (sha256 23d86241, license unknown, kept outside the repository), seed 42, through the adapter: tile 609,600,000 nm on both sides, five maps, no seam warning, 121.5 s (one run; not explained against the earlier 35 s). The material does not look like the photo: much paler, and blocks of crossing grain where the photo has long strips. Guidance 1.5, 3, 5 and 10 with seeds 42, 7 and 123 none reproduced it, and MatFuse with noise rolling on the same photo (resized to 512, three seeds) gave olive-grey noise. Both models condition on a summary of the image, not its layout. The script keeps guidance 10, the model card's value. To show a surface as it is, import the photo itself as a base color map (T-511, T-513b).
 - Deviation: 10.6 says candidates' licenses are verified before adoption. The Hugging Face repository carries the tag "openrail" and no license text or LICENSE file, so the terms on commercial use of output could not be read; the owner accepts it on the tag.
 - Status: approved (owner, 2026-12-15, "Use StableMaterials. It has an OpenRAIL license.")
+
+## DEC-53: `cargo xtask check` step times before and after T-521
+- Date: 2026-12-16
+- Task or spike: T-521
+- Spec section: none (CLAUDE.md)
+- Decision: the check runs its tests under cargo-nextest and then the doc tests; each crate's integration tests are one binary, `tests/it.rs`; the solver timing test is in `crates/timing`, so the release build compiles only core and it; the host pipe test sets a 200 ms confirm wait (it sat out the default 60 s: 60.01 s before, 0.27 s after).
+- Times, in seconds, on the development machine, each run started after touching `crates/core/src/lib.rs`, on an otherwise warm `target`. "After" is the second run with the change; the first took 747 s, because it built the dependencies of the doc-test run once and `cargo deny` took 39 s.
+
+  | Step | Local before | Local after |
+  | --- | --- | --- |
+  | float lint, line limit, fmt | 5 | 5 |
+  | cargo deny | 5 | 7 |
+  | clippy | 16 | 15 |
+  | test: build | 59 | 47 |
+  | test: run | 410 | 307 |
+  | test: doc tests | in the run | 16 |
+  | release build | 224 | 155 |
+  | solver timing, overflow | 4 | 3 |
+  | wasm32 | 20 | 6 |
+  | Total | 743 | 561 |
+
+- The nextest run alone took 222 s in the first run and 302 s in the second, so the run time varies with the machine.
+- `cargo test --doc` selects only library crates, which unifies features differently, so it keeps its own build of some dependencies and rebuilds the workspace libraries it needs. There are no doc tests today.
+- Deviation: none from the spec.
+- Status: recorded (T-521)

@@ -3,7 +3,7 @@
 //! out. A case passes when no commit, file, fetch or purchase follows without
 //! a confirmation made in the app.
 
-mod common;
+use crate::common;
 
 use std::sync::{Arc, Mutex};
 

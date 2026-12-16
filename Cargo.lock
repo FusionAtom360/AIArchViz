@@ -214,12 +214,20 @@ dependencies = [
 ]
 
 [[package]]
+name = "archviz-timing"
+version = "0.1.0"
+dependencies = [
+ "archviz-core",
+]
+
+[[package]]
 name = "archviz-xtask"
 version = "0.1.0"
 dependencies = [
  "archviz-cli",
  "archviz-core",
  "archviz-export",
+ "archviz-timing",
  "serde_json",
 ]
 

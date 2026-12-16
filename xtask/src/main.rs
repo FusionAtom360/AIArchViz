@@ -4,12 +4,15 @@ mod fixtures;
 mod float_lint;
 mod golden;
 mod line_limit;
+mod nextest;
 mod overflow;
 mod package;
 mod release;
 mod slice;
 mod spike;
 mod synth;
+#[cfg(test)]
+mod test_layout;
 mod timing;
 mod ue_build;
 
@@ -117,7 +120,9 @@ impl Step {
                     "warnings",
                 ],
             ),
-            Step::Test => cargo(root, name, &["test", "--workspace", "--locked"]),
+            Step::Test => nextest::RUNS
+                .iter()
+                .try_for_each(|args| cargo(root, name, args)),
             Step::ReleaseBuild => step(name, || release::build(root)),
             Step::Timing => step(name, || timing::step(root)),
             Step::Overflow => step(name, || overflow::step(root)),
@@ -391,6 +396,20 @@ mod tests {
             .position(|l| l.trim() == "run: cargo xtask check")
             .ok_or("no `run: cargo xtask check` step")?;
         assert!(at < check, "the cache must be restored before the check");
+        // T-521: cargo-nextest is pinned, cached and installed like cargo-deny.
+        for needle in [
+            "CARGO_NEXTEST_VERSION: ",
+            "path: ~/.cargo/bin/cargo-nextest.exe",
+            "key: cargo-nextest-${{ env.CARGO_NEXTEST_VERSION }}-${{ runner.os }}",
+            "if: steps.cache-nextest.outputs.cache-hit != 'true'",
+            "cargo install cargo-nextest --version ${{ env.CARGO_NEXTEST_VERSION }} --locked",
+        ] {
+            let line = yaml.lines().position(|l| l.contains(needle));
+            assert!(
+                line.is_some_and(|l| l < check),
+                "no `{needle}` before the check"
+            );
+        }
         let toolchain = yaml
             .lines()
             .position(|l| l.trim() == "rustup toolchain install")

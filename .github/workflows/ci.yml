@@ -10,6 +10,7 @@ permissions:
 env:
   CARGO_TERM_COLOR: always
   CARGO_DENY_VERSION: 0.22.1
+  CARGO_NEXTEST_VERSION: 0.9.154
 
 jobs:
   check:
@@ -34,6 +35,18 @@ jobs:
       - name: Install cargo-deny
         if: steps.cache-deny.outputs.cache-hit != 'true'
         run: cargo install cargo-deny --version ${{ env.CARGO_DENY_VERSION }} --locked
+
+      # T-521: the test step of the check runs under cargo-nextest.
+      - name: Cache cargo-nextest
+        id: cache-nextest
+        uses: actions/cache@v6
+        with:
+          path: ~/.cargo/bin/cargo-nextest.exe
+          key: cargo-nextest-${{ env.CARGO_NEXTEST_VERSION }}-${{ runner.os }}
+
+      - name: Install cargo-nextest
+        if: steps.cache-nextest.outputs.cache-hit != 'true'
+        run: cargo install cargo-nextest --version ${{ env.CARGO_NEXTEST_VERSION }} --locked
 
       # T-242: restore and save the cargo registry and `target`. The action's
       # default key hashes Cargo.lock, rust-toolchain.toml and the rustc

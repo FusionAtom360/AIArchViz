@@ -1,7 +1,7 @@
 //! The tool loop, the in-process tools and the context budget, against a
 //! scripted backend.
 
-mod common;
+use crate::common;
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};

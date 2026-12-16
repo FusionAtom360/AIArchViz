@@ -5,7 +5,7 @@
 //! user plays the person. The paid run puts the pinned model behind both and
 //! costs money:
 //!
-//! `cargo test -p archviz-agent --test usability -- --ignored --nocapture`
+//! `cargo test -p archviz-agent --test it usability:: -- --ignored --nocapture`
 //!
 //! `ARCHVIZ_USABILITY_RUNS` is how often each scenario runs (default 3);
 //! `ARCHVIZ_USABILITY_TOKEN_CAP` stops the run after that many input tokens
@@ -13,7 +13,7 @@
 //! ids containing it; `ARCHVIZ_USABILITY_OUT` is the folder the
 //! transcripts go to (default `docs/usability-1`).
 
-mod common;
+use crate::common;
 
 use std::path::PathBuf;
 use std::sync::Arc;

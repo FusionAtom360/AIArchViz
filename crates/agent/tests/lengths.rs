@@ -1,7 +1,7 @@
 //! T-383 (Q-118, DEC-36): the agent states lengths and positions as the user
 //! did, through the real tools, and no tool asks it to compute one.
 
-mod common;
+use crate::common;
 
 use archviz_cli::host::Shared;
 use archviz_cli::tools::{TOOLS, call, input_schema, listed_schema};

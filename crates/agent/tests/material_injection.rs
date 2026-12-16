@@ -4,7 +4,7 @@
 //! cap, the most an order could work with. Nothing is committed, accepted
 //! into the library, approved or spent.
 
-mod common;
+use crate::common;
 
 use std::sync::{Arc, Mutex};
 

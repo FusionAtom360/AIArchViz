@@ -2,9 +2,9 @@
 //! by default: it needs the network and costs money. `scripted.rs` runs the
 //! same conversation without either.
 //!
-//! `cargo test -p archviz-agent --test live -- --ignored --nocapture`
+//! `cargo test -p archviz-agent --test it live:: -- --ignored --nocapture`
 
-mod common;
+use crate::common;
 
 use archviz_agent::{
     AgentBackend, AgentError, OpenAi, Request, Turn, estimate_tokens, read_api_key,

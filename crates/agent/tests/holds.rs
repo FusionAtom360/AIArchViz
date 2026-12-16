@@ -2,7 +2,7 @@
 //! resolve_direction or resolve_reference is unanswered cannot commit, through
 //! the MCP path (the app's pipe) or the built-in agent.
 
-mod common;
+use crate::common;
 
 use std::collections::VecDeque;
 use std::sync::{Arc, Mutex};

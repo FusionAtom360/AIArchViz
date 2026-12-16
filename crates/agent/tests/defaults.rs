@@ -2,7 +2,7 @@
 //! asked. The model is a script that never asks; the tools, the project and
 //! the user's Confirm are the real ones.
 
-mod common;
+use crate::common;
 
 use std::sync::PoisonError;
 

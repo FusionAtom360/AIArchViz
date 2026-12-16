@@ -443,10 +443,14 @@ fn a_commit_over_the_pipe_is_logged_as_mcp() {
 /// The wire: the MCP server reaches the host over its pipe with a token.
 #[test]
 fn a_client_calls_tools_through_the_host_pipe() {
-    let (dir, shared) = fresh("pipe");
+    let (dir, mut shared) = fresh("pipe");
+    shared
+        .set_confirm_wait(std::time::Duration::from_millis(200))
+        .unwrap_or_else(|e| panic!("{e:?}"));
     let shared = Arc::new(Mutex::new(shared));
     let server = serve(&shared, &dir, Box::new(|| {})).unwrap_or_else(|e| panic!("{e:?}"));
     let attached = Attached::open(&dir).unwrap_or_else(|e| panic!("{e:?}"));
+    let started = std::time::Instant::now();
     let out = ok(attached.call("get_scene_summary", &json!({})));
     assert!(out.is_object());
     let p = ok(attached.call("propose_edit", &json!({"commands": [node(1)]})));
@@ -457,6 +461,10 @@ fn a_client_calls_tools_through_the_host_pipe() {
         code(attached.call("nope", &json!({}))),
         ErrorCode::BadRequest
     );
+    // T-521: nobody confirms here, so the commit waits out the whole wait;
+    // the 60 s default must not be the one it waits.
+    let took = started.elapsed();
+    assert!(took.as_secs() < 30, "the calls took {took:?}");
     drop(attached);
     drop(server);
     let _ = std::fs::remove_dir_all(&dir);

@@ -2,7 +2,7 @@
 //! what it draws. The model is a script; the tools, the project and the
 //! user's Confirm are the real ones.
 
-mod common;
+use crate::common;
 
 use std::sync::PoisonError;
 

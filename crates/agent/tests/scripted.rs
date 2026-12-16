@@ -2,7 +2,7 @@
 //! network. The model is a script; the tools, the project and the app's
 //! Confirm are the real ones.
 
-mod common;
+use crate::common;
 
 use archviz_agent::{AgentBackend, AgentError, Message, Request, ToolCall, Turn};
 use serde_json::{Value, json};

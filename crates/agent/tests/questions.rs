@@ -2,7 +2,7 @@
 //! G-4): the prompt asks only what the user's words leave open, in words the
 //! user can answer, and leaves floor items determined. One test per rule.
 
-mod common;
+use crate::common;
 
 use archviz_agent::{HostTools, SYSTEM_PROMPT, Tools};
 

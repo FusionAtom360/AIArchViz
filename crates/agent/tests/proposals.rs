@@ -1,7 +1,7 @@
 //! T-380: a proposal says what is wrong with it, through the real tools on
 //! the `names` evaluation scene (spec 8.3, 9.8; REVIEW-3 H-1).
 
-mod common;
+use crate::common;
 
 use archviz_cli::tools::call;
 use serde_json::{Value, json};

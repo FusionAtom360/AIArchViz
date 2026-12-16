@@ -2,7 +2,7 @@
 //! The model is a script; the tools, the project and the user's Confirm (a
 //! thread that presses it as the app would) are the real ones.
 
-mod common;
+use crate::common;
 
 use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Arc, Mutex, PoisonError};
