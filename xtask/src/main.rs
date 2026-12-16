@@ -2,6 +2,8 @@
 
 mod fixtures;
 mod float_lint;
+mod golden;
+mod line_limit;
 mod overflow;
 mod package;
 mod release;
@@ -15,7 +17,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 const USAGE: &str = "usage: cargo xtask <check | golden | slice | ue-build | ue-spike [--render] [--megalights] [--look C] | package [--verify]>
-  check  float lint, fmt, cargo deny, clippy, tests, one release build, release solver timing, release overflow check, wasm32 build of core
+  check  float lint, line limit, fmt, cargo deny, clippy, tests, one release build, release solver timing, release overflow check, wasm32 build of core
   golden  regenerate schemas/ (document and cli), fixtures/*/commands.txt and the insta snapshots
   slice   replay fixtures/shop and fixtures/l-room and write their DXF, GLB and Scene Package to target/slice
   ue-build  package ue/ArchVizHost for Win64 with UE 5.8 (ARCHVIZ_UE_DIR) into target/ue
@@ -33,7 +35,7 @@ fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
         Some("check") => check(),
-        Some("golden") => golden(),
+        Some("golden") => golden::golden(),
         Some("slice") => slice_step(),
         Some("ue-build") => ue_build_step(),
         Some("ue-spike") => ue_spike_step(args.get(1..).unwrap_or_default()),
@@ -53,6 +55,7 @@ fn main() -> ExitCode {
 #[derive(Clone, Copy)]
 enum Step {
     FloatLint,
+    LineLimit,
     Fmt,
     Deny,
     Clippy,
@@ -67,6 +70,7 @@ enum Step {
 /// come first so a failure shows in seconds.
 const STEPS: &[Step] = &[
     Step::FloatLint,
+    Step::LineLimit,
     Step::Fmt,
     Step::Deny,
     Step::Clippy,
@@ -81,6 +85,7 @@ impl Step {
     fn name(self) -> &'static str {
         match self {
             Step::FloatLint => "float lint (crates/core)",
+            Step::LineLimit => "line limit (source files)",
             Step::Fmt => "fmt",
             Step::Deny => "cargo deny",
             Step::Clippy => "clippy",
@@ -96,6 +101,7 @@ impl Step {
         let name = self.name();
         match self {
             Step::FloatLint => step(name, || float_lint_step(root)),
+            Step::LineLimit => step(name, || line_limit::check(root)),
             Step::Fmt => cargo(root, name, &["fmt", "--all", "--", "--check"]),
             Step::Deny => cargo(root, name, &["deny", "check"]),
             Step::Clippy => cargo(
@@ -138,67 +144,6 @@ fn check() -> Result<(), String> {
         s.run(&root)?;
     }
     println!("xtask check: all steps passed");
-    Ok(())
-}
-
-/// Regenerates every golden file. Review the diff by hand before committing.
-fn golden() -> Result<(), String> {
-    let root = workspace_root();
-    step("schemas/document.schema.json", || {
-        let schema = archviz_core::document_schema_json().map_err(|e| e.to_string())?;
-        let path = root.join("schemas").join("document.schema.json");
-        std::fs::write(&path, schema).map_err(|e| format!("{}: {e}", path.display()))
-    })?;
-    step("schemas/scene.schema.json", || {
-        let schema = archviz_export::scene_schema_json().map_err(|e| e.to_string())?;
-        let path = root.join("schemas").join("scene.schema.json");
-        std::fs::write(&path, schema).map_err(|e| format!("{}: {e}", path.display()))
-    })?;
-    step("schemas/cli/*.schema.json", || {
-        let dir = root.join("schemas").join("cli");
-        std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-        for (name, text) in archviz_cli::schemas()? {
-            let path = dir.join(name);
-            std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
-        }
-        Ok(())
-    })?;
-    step("fixtures/*/commands.txt", || {
-        for (name, text) in fixtures::all()? {
-            let dir = root.join("fixtures").join(name);
-            std::fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
-            let path = dir.join("commands.txt");
-            std::fs::write(&path, text).map_err(|e| format!("{}: {e}", path.display()))?;
-        }
-        Ok(())
-    })?;
-    step(
-        "insta snapshots (archviz-core, archviz-cli, archviz-export)",
-        || {
-            let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
-            let status = Command::new(cargo)
-                .args([
-                    "test",
-                    "-p",
-                    "archviz-core",
-                    "-p",
-                    "archviz-cli",
-                    "-p",
-                    "archviz-export",
-                    "--locked",
-                ])
-                .env("INSTA_UPDATE", "always")
-                .current_dir(&root)
-                .status()
-                .map_err(|e| format!("could not run cargo test: {e}"))?;
-            if status.success() {
-                Ok(())
-            } else {
-                Err(format!("cargo test exited with {status}"))
-            }
-        },
-    )?;
-    println!("xtask golden: done; review `git diff` before committing");
     Ok(())
 }
 
@@ -385,7 +330,8 @@ mod tests {
                 .position(|x| *x == n)
                 .unwrap_or_else(|| panic!("step `{n}` missing from {names:?}"))
         };
-        for cheap in ["float lint (crates/core)", "fmt", "cargo deny"] {
+        let line_limit = "line limit (source files)";
+        for cheap in ["float lint (crates/core)", line_limit, "fmt", "cargo deny"] {
             for costly in ["clippy", "test"] {
                 assert!(at(cheap) < at(costly), "{cheap} must come before {costly}");
             }
@@ -393,6 +339,7 @@ mod tests {
         assert_eq!(at("fmt") + 1, at("cargo deny"), "deny follows fmt");
         let before = [
             "float lint (crates/core)",
+            line_limit,
             "fmt",
             "clippy",
             "test",
