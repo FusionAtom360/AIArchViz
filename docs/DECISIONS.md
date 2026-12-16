@@ -624,7 +624,7 @@ MegaLights on
   | Total | 912 | 1132 | 1022 |
 
 - CI shows no speedup that stands out from the spread between runners (the two "before" runs differ by 220 s). The release build and the test build are shorter; the doc-test run adds about two minutes, and the runner's four cores gain little from running tests in parallel.
-- Two tests failed in CI only, under parallel load, and neither limit was raised: the texture time-limit test now converts a 4096 px image, and the sandbox memory-limit test runs with nothing beside it (`.config/nextest.toml`). The second starts PowerShell twice and took 43 to 46 s for both in CI, so each start has some 8 s to spare under its 30 s limit.
+- Two tests failed in CI only, under parallel load, and neither limit was raised: the texture time-limit test now converts a 4096 px image, and the sandbox memory-limit test allocates with `[byte[]]::new` instead of `New-Object`. The second starts PowerShell twice; in CI both starts together took 43 to 46 s with the cmdlet and 2.3 s without it, so the time went into looking the cmdlet up. Running that test alone was tried first, was not enough, and was removed again.
 - Doc tests removed (2026-12-16), after the times above, which still include them: the check no longer runs `cargo test --doc`, and every library crate sets `doctest = false`, so `cargo test` does not run them either. There were none. A code example in a doc comment is therefore never compiled; CLAUDE.md tells agents not to write one. No check enforces it. The times without the step are not measured.
 - Deviation: none from the spec. T-521's build line 4 says to keep the doc-test run; the owner removed it.
 - Status: approved (owner, 2026-12-16, "remove the doc-test support entirely")

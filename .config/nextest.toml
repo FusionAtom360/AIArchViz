@@ -1,8 +1,0 @@
-# cargo-nextest settings for the test step of `cargo xtask check` (T-521).
-
-# This test starts PowerShell twice under a 30 s limit of its own. On a CI
-# runner a start takes some 17 s with little else running, so it gets every
-# test slot and nothing runs beside it.
-[[profile.default.overrides]]
-filter = "package(archviz-converters) & test(=sandbox::tests::the_memory_limit_stops_a_runaway_child)"
-threads-required = "num-test-threads"
