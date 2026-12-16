@@ -324,3 +324,46 @@ fn the_real_model_makes_a_material_from_a_prompt_and_from_an_image() {
         println!("stored: {:?}", m.stored);
     }
 }
+
+/// Gate G-14 (S-8): the owner's photo of a wood surface, 2 ft square, through
+/// the real model. Set `ARCHVIZ_G14_PHOTO` and the `ARCHVIZ_MATERIAL_*`
+/// variables; the photo is of unknown license and stays out of the repository
+/// (10.4).
+#[test]
+fn the_g14_photo_gives_a_material_of_its_declared_tile_size() {
+    let (Some(local), Ok(path)) = (
+        LocalMaterialConfig::from_env(),
+        std::env::var("ARCHVIZ_G14_PHOTO"),
+    ) else {
+        eprintln!(
+            "SKIPPED: set ARCHVIZ_G14_PHOTO and ARCHVIZ_MATERIAL_PYTHON and _MODEL_DIR to run G-14"
+        );
+        return;
+    };
+    let two_feet = Length::from_nanometers(609_600_000);
+    let mut request = input(MaterialSource::Photo(std::fs::read(path).unwrap()));
+    request.tile_size = two_feet;
+    request.seed = 42;
+    request.source_urls = Vec::new();
+    let store = std::env::var_os("ARCHVIZ_G14_STORE").map_or_else(|| scratch("g14"), PathBuf::from);
+    let started = std::time::Instant::now();
+    let generator = LocalMaterialGenerator::new(local);
+    let m = generate_material(&generator, &config(), &request, &store).unwrap();
+    println!("G-14 {:.1}s", started.elapsed().as_secs_f32());
+    println!(
+        "G-14 tile (nm): {} x {}",
+        m.tile_size.width.nanometers(),
+        m.tile_size.height.nanometers()
+    );
+    println!("G-14 seam warnings: {:?}", m.seam_warnings);
+    for (kind, map) in &m.asset.maps {
+        println!("G-14 map {} {}", kind.name(), map.content_hash.as_str());
+    }
+    for line in &m.asset.converter_log {
+        println!("G-14 log: {line}");
+    }
+    assert_eq!(
+        m.tile_size,
+        TileSize::square(two_feet, Authority::UserStatedExact)
+    );
+}
