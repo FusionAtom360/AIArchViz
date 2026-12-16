@@ -343,10 +343,18 @@ pub enum FolderOutcome {
 /// `Wood_NormalDX`, `Wood_Normal_GL`, `Wood_ao`.
 fn classify_name(stem: &str) -> Option<(MapKind, Option<NormalConvention>)> {
     let lower = stem.to_ascii_lowercase();
-    let words: Vec<&str> = lower
+    let mut words: Vec<&str> = lower
         .split(|c: char| !c.is_ascii_alphanumeric())
         .filter(|w| !w.is_empty())
         .collect();
+    // A resolution at the end (`_4k`) says nothing about the map.
+    let resolution = |w: &str| {
+        w.strip_suffix('k')
+            .is_some_and(|n| !n.is_empty() && n.bytes().all(|b| b.is_ascii_digit()))
+    };
+    while words.last().is_some_and(|w| resolution(w)) {
+        words.pop();
+    }
     let last = *words.last()?;
     let before = words.len().checked_sub(2).map(|i| words[i]);
     let is_normal = |w: &str| matches!(w, "normal" | "nrm" | "nor");
@@ -356,7 +364,7 @@ fn classify_name(stem: &str) -> Option<(MapKind, Option<NormalConvention>)> {
         _ => None,
     };
     Some(match last {
-        "basecolor" | "albedo" | "diffuse" | "color" | "col" => (MapKind::BaseColor, None),
+        "basecolor" | "albedo" | "diffuse" | "diff" | "color" | "col" => (MapKind::BaseColor, None),
         "ambientocclusion" | "occlusion" | "ao" => (MapKind::AmbientOcclusion, None),
         "roughness" | "rough" => (MapKind::Roughness, None),
         "metallic" | "metalness" | "metal" => (MapKind::Metallic, None),
@@ -552,6 +560,14 @@ mod tests {
             ("Wood_AmbientOcclusion", Some((AmbientOcclusion, None))),
             ("Wood_AO", Some((AmbientOcclusion, None))),
             ("Wood_Displacement", Some((Height, None))),
+            // Poly Haven ends a name with the resolution and writes "diff".
+            ("red_brick_floor_diff_4k", Some((BaseColor, None))),
+            ("red_brick_floor_nor_gl_4k", Some((Normal, Some(OpenGl)))),
+            ("red_brick_floor_nor_dx_2K", Some((Normal, Some(DirectX)))),
+            ("red_brick_floor_rough_4k", Some((Roughness, None))),
+            ("red_brick_floor_disp_4k", Some((Height, None))),
+            ("red_brick_floor_4k", None),
+            ("4k", None),
             ("Wood_Preview1", None),
             ("Wood", None),
             ("", None),

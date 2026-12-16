@@ -386,11 +386,14 @@ impl App {
             None => {}
         }
         let (mut import, mut dropped) = (false, false);
+        let converting = self.texture_job.is_some();
         if let Some(f) = &mut self.materials.import {
-            import = texture_import_ui::form(ui, f, &mut dropped);
+            import = texture_import_ui::form(ui, f, converting, &mut dropped);
         }
         if dropped {
             self.materials.import = None;
+            // What is still converting is not proposed.
+            self.texture_job = None;
         }
         if import {
             self.start_texture_import(ui.ctx());

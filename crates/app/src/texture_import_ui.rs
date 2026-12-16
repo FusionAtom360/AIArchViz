@@ -51,6 +51,8 @@ pub(crate) struct Form {
     pub(crate) may_package: bool,
     pub(crate) source_note: String,
     pub(crate) normal_map: NormalMap,
+    /// Why the last try did not import.
+    error: Option<String>,
 }
 
 impl Form {
@@ -68,6 +70,7 @@ impl Form {
             may_package: false,
             source_note: String::new(),
             normal_map: NormalMap::Opengl,
+            error: None,
         }
     }
 
@@ -129,8 +132,9 @@ pub(crate) struct Job {
     done: Receiver<Result<Prepared, String>>,
 }
 
-/// The form; true when "Import and use" is clicked.
-pub(crate) fn form(ui: &mut egui::Ui, f: &mut Form, cancel: &mut bool) -> bool {
+/// The form; true when "Import and use" is clicked. It stays open while the
+/// maps convert and after a failure, and says why.
+pub(crate) fn form(ui: &mut egui::Ui, f: &mut Form, converting: bool, cancel: &mut bool) -> bool {
     let mut import = false;
     ui.group(|ui| {
         ui.strong(WHAT);
@@ -178,8 +182,14 @@ pub(crate) fn form(ui: &mut egui::Ui, f: &mut Form, cancel: &mut bool) -> bool {
             (NormalMap::Directx, "DirectX (green down)"),
         ];
         choice(ui, "Normal map", &mut f.normal_map, &normals);
+        if converting {
+            ui.label("Converting…");
+        } else if let Some(why) = &f.error {
+            ui.colored_label(ui.visuals().error_fg_color, format!("Not imported: {why}"));
+        }
         ui.horizontal(|ui| {
-            import = ui.button("Import and use").clicked();
+            let button = egui::Button::new("Import and use");
+            import = ui.add_enabled(!converting, button).clicked();
             *cancel = ui.button("Cancel").clicked();
         });
     });
@@ -210,18 +220,20 @@ impl App {
             self.message = format!("{WHAT}: one is still converting.");
             return;
         }
-        let (Some(session), Some(f)) = (&self.session, &self.materials.import) else {
+        let (Some(session), Some(f)) = (&self.session, &mut self.materials.import) else {
             return;
         };
+        f.error = None;
+        let target = f.target;
         let unit = session.document().project.default_unit;
+        let project = session.dir().to_path_buf();
         let (folder, given) = match f.folder_and_request(unit) {
             Ok(found) => found,
             Err(e) => {
-                self.message = format!("{WHAT}: {e}");
+                self.import_failed(target, &e);
                 return;
             }
         };
-        let project = session.dir().to_path_buf();
         let config = self
             .texture_config
             .clone()
@@ -229,10 +241,9 @@ impl App {
         let (send, done) = channel();
         self.texture_job = Some(Job {
             project: project.clone(),
-            target: f.target,
+            target,
             done,
         });
-        self.materials.import = None;
         self.message = format!("{WHAT}: converting…");
         let ctx = ctx.clone();
         std::thread::spawn(move || {
@@ -266,7 +277,20 @@ impl App {
         };
         match result {
             Ok(prepared) => self.propose_import(&job.project, job.target, prepared),
-            Err(e) => self.message = format!("{WHAT}: {e}"),
+            Err(e) => {
+                let why = e.strip_prefix("nothing was imported: ").unwrap_or(&e);
+                self.import_failed(job.target, why);
+            }
+        }
+    }
+
+    /// Says why on the status line and in the form, if it is still open.
+    fn import_failed(&mut self, target: Target, why: &str) {
+        self.message = format!("{WHAT}: {why}");
+        if let Some(f) = &mut self.materials.import
+            && f.target == target
+        {
+            f.error = Some(why.to_string());
         }
     }
 
@@ -280,7 +304,7 @@ impl App {
         // The id ImportMaterial gives its material.
         let material = Uuid::derive(import_key, "command", "0");
         let Some(action) = assign(&doc, target, Some(material)) else {
-            self.message = format!("{WHAT}: what it was for is gone.");
+            self.import_failed(target, "what it was for is gone");
             return;
         };
         let (use_id, use_key) = session.ids();
@@ -296,7 +320,14 @@ impl App {
         };
         self.message.clear();
         self.propose(WHAT, vec![import, apply]);
-        if self.pending.is_some() {
+        if self.pending.is_none() {
+            let why = self.message.clone();
+            let why = why.strip_prefix(&format!("{WHAT}: ")).unwrap_or(&why);
+            self.import_failed(target, why);
+        } else {
+            if self.materials.import.as_ref().map(|f| f.target) == Some(target) {
+                self.materials.import = None;
+            }
             let notes: Vec<String> = prepared
                 .seam_warnings
                 .into_iter()
@@ -336,6 +367,16 @@ mod tests {
             .unwrap_or_else(|| panic!("no target folder"))
             .join("archviz-texture-worker.exe");
         config
+    }
+
+    /// Runs frames until the conversion in the background is done with.
+    fn finish(ctx: &eframe::egui::Context, app: &mut App) {
+        let started = Instant::now();
+        while app.texture_job.is_some() {
+            assert!(started.elapsed() < Duration::from_secs(120), "no result");
+            std::thread::sleep(Duration::from_millis(50));
+            let _ = texts(ctx, app);
+        }
     }
 
     fn tree(dir: &Path) -> BTreeMap<String, Vec<u8>> {
@@ -405,13 +446,30 @@ mod tests {
         form.license = "CC0 1.0".to_string();
         form.may_package = true;
         form.source_note = "made by the test".to_string();
+        // A folder with no base color map fails: the form stays, with what
+        // was typed and why it failed.
+        form.folder = base.join("empty").display().to_string();
+        std::fs::create_dir_all(base.join("empty")).unwrap_or_else(|e| panic!("{e}"));
         click_on(&ctx, &mut app, "Import and use");
-        let started = Instant::now();
-        while app.texture_job.is_some() {
-            assert!(started.elapsed() < Duration::from_secs(120), "no result");
-            std::thread::sleep(Duration::from_millis(50));
-            let _ = texts(&ctx, &mut app);
-        }
+        finish(&ctx, &mut app);
+        assert!(app.pending.is_none());
+        let shown = texts(&ctx, &mut app);
+        assert!(
+            shown.iter().any(|(t, _)| t.starts_with("Not imported:")),
+            "{shown:?}"
+        );
+        let form = app
+            .materials
+            .import
+            .as_mut()
+            .unwrap_or_else(|| panic!("the form closed"));
+        assert_eq!(form.name, "Oak");
+        form.folder = maps.display().to_string();
+
+        click_on(&ctx, &mut app, "Import and use");
+        finish(&ctx, &mut app);
+        // It closes once the material is under review.
+        assert!(app.materials.import.is_none(), "{}", app.message);
         let (echo, _, _) = under_review(&app);
         assert!(echo.iter().any(|l| l.contains("\"Oak\"")), "{echo:?}");
         confirm_offscreen(&mut app);
