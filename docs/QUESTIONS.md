@@ -1804,7 +1804,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Recommendation: (a).
 - Answer: 1 (a), 2 (a), 3 (a), as recommended (owner, 2026-12-15, "Yes, one T-513b task"). The CC0 material for G-13 is not yet named.
 
-## Q-143: T-513b depends on T-510b, which is not done (T-513b, status: open)
+## Q-143: T-513b depends on T-510b, which is not done (T-513b, status: answered)
 
 - Context: the T-513b entry in docs/PLAN.md, as proposed in Q-142, lists "Depends on T-511, T-512, T-510b". T-510b (materials and variants in the app) has no line in docs/PROGRESS.md, no commit, and the app has no material picker. That dependency was my error in Q-142. Nothing in T-513b's Done when needs T-510b: the CLI `apply` command can already put a material on a wall layer. What is missing without it is a way to put the imported material on a wall inside the app.
 - 1. What should happen?
@@ -1812,7 +1812,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) Build T-510b first, then T-513b. You can then do all of G-13 in the app, but G-13 waits, and T-510b has its own open question to write first (how variant slots are created).
   (c) Build T-513b now without the app import action, and move that action into T-510b.
   - Recommendation: (a).
-- Waiting for your answer. No code was written for T-513b.
+- Answer: (b): T-510b was built first (e359a30, 4f3c78b), so T-513b keeps its dependency and is no longer blocked (owner, 2026-12-15). No code was written for T-513b.
 
 ## Q-144: How variant slots are created, and how the materials of an existing room or roof are changed (T-510b, status: answered)
 

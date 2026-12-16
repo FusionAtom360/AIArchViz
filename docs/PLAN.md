@@ -1138,6 +1138,11 @@ T-501 runs first. After it, the model tasks, the material tasks (in the order of
 - Build: the plugin loads textures from the package at runtime in the packaged build and feeds them to the T-404 world-aligned master material with the tile size from scene.json; Generated materials and Proxy fallbacks appear in the on-screen Proposed list; material variant slots cycle textured options.
 - Done when: an Unreal automation test shows exactly one texture repeat per 24 in on a test wall with a 24 in tile; cycling a material slot writes the expected selections.json; then gate G-13.
 
+**T-513b Textured materials from the project library.** Spec 10.2 to 10.4, 11.3. Depends on T-511, T-512, T-510b. Added by Q-142.
+
+- Build: the project library is `<project>/library/`; a core command that adds an imported texture set with its material (name, tile size from the user, license class, source note, packaging permission); a CLI `import_material` command and an app "import texture folder" action that run the T-511 folder import into that folder; CLI, app and MCP export read `<project>/library/<sha256>.png` and pass it to the Scene Package writer.
+- Done when: a folder of CC0 maps imported through the CLI gives a textured material that can be put on a wall; the app and CLI export identical bytes, and identical bytes on repeat; a missing library folder or file is an error naming the material and file, not a panic; a material that may not be packaged exports as Proxy and appears in Proposed items; then gate G-13.
+
 **T-514 Material acquisition tools.** Spec 9.1, 9.6, 10.3, 10.4. Depends on T-511, T-504. Mirrors T-504.
 
 - Build: search\_materials and fetch\_material on the T-504 allowlist, per-domain approval and request\_purchase; adapters for one or two CC0 libraries with public APIs, chosen after checking their terms (record the choice in docs/DECISIONS.md); search lists CC0 results before paid ones; a library-published physical size becomes tile\_size, otherwise the tile size is Proposed; names and descriptions marked untrusted; validation of every download through T-511 before it enters the library.
