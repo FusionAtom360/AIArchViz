@@ -1,7 +1,7 @@
 Implement task $ARGUMENTS from docs/PLAN.md.
 
 1. Read CLAUDE.md, the task entry, and each spec section it cites in docs/SPEC.md. Confirm every dependency task appears in docs/PROGRESS.md. Check that each line of the task's Done when can be met as written. If one cannot, stop and write docs/QUESTIONS.md before any code.
-2. State the files you will create or change and the tests you will write.
+2. State the files you will create or change and the tests you will write, with each file's current line count. Plan where new code goes so that no file passes 500 lines and no file already over it grows.
 3. Write the failing tests first. Run them and quote the failing output before you implement. If you wrote code first, say so in the PROGRESS line.
 4. Implement. While iterating, work on the touched crate only: `cargo fmt --all`, `cargo clippy -p <crate> --all-targets -- -D warnings`, `cargo test -p <crate>`. Run the full `cargo xtask check` once at the end, and again only if code changed after it.
 5. For each line of the task's Done when, quote the command output that proves it. Quote the default-case result of any proptest. A longer run (more cases) is optional: run it in the background with a 10 minute limit and do not wait on it.
