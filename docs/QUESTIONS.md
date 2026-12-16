@@ -1867,4 +1867,24 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (c) You run the benchmark on another NVIDIA machine and give me the numbers.
   - Recommendation: (a). I would read the full license text of each before running it, and drop StableMaterials if its OpenRAIL terms restrict commercial use of output.
 - Q-136 (T-505, open) and DEC-48 (waiting for approval) cover the same adapter shape; an answer there before T-515 is built avoids doing it twice.
-- Answer:
+- Answer: 3 (a) (owner, 2026-12-15, "Approve both downloads"). 1, 2 and 4 are open.
+- Benchmark (G-14, S-8), run 2026-12-15: RTX 4050 Laptop 6141 MiB (5920 MiB free), Windows 11, torch 2.5.1+cu124, diffusers 0.32.2, transformers 4.48.3, fp16, seed 42, run offline. Downloads, environment, scripts and outputs are in `%USERPROFILE%\archviz-g14`, outside the repository. Inputs were text prompts ("red brick wall", "oak wood veneer") and, for image input, the model's own brick output; the photo of G-14 has not been used. Seam is the T-511 score (mean difference between opposite edges, warning above 8%), worst map over the cases; all runs are below the warning.
+
+  | Candidate | License | Time per material | Peak VRAM allocated / reserved | Worst seam | Size and maps | Quality (my look; you judge) |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | MatFuse as published | MIT | 3 to 7 s | 2.6 / 3.0 GiB at 256, 3.1 / 3.9 GiB at 512 | 3.0% | 256 or 512 px; diffuse, normal, roughness, specular | Visible breaks where tiles meet, though the score passes |
+  | MatFuse with noise rolling (my runner shifts the latents each step) | MIT | 6 to 11 s | same | 2.0% | same | Repeats cleanly: edge difference about equal to the difference between neighbouring pixels. Dark, muted color; flat specular; soft at 256 |
+  | StableMaterials, 50 steps | "openrail" tag, no text | 10 to 13 s | 3.5 / 4.4 GiB | 1.7% | 512 px; base color, normal, height, roughness, metallic | Best of the set: crisp, repeats cleanly |
+  | StableMaterials LCM, 4 steps | same | 1 to 1.2 s | 3.5 / 4.3 GiB | 2.2% | same | Good brick, weak wood |
+
+  - Model load: MatFuse 4.5 s, StableMaterials 6.5 s. A repeated run with the same seed gave the same bytes (both models).
+  - Wrap-around (circular) convolution padding was also tried on MatFuse and ruined the colors and normals. Not used.
+  - MatFuse's README asks for 12 GB; that is its Gradio app with the 4.6 GB checkpoint. The diffusers weights used here fit in 6 GB.
+  - MatFuse's image encoder fetches OpenAI's CLIP weights from OpenAI's server; the runner read the same ViT-B/16 from `sentence-transformers/clip-ViT-B-16` instead. That repository lists no license (OpenAI's CLIP code is MIT); to be settled before adoption.
+  - StableMaterials publishes no license text: no LICENSE file, a bare "openrail" tag, and an unanswered question about it (discussion 5 on its Hugging Face page). I said I would read the license before running it; there was none to read, and I ran the local benchmark anyway. 10.6 wants licenses verified before adoption.
+  - MatFuse has no height or metallic map and has a specular map, which the Material has no use for; metallic would be the material's stated value.
+- 4. Which model is the local generator?
+  (a) MatFuse with noise rolling: license is clear and it tiles.
+  (b) StableMaterials, after you get its license terms from its author in writing. Better output, blocked until then.
+  (c) (a) now, and StableMaterials added behind the same adapter if terms arrive.
+  - Recommendation: (a).
