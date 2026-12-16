@@ -1888,3 +1888,35 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) StableMaterials, after you get its license terms from its author in writing. Better output, blocked until then.
   (c) (a) now, and StableMaterials added behind the same adapter if terms arrive.
   - Recommendation: (a).
+
+## Q-146: The stored form of a model, how scene.json places a shared file, and what templates and untextured meshes become (T-516, status: open)
+
+- Context: I read CLAUDE.md, the T-516 and T-517 entries, spec 5.4, 10.1 to 10.5, 11.3, 12.1, 12.3, Q-130 to Q-133, and the current code. T-501, T-503 and T-512 are in docs/PROGRESS.md. Every "Done when" line can be met as written. The points below fix stored data or the Scene Package contract and the spec does not settle them, so I stopped before any code.
+  - crates/converters/src/texture_work.rs keeps RGB only for base color and normal maps; every other map becomes one gray channel. A glTF metallic-roughness image keeps roughness in G and metallic in B, so running it through the T-511 converter as it is would destroy it.
+  - scene.json elements have a `translation` and no rotation. Each element's GLB has its rotation baked into the vertices and its origin at the lowest corner, so one file cannot be shared by two occurrences turned differently. Occurrences turn in quarter turns.
+  - A template element type (T-502) has no model asset, so its occurrences export as a box today.
+  - FreeCAD output from STEP has no materials, texture coordinates or normals.
+  - crates/converters cleans OBJ only, and core re-validates an OBJ (Q-133 3). A GLB holds f32, which core cannot hold.
+- 1. What are a stored model's materials and textures?
+  (a) The glTF metallic-roughness set: base color, normal, packed metallic-roughness and occlusion, plus the scalar factors. Each image is a separate PNG named by content hash, which the GLB names by the relative URI `textures/<sha256>.png`, so the unchanged bytes resolve from `assets/`. The texture worker gains a packed mode (linear RGB, same size caps). Emissive, alpha and extensions are dropped, each with a converter-log line.
+  (b) Base color and normal only; roughness and metallic become scalar factors and their images are dropped and logged.
+  - Recommendation: (a). (b) loses the difference between painted and bare metal on a machine, which G-17 looks at.
+  - Under either, the library is `<project>/library/<sha256>.glb` and `.png` (as Q-142), the asset's content_hash is the GLB's, and the writer reads the GLB to find its textures and checks every hash.
+- 2. Where is a stored model's origin, and how is it placed?
+  (a) Origin at the center of the footprint with the base at z = 0 (the T-502 convention), axes x = width, y = depth, z = height, written in glTF axes (5.4). scene.json elements drawn from a model file gain `rotation` (quarter turns), and their `translation` is the footprint center at the bottom. Every other element is unchanged. `mesh` names the model file.
+  (b) Origin at the lowest corner, like the element GLBs, plus `rotation`. The translation then depends on the rotation.
+  - Recommendation: (a). Until T-517 the UE plugin ignores `rotation`, so it would draw model and template occurrences shifted and unturned. I have not checked whether it loads a GLB with external images at all.
+- 3. What does "T-502 templates are written in it" mean for the package?
+  (a) The writer builds each used template's GLB from the element type's properties (deterministic, not from the library), names it by content hash, and template occurrences draw it instead of the box.
+  (b) Only a function that writes a template in the stored form. The package is unchanged and template occurrences stay boxes.
+  - Recommendation: (a). Otherwise the templates are never seen.
+- 4. What do a STEP file, or a glTF without these attributes, get?
+  (a) One material "default" (mid gray, not metallic), normals smoothed with a 30 degree split, and texture coordinates by box projection at 1 unit per meter. Each is logged.
+  (b) The same with flat normals.
+  - Recommendation: (a). Flat normals show every facet of a STEP cylinder.
+- 5. Who writes the GLB, and who re-validates it (10.5)?
+  (a) Blender writes an exact text form (positions in decimal mm, normals, texture coordinates, one group per material). Core parses and validates it with integer arithmetic, as `parse_obj_mm` does, and applies `normalize` to the type's declared dimensions. crates/export writes the GLB in Rust, for templates too. At export, a model whose bounds differ from its element type's declared dimensions by more than 2% on an axis is an error naming both (two types may name one file).
+  (b) Blender exports the GLB, and crates/export reads it back to validate it.
+  - Recommendation: (a). The bytes do not depend on Blender's exporter, core does the validation, and there is one GLB writer.
+- Note, no answer needed for T-516: the task builds the converter and the package writer, not a command or button that imports a model into a project (materials got T-513b for this, Q-142). G-17 will need one. I recommend a T-517b added to the plan.
+- Answer:
