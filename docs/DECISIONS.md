@@ -607,5 +607,23 @@ MegaLights on
 
 - The nextest run alone took 222 s in the first run and 302 s in the second, so the run time varies with the machine.
 - `cargo test --doc` selects only library crates, which unifies features differently, so it keeps its own build of some dependencies and rebuilds the workspace libraries it needs. There are no doc tests today.
+- Times, in seconds, of the `cargo xtask check` step in CI (`windows-latest`, each with a full dependency cache hit). Before: run 49746487496 (5a0041c, without the line-limit step) and run 49748975053 (619692b, the commit before T-521). After: the second attempt of run 49865773326 (0682062).
+
+  | Step | Before, 5a0041c | Before, 619692b | After |
+  | --- | --- | --- | --- |
+  | build xtask | 28 | 36 | 36 |
+  | float lint, line limit, fmt | 3 | 4 | 3 |
+  | cargo deny | 16 | 21 | 15 |
+  | clippy | 21 | 24 | 26 |
+  | test: build | 395 | 496 | 371 |
+  | test: run | 251 | 304 | 284 |
+  | test: doc tests | in the run | in the run | 128 |
+  | release build | 180 | 225 | 137 |
+  | solver timing, overflow | 1 | 1 | 1 |
+  | wasm32 | 18 | 22 | 21 |
+  | Total | 912 | 1132 | 1022 |
+
+- CI shows no speedup that stands out from the spread between runners (the two "before" runs differ by 220 s). The release build and the test build are shorter; the doc-test run adds about two minutes, and the runner's four cores gain little from running tests in parallel.
+- Two tests failed in CI only, under parallel load, and neither limit was raised: the texture time-limit test now converts a 4096 px image, and the sandbox memory-limit test runs with nothing beside it (`.config/nextest.toml`). The second starts PowerShell twice and took 43 to 46 s for both in CI, so each start has some 8 s to spare under its 30 s limit.
 - Deviation: none from the spec.
 - Status: recorded (T-521)
