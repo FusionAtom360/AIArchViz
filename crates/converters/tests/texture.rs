@@ -279,7 +279,7 @@ fn a_file_over_the_byte_cap_is_refused_before_it_is_read() {
 fn a_converter_that_runs_too_long_is_stopped_and_reported() {
     let dir = scratch("slow");
     let path = dir.join("c.png");
-    save_rgb(&path, 512, 512, |x, y| [x as u8, y as u8, 0]);
+    save_rgb(&path, 4096, 4096, |x, y| [x as u8, y as u8, 0]); // far over 20 ms of work
     let mut c = config();
     c.limits.wall_time = Duration::from_millis(20);
     let started = Instant::now();
