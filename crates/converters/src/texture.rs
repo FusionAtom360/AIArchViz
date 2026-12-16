@@ -16,8 +16,8 @@ use std::time::Duration;
 
 use archviz_core::{
     Asset, AssetKind, AssetProvenance, ContentHash, Fidelity, LicenseClass, MAX_SOURCE_FILE_BYTES,
-    MapKind, NormalConvention, SEAM_WARNING_PPM, TextureDecision, TextureError, TextureMap,
-    TextureReport, TextureReportError, TextureScale, TileSize, decide_texture,
+    MapKind, NormalConvention, ProxyValues, SEAM_WARNING_PPM, TextureDecision, TextureError,
+    TextureMap, TextureReport, TextureReportError, TextureScale, TileSize, decide_texture,
     parse_texture_report, texture_set_hash, validate_texture_map,
 };
 
@@ -319,6 +319,8 @@ pub struct ImportedTextureSet {
     pub skipped: Vec<String>,
     /// The files written to the store, one per map, named by content hash.
     pub stored: Vec<PathBuf>,
+    /// The mean of the base color map, sRGB: the Proxy color (10.2).
+    pub base_color: [u8; 3],
     pub isolation: Isolation,
 }
 
@@ -520,6 +522,8 @@ pub fn import_texture_folder(
         seam_warnings,
         skipped,
         stored,
+        // The worker reports a mean for every base color map.
+        base_color: mean.unwrap_or(ProxyValues::default().base_color),
         isolation,
     })))
 }

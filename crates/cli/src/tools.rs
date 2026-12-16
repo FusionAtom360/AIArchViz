@@ -1135,7 +1135,7 @@ pub(crate) fn write_export(
         format,
         destination: target.display().to_string(),
     };
-    let mut done = export(document, &request)?;
+    let mut done = export(dir, document, &request)?;
     done.destination = destination.to_string();
     Ok(done)
 }

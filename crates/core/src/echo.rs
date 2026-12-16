@@ -15,6 +15,7 @@
 use std::collections::{BTreeMap, BTreeSet};
 
 use crate::acknowledge::AcknowledgeViolations;
+use crate::asset::{PackageForm, package_form};
 use crate::command::{Action, Command, DimensionTarget, Motion, SetConstraintValue};
 use crate::create::{AddConstraint, CreateRoof, CreateWall, PlaceOccurrence};
 use crate::delete::DeleteEntity;
@@ -885,6 +886,21 @@ impl<'a> Names<'a> {
                     format!("Create datum {:?} on the line Y = {}", a.name, len(y))
                 }
             },
+            Action::ImportMaterial(a) => {
+                let carried = a.asset.may_package == Some(true)
+                    && package_form(Some(&a.asset)) == PackageForm::Model;
+                format!(
+                    "Import material {:?} with its textures, tile size {}, license {:?}; {}",
+                    a.name,
+                    tile(&a.tile_size),
+                    a.asset.license,
+                    if carried {
+                        "its texture files go into exports"
+                    } else {
+                        "its texture files stay out of exports (Proxy)"
+                    }
+                )
+            }
             Action::CreateMaterial(a) => match &a.tile_size {
                 Some(t) => format!("Create material {:?}, tile size {}", a.name, tile(t)),
                 None => format!("Create material {:?}", a.name),
@@ -1847,9 +1863,35 @@ pub(crate) mod tests {
     };
     use crate::document::*;
     use crate::edit::tests::{EAST, IN, STOREY, center, chain, datum, uid};
+    use crate::import_material::ImportMaterial;
     use crate::room_edit::{SetCeiling, SetSlab};
     use crate::underlay::{CreateUnderlay, SetUnderlayCalibration};
     use crate::variant_slot::SetVariantSlot;
+
+    fn texture_set() -> Asset {
+        let maps = BTreeMap::from([(
+            MapKind::BaseColor,
+            TextureMap {
+                content_hash: ContentHash::from_digest([7; 32]),
+                width_px: 4,
+                height_px: 4,
+                color_space: ColorSpace::Srgb,
+            },
+        )]);
+        Asset {
+            content_hash: crate::asset::texture_set_hash(&maps),
+            source_url: None,
+            license: "CC0 1.0".into(),
+            fidelity: Fidelity::Library,
+            converter_log: Vec::new(),
+            license_class: LicenseClass::PublicDomainCc0,
+            license_override_note: None,
+            may_package: Some(true),
+            provenance: Default::default(),
+            kind: AssetKind::TextureSet,
+            maps,
+        }
+    }
 
     fn l(nm: i64) -> Length {
         Length::from_nanometers(nm)
@@ -2722,6 +2764,15 @@ pub(crate) mod tests {
                 }),
                 r#"Edit the roof on storey "Ground": roof material "Oak" (was none)"#,
             ),
+            (
+                Action::ImportMaterial(Box::new(ImportMaterial {
+                    name: "Ash".into(),
+                    tile_size: TileSize::square(l(24 * IN), Authority::ManufacturerSpec),
+                    asset: texture_set(),
+                    base_color: [200, 180, 150],
+                })),
+                r#"Import material "Ash" with its textures, tile size 2'-0", license "CC0 1.0"; its texture files go into exports"#,
+            ),
         ]
     }
 
@@ -2733,7 +2784,7 @@ pub(crate) mod tests {
         let rows = table(walls, constraints, window);
         let covered: BTreeSet<String> = rows.iter().map(|(a, _)| a.kind().to_string()).collect();
         assert_eq!(covered, all_kinds());
-        assert_eq!(covered.len(), 38);
+        assert_eq!(covered.len(), 39);
         for (action, expected) in rows {
             let (text, c, after) = echo(&doc, action);
             assert_eq!(text, expected, "{}", c.action.kind());

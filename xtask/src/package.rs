@@ -98,6 +98,7 @@ ArchitecturesInstallIn64BitMode=x64compatible\n\
 [Files]\n\
 Source: \"{app}\\archviz-app.exe\"; DestDir: \"{{app}}\\app\"; Flags: ignoreversion\n\
 Source: \"{app}\\archviz-mcp.exe\"; DestDir: \"{{app}}\\app\"; Flags: ignoreversion\n\
+Source: \"{app}\\archviz-texture-worker.exe\"; DestDir: \"{{app}}\\app\"; Flags: ignoreversion\n\
 Source: \"{viewer}\\*\"; DestDir: \"{{app}}\\viewer\"; Flags: ignoreversion recursesubdirs createallsubdirs\n\
 \n\
 [Icons]\n\
@@ -155,6 +156,8 @@ pub fn build(root: &Path) -> Result<PathBuf, String> {
                 "archviz-app",
                 "-p",
                 "archviz-mcp",
+                "-p",
+                "archviz-converters",
             ])
             .current_dir(root),
         "cargo build --release",
@@ -281,6 +284,7 @@ fn install_and_remove(
     for needed in [
         r"app\archviz-app.exe",
         r"app\archviz-mcp.exe",
+        r"app\archviz-texture-worker.exe",
         r"viewer\ArchVizHost.exe",
     ] {
         if !dir.join(needed).is_file() {
@@ -362,6 +366,10 @@ mod tests {
         ));
         assert!(s.contains(
             "Source: \"C:\\w\\target\\release\\archviz-mcp.exe\"; DestDir: \"{app}\\app\""
+        ));
+        // The app's texture import runs this worker from beside itself (T-513b).
+        assert!(s.contains(
+            "Source: \"C:\\w\\target\\release\\archviz-texture-worker.exe\"; DestDir: \"{app}\\app\""
         ));
         assert!(
             s.contains("Source: \"C:\\w\\target\\ue\\Windows\\*\"; DestDir: \"{app}\\viewer\"")

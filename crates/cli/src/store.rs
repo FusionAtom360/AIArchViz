@@ -269,16 +269,20 @@ impl Project {
         if self.dir.join(SETTINGS).is_file() {
             std::fs::copy(self.dir.join(SETTINGS), dest.join(SETTINGS)).map_err(io)?;
         }
-        let assets = self.dir.join(ASSETS);
-        if assets.is_dir() {
-            std::fs::create_dir_all(dest.join(ASSETS)).map_err(io)?;
-            let mut files: Vec<_> = std::fs::read_dir(&assets)
+        // The library holds the textures an export reads (T-513b).
+        for folder in [ASSETS, crate::acquire::LIBRARY] {
+            let source = self.dir.join(folder);
+            if !source.is_dir() {
+                continue;
+            }
+            std::fs::create_dir_all(dest.join(folder)).map_err(io)?;
+            let mut files: Vec<_> = std::fs::read_dir(&source)
                 .map_err(io)?
                 .collect::<Result<_, _>>()
                 .map_err(io)?;
             files.sort_by_key(std::fs::DirEntry::file_name);
             for file in files.into_iter().filter(|f| f.path().is_file()) {
-                std::fs::copy(file.path(), dest.join(ASSETS).join(file.file_name())).map_err(io)?;
+                std::fs::copy(file.path(), dest.join(folder).join(file.file_name())).map_err(io)?;
             }
         }
         Ok(())
@@ -423,11 +427,20 @@ mod tests {
         let name = format!("{}.png", "a".repeat(64));
         std::fs::write(src.join(super::ASSETS).join(&name), b"image bytes")
             .unwrap_or_else(|e| panic!("{e}"));
+        // So does a texture in the library (T-513b).
+        let library = crate::acquire::LIBRARY;
+        std::fs::create_dir_all(src.join(library)).unwrap_or_else(|e| panic!("{e}"));
+        std::fs::write(src.join(library).join(&name), b"texture bytes")
+            .unwrap_or_else(|e| panic!("{e}"));
         let project = super::open(&src).unwrap_or_else(|e| panic!("{e:?}"));
         project.copy_to(&dest).unwrap_or_else(|e| panic!("{e:?}"));
         assert_eq!(
             std::fs::read(dest.join(super::ASSETS).join(&name)).ok(),
             Some(b"image bytes".to_vec())
+        );
+        assert_eq!(
+            std::fs::read(dest.join(library).join(&name)).ok(),
+            Some(b"texture bytes".to_vec())
         );
         drop(project);
         let _ = std::fs::remove_dir_all(&base);

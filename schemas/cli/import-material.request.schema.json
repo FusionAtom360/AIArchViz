@@ -1,0 +1,184 @@
+{
+  "$defs": {
+    "Authority": {
+      "description": "Dimension authority, highest first (D-11).",
+      "enum": [
+        "user_stated_exact",
+        "manufacturer_spec",
+        "cad_derived",
+        "measured_with_tolerance",
+        "proposed_default",
+        "mesh_derived"
+      ],
+      "type": "string"
+    },
+    "Length": {
+      "description": "A length in nanometers.",
+      "format": "int64",
+      "type": "integer"
+    },
+    "LicenseClass": {
+      "description": "License classes (10.4).",
+      "oneOf": [
+        {
+          "enum": [
+            "public_domain_cc0",
+            "attribution",
+            "restricted",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "commercial",
+          "description": "Purchased.",
+          "type": "string"
+        }
+      ]
+    },
+    "NormalMap": {
+      "description": "How a normal map is written when its file name does not say.",
+      "oneOf": [
+        {
+          "const": "opengl",
+          "description": "Green up, as glTF and Unreal write it.",
+          "type": "string"
+        },
+        {
+          "const": "directx",
+          "description": "Green down; converted on import.",
+          "type": "string"
+        }
+      ]
+    },
+    "Source": {
+      "description": "Where a value came from (spec 7.2).",
+      "enum": [
+        "user_stated",
+        "measured",
+        "derived",
+        "proposed",
+        "imported"
+      ],
+      "type": "string"
+    },
+    "Sourced": {
+      "additionalProperties": false,
+      "description": "A value together with its source (Q-4).",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/Length"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "type": "object"
+    },
+    "TileFields": {
+      "additionalProperties": false,
+      "properties": {
+        "authority": {
+          "$ref": "#/$defs/Authority"
+        },
+        "height": {
+          "$ref": "#/$defs/Length"
+        },
+        "width": {
+          "$ref": "#/$defs/Length"
+        }
+      },
+      "required": [
+        "width",
+        "height",
+        "authority"
+      ],
+      "type": "object"
+    },
+    "TileSize": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/TileFields"
+        },
+        {
+          "$ref": "#/$defs/Sourced",
+          "description": "The form before T-509: one length, so a square tile."
+        }
+      ],
+      "description": "The two forms a tile size is read from."
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`import-material`: imports a folder of PNG and JPEG maps as a material.",
+  "properties": {
+    "actor": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "folder": {
+      "description": "The folder that holds the maps.",
+      "type": "string"
+    },
+    "license": {
+      "type": "string"
+    },
+    "license_class": {
+      "$ref": "#/$defs/LicenseClass"
+    },
+    "license_override_note": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "may_package": {
+      "default": null,
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "normal_map": {
+      "$ref": "#/$defs/NormalMap",
+      "default": "opengl"
+    },
+    "source_note": {
+      "description": "Where the material was bought or found.",
+      "type": "string"
+    },
+    "tile_size": {
+      "$ref": "#/$defs/TileSize",
+      "description": "The physical size of one repeat."
+    },
+    "timestamp_ms": {
+      "default": null,
+      "format": "int64",
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "folder",
+    "name",
+    "tile_size",
+    "license_class",
+    "license",
+    "source_note"
+  ],
+  "title": "ImportMaterialRequest",
+  "type": "object"
+}

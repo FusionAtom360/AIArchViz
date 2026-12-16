@@ -34,6 +34,7 @@ mod exportable;
 mod geometry;
 mod grid;
 mod identity;
+mod import_material;
 mod inverse;
 mod items;
 mod length;
@@ -116,6 +117,7 @@ pub use geometry::{
     opening_violations, update_joins, wall_geometry, wall_profiles,
 };
 pub use identity::{Label, LabelAllocator, LabelError, PROJECT_NAMESPACE, Uuid};
+pub use import_material::ImportMaterial;
 pub use inverse::{InverseError, inverse};
 pub use items::{Rect, clearance_zone, footprint, height_range, proxy_box};
 pub use length::{Length, LengthError};

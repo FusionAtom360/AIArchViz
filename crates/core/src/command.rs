@@ -33,6 +33,7 @@ use crate::document::{
     Opening, OpeningEdge, OpeningKind, Placement, Reference, Source, Sourced, Storey, ViolationKey,
 };
 use crate::identity::Uuid;
+use crate::import_material::ImportMaterial;
 use crate::length::Length;
 use crate::opening_size::SetOpeningSize;
 use crate::operator::{ApplyOperator, RemoveOperator};
@@ -355,6 +356,7 @@ pub enum Action {
     SetWallTop(SetWallTop),
     SetRoof(SetRoof),
     SetVariantSlot(SetVariantSlot),
+    ImportMaterial(Box<ImportMaterial>),
 }
 
 impl Action {
@@ -399,6 +401,7 @@ impl Action {
             Action::SetWallTop(_) => "set_wall_top",
             Action::SetRoof(_) => "set_roof",
             Action::SetVariantSlot(_) => "set_variant_slot",
+            Action::ImportMaterial(_) => "import_material",
         }
     }
 }
@@ -903,6 +906,9 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
         Action::SetRoof(args) => crate::roof_edit::set_roof(&mut doc, args)?,
         Action::SetVariantSlot(args) => {
             crate::variant_slot::set_variant_slot(&mut doc, args, new_id(0))?;
+        }
+        Action::ImportMaterial(args) => {
+            crate::import_material::import_material(&mut doc, args, new_id(0), new_id(1))?;
         }
         Action::ApplyOperator(args) => crate::operator::apply_operator(&mut doc, args, new_id(0))?,
         Action::RemoveOperator(args) => doc = crate::operator::remove_operator(&doc, args)?.0,

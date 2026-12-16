@@ -136,6 +136,7 @@ mod status;
 mod step_ui;
 #[cfg(test)]
 mod test_support;
+mod texture_import_ui;
 mod top_bar_ui;
 mod underlay;
 mod underlay_ui;
@@ -306,6 +307,10 @@ struct App {
     assets: assets_ui::AssetsUi,
     /// The material form and the options ticked (T-510b).
     materials: materials_ui::Panel,
+    /// The texture folder being converted, if one is (T-513b).
+    texture_job: Option<texture_import_ui::Job>,
+    /// Where the texture worker is; None finds it beside the program.
+    texture_config: Option<archviz_converters::TextureConfig>,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -367,6 +372,8 @@ impl App {
             chat: chat_ui::Chat::default(),
             assets: assets_ui::AssetsUi::default(),
             materials: materials_ui::Panel::default(),
+            texture_job: None,
+            texture_config: None,
         }
     }
 
@@ -538,6 +545,7 @@ impl App {
     fn layout(&mut self, ui: &mut egui::Ui) {
         self.update_report();
         self.refresh_preview();
+        self.poll_texture_import(&ui.ctx().clone());
         self.escape_key(&ui.ctx().clone());
         self.step_keys(&ui.ctx().clone());
         self.shortcut_keys(&ui.ctx().clone());

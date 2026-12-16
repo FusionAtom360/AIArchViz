@@ -58,6 +58,7 @@ pub enum SceneError {
     },
     /// A texture file a packaged material needs cannot go into the package.
     TextureFile {
+        material: String,
         hash: ContentHash,
         problem: TextureFileProblem,
     },
@@ -115,13 +116,19 @@ impl fmt::Display for SceneError {
             SceneError::TextureSet { asset, problem } => {
                 write!(f, "texture set {asset}: {}", texture_problem_text(problem))
             }
-            SceneError::TextureFile { hash, problem } => {
+            SceneError::TextureFile {
+                material,
+                hash,
+                problem,
+            } => {
                 let why = match problem {
                     TextureFileProblem::Missing => "is not in the project library",
                     TextureFileProblem::HashMismatch => "does not hash to its name",
                     TextureFileProblem::NotPng => "is not a PNG",
                 };
-                write!(f, "texture file {} {why}", hash.as_str())
+                let hex = hash.as_str().strip_prefix("sha256:");
+                let file = format!("{}.png", hex.unwrap_or(hash.as_str()));
+                write!(f, "material {material:?}: texture file {file} {why}")
             }
             SceneError::NotEmpty(p) => write!(f, "{p} exists and is not empty"),
             SceneError::Io(e) => f.write_str(e),
@@ -667,10 +674,12 @@ const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 /// One texture file for the package: its path, named by content hash, and its
 /// bytes exactly as the library holds them (11.3).
 fn texture_file(
+    material: &str,
     hash: &ContentHash,
     source: TextureSource<'_>,
 ) -> Result<(String, Vec<u8>), SceneError> {
     let fail = |problem| SceneError::TextureFile {
+        material: material.to_string(),
         hash: hash.clone(),
         problem,
     };
@@ -701,7 +710,7 @@ fn materials(doc: &Document, source: TextureSource<'_>) -> Result<Materials, Sce
         if let (PackageForm::Model, Some(a)) = (material_package_form(m, asset), asset) {
             fidelity = m.fidelity;
             for (kind, map) in &a.maps {
-                let (path, bytes) = texture_file(&map.content_hash, source)?;
+                let (path, bytes) = texture_file(&m.name, &map.content_hash, source)?;
                 files.insert(path.clone(), bytes);
                 textures.insert(*kind, path);
             }

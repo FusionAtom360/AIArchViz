@@ -12,6 +12,7 @@ pub mod export;
 mod exports;
 pub mod gate;
 pub mod host;
+pub mod materials;
 pub mod selections;
 pub mod store;
 pub mod tools;
@@ -20,11 +21,12 @@ pub use export::{ExportFormat, ExportRequest, ExportResult, ExportedFile};
 
 use std::path::Path;
 
+use archviz_converters::TextureConfig;
 use archviz_core::{
-    Building, CommitError, Datum, DatumGeometry, Document, LayerA, Length, LogEntry,
-    MIN_JAMB_DISTANCE, Project as ProjectInfo, ProjectUnit, Proposal, ProposeError, ProposedAction,
-    RequiredParameter, Solution, Solver, Uuid, Violation, blocks_commit, prepare, propose,
-    required_parameters, to_canonical_json, to_pretty_json, validate,
+    Action, Building, Command, CommitError, Datum, DatumGeometry, Document, LayerA, Length,
+    LogEntry, MIN_JAMB_DISTANCE, Project as ProjectInfo, ProjectUnit, Proposal, ProposeError,
+    ProposedAction, RequiredParameter, Solution, Solver, Uuid, Violation, blocks_commit, prepare,
+    propose, required_parameters, to_canonical_json, to_pretty_json, validate,
 };
 use schemars::JsonSchema;
 use serde::de::DeserializeOwned;
@@ -278,7 +280,7 @@ fn fallback_response(message: &str) -> String {
     })
 }
 
-const USAGE: &str = "usage: archviz <new|apply|propose|commit|undo|redo|query|solve|validate|required-parameters|export|import-selections> <project-folder>";
+const USAGE: &str = "usage: archviz <new|apply|propose|commit|undo|redo|query|solve|validate|required-parameters|export|import-selections|import-material> <project-folder>";
 
 fn bad(message: String) -> CliError {
     CliError::new(ErrorCode::BadRequest, message)
@@ -365,6 +367,49 @@ fn commit_typed(
     })
 }
 
+/// `import-material`: converts a folder of maps into the project library and
+/// commits the material that uses them.
+fn import_material(
+    project: &mut store::Project,
+    req: materials::ImportMaterialRequest,
+    host: &mut dyn Host,
+) -> Result<Value, CliError> {
+    let given = materials::TextureFolder {
+        name: req.name,
+        tile_size: req.tile_size,
+        license_class: req.license_class,
+        license: req.license,
+        license_override_note: req.license_override_note,
+        may_package: req.may_package,
+        source_note: req.source_note,
+        normal_map: req.normal_map,
+    };
+    let prepared = materials::prepare_material(
+        project.dir(),
+        Path::new(&req.folder),
+        &given,
+        &TextureConfig::discover(),
+    )?;
+    let key = host.new_uuid();
+    let command = Command {
+        id: host.new_uuid(),
+        idempotency_key: key,
+        action: Action::ImportMaterial(Box::new(prepared.command)),
+    };
+    let action = ProposedAction::Commands {
+        commands: vec![command],
+    };
+    let proposal = propose(&project.history, &action).map_err(propose_error)?;
+    let commit = commit_typed(project, proposal, req.timestamp_ms, req.actor, host)?;
+    value(&materials::ImportMaterialResult {
+        // The id ImportMaterial gives its material.
+        material: Uuid::derive(key, "command", "0"),
+        commit,
+        seam_warnings: prepared.seam_warnings,
+        skipped: prepared.skipped,
+    })
+}
+
 /// Creates a project folder (`new`).
 pub fn new_project(
     dir: &Path,
@@ -417,6 +462,7 @@ enum Request {
     RequiredParameters,
     Export(ExportRequest),
     ImportSelections(selections::ImportSelectionsRequest),
+    ImportMaterial(materials::ImportMaterialRequest),
 }
 
 /// Parses the request of a subcommand other than `new`, before the project
@@ -443,6 +489,7 @@ fn parse_request(sub: &str, stdin: &str) -> Result<Request, CliError> {
         }
         "export" => Request::Export(parse(stdin)?),
         "import-selections" => Request::ImportSelections(parse(stdin)?),
+        "import-material" => Request::ImportMaterial(parse(stdin)?),
         other => return Err(bad(format!("unknown subcommand {other:?}; {USAGE}"))),
     })
 }
@@ -537,8 +584,13 @@ fn execute(
                 violations,
             })
         }
-        Request::Export(req) => value(&export::export(project.history.document(), &req)?),
+        Request::Export(req) => value(&export::export(
+            project.dir(),
+            project.history.document(),
+            &req,
+        )?),
         Request::ImportSelections(req) => selections::import(project, req, host),
+        Request::ImportMaterial(req) => import_material(project, req, host),
         Request::RequiredParameters => {
             let doc = project.history.document();
             let parameters = required_parameters(doc)
@@ -625,6 +677,11 @@ pub fn schemas() -> Result<Vec<(String, String)>, String> {
         schema_text::<selections::ImportSelectionsRequest>()?,
         schema_text::<Response<selections::ImportSelectionsResult>>()?,
     ));
+    out.extend(pair(
+        "import-material",
+        schema_text::<materials::ImportMaterialRequest>()?,
+        schema_text::<Response<materials::ImportMaterialResult>>()?,
+    ));
     Ok(out)
 }
 
@@ -638,7 +695,7 @@ mod tests {
     fn schema_files_are_current() -> Result<(), String> {
         let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas/cli");
         let generated = schemas()?;
-        assert_eq!(generated.len(), 24, "12 subcommands x request and response");
+        assert_eq!(generated.len(), 26, "13 subcommands x request and response");
         for (name, text) in generated {
             let on_disk =
                 std::fs::read_to_string(dir.join(&name)).map_err(|e| format!("{name}: {e}"))?;

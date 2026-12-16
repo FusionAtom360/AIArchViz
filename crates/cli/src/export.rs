@@ -8,13 +8,15 @@ use std::fs::OpenOptions;
 use std::io::{ErrorKind, Write};
 use std::path::Path;
 
-use archviz_core::{Document, proposed_items};
+use archviz_core::{ContentHash, Document, proposed_items};
 use archviz_export::{
-    MANIFEST_FILE, sha256_hex, write_dxf, write_glb, write_scene_package, write_scene_package_dir,
+    MANIFEST_FILE, sha256_hex, write_dxf, write_glb, write_scene_package_dir_with,
+    write_scene_package_with,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
+use crate::materials::library_file;
 use crate::{CliError, ErrorCode};
 
 /// What can be exported.
@@ -179,8 +181,13 @@ fn write_new(destination: &Path, bytes: &[u8]) -> Result<(), CliError> {
         .map_err(|e| CliError::new(ErrorCode::Io, format!("export was cut short: {e}")))
 }
 
-/// Exports the committed `document`. It only reads the document.
-pub fn export(document: &Document, req: &ExportRequest) -> Result<ExportResult, CliError> {
+/// Exports the committed `document` of the project at `project`, whose
+/// library holds the textures a Scene Package carries. It only reads both.
+pub fn export(
+    project: &Path,
+    document: &Document,
+    req: &ExportRequest,
+) -> Result<ExportResult, CliError> {
     let destination = Path::new(&req.destination);
     check(destination, req.format)?;
     let proposed = proposed_items(document).map_err(failed)?.len();
@@ -196,8 +203,9 @@ pub fn export(document: &Document, req: &ExportRequest) -> Result<ExportResult, 
             vec![listed(file_name(destination), &bytes)]
         }
         ExportFormat::ScenePackage => {
-            let package = write_scene_package(document).map_err(failed)?;
-            write_scene_package_dir(document, destination).map_err(failed)?;
+            let textures = |hash: &ContentHash| library_file(project, hash);
+            let package = write_scene_package_with(document, &textures).map_err(failed)?;
+            write_scene_package_dir_with(document, destination, &textures).map_err(failed)?;
             package.iter().map(|(p, b)| listed(p.clone(), b)).collect()
         }
     };

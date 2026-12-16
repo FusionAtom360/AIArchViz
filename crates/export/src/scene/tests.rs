@@ -993,9 +993,17 @@ fn a_texture_file_missing_from_the_library_is_an_error() {
     assert_eq!(
         err,
         Some(SceneError::TextureFile {
+            material: "Oak".into(),
             hash: png_hash(b'c'),
             problem: TextureFileProblem::Missing,
         })
+    );
+    // The message names the material and the file (T-513b).
+    let text = err.as_ref().map(ToString::to_string).unwrap_or_default();
+    let hex = png_hash(b'c').as_str().replace("sha256:", "");
+    assert!(
+        text.contains("\"Oak\"") && text.contains(&format!("{hex}.png")),
+        "{text}"
     );
     // The default writer has no library.
     assert_eq!(write_scene_package(&doc).err(), err);
@@ -1014,6 +1022,7 @@ fn a_texture_file_whose_bytes_do_not_match_its_hash_is_an_error() {
     assert_eq!(
         err,
         Some(SceneError::TextureFile {
+            material: "Oak".into(),
             hash: png_hash(b'c'),
             problem: TextureFileProblem::HashMismatch,
         })

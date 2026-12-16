@@ -139,6 +139,158 @@
       ],
       "type": "object"
     },
+    "Asset": {
+      "additionalProperties": false,
+      "description": "An external file (IfcDocumentReference).",
+      "properties": {
+        "content_hash": {
+          "$ref": "#/$defs/ContentHash"
+        },
+        "converter_log": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "fidelity": {
+          "$ref": "#/$defs/Fidelity"
+        },
+        "kind": {
+          "$ref": "#/$defs/AssetKind",
+          "description": "What the asset is (10). Absent from the stored form for a model."
+        },
+        "license": {
+          "description": "The license's name or text as the source gives it.",
+          "type": "string"
+        },
+        "license_class": {
+          "$ref": "#/$defs/LicenseClass",
+          "default": "unknown",
+          "description": "The license class (10.4). Unknown blocks use of a model."
+        },
+        "license_override_note": {
+          "default": null,
+          "description": "The user's recorded note that overrides a blocked Unknown class (10.4).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "maps": {
+          "additionalProperties": false,
+          "description": "The maps of a texture set, by kind (10); empty for a model. The\nasset's own `content_hash` is `asset::texture_set_hash` of them.",
+          "properties": {
+            "ambient_occlusion": {
+              "$ref": "#/$defs/TextureMap"
+            },
+            "base_color": {
+              "$ref": "#/$defs/TextureMap"
+            },
+            "height": {
+              "$ref": "#/$defs/TextureMap"
+            },
+            "metallic": {
+              "$ref": "#/$defs/TextureMap"
+            },
+            "normal": {
+              "$ref": "#/$defs/TextureMap"
+            },
+            "roughness": {
+              "$ref": "#/$defs/TextureMap"
+            }
+          },
+          "type": "object"
+        },
+        "may_package": {
+          "default": null,
+          "description": "Whether the license lets the file go into a delivered Scene Package\n(10.4); None means unknown, which exports like a refusal.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "provenance": {
+          "$ref": "#/$defs/AssetProvenance",
+          "default": {
+            "generator": null,
+            "input_hash": null,
+            "seed": null,
+            "source_urls": []
+          },
+          "description": "Where the file came from and, for a generated one, how (10.6)."
+        },
+        "source_url": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "content_hash",
+        "license",
+        "fidelity",
+        "converter_log"
+      ],
+      "type": "object"
+    },
+    "AssetKind": {
+      "description": "The two kinds of asset (10).",
+      "oneOf": [
+        {
+          "const": "model",
+          "description": "A mesh an element type references.",
+          "type": "string"
+        },
+        {
+          "const": "texture_set",
+          "description": "The image maps a material references.",
+          "type": "string"
+        }
+      ]
+    },
+    "AssetProvenance": {
+      "additionalProperties": false,
+      "description": "Where an asset came from (10.4, 10.6).",
+      "properties": {
+        "generator": {
+          "description": "The generator's model id and version, for a Generated asset.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "input_hash": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/ContentHash"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Hash of the generator's input."
+        },
+        "seed": {
+          "format": "uint64",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "source_urls": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "source_urls"
+      ],
+      "type": "object"
+    },
     "Authority": {
       "description": "Dimension authority, highest first (D-11).",
       "enum": [
@@ -320,6 +472,14 @@
         "message"
       ],
       "type": "object"
+    },
+    "ColorSpace": {
+      "description": "How a map's pixel values are read (10).",
+      "enum": [
+        "srgb",
+        "linear"
+      ],
+      "type": "string"
     },
     "Command": {
       "description": "One command (8.1): {id, kind, args, idempotency_key}.",
@@ -1263,6 +1423,31 @@
             },
             "kind": {
               "const": "set_variant_slot",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/ImportMaterial"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "import_material",
               "type": "string"
             }
           },
@@ -2850,6 +3035,42 @@
         }
       ]
     },
+    "ImportMaterial": {
+      "additionalProperties": false,
+      "description": "Adds an imported texture set and its material.",
+      "properties": {
+        "asset": {
+          "$ref": "#/$defs/Asset",
+          "description": "The texture-set asset: maps by content hash, license, packaging\npermission and the converter log with the source note."
+        },
+        "base_color": {
+          "description": "The mean of the base color map, kept as the Proxy color (10.2), sRGB.",
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        },
+        "tile_size": {
+          "$ref": "#/$defs/TileSize",
+          "description": "The physical size of one repeat, as the user or the maker states it."
+        }
+      },
+      "required": [
+        "name",
+        "tile_size",
+        "asset",
+        "base_color"
+      ],
+      "type": "object"
+    },
     "ItemSide": {
       "description": "A side of an occurrence footprint, in the occurrence's own frame.",
       "enum": [
@@ -2906,6 +3127,25 @@
       "description": "A length in nanometers.",
       "format": "int64",
       "type": "integer"
+    },
+    "LicenseClass": {
+      "description": "License classes (10.4).",
+      "oneOf": [
+        {
+          "enum": [
+            "public_domain_cc0",
+            "attribution",
+            "restricted",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "commercial",
+          "description": "Purchased.",
+          "type": "string"
+        }
+      ]
     },
     "Light": {
       "additionalProperties": false,
@@ -5053,6 +5293,35 @@
         "wall",
         "from",
         "offset"
+      ],
+      "type": "object"
+    },
+    "TextureMap": {
+      "additionalProperties": false,
+      "description": "One image of a texture set.",
+      "properties": {
+        "color_space": {
+          "$ref": "#/$defs/ColorSpace"
+        },
+        "content_hash": {
+          "$ref": "#/$defs/ContentHash"
+        },
+        "height_px": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "width_px": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "content_hash",
+        "width_px",
+        "height_px",
+        "color_space"
       ],
       "type": "object"
     },

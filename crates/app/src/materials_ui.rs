@@ -8,6 +8,7 @@ use std::collections::BTreeSet;
 use crate::App;
 use crate::info_ui::entity_id;
 use crate::scene::Entity;
+use crate::texture_import_ui;
 use archviz_core::{
     Action, Command, CreateMaterial, Document, ProxyValues, SetRoof, SetSpace, SetVariantSelection,
     SetVariantSlot, SetWallLayers, Uuid, VariantKind, catalog_materials,
@@ -21,6 +22,8 @@ pub(crate) struct Panel {
     owner: Option<Uuid>,
     /// The new material being typed, if the form is open.
     pub(crate) new: Option<NewMaterial>,
+    /// The texture folder being described, if that form is open (T-513b).
+    pub(crate) import: Option<texture_import_ui::Form>,
     /// The materials ticked as options of a new variant slot.
     offered: BTreeSet<Uuid>,
 }
@@ -53,7 +56,7 @@ impl NewMaterial {
 
 /// A place a picked material goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
-enum Target {
+pub(crate) enum Target {
     Layer { wall: Uuid, index: usize },
     Floor { space: Uuid },
     Ceiling { space: Uuid },
@@ -69,6 +72,8 @@ enum Ask {
     Propose(String, Box<Action>),
     /// The form for a new material.
     New(Target),
+    /// The form for a folder of textures.
+    Import(Target),
 }
 
 /// The project's materials and the catalog's, by name.
@@ -95,7 +100,7 @@ fn name_of(list: &[(Uuid, String)], id: Uuid) -> String {
 
 /// The command that puts `material` on `target`; None takes it off, which a
 /// wall layer does not allow.
-fn assign(doc: &Document, target: Target, material: Option<Uuid>) -> Option<Action> {
+pub(crate) fn assign(doc: &Document, target: Target, material: Option<Uuid>) -> Option<Action> {
     match target {
         Target::Layer { wall, index } => {
             let w = doc.walls.get(&wall)?;
@@ -175,6 +180,12 @@ fn picker(
                 }
                 if ui.selectable_label(false, "New material…").clicked() {
                     *ask = Some(Ask::New(target));
+                }
+                if ui
+                    .selectable_label(false, "Import texture folder…")
+                    .clicked()
+                {
+                    *ask = Some(Ask::Import(target));
                 }
             });
     });
@@ -364,8 +375,25 @@ impl App {
         }
         match ask {
             Some(Ask::Propose(what, action)) => self.propose_actions(&what, vec![*action]),
-            Some(Ask::New(target)) => self.materials.new = Some(NewMaterial::for_target(target)),
+            Some(Ask::New(target)) => {
+                self.materials.new = Some(NewMaterial::for_target(target));
+                self.materials.import = None;
+            }
+            Some(Ask::Import(target)) => {
+                self.materials.import = Some(texture_import_ui::Form::for_target(target));
+                self.materials.new = None;
+            }
             None => {}
+        }
+        let (mut import, mut dropped) = (false, false);
+        if let Some(f) = &mut self.materials.import {
+            import = texture_import_ui::form(ui, f, &mut dropped);
+        }
+        if dropped {
+            self.materials.import = None;
+        }
+        if import {
+            self.start_texture_import(ui.ctx());
         }
         if cancel {
             self.materials.new = None;

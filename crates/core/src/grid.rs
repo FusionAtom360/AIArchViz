@@ -255,6 +255,12 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
                 s.always("/args/tile_size/height", t.height);
             }
         }
+        Action::ImportMaterial(m) => {
+            if m.tile_size.authority == Authority::UserStatedExact {
+                s.always("/args/tile_size/width", m.tile_size.width);
+                s.always("/args/tile_size/height", m.tile_size.height);
+            }
+        }
         Action::CreateSlab(sl) => {
             s.option("/args/thickness", &sl.thickness);
             s.option("/args/elevation", &sl.elevation);

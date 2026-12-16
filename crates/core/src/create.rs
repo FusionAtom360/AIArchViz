@@ -361,7 +361,7 @@ fn need<T>(map: &BTreeMap<Uuid, T>, id: Uuid) -> Result<(), CommandError> {
     }
 }
 
-fn fresh<T>(map: &BTreeMap<Uuid, T>, id: Uuid) -> Result<Uuid, CommandError> {
+pub(crate) fn fresh<T>(map: &BTreeMap<Uuid, T>, id: Uuid) -> Result<Uuid, CommandError> {
     if map.contains_key(&id) {
         Err(CommandError::IdCollision(id))
     } else {

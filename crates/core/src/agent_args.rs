@@ -96,6 +96,15 @@ pub fn agent_propose_schema() -> Value {
 
 /// Replaces every definition that holds a coordinate or an integer length.
 fn patch(defs: &mut Map<String, Value>) {
+    // The user imports textures, with their license and packaging permission
+    // (10.4, T-513b); the agent is not offered that command.
+    if let Some(all) = defs
+        .get_mut("Command")
+        .and_then(|d| d.get_mut("oneOf"))
+        .and_then(Value::as_array_mut)
+    {
+        all.retain(|b| kind_of(b) != Some("import_material"));
+    }
     defs.insert(
         "Length".into(),
         json!({"type": "string", "description":
