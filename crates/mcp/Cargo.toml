@@ -23,10 +23,10 @@ doctest = false
 workspace = true
 
 [dependencies]
-archviz-cli = { version = "0.1.0", path = "../cli" }
+archviz-cli = { version = "0.4.0", path = "../cli" }
 jsonschema = { version = "0.63.2", default-features = false }
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
 
 [dev-dependencies]
-archviz-core = { version = "0.1.0", path = "../core" }
+archviz-core = { version = "0.4.0", path = "../core" }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }

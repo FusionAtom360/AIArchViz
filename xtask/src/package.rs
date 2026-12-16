@@ -342,7 +342,7 @@ mod tests {
 
     #[test]
     fn the_version_is_the_workspace_version() {
-        assert_eq!(VERSION, "0.1.0");
+        assert_eq!(VERSION, "0.4.0");
         assert_eq!(Layout::of(Path::new("w")).version, VERSION);
     }
 

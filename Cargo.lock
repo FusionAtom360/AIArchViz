@@ -102,7 +102,7 @@ dependencies = [
 
 [[package]]
 name = "archviz-agent"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "archviz-cli",
  "archviz-core",
@@ -116,7 +116,7 @@ dependencies = [
 
 [[package]]
 name = "archviz-app"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "archviz-agent",
  "archviz-cli",
@@ -134,7 +134,7 @@ dependencies = [
 
 [[package]]
 name = "archviz-cli"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "archviz-converters",
  "archviz-core",
@@ -154,7 +154,7 @@ dependencies = [
 
 [[package]]
 name = "archviz-converters"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "archviz-core",
  "archviz-export",
@@ -168,7 +168,7 @@ dependencies = [
 
 [[package]]
 name = "archviz-core"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "insta",
  "jsonschema",
@@ -182,7 +182,7 @@ dependencies = [
 
 [[package]]
 name = "archviz-eval"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "archviz-core",
  "serde",
@@ -191,7 +191,7 @@ dependencies = [
 
 [[package]]
 name = "archviz-export"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "archviz-core",
  "dxf",
@@ -207,7 +207,7 @@ dependencies = [
 
 [[package]]
 name = "archviz-mcp"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "archviz-cli",
  "archviz-core",
@@ -218,14 +218,14 @@ dependencies = [
 
 [[package]]
 name = "archviz-timing"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "archviz-core",
 ]
 
 [[package]]
 name = "archviz-xtask"
-version = "0.1.0"
+version = "0.4.0"
 dependencies = [
  "archviz-cli",
  "archviz-core",

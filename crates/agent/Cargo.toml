@@ -19,8 +19,8 @@ doctest = false
 workspace = true
 
 [dependencies]
-archviz-cli = { version = "0.1.0", path = "../cli" }
-archviz-mcp = { version = "0.1.0", path = "../mcp" }
+archviz-cli = { version = "0.4.0", path = "../cli" }
+archviz-mcp = { version = "0.4.0", path = "../mcp" }
 serde_json = { version = "1.0.154", default-features = false, features = ["std"] }
 # Compiles trace logging out of every build that links the agent: ureq-proto
 # dumps raw request bytes, the API key among them, at trace level.
@@ -32,5 +32,5 @@ ureq = { version = "3.6.0", default-features = false, features = ["native-tls-no
 windows-sys = { version = "0.61.2", features = ["Win32_Foundation", "Win32_Security_Credentials"] }
 
 [dev-dependencies]
-archviz-core = { version = "0.1.0", path = "../core" }
-archviz-eval = { version = "0.1.0", path = "../eval" }
+archviz-core = { version = "0.4.0", path = "../core" }
+archviz-eval = { version = "0.4.0", path = "../eval" }

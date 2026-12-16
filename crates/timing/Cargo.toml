@@ -13,4 +13,4 @@ doctest = false
 workspace = true
 
 [dependencies]
-archviz-core = { version = "0.1.0", path = "../core" }
+archviz-core = { version = "0.4.0", path = "../core" }
