@@ -1919,4 +1919,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) Blender exports the GLB, and crates/export reads it back to validate it.
   - Recommendation: (a). The bytes do not depend on Blender's exporter, core does the validation, and there is one GLB writer.
 - Note, no answer needed for T-516: the task builds the converter and the package writer, not a command or button that imports a model into a project (materials got T-513b for this, Q-142). G-17 will need one. I recommend a T-517b added to the plan.
-- Answer: 1 (a), 2 (a), 3 (a), 4 (a), 5 (a), all recommendations (owner, 2026-12-16). The T-517b note is not decided.
+- Answer: 1 (a), 2 (a), 3 (a), 4 (a), 5 (a), all recommendations (owner, 2026-12-16). T-517b was added to docs/PLAN.md (owner, 2026-12-16).

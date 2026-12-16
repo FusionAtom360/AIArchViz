@@ -1062,11 +1062,11 @@ Phase 5 adds real equipment models and materials, finishing operators and IFC ex
 | Model, authority and normalization | T-501 | T-509 |
 | Parametric fallback | T-502 templates | T-510 Proxy materials |
 | Converters | T-503 (gate G-9) | T-511 (gate G-12) |
-| Into the Scene Package and UE | T-516, T-517 (gate G-17) | T-512, T-513 (gate G-13) |
+| Into the Scene Package and UE | T-516, T-517, T-517b (gate G-17) | T-512, T-513 (gate G-13) |
 | Acquisition tools | T-504 | T-514 |
 | Generator adapter | T-505 (gate G-10, S-6) | T-515 (gate G-14, S-8) |
 
-T-501 runs first. After it, the model tasks, the material tasks (in the order of the table, each after its model counterpart where it says so), T-506 (then T-506b) and T-507 can run in any order; T-510b follows T-510. T-516 follows T-512, and T-517 follows T-516. T-508 runs last. Exit: T-501 to T-517, T-506b and T-510b done and gates G-9, G-10, G-12, G-13, G-14 and G-17 passed.
+T-501 runs first. After it, the model tasks, the material tasks (in the order of the table, each after its model counterpart where it says so), T-506 (then T-506b) and T-507 can run in any order; T-510b follows T-510. T-516 follows T-512, T-517 follows T-516, and T-517b follows T-517. T-508 runs last. Exit: T-501 to T-517, T-506b, T-510b and T-517b done and gates G-9, G-10, G-12, G-13, G-14 and G-17 passed.
 
 **T-501 Asset model and normalization.** Spec 10.1, 10.2, 10.4. Depends on T-111.
 
@@ -1162,6 +1162,11 @@ T-501 runs first. After it, the model tasks, the material tasks (in the order of
 
 - Build: path C reads the T-516 stored form: normals and texture coordinates, one section per material, each material using the model's own texture coordinates and textures (walls, floors and ceilings stay world-aligned); model variant slots swap the mesh; elements that name the same file share its mesh data and are drawn as instances, building static meshes where a procedural mesh component cannot share; collision stays from scene.json footprints.
 - Done when: an Unreal automation test loads the T-516 fixture model and finds its sections, normals, texture coordinates and textures, with bounds matching its declared dimensions within the 10.2 tolerance; cycling a model variant slot writes the expected selections.json; docs/DECISIONS.md holds load time, frame time and memory for 50 placements of a 100,000-triangle model; then gate G-17.
+
+**T-517b Imported models from the project library.** Spec 10.2 to 10.4, 11.3. Depends on T-516, T-517, T-513b. Added by Q-146.
+
+- Build: a core command that adds an imported model asset (license class, source note, packaging permission, converter log) with its element type (name, declared dimensions with their source, fidelity); a CLI `import_model` command and an app "import model file" action that run the T-516 converter on a glTF or STEP file into `<project>/library/`; CLI, app and MCP export read the model and its textures from that folder and pass them to the Scene Package writer.
+- Done when: a CC0 model imported through the CLI can be placed as an occurrence; the app and CLI export identical bytes, and identical bytes on repeat; a missing library folder or file is an error naming the element type and file, not a panic; a model that may not be packaged exports as its Proxy box and appears in Proposed items; then gate G-17.
 
 **T-518 Lighting presets.** Spec 6, 12.3, 12.4; Q-123 (2). Depends on T-405, T-510b. Added by Q-123.
 
