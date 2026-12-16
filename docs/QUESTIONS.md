@@ -1867,7 +1867,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (c) You run the benchmark on another NVIDIA machine and give me the numbers.
   - Recommendation: (a). I would read the full license text of each before running it, and drop StableMaterials if its OpenRAIL terms restrict commercial use of output.
 - Q-136 (T-505, open) and DEC-48 (waiting for approval) cover the same adapter shape; an answer there before T-515 is built avoids doing it twice.
-- Answer: 3 (a) (owner, 2026-12-15, "Approve both downloads"). 1, 2 and 4 are open.
+- Answer: 3 (a) (owner, 2026-12-15, "Approve both downloads"); 4, StableMaterials (owner, 2026-12-15, "Use StableMaterials. It has an OpenRAIL license."), DEC-52. 1 and 2 are open.
 - Benchmark (G-14, S-8), run 2026-12-15: RTX 4050 Laptop 6141 MiB (5920 MiB free), Windows 11, torch 2.5.1+cu124, diffusers 0.32.2, transformers 4.48.3, fp16, seed 42, run offline. Downloads, environment, scripts and outputs are in `%USERPROFILE%\archviz-g14`, outside the repository. Inputs were text prompts ("red brick wall", "oak wood veneer") and, for image input, the model's own brick output; the photo of G-14 has not been used. Seam is the T-511 score (mean difference between opposite edges, warning above 8%), worst map over the cases; all runs are below the warning.
 
   | Candidate | License | Time per material | Peak VRAM allocated / reserved | Worst seam | Size and maps | Quality (my look; you judge) |

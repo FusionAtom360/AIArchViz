@@ -563,3 +563,22 @@ MegaLights on
 - Rationale: the T-514 build line asks for one or two CC0 libraries with public APIs, chosen after checking their terms.
 - Deviation: none from the spec.
 - Status: recorded (T-514)
+
+## DEC-52: The local material generator is StableMaterials
+- Date: 2026-12-15
+- Task or spike: T-515, G-14, S-8
+- Spec section: 10.6, D-18, S-8
+- Decision: the local material generator is StableMaterials (`gvecchio/StableMaterials`, revision 4d452731535bd5c74261d6645623a573326f6f36), its base model at 50 steps with `tileable`, fp16, run by a fixed script in a Python environment outside the repository. The owner chose it (Q-145 4) over the recommended MatFuse, for its OpenRAIL license tag and its output.
+- Benchmark (G-14, S-8), 2026-12-15: NVIDIA GeForce RTX 4050 Laptop, 6141 MiB (5920 MiB free), Windows 11, torch 2.5.1+cu124, diffusers 0.32.2, transformers 4.48.3, fp16, seed 42, offline. Inputs were the prompts "red brick wall" and "oak wood veneer" and, for image input, the model's own brick output; no photo of a real surface yet. Seam is the T-511 score, worst map over the cases (warning above 8%).
+
+  | Candidate | License | Time per material | Peak VRAM allocated / reserved | Worst seam | Size and maps | Quality |
+  | --- | --- | --- | --- | --- | --- | --- |
+  | StableMaterials, 50 steps | "openrail" tag | 10 to 13 s | 3.5 / 4.4 GiB | 1.7% | 512 px; base color, normal, height, roughness, metallic | Crisp, repeats cleanly; the best of the set |
+  | StableMaterials LCM, 4 steps | "openrail" tag | 1 to 1.2 s | 3.5 / 4.3 GiB | 2.2% | same | Good brick, weak wood |
+  | MatFuse as published | MIT | 3 to 7 s | 2.6 / 3.0 GiB at 256, 3.1 / 3.9 GiB at 512 | 3.0% | 256 or 512 px; diffuse, normal, roughness, specular | Visible breaks where tiles meet |
+  | MatFuse with noise rolling | MIT | 6 to 11 s | same | 2.0% | same | Repeats cleanly; dark, muted color |
+  | CHORD (Ubisoft) | research only | not run | not run | not run | not run | Excluded by 10.6 |
+
+  A repeated run with the same seed gave the same bytes (StableMaterials and MatFuse at 50 steps). Quality is from the builder's look at the outputs.
+- Deviation: 10.6 says candidates' licenses are verified before adoption. The Hugging Face repository carries the tag "openrail" and no license text or LICENSE file, so the terms on commercial use of output could not be read; the owner accepts it on the tag.
+- Status: approved (owner, 2026-12-15, "Use StableMaterials. It has an OpenRAIL license.")
