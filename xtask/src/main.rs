@@ -140,14 +140,18 @@ impl Step {
     }
 }
 
-/// Runs every gate in `STEPS` order and stops at the first failure.
+/// Runs every gate in `STEPS` order, stops at the first failure and says how
+/// long the run took either way.
 fn check() -> Result<(), String> {
     let root = workspace_root();
-    for s in STEPS {
-        s.run(&root)?;
+    let started = std::time::Instant::now();
+    let result = STEPS.iter().try_for_each(|s| s.run(&root));
+    if result.is_ok() {
+        println!("xtask check: all steps passed");
     }
-    println!("xtask check: all steps passed");
-    Ok(())
+    let secs = started.elapsed().as_secs();
+    println!("xtask check: took {}m {:02}s", secs / 60, secs % 60);
+    result
 }
 
 /// Regenerates the vertical-slice outputs (T-122, docs/SLICE.md).
