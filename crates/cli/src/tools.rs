@@ -207,8 +207,8 @@ pub const TOOLS: [ToolSpec; 25] = [
         true,
         "Downloads one STEP file from a domain the user has cleared into quarantine and returns pending_confirmation. The user reviews source, license and declared size in the app before it enters the library.",
     ),
-    tool("search_materials", Tier::T3, false, "Not available yet."),
-    tool("fetch_material", Tier::T3, false, "Not available yet."),
+    acquire::SEARCH_MATERIALS,
+    acquire::FETCH_MATERIAL,
     tool(
         "request_purchase",
         Tier::T4,
@@ -296,7 +296,7 @@ struct ExportArgs {
     destination: String,
 }
 
-fn schema_of<T: JsonSchema>() -> Value {
+pub(crate) fn schema_of<T: JsonSchema>() -> Value {
     serde_json::to_value(schemars::schema_for!(T)).unwrap_or(Value::Null)
 }
 
@@ -338,7 +338,7 @@ pub fn input_schema(name: &str) -> Option<Value> {
         "search_assets" => schema_of::<acquire::SearchArgs>(),
         "fetch_asset" => schema_of::<acquire::FetchArgs>(),
         "request_purchase" => schema_of::<acquire::PurchaseArgs>(),
-        _ => return None,
+        _ => return acquire::material_schema(name),
     };
     // MCP wants an object schema at the root; a tagged enum has only oneOf.
     if let Some(root) = schema.as_object_mut() {
@@ -989,7 +989,7 @@ pub fn call_from(
         "search_assets" => acquire::search_assets(shared, args),
         "fetch_asset" => acquire::fetch_asset(shared, args),
         "request_purchase" => acquire::request_purchase(shared, args),
-        _ => Err(bad("unknown tool".to_string())),
+        _ => acquire::material_call(shared, name, args),
     }
 }
 

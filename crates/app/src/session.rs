@@ -98,6 +98,9 @@ impl Step {
     }
 }
 
+#[path = "session_materials.rs"]
+mod materials;
+
 /// An open project. Fields drop in order: the server stops (removing
 /// host.json) before the project closes and releases its lock.
 pub struct Session {
@@ -524,14 +527,6 @@ impl Session {
     /// seller's page. Nothing is bought here.
     pub fn approve_purchase(&self, id: u32) -> Result<Purchase, String> {
         self.lock().approve_purchase(id).map_err(|e| e.message)
-    }
-
-    pub fn decline_purchase(&self, id: u32) -> Result<(), String> {
-        self.lock().decline_purchase(id).map_err(|e| e.message)
-    }
-
-    pub fn reject_fetch(&self, id: u32) -> Result<(), String> {
-        self.lock().reject_fetch(id).map_err(|e| e.message)
     }
 
     /// Accepts a download into the library on a worker thread: the host is

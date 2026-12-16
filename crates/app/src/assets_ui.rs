@@ -26,6 +26,12 @@ use eframe::egui;
 
 use crate::App;
 
+#[path = "assets_materials.rs"]
+mod materials;
+#[path = "assets_money.rs"]
+mod money;
+use money::{dollars, parse_dollars};
+
 /// What the user has typed for one download.
 struct Form {
     name: String,
@@ -94,6 +100,7 @@ pub(crate) struct AssetsUi {
     busy: BTreeSet<u32>,
     done: Receiver<Done>,
     sender: Sender<Done>,
+    materials: materials::MaterialsReview,
 }
 
 impl Default for AssetsUi {
@@ -106,43 +113,9 @@ impl Default for AssetsUi {
             busy: BTreeSet::new(),
             done,
             sender,
+            materials: Default::default(),
         }
     }
-}
-
-/// Dollars as typed ("500", "25.5", "$1,200.00") to cents; `None` if it is
-/// not an amount of at most two decimals.
-pub(crate) fn parse_dollars(text: &str) -> Option<u64> {
-    let text: String = text
-        .trim()
-        .trim_start_matches('$')
-        .chars()
-        .filter(|c| *c != ',')
-        .collect();
-    let (whole, cents) = match text.split_once('.') {
-        Some((w, c)) => (w, c),
-        None => (text.as_str(), ""),
-    };
-    if whole.is_empty() && cents.is_empty()
-        || cents.len() > 2
-        || !whole
-            .bytes()
-            .chain(cents.bytes())
-            .all(|b| b.is_ascii_digit())
-    {
-        return None;
-    }
-    let whole: u64 = if whole.is_empty() {
-        0
-    } else {
-        whole.parse().ok()?
-    };
-    let cents: u64 = format!("{cents:0<2}").parse().ok()?;
-    whole.checked_mul(100)?.checked_add(cents)
-}
-
-fn dollars(cents: u64) -> String {
-    format!("${}.{:02}", cents / 100, cents % 100)
 }
 
 /// What the built-in assistant may use, from the least: its tier and the
@@ -192,19 +165,21 @@ impl App {
                 Err(why) => format!("Not added to the library: {why}"),
             };
         }
+        self.poll_material(ui.ctx());
         let Some(session) = &self.session else {
             return;
         };
-        let view = session.assets();
-        let waiting = view.requested.len() + view.fetches.len() + view.purchases.len();
+        let (view, downloaded) = (session.assets(), session.pending_materials());
+        let asked = view.requested.len() + view.fetches.len() + view.purchases.len();
+        let waiting = asked + downloaded.len();
         // Only a download needs the unit, so the document is not read
         // otherwise.
-        let unit = if view.fetches.is_empty() {
+        let unit = if view.fetches.is_empty() && downloaded.is_empty() {
             ProjectUnit::Inches
         } else {
             session.document().project.default_unit
         };
-        let mut acts = Vec::new();
+        let (mut acts, mut material_acts) = (Vec::new(), Vec::new());
         let title = if waiting == 0 {
             "Assets and spending".to_string()
         } else {
@@ -260,6 +235,8 @@ impl App {
                         ui.label("Converting in the sandbox...");
                     }
                 }
+                let (state, acts_of) = (&mut assets.materials, &mut material_acts);
+                materials::rows(ui, &downloaded, state, unit, acts_of);
                 for (id, p) in &view.purchases {
                     ui.separator();
                     ui.strong("Purchase an agent asked for");
@@ -351,6 +328,7 @@ impl App {
                     }
                 }
             });
+        self.material_acts(ui.ctx(), material_acts);
         let Some(session) = &self.session else {
             return;
         };
@@ -475,6 +453,10 @@ fn form_ui(ui: &mut egui::Ui, id: u32, form: &mut Form, unit: ProjectUnit) {
         ui.text_edit_singleline(&mut form.note);
     });
 }
+
+#[cfg(test)]
+#[path = "assets_materials_tests.rs"]
+mod materials_tests;
 
 #[cfg(test)]
 mod tests {

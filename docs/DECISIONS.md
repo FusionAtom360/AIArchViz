@@ -554,3 +554,12 @@ MegaLights on
 - Rationale: without (1) no project can hold a variant slot, and without (3) the materials of an existing room or roof cannot change (Q-144).
 - Deviation: 8.2 lists the v1 commands; SetVariantSlot is added to them.
 - Status: approved (owner, Q-144, 2026-12-15)
+
+## DEC-51: Poly Haven is the one CC0 material library
+- Date: 2026-12-15
+- Task or spike: T-514
+- Spec section: 9.1, 9.6, 10.3, 10.4
+- Decision: `search_materials` and `fetch_material` use one library adapter, Poly Haven (`api.polyhaven.com`, files from `dl.polyhaven.org`). Terms read on 2026-12-15: the API is free for any purpose including commercial use and needs no key (API ToS 2.1, 2.3), a request names its software in the User-Agent (ours is `archviz`, 2.4), and live use of the API credits Poly Haven (2.5), shown as "Powered by Poly Haven" in the tool results and on the app's review panel. The assets are CC0 and need no credit. The terms let Poly Haven change or end the API without notice (4.1). ambientCG is also CC0 and was not taken: its API gives ZIP archives, which would need a new dependency that unpacks untrusted files, and its pages give no unit for its published dimensions. Choices made in the adapter: (1) both hosts are on the T-504 allowlist only when the user adds them, and each is approved on its own; (2) a fetch takes the base color, OpenGL normal, roughness, ambient occlusion and metallic maps, at 4k or else 2k or 1k, as JPEG or else PNG, and no height map; (3) a published size (millimeters, rounded to a whole one) becomes the tile size, ranked as measured; with none, the Proposed size is 2 ft wide, as high as the pixel aspect says, and the user must tick to confirm or type another; (4) a paid site is only linked: its search page's links on that domain that hold a word of the query, listed after the CC0 results, and the user buys and imports the folder.
+- Rationale: the T-514 build line asks for one or two CC0 libraries with public APIs, chosen after checking their terms.
+- Deviation: none from the spec.
+- Status: recorded (T-514)

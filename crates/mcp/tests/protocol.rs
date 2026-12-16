@@ -120,8 +120,8 @@ fn the_tier_gate_hides_and_refuses_tools_above_the_ceiling() {
         (Tier::T0, 11),
         (Tier::T1, 14),
         (Tier::T2, 19),
-        (Tier::T3, 21),
-        (Tier::T4, 22),
+        (Tier::T3, 23),
+        (Tier::T4, 24),
     ] {
         let mut s = Server::new(ceiling);
         let mut b = Recorder::default();
@@ -141,13 +141,7 @@ fn the_tier_gate_hides_and_refuses_tools_above_the_ceiling() {
 fn unknown_and_unavailable_tools_are_protocol_errors_that_reach_nothing() {
     let mut s = Server::new(Tier::T4);
     let mut b = Recorder::default();
-    for name in [
-        "nope",
-        "push_to_ue",
-        "search_materials",
-        "fetch_material",
-        "",
-    ] {
+    for name in ["nope", "push_to_ue", ""] {
         let r = call(&mut s, &mut b, name, json!({}));
         assert_eq!(r["error"]["code"], -32602, "{name:?}");
     }

@@ -16,6 +16,9 @@ const BOUND: usize = 8 * 1024;
 const ITEMS: u32 = 500;
 const IN: i64 = 25_400_000;
 
+#[path = "context_budget/materials.rs"]
+mod materials;
+
 /// A page that tries to overflow a result, and a file that is a model.
 struct Hostile;
 
@@ -25,6 +28,9 @@ impl archviz_cli::acquire::Transport for Hostile {
         url: &str,
         _max: usize,
     ) -> Result<archviz_cli::acquire::Hop, archviz_cli::acquire::FetchError> {
+        if let Some(hop) = materials::reply(url) {
+            return Ok(hop);
+        }
         let (content_type, body) = if url.ends_with(".step") {
             (
                 "application/step",
@@ -436,6 +442,8 @@ fn every_backed_tool_stays_within_the_bound_on_500_elements() {
                 );
                 assert_eq!(out["status"], "pending_confirmation");
             }
+            "search_materials" => materials::search(&mut shared, name),
+            "fetch_material" => materials::fetch(&mut shared, name),
             "request_purchase" => {
                 shared
                     .set_cap_cents(u64::MAX)

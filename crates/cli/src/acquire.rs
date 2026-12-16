@@ -37,6 +37,11 @@ use crate::gate::{Approvals, Purchase, Refusal, StoredApprovals};
 use crate::host::Shared;
 use crate::{CliError, ErrorCode, bad};
 
+mod materials;
+pub use materials::{CREDIT, LIBRARY_API, LIBRARY_DOWNLOADS, MaterialReview, PendingMaterial};
+pub(crate) use materials::{FETCH_MATERIAL, SEARCH_MATERIALS, material_call, material_schema};
+use materials::{encode_query, is_text};
+
 /// The largest download taken, in bytes (10.3's size limit).
 pub const MAX_DOWNLOAD_BYTES: usize = 64 * 1024 * 1024;
 /// The largest page read, in bytes.
@@ -479,24 +484,6 @@ pub fn read_page(html: &str, page_url: &str, domain: &str) -> Page {
     page
 }
 
-/// A query as the text of a URL query value.
-fn encode_query(q: &str) -> String {
-    let mut out = String::new();
-    for b in q.bytes() {
-        if b.is_ascii_alphanumeric() || matches!(b, b'-' | b'_' | b'.' | b'~') {
-            out.push(char::from(b));
-        } else {
-            out.push_str(&format!("%{b:02X}"));
-        }
-    }
-    out
-}
-
-fn is_text(content_type: &str) -> bool {
-    let t = content_type.trim().to_ascii_lowercase();
-    t.starts_with("text/html") || t.starts_with("text/plain") || t.starts_with("application/xhtml")
-}
-
 // ----- the project's record: what the user decided, and the library
 
 /// One accepted model (10.3, 10.4).
@@ -533,6 +520,8 @@ pub struct PendingFetch {
 pub(crate) struct Acquisitions {
     fetches: BTreeMap<u32, PendingFetch>,
     next_fetch: u32,
+    materials: BTreeMap<u32, PendingMaterial>,
+    next_material: u32,
     library: BTreeMap<String, LibraryEntry>,
 }
 
