@@ -42,6 +42,8 @@ mod limit;
 mod log;
 mod measure;
 mod mesh_import;
+mod model_mesh;
+mod model_template;
 mod opening_size;
 mod operator;
 #[cfg(test)]
@@ -125,6 +127,11 @@ pub use limit::{COORDINATE_LIMIT, LimitError, check_document_limit};
 pub use log::{Event, History, LogEntry, LogError, Snapshot, Staged, log_from_jsonl, log_to_jsonl};
 pub use measure::straight_distance;
 pub use mesh_import::{ImportedMesh, MAX_OBJ_BYTES, MeshError, TRIANGLE_BUDGET, parse_obj_mm};
+pub use model_mesh::{
+    MODEL_UNIT, ModelError, ModelMaterial, ModelTextureSlot, ParsedModel, StoredModel,
+    StoredPrimitive, parse_model_text,
+};
+pub use model_template::{quarter_turns, template_model};
 pub use opening_size::SetOpeningSize;
 pub use operator::{
     ApplyOperator, OperatorSchema, ParameterSchema, RemoveOperator, operator_schemas,

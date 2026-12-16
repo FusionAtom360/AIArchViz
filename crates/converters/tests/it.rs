@@ -2,4 +2,5 @@
 //! a file beside this one: add a new file here or it does not run.
 
 mod material_gen;
+mod model;
 mod texture;

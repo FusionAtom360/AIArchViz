@@ -4,6 +4,7 @@ mod convert;
 mod generator;
 mod material_gen;
 mod material_runner;
+mod model;
 pub mod sandbox;
 mod texture;
 pub mod texture_work;
@@ -18,6 +19,7 @@ pub use material_gen::{
     MaterialInput, MaterialSource, generate_material,
 };
 pub use material_runner::{LocalMaterialConfig, LocalMaterialGenerator};
+pub use model::{ModelConfig, ModelImport, ModelImportError, import_gltf_model, import_step_model};
 pub use sandbox::{
     Isolation, IsolationPolicy, Limits, Outcome, RunReport, RunSpec, SandboxError, run_confined,
 };

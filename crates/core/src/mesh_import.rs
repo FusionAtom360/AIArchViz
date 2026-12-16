@@ -170,7 +170,7 @@ impl IntoPoint for [Result<Length, MeshError>; 3] {
 
 /// A millimeter number as exact nanometers: a sign, digits, and at most six
 /// decimals.
-fn parse_mm(token: &str, line: usize) -> Result<Length, MeshError> {
+pub(crate) fn parse_mm(token: &str, line: usize) -> Result<Length, MeshError> {
     let (negative, rest) = match token.strip_prefix('-') {
         Some(rest) => (true, rest),
         None => (false, token.strip_prefix('+').unwrap_or(token)),

@@ -2,3 +2,4 @@
 schemas/**/*.json -text
 **/snapshots/** -text
 fixtures/*/commands.txt -text
+fixtures/models/** -text

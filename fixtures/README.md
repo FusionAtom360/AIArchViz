@@ -67,3 +67,10 @@ Underconstrained: only the equipment. Each occurrence is free on X and on Y (24 
 | EQ-012 | File cabinet | 199, 160 | 15 x 28 x 52 | Proposed |
 
 `archviz required-parameters` lists every remaining Proposed value (92 of them).
+
+## models/bench
+
+A System-generated (CC0) glTF bench for T-516 and T-517: a root node at half scale with a
+top and a group of two legs (one turned), material `oak` (a checker base color and a packed
+metallic-roughness image) and material `steel` (factors only, no texture coordinates).
+Its stored form is 48 x 24 x 36 in.

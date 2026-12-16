@@ -363,7 +363,7 @@
           "type": "object"
         },
         "mesh": {
-          "description": "The element's GLB in the package, e.g. \"assets/<id>.glb\".",
+          "description": "The element's GLB in the package: \"assets/<id>.glb\", or a model file\nnamed by content hash that other elements may share.",
           "type": [
             "string",
             "null"
@@ -382,11 +382,21 @@
             }
           ]
         },
+        "rotation": {
+          "description": "Quarter turns counterclockwise about the origin, only for a model\nfile (the other GLBs are authored turned).",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "storey": {
           "$ref": "#/$defs/Uuid"
         },
         "translation": {
-          "description": "Where the mesh's local origin sits in the world: its lowest corner.",
+          "description": "Where the mesh's local origin sits in the world: its lowest corner,\nor for a model file the footprint center on its bottom.",
           "items": {
             "$ref": "#/$defs/Length"
           },
@@ -613,6 +623,13 @@
         },
         "kind": {
           "$ref": "#/$defs/VariantKind"
+        },
+        "models": {
+          "additionalProperties": {
+            "type": "string"
+          },
+          "description": "The file each option draws, for a model slot.",
+          "type": "object"
         },
         "options": {
           "items": {

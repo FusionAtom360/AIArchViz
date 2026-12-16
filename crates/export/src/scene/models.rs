@@ -1,0 +1,245 @@
+//! The model files of the Scene Package (spec 11.3, 12.3; Q-146).
+//!
+//! An occurrence is drawn from a stored model file when its type has a model
+//! that may be packaged, when its type is a template, or when a model variant
+//! slot covers it (then a type with neither draws a plain box file). Such a
+//! file has its origin at the center of the footprint on the floor, and the
+//! element is placed by translation and rotation. Every other occurrence
+//! keeps its own GLB. Files are named by content hash, so types and
+//! occurrences with the same model share one.
+
+use std::collections::BTreeMap;
+
+use archviz_core::{
+    ContentHash, Document, ElementType, Length, PackageForm, Template, TemplateError, Uuid,
+    VariantKind, footprint, format_length, height_range, package_form, quarter_turns,
+    template_model,
+};
+
+use super::{SceneError, TextureSource, sha256_hex, texture_file};
+use crate::gltf::GltfError;
+use crate::model_glb::{read_model_glb, write_model_glb};
+
+/// Why a model file cannot go into the package.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum ModelFileProblem {
+    /// The project library has no file for the asset's hash.
+    Missing,
+    /// The file's bytes do not hash to the name the document records.
+    HashMismatch,
+    /// The file is not a stored model.
+    NotAModel,
+    /// The file's size on an axis differs from the type's declared size by
+    /// more than the tolerance (10.2).
+    Size {
+        axis: &'static str,
+        declared: Length,
+        file: Length,
+    },
+    /// The type's parameters do not make a mesh.
+    Template(TemplateError),
+}
+
+impl std::fmt::Display for ModelFileProblem {
+    fn fmt(&self, f: &mut std::fmt::Formatter<'_>) -> std::fmt::Result {
+        match self {
+            ModelFileProblem::Missing => f.write_str("is not in the project library"),
+            ModelFileProblem::HashMismatch => f.write_str("does not hash to its name"),
+            ModelFileProblem::NotAModel => f.write_str("is not a stored model"),
+            ModelFileProblem::Size {
+                axis,
+                declared,
+                file,
+            } => write!(
+                f,
+                "has a {axis} of {} where the type declares {}, beyond {}%",
+                format_length(*file),
+                format_length(*declared),
+                archviz_core::TOLERANCE_PERCENT
+            ),
+            ModelFileProblem::Template(e) => write!(f, "cannot be built: {e}"),
+        }
+    }
+}
+
+/// How an element drawn from a model file is placed.
+pub(super) struct Placed {
+    pub path: String,
+    pub translation: [Length; 3],
+    /// Quarter turns counterclockwise.
+    pub rotation: u8,
+}
+
+/// The model and texture files gathered while the scene is built.
+pub(super) struct Models<'a> {
+    doc: &'a Document,
+    source: TextureSource<'a>,
+    /// Package files, by path.
+    pub files: BTreeMap<String, Vec<u8>>,
+    /// The file of each element type already looked at.
+    drawn: BTreeMap<Uuid, Option<String>>,
+}
+
+fn fail(t: &ElementType, problem: ModelFileProblem) -> SceneError {
+    SceneError::ModelFile {
+        element_type: t.name.clone(),
+        problem,
+    }
+}
+
+/// The file's size against the declared one, each axis within the tolerance.
+fn check_size(t: &ElementType, extents: [f64; 3]) -> Result<(), SceneError> {
+    let d = &t.declared_dimensions;
+    for ((axis, declared), meters) in [("width", d.width), ("depth", d.depth), ("height", d.height)]
+        .into_iter()
+        .zip(extents)
+    {
+        let file = (meters * 1e9).round();
+        let want = declared.nanometers() as f64;
+        let allowed = want * f64::from(archviz_core::TOLERANCE_PERCENT) / 100.0;
+        if (file - want).abs() > allowed {
+            return Err(fail(
+                t,
+                ModelFileProblem::Size {
+                    axis,
+                    declared,
+                    file: Length::from_nanometers(file as i64),
+                },
+            ));
+        }
+    }
+    Ok(())
+}
+
+impl<'a> Models<'a> {
+    pub(super) fn new(doc: &'a Document, source: TextureSource<'a>) -> Self {
+        Models {
+            doc,
+            source,
+            files: BTreeMap::new(),
+            drawn: BTreeMap::new(),
+        }
+    }
+
+    /// Adds a built model, named by its hash.
+    fn add(&mut self, bytes: Vec<u8>) -> String {
+        let path = format!("assets/{}.glb", sha256_hex(&bytes));
+        self.files.insert(path.clone(), bytes);
+        path
+    }
+
+    fn template(&mut self, t: &ElementType, template: &Template) -> Result<String, SceneError> {
+        let mesh = template
+            .mesh()
+            .map_err(|e| fail(t, ModelFileProblem::Template(e)))?;
+        Ok(self.add(write_model_glb(&template_model(&mesh))?))
+    }
+
+    /// The library model of `t`, checked, with its textures.
+    fn library(&mut self, t: &ElementType, hash: &ContentHash) -> Result<String, SceneError> {
+        let bytes = (self.source)(hash).ok_or_else(|| fail(t, ModelFileProblem::Missing))?;
+        let hex = sha256_hex(&bytes);
+        if hash.as_str().strip_prefix("sha256:") != Some(hex.as_str()) {
+            return Err(fail(t, ModelFileProblem::HashMismatch));
+        }
+        let file = read_model_glb(&bytes).ok_or_else(|| fail(t, ModelFileProblem::NotAModel))?;
+        check_size(t, file.extents)?;
+        for texture in &file.textures {
+            let texture = ContentHash::parse(&format!("sha256:{texture}"))
+                .ok_or_else(|| fail(t, ModelFileProblem::NotAModel))?;
+            let (path, png) = texture_file(&t.name, &texture, self.source)?;
+            self.files.insert(path, png);
+        }
+        let path = format!("assets/{hex}.glb");
+        self.files.insert(path.clone(), bytes);
+        Ok(path)
+    }
+
+    /// The file a type draws of its own: its packaged model or its template.
+    fn file_of(&mut self, id: Uuid) -> Result<Option<String>, SceneError> {
+        if let Some(found) = self.drawn.get(&id) {
+            return Ok(found.clone());
+        }
+        let doc = self.doc;
+        let path = match doc.element_types.get(&id) {
+            None => None,
+            Some(t) => match t.model.and_then(|m| doc.assets.get(&m)) {
+                Some(a) if package_form(Some(a)) == PackageForm::Model => {
+                    Some(self.library(t, &a.content_hash)?)
+                }
+                _ => match Template::from_element_type(t) {
+                    Some(template) => Some(self.template(t, &template)?),
+                    None => None,
+                },
+            },
+        };
+        self.drawn.insert(id, path.clone());
+        Ok(path)
+    }
+
+    /// The file a type draws in a model variant slot: a plain box when it has
+    /// no file of its own.
+    fn file_or_box(&mut self, id: Uuid) -> Result<Option<String>, SceneError> {
+        if let Some(path) = self.file_of(id)? {
+            return Ok(Some(path));
+        }
+        let doc = self.doc;
+        let Some(t) = doc.element_types.get(&id) else {
+            return Ok(None);
+        };
+        let d = &t.declared_dimensions;
+        let plain = Template::MachineBox {
+            width: d.width,
+            depth: d.depth,
+            height: d.height,
+            label: "box".to_string(),
+        };
+        self.template(t, &plain).map(Some)
+    }
+
+    /// Where occurrence `id` is drawn from a file; None when it keeps its own
+    /// GLB.
+    pub(super) fn occurrence(&mut self, id: Uuid) -> Result<Option<Placed>, SceneError> {
+        let doc = self.doc;
+        let Some(o) = doc.occurrences.get(&id) else {
+            return Ok(None);
+        };
+        let slotted = doc
+            .variant_slots
+            .values()
+            .any(|s| s.kind == VariantKind::Model && (s.owner == id || s.owner == o.element_type));
+        let path = if slotted {
+            self.file_or_box(o.element_type)?
+        } else {
+            self.file_of(o.element_type)?
+        };
+        let Some(path) = path else {
+            return Ok(None);
+        };
+        // The footprint's center is the stored one.
+        footprint(doc, id).map_err(GltfError::Geometry)?;
+        let (z0, _) = height_range(doc, id).map_err(GltfError::Geometry)?;
+        Ok(Some(Placed {
+            path,
+            translation: [o.center.x, o.center.y, z0],
+            rotation: quarter_turns(doc, id).map_err(GltfError::Geometry)?,
+        }))
+    }
+
+    /// The file of each option of a model variant slot; empty for other slots.
+    pub(super) fn options(
+        &mut self,
+        kind: VariantKind,
+        options: &[Uuid],
+    ) -> Result<BTreeMap<Uuid, String>, SceneError> {
+        let mut out = BTreeMap::new();
+        if kind == VariantKind::Model {
+            for &option in options {
+                if let Some(path) = self.file_or_box(option)? {
+                    out.insert(option, path);
+                }
+            }
+        }
+        Ok(out)
+    }
+}

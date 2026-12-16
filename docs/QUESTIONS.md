@@ -1889,7 +1889,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (c) (a) now, and StableMaterials added behind the same adapter if terms arrive.
   - Recommendation: (a).
 
-## Q-146: The stored form of a model, how scene.json places a shared file, and what templates and untextured meshes become (T-516, status: open)
+## Q-146: The stored form of a model, how scene.json places a shared file, and what templates and untextured meshes become (T-516, status: answered)
 
 - Context: I read CLAUDE.md, the T-516 and T-517 entries, spec 5.4, 10.1 to 10.5, 11.3, 12.1, 12.3, Q-130 to Q-133, and the current code. T-501, T-503 and T-512 are in docs/PROGRESS.md. Every "Done when" line can be met as written. The points below fix stored data or the Scene Package contract and the spec does not settle them, so I stopped before any code.
   - crates/converters/src/texture_work.rs keeps RGB only for base color and normal maps; every other map becomes one gray channel. A glTF metallic-roughness image keeps roughness in G and metallic in B, so running it through the T-511 converter as it is would destroy it.
@@ -1919,4 +1919,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) Blender exports the GLB, and crates/export reads it back to validate it.
   - Recommendation: (a). The bytes do not depend on Blender's exporter, core does the validation, and there is one GLB writer.
 - Note, no answer needed for T-516: the task builds the converter and the package writer, not a command or button that imports a model into a project (materials got T-513b for this, Q-142). G-17 will need one. I recommend a T-517b added to the plan.
-- Answer:
+- Answer: 1 (a), 2 (a), 3 (a), 4 (a), 5 (a), all recommendations (owner, 2026-12-16). The T-517b note is not decided.

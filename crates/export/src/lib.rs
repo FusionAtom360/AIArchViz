@@ -3,15 +3,17 @@
 pub mod dxf;
 pub mod gltf;
 pub mod ifc;
+pub mod model_glb;
 pub mod scene;
 
 pub use dxf::{DxfError, inches, parse_inches, write_dxf};
 pub use gltf::{Face, GltfError, Solid, solids, write_glb};
 pub use ifc::{IfcError, write_ifc};
+pub use model_glb::{ModelFile, read_model_glb, write_model_glb};
 pub use scene::{
-    MANIFEST_FILE, Scene, SceneError, TextureFileProblem, TextureSource, material_slots, scene,
-    scene_schema_json, sha256_hex, write_scene_package, write_scene_package_dir,
-    write_scene_package_dir_with, write_scene_package_with,
+    MANIFEST_FILE, ModelFileProblem, Scene, SceneError, TextureFileProblem, TextureSource,
+    material_slots, scene, scene_schema_json, sha256_hex, write_scene_package,
+    write_scene_package_dir, write_scene_package_dir_with, write_scene_package_with,
 };
 
 #[cfg(test)]

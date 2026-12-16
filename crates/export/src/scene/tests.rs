@@ -1,3 +1,4 @@
+use super::model_tests::{asset_hash, scene_library};
 use super::*;
 use crate::gltf::tests::{IN, chunks, l_room, len, uid, user};
 use crate::gltf::write_glb;
@@ -11,11 +12,6 @@ fn proposed<T>(value: T) -> Sourced<T> {
         value,
         source: Source::Proposed,
     }
-}
-
-fn hash(byte: char) -> ContentHash {
-    ContentHash::parse(&format!("sha256:{}", byte.to_string().repeat(64)))
-        .unwrap_or_else(|| unreachable!())
 }
 
 /// The T-119 L-room plus finishes, a modeled element type, a spot light
@@ -47,7 +43,7 @@ fn scene_doc() -> Document {
         doc.assets.insert(
             uid(17, n),
             Asset {
-                content_hash: hash(h),
+                content_hash: asset_hash(h),
                 source_url: None,
                 license: "CC0".into(),
                 fidelity: Fidelity::Library,
@@ -135,7 +131,7 @@ fn scene_doc() -> Document {
 }
 
 fn package(doc: &Document) -> BTreeMap<String, Vec<u8>> {
-    write_scene_package(doc).unwrap_or_else(|e| panic!("{e}"))
+    write_scene_package_with(doc, &scene_library).unwrap_or_else(|e| panic!("{e}"))
 }
 
 fn scene_json(files: &BTreeMap<String, Vec<u8>>) -> Value {
@@ -272,7 +268,8 @@ fn header_storeys_and_fiducials() {
 
 #[test]
 fn elements_are_ordered_by_kind_then_id_and_match_the_glb_placement() {
-    let doc = scene_doc();
+    let mut doc = scene_doc();
+    doc.element_types.values_mut().for_each(|t| t.model = None);
     let files = package(&doc);
     let scene = scene_json(&files);
     let kinds: Vec<&str> = scene["elements"]
@@ -322,7 +319,8 @@ fn elements_are_ordered_by_kind_then_id_and_match_the_glb_placement() {
 
 #[test]
 fn element_glbs_are_local_and_readable() {
-    let doc = scene_doc();
+    let mut doc = scene_doc();
+    doc.element_types.values_mut().for_each(|t| t.model = None);
     let files = package(&doc);
     let (whole, _) = chunks(&write_glb(&doc).unwrap_or_default());
     for (path, bytes) in files.iter().filter(|(p, _)| p.starts_with("assets/")) {
@@ -462,7 +460,7 @@ fn material_slots_and_occurrence_data() {
             "element_type": uid(13, 0).to_string(),
             "fidelity": "library",
             "fixed": false,
-            "model": {"asset": uid(17, 0).to_string(), "content_hash": format!("sha256:{}", "a".repeat(64))},
+            "model": {"asset": uid(17, 0).to_string(), "content_hash": asset_hash('a').as_str()},
         })
     );
     assert_eq!(
@@ -528,7 +526,7 @@ fn an_unknown_asset_is_an_error() {
     let mut doc = scene_doc();
     doc.assets.remove(&uid(17, 1));
     assert_eq!(
-        write_scene_package(&doc),
+        write_scene_package_with(&doc, &scene_library),
         Err(SceneError::UnknownAsset(uid(17, 1)))
     );
 }
@@ -589,7 +587,7 @@ fn a_slot_naming_a_material_the_document_lacks_is_an_error() {
     let mut doc = with_proxies();
     doc.materials.remove(&uid(6, 1));
     assert_eq!(
-        write_scene_package(&doc),
+        write_scene_package_with(&doc, &scene_library),
         Err(SceneError::UnknownMaterial(uid(6, 1)))
     );
 }
@@ -706,7 +704,7 @@ fn a_model_variant_with_the_owners_footprint_is_packaged() {
     let doc = with_model_slot(
         doc_width(&scene_doc()), // identical footprint
     );
-    assert!(write_scene_package(&doc).is_ok());
+    assert!(write_scene_package_with(&doc, &scene_library).is_ok());
 }
 
 fn doc_width(doc: &Document) -> Length {
@@ -719,7 +717,7 @@ fn doc_width(doc: &Document) -> Length {
 fn a_model_variant_whose_footprint_differs_beyond_the_tolerance_is_rejected() {
     let width = doc_width(&scene_doc());
     let doc = with_model_slot(len(width.nanometers() * 11 / 10));
-    match write_scene_package(&doc) {
+    match write_scene_package_with(&doc, &scene_library) {
         Err(SceneError::ModelSlot(SlotProblem::Footprint { slot, option, .. })) => {
             assert_eq!((slot, option), (uid(18, 1), uid(13, 2)));
         }
@@ -727,7 +725,7 @@ fn a_model_variant_whose_footprint_differs_beyond_the_tolerance_is_rejected() {
     }
     // Within 2% is accepted.
     let doc = with_model_slot(len(width.nanometers() * 101 / 100));
-    assert!(write_scene_package(&doc).is_ok());
+    assert!(write_scene_package_with(&doc, &scene_library).is_ok());
 }
 
 /// The bytes of a stored texture file: the PNG signature, then `c` sixteen times.
@@ -765,6 +763,7 @@ fn oak(scene: &Value) -> &Value {
 /// set (uid(17, 5)) of base color and normal maps, `f` applied to the maps.
 fn with_texture_set(f: impl FnOnce(&mut BTreeMap<MapKind, TextureMap>)) -> Document {
     let mut doc = scene_doc();
+    doc.element_types.values_mut().for_each(|t| t.model = None);
     let map = |c: u8, color_space| TextureMap {
         content_hash: png_hash(c),
         width_px: 1024,
@@ -1006,7 +1005,7 @@ fn a_texture_file_missing_from_the_library_is_an_error() {
         "{text}"
     );
     // The default writer has no library.
-    assert_eq!(write_scene_package(&doc).err(), err);
+    assert_eq!(write_scene_package_with(&doc, &scene_library).err(), err);
 }
 
 #[test]
@@ -1090,7 +1089,7 @@ fn a_texture_set_whose_maps_differ_in_pixel_size_is_rejected() {
         }
     });
     assert_eq!(
-        write_scene_package(&doc).err(),
+        write_scene_package_with(&doc, &scene_library).err(),
         Some(SceneError::TextureSet {
             asset: uid(17, 5),
             problem: TextureProblem::PixelSize {
@@ -1109,7 +1108,7 @@ fn a_texture_set_with_a_map_in_the_wrong_color_space_is_rejected() {
             m.color_space = ColorSpace::Srgb;
         }
     });
-    let err = write_scene_package(&doc).err();
+    let err = write_scene_package_with(&doc, &scene_library).err();
     assert_eq!(
         err,
         Some(SceneError::TextureSet {
@@ -1131,7 +1130,7 @@ fn a_material_that_claims_a_fidelity_its_texture_set_lacks_is_rejected() {
         m.fidelity = Fidelity::Exact;
     }
     assert_eq!(
-        write_scene_package(&doc).err(),
+        write_scene_package_with(&doc, &scene_library).err(),
         Some(SceneError::Material(MaterialProblem::Fidelity {
             material: uid(6, 1),
             material_fidelity: Fidelity::Exact,
@@ -1150,7 +1149,7 @@ fn a_texture_set_no_material_uses_is_not_checked() {
         m.asset = None;
         m.fidelity = Fidelity::Proxy;
     }
-    assert!(write_scene_package(&doc).is_ok());
+    assert!(write_scene_package_with(&doc, &scene_library).is_ok());
 }
 
 #[test]
@@ -1158,13 +1157,13 @@ fn the_folder_writer_writes_every_file_and_refuses_a_used_folder() {
     let doc = scene_doc();
     let dir = std::env::temp_dir().join(format!("archviz-scene-test-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
-    write_scene_package_dir(&doc, &dir).unwrap_or_else(|e| panic!("{e}"));
+    write_scene_package_dir_with(&doc, &dir, &scene_library).unwrap_or_else(|e| panic!("{e}"));
     for (path, bytes) in package(&doc) {
         let on_disk = std::fs::read(dir.join(&path)).unwrap_or_default();
         assert_eq!(on_disk, bytes, "{path}");
     }
     assert!(matches!(
-        write_scene_package_dir(&doc, &dir),
+        write_scene_package_dir_with(&doc, &dir, &scene_library),
         Err(SceneError::NotEmpty(_))
     ));
     let _ = std::fs::remove_dir_all(&dir);

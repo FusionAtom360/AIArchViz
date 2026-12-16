@@ -18,16 +18,22 @@ use std::path::Path;
 
 use archviz_core::{
     Boundary, CanonicalError, ContentHash, Document, Fidelity, Length, LightKind, MapKind,
-    MaterialProblem, PackageForm, Reason, RequiredParameter, SlotProblem, Source, TextureProblem,
-    Thousandths, Uuid, VariantKind, expected_color_space, footprint, height_range,
-    material_package_form, material_problems, model_slot_problems, package_form, proposed_items,
-    texture_set_problems, to_canonical_json, to_pretty_json,
+    MaterialProblem, PackageForm, RequiredParameter, SlotProblem, Source, TextureProblem,
+    Thousandths, Uuid, VariantKind, footprint, height_range, material_package_form,
+    material_problems, model_slot_problems, package_form, proposed_items, texture_set_problems,
+    to_canonical_json, to_pretty_json,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
 use sha2::{Digest, Sha256};
 
 use crate::gltf::{self, Element, GltfError, P2, P3, Prism};
+use errors::{material_problem_text, packaging_why, texture_problem_text};
+pub use models::ModelFileProblem;
+use models::Models;
+
+mod errors;
+mod models;
 
 /// The scene.json format version.
 pub const SCENE_SCHEMA_VERSION: u32 = 1;
@@ -61,6 +67,11 @@ pub enum SceneError {
         material: String,
         hash: ContentHash,
         problem: TextureFileProblem,
+    },
+    /// A model file an element type draws cannot go into the package.
+    ModelFile {
+        element_type: String,
+        problem: ModelFileProblem,
     },
     /// The target folder exists and is not empty.
     NotEmpty(String),
@@ -130,57 +141,14 @@ impl fmt::Display for SceneError {
                 let file = format!("{}.png", hex.unwrap_or(hash.as_str()));
                 write!(f, "material {material:?}: texture file {file} {why}")
             }
+            SceneError::ModelFile {
+                element_type,
+                problem,
+            } => write!(f, "element type {element_type:?}: its model file {problem}"),
             SceneError::NotEmpty(p) => write!(f, "{p} exists and is not empty"),
             SceneError::Io(e) => f.write_str(e),
             SceneError::Overflow => f.write_str("a coordinate is out of range"),
         }
-    }
-}
-
-fn material_problem_text(p: &MaterialProblem) -> String {
-    match p {
-        MaterialProblem::UnknownAsset { material, asset } => {
-            format!("material {material} names an unknown asset {asset}")
-        }
-        MaterialProblem::NotATextureSet { material, asset } => {
-            format!("material {material} names asset {asset}, which is not a texture set")
-        }
-        MaterialProblem::Fidelity {
-            material,
-            material_fidelity,
-        } => format!(
-            "material {material} claims fidelity {material_fidelity:?}, which its texture set \
-             does not have"
-        ),
-        MaterialProblem::TileSizeNotPositive { material } => {
-            format!("material {material} has a tile size that is not positive")
-        }
-    }
-}
-
-fn texture_problem_text(p: &TextureProblem) -> String {
-    match p {
-        TextureProblem::WrongKind => "the asset is not a texture set".to_string(),
-        TextureProblem::NoBaseColor => "it has no base color map".to_string(),
-        TextureProblem::EmptyMap(kind) => format!("its {} map has no pixels", kind.name()),
-        TextureProblem::PixelSize {
-            kind,
-            expected,
-            found,
-        } => format!(
-            "its {} map is {} x {} px where the others are {} x {} px",
-            kind.name(),
-            found[0],
-            found[1],
-            expected[0],
-            expected[1]
-        ),
-        TextureProblem::ColorSpace { kind, found } => format!(
-            "its {} map is {found:?}, but that kind is {:?}",
-            kind.name(),
-            expected_color_space(*kind)
-        ),
-        TextureProblem::Hash => "its content hash is not the hash of its maps".to_string(),
     }
 }
 
@@ -307,10 +275,16 @@ pub struct SceneElement {
     pub label: Option<String>,
     pub name: String,
     pub storey: Uuid,
-    /// The element's GLB in the package, e.g. "assets/<id>.glb".
+    /// The element's GLB in the package: "assets/<id>.glb", or a model file
+    /// named by content hash that other elements may share.
     pub mesh: Option<String>,
-    /// Where the mesh's local origin sits in the world: its lowest corner.
+    /// Where the mesh's local origin sits in the world: its lowest corner,
+    /// or for a model file the footprint center on its bottom.
     pub translation: [Length; 3],
+    /// Quarter turns counterclockwise about the origin, only for a model
+    /// file (the other GLBs are authored turned).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotation: Option<u8>,
     /// Solids the runtime builds collision from (12.1). Empty for doors and
     /// windows, so their openings stay passable.
     pub collision: Vec<CollisionPrism>,
@@ -359,6 +333,9 @@ pub struct SceneVariantSlot {
     pub kind: VariantKind,
     pub options: Vec<Uuid>,
     pub selected: Uuid,
+    /// The file each option draws, for a model slot.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub models: BTreeMap<Uuid, String>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -525,7 +502,11 @@ pub fn material_slots(doc: &Document, id: Uuid, kind: &str) -> BTreeMap<String, 
 }
 
 /// The scene.json entry of one exported element.
-fn element(doc: &Document, e: &Element) -> Result<Option<SceneElement>, SceneError> {
+fn element(
+    doc: &Document,
+    models: &mut Models<'_>,
+    e: &Element,
+) -> Result<Option<SceneElement>, SceneError> {
     let slots = material_slots(doc, e.id, e.kind);
     let mut occurrence = None;
     let mut label = None;
@@ -597,14 +578,27 @@ fn element(doc: &Document, e: &Element) -> Result<Option<SceneElement>, SceneErr
         }
         _ => return Ok(None),
     };
+    let placed = match kind {
+        ElementKind::Occurrence => models.occurrence(e.id)?,
+        _ => None,
+    };
+    let (mesh, translation, rotation) = match placed {
+        Some(p) => (Some(p.path), p.translation, Some(p.rotation)),
+        None => (
+            (!e.faces.is_empty()).then(|| mesh_path(e.id)),
+            point3(e.origin())?,
+            None,
+        ),
+    };
     Ok(Some(SceneElement {
         id: e.id,
         kind,
         label,
         name: e.name.clone(),
         storey,
-        mesh: (!e.faces.is_empty()).then(|| mesh_path(e.id)),
-        translation: point3(e.origin())?,
+        mesh,
+        translation,
+        rotation,
         collision: e.prisms.iter().map(prism).collect::<Result<_, _>>()?,
         material_slots: slots,
         occurrence,
@@ -656,17 +650,6 @@ fn package_proposed_items(doc: &Document) -> Result<Vec<RequiredParameter>, Scen
         });
     }
     Ok(items)
-}
-
-/// Why an asset exports in its Proxy form, for the Proposed-items list.
-fn packaging_why(reason: Reason) -> Option<&'static str> {
-    match reason {
-        Reason::PackagingNotPermitted => Some("its license does not permit packaging"),
-        Reason::PackagingUnknown => Some("whether its license permits packaging is not known"),
-        Reason::LicenseRestricted => Some("its license class is Restricted"),
-        Reason::LicenseUnknown => Some("its license class is Unknown and has no override note"),
-        Reason::ProposedDefault | Reason::Missing | Reason::Underconstrained => None,
-    }
 }
 
 const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
@@ -788,6 +771,7 @@ fn scene_and_assets(
     let mut fiducials = Vec::new();
     let mut elements = Vec::new();
     let mut assets = BTreeMap::new();
+    let mut models = Models::new(doc, source);
     for e in &all {
         if e.kind == "datum" {
             let [x, y, z] = point3(e.origin())?;
@@ -800,8 +784,10 @@ fn scene_and_assets(
             });
             continue;
         }
-        let Some(se) = element(doc, e)? else { continue };
-        if let Some(path) = &se.mesh {
+        let Some(se) = element(doc, &mut models, e)? else {
+            continue;
+        };
+        if let (Some(path), None) = (&se.mesh, se.rotation) {
             assets.insert(path.clone(), gltf::element_glb(e)?);
         }
         elements.push(se);
@@ -853,6 +839,21 @@ fn scene_and_assets(
             })
         })
         .collect::<Result<_, SceneError>>()?;
+    let variant_slots = doc
+        .variant_slots
+        .iter()
+        .map(|(id, v)| {
+            Ok(SceneVariantSlot {
+                id: *id,
+                owner: v.owner,
+                kind: v.kind,
+                options: v.options.clone(),
+                selected: v.selected,
+                models: models.options(v.kind, &v.options)?,
+            })
+        })
+        .collect::<Result<_, SceneError>>()?;
+    assets.extend(models.files);
     let scene = Scene {
         schema_version: SCENE_SCHEMA_VERSION,
         unit: Unit::Nanometer,
@@ -870,17 +871,7 @@ fn scene_and_assets(
         fiducials,
         elements,
         materials,
-        variant_slots: doc
-            .variant_slots
-            .iter()
-            .map(|(id, v)| SceneVariantSlot {
-                id: *id,
-                owner: v.owner,
-                kind: v.kind,
-                options: v.options.clone(),
-                selected: v.selected,
-            })
-            .collect(),
+        variant_slots,
         lights: lights(doc)?,
         proposed_items: package_proposed_items(doc)?,
         camera_bookmarks,
@@ -962,5 +953,7 @@ pub fn write_scene_package_dir_with(
     Ok(())
 }
 
+#[cfg(test)]
+mod model_tests;
 #[cfg(test)]
 mod tests;

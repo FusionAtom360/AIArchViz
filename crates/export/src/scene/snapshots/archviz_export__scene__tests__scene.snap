@@ -637,7 +637,7 @@ expression: to_pretty_json(&scene).unwrap_or_default()
       "kind": "occurrence",
       "label": "EQ-001",
       "material_slots": {},
-      "mesh": "assets/0e000000-0000-0000-0000-000000000000.glb",
+      "mesh": "assets/53fd74eac6bcefda9771fb2179476bab10d42d1abb4d8965f8cde91d5936f91d.glb",
       "name": "EQ-001",
       "occurrence": {
         "element_type": "0d000000-0000-0000-0000-000000000000",
@@ -645,13 +645,14 @@ expression: to_pretty_json(&scene).unwrap_or_default()
         "fixed": false,
         "model": {
           "asset": "11000000-0000-0000-0000-000000000000",
-          "content_hash": "sha256:aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
+          "content_hash": "sha256:53fd74eac6bcefda9771fb2179476bab10d42d1abb4d8965f8cde91d5936f91d"
         }
       },
+      "rotation": 0,
       "storey": "08000000-0000-0000-0000-000000000000",
       "translation": [
-        4927600000,
-        939800000,
+        5080000000,
+        1016000000,
         914400000
       ]
     },
