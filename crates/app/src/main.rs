@@ -101,6 +101,7 @@ mod equipment;
 mod equipment_ui;
 mod escape;
 mod export_ui;
+mod fonts;
 mod gpu;
 mod grab;
 mod info_ui;
@@ -131,8 +132,11 @@ mod settings;
 mod settings_ui;
 mod shortcuts;
 mod snap;
+#[cfg(test)]
+mod source_files;
 mod split;
 mod status;
+mod status_text;
 mod step_ui;
 #[cfg(test)]
 mod test_support;
@@ -147,7 +151,7 @@ mod walkthrough;
 mod wall_ui;
 mod widgets;
 
-use crate::info_ui::wall_label;
+use crate::fonts::system_fonts;
 use crate::plan_view::PlanView;
 use crate::review::Review;
 use crate::scene::Entity;
@@ -156,36 +160,9 @@ use crate::session::Session;
 use crate::session::View;
 use archviz_core::Length;
 use archviz_core::Uuid;
-use archviz_core::format_length;
 use eframe::egui;
 use std::collections::BTreeMap;
 use std::collections::BTreeSet;
-use std::sync::Arc;
-
-/// Fonts installed with Windows; the first one found is used. No font ships
-/// with the app (DEC-12).
-const FONTS: [&str; 3] = [
-    r"C:\Windows\Fonts\segoeui.ttf",
-    r"C:\Windows\Fonts\arial.ttf",
-    r"C:\Windows\Fonts\tahoma.ttf",
-];
-
-fn system_fonts() -> Option<egui::FontDefinitions> {
-    let bytes = FONTS.iter().find_map(|path| std::fs::read(path).ok())?;
-    let mut fonts = egui::FontDefinitions::empty();
-    fonts.font_data.insert(
-        "system".to_string(),
-        Arc::new(egui::FontData::from_owned(bytes)),
-    );
-    for family in [egui::FontFamily::Proportional, egui::FontFamily::Monospace] {
-        fonts
-            .families
-            .entry(family)
-            .or_default()
-            .push("system".to_string());
-    }
-    Some(fonts)
-}
 
 /// An uploaded underlay image and its size in pixels.
 type Uploaded = (egui::TextureHandle, (u32, u32));
@@ -415,130 +392,6 @@ impl App {
         self.chat.clear();
     }
 
-    /// What the app asks of the user now: open a project, review a
-    /// proposal, type a dimension's value, or the plan tool's instruction.
-    fn instruction(&self) -> String {
-        if self.session.is_none() {
-            return "Open a project folder, or create one".to_string();
-        }
-        if let Some((what, _)) = &self.pending {
-            return format!("Review {what} in the panel at the right: Confirm or Discard");
-        }
-        if let Some((picked, _)) = &self.fixed {
-            return format!(
-                "Type the value of {} from the origin datum in the panel at the right, then Propose",
-                picked.name
-            );
-        }
-        if self.editing.is_some() {
-            return "Type the new value of the dimension in the panel at the right, then Propose"
-                .to_string();
-        }
-        if let Some((pair, _)) = &self.dimension {
-            return format!(
-                "Type the dimension from {} to {} in the panel at the right, then Propose",
-                pair.a.name, pair.b.name
-            );
-        }
-        if let Some((pair, _)) = &self.diagonal {
-            return format!(
-                "Type the diagonal from {} to {} in the panel at the right, then Propose",
-                pair.a.name, pair.b.name
-            );
-        }
-        if let Some(c) = &self.calibration {
-            return c.instruction();
-        }
-        if let (Some(d), false) = (&self.opening, self.view3d) {
-            let next = if d.second().is_some() {
-                "Propose at the right, or click a wall to start again"
-            } else {
-                "click the other side, or Propose at the right"
-            };
-            return format!(
-                "{} in {}: {next}; Esc to cancel",
-                opening::kind_name(d.kind),
-                d.host_label
-            );
-        }
-        if self.view3d {
-            return self.viewer.instruction();
-        }
-        if let Some(wall) = self.plan.split {
-            let label = wall_label(&self.scene, wall);
-            return match &self.split {
-                Some((p, _)) => format!(
-                    "Split {label} at {} from node at ({}, {}): Propose in the panel at the \
-                     right, or click another point; Esc to cancel",
-                    format_length(p.offset),
-                    format_length(Length::from_nanometers(p.end.0)),
-                    format_length(Length::from_nanometers(p.end.1))
-                ),
-                None => format!(
-                    "Split {label}: click the point on the wall to split it at; Esc to cancel"
-                ),
-            };
-        }
-        let mut s = self.plan.instruction();
-        let select = self.plan.walls.is_none()
-            && self.plan.dimensions.is_none()
-            && self.plan.openings.is_none()
-            && !self.plan.equipment
-            && !self.plan.room
-            && self.plan.measure.is_none()
-            && self.plan.split.is_none();
-        if let (true, Some((version, entity, text)), Some(session)) =
-            (select, &self.delete_preview, &self.session)
-            && *version == session.version()
-            && Some(*entity) == self.plan.selected
-        {
-            s.push_str("; ");
-            s.push_str(text);
-        }
-        s
-    }
-
-    /// The last message, and why the plan cannot be drawn if it cannot.
-    fn last_message(&self) -> String {
-        match (&self.scene, &self.session) {
-            (Some((_, Err(e))), Some(_)) if self.message.is_empty() => {
-                format!("The plan cannot be drawn: {e}")
-            }
-            (Some((_, Err(e))), Some(_)) => {
-                format!("{}; the plan cannot be drawn: {e}", self.message)
-            }
-            _ => self.message.clone(),
-        }
-    }
-
-    /// The status row's two texts (T-235): the instruction then the last
-    /// message, and the pointer coordinates.
-    fn status_parts(&self) -> (String, String) {
-        let coordinates = if self.session.is_some() && self.view3d {
-            self.viewer.readout()
-        } else if self.session.is_some() {
-            self.plan.coordinates()
-        } else {
-            String::new()
-        };
-        // Items go by name and label wherever the line names them (T-251).
-        let items = names::items_of(&self.scene);
-        (
-            names::name_items(
-                items,
-                &status::line(&self.instruction(), &self.last_message(), ""),
-            ),
-            names::name_items(items, &coordinates),
-        )
-    }
-
-    /// The whole status line (Q-81 (a)): the two texts of the row, in order.
-    #[cfg(test)]
-    fn status(&self) -> String {
-        let (text, coordinates) = self.status_parts();
-        status::line(&text, "", &coordinates)
-    }
-
     /// The whole window: project controls on top, tools and the status line
     /// in the bottom bar (bar_ui.rs), the info and review panel at the right, the plan in
     /// the middle.
@@ -624,155 +477,4 @@ fn main() -> std::process::ExitCode {
 }
 
 #[cfg(test)]
-mod tests {
-    use crate::App;
-    use crate::dimension;
-    use crate::scene::Scene;
-    use crate::scene::tests::shop;
-    use crate::session::Session;
-    use crate::test_support::*;
-    use archviz_core::Action;
-    use archviz_core::CreateNode;
-    use archviz_core::Length;
-
-    #[test]
-    fn every_message_is_in_the_status_line_after_the_instruction_and_before_the_coordinates() {
-        let ctx = context();
-        let mut app = App::new();
-
-        // No project: the instruction to open one, then the message.
-        check(
-            &ctx,
-            &mut app,
-            "Message 1 (no project).",
-            "Open a project folder",
-        );
-
-        let (dir, doc) = shop("status-line");
-        app.opened(Session::open(&dir, Box::new(|| {})));
-        assert!(app.session.is_some(), "{}", app.message);
-
-        // Select mode: the pointer is over the plan, so coordinates show.
-        let line = check(&ctx, &mut app, "Message 2 (select).", "Select:");
-        assert!(line.contains("x ") && line.contains("1 px ="), "{line}");
-
-        // Wall mode: the next point and the scale.
-        app.toggle_walls();
-        assert!(app.pending.is_none(), "the shop has a storey and datum");
-        let line = check(&ctx, &mut app, "Message 3 (walls).", "Draw walls:");
-        assert!(line.contains("next point x "), "{line}");
-
-        // Dimension mode, first pick.
-        app.toggle_dimensions();
-        check(
-            &ctx,
-            &mut app,
-            "Message 4 (first pick).",
-            "Dimension: pick the first",
-        );
-
-        // Dimension mode, second pick: the first reference is named.
-        let scene = Scene::build(&doc).unwrap_or_else(|e| panic!("{e}"));
-        let wall = scene.walls.first().unwrap_or_else(|| panic!("walls"));
-        let first = dimension::Picked {
-            reference: archviz_core::Reference::WallCenter { wall: wall.id },
-            axis: Some(wall.across),
-            name: format!("{} center", wall.label),
-        };
-        let tool = app
-            .plan
-            .dimensions
-            .as_mut()
-            .unwrap_or_else(|| panic!("mode"));
-        assert!(matches!(
-            tool.click(Some(first.clone())),
-            dimension::Pick::First
-        ));
-        let line = check(
-            &ctx,
-            &mut app,
-            "Message 5 (second pick).",
-            "Dimension from ",
-        );
-        assert!(line.contains(&first.name), "{line}");
-
-        // A pair picked: type its value.
-        app.dimension = Some((
-            dimension::Pair {
-                a: first.clone(),
-                b: first.clone(),
-                axis: wall.across,
-            },
-            String::new(),
-        ));
-        check(
-            &ctx,
-            &mut app,
-            "Message 6 (value).",
-            "Type the dimension from ",
-        );
-        app.dimension = None;
-
-        // A proposal under review.
-        app.propose_actions(
-            "Node",
-            vec![Action::CreateNode(CreateNode {
-                x: Length::from_nanometers(0),
-                y: Length::from_nanometers(0),
-            })],
-        );
-        assert!(app.pending.is_some(), "{}", app.message);
-        check(
-            &ctx,
-            &mut app,
-            "Message 7 (review).",
-            "Review Node in the panel",
-        );
-    }
-
-    #[test]
-    fn the_message_is_read_only_by_the_status_line() {
-        // The app's code: every file that holds App's methods, each cut at
-        // its test module.
-        let files = [
-            include_str!("main.rs"),
-            include_str!("bar_ui.rs"),
-            include_str!("diagonal.rs"),
-            include_str!("dimension_ui.rs"),
-            include_str!("equipment_ui.rs"),
-            include_str!("info_ui.rs"),
-            include_str!("interview_ui.rs"),
-            include_str!("opening_ui.rs"),
-            include_str!("review_ui.rs"),
-            include_str!("roof_ui.rs"),
-            include_str!("room_ui.rs"),
-            include_str!("settings_ui.rs"),
-            include_str!("step_ui.rs"),
-            include_str!("top_bar_ui.rs"),
-            include_str!("underlay_ui.rs"),
-            include_str!("view_ui.rs"),
-            include_str!("walkthrough.rs"),
-            include_str!("wall_ui.rs"),
-            include_str!("widgets.rs"),
-        ];
-        let code: Vec<&str> = files
-            .iter()
-            .map(|f| f.split("mod tests {").next().unwrap_or_default())
-            .collect();
-        let reads: Vec<&str> = code
-            .iter()
-            .flat_map(|source| source.lines())
-            .filter(|l| l.contains("self.message") && !l.contains("self.message ="))
-            .map(str::trim)
-            .collect();
-        // last_message reads it three times; nothing else shows it.
-        assert_eq!(
-            reads,
-            [
-                "(Some((_, Err(e))), Some(_)) if self.message.is_empty() => {",
-                "format!(\"{}; the plan cannot be drawn: {e}\", self.message)",
-                "_ => self.message.clone(),",
-            ]
-        );
-    }
-}
+mod tests;

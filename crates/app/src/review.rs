@@ -1120,19 +1120,7 @@ mod tests {
     /// keep it that way.
     #[test]
     fn no_commit_path_bypasses_the_review_panel() {
-        let dir = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("src");
-        let mut sources = Vec::new();
-        for entry in std::fs::read_dir(&dir).unwrap_or_else(|e| panic!("{e}")) {
-            let path = entry.unwrap_or_else(|e| panic!("{e}")).path();
-            let name = path
-                .file_name()
-                .map(|n| n.to_string_lossy().to_string())
-                .unwrap_or_default();
-            let code = std::fs::read_to_string(&path).unwrap_or_else(|e| panic!("{e}"));
-            // Only the part outside test modules ships.
-            let code = code.split("#[cfg(test)]").next().unwrap_or("").to_string();
-            sources.push((name, code));
-        }
+        let sources = crate::source_files::shipped();
         assert!(sources.len() > 5, "read the app's sources");
         for (name, code) in &sources {
             // The command API's commit is requested in one place only.

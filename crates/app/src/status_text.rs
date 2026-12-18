@@ -1,0 +1,129 @@
+use crate::info_ui::wall_label;
+use crate::{App, names, opening, status};
+use archviz_core::{Length, format_length};
+
+impl App {
+    /// What the app asks of the user now: open a project, review a
+    /// proposal, type a dimension's value, or the plan tool's instruction.
+    pub(crate) fn instruction(&self) -> String {
+        if self.session.is_none() {
+            return "Open a project folder, or create one".to_string();
+        }
+        if let Some((what, _)) = &self.pending {
+            return format!("Review {what} in the panel at the right: Confirm or Discard");
+        }
+        if let Some((picked, _)) = &self.fixed {
+            return format!(
+                "Type the value of {} from the origin datum in the panel at the right, then Propose",
+                picked.name
+            );
+        }
+        if self.editing.is_some() {
+            return "Type the new value of the dimension in the panel at the right, then Propose"
+                .to_string();
+        }
+        if let Some((pair, _)) = &self.dimension {
+            return format!(
+                "Type the dimension from {} to {} in the panel at the right, then Propose",
+                pair.a.name, pair.b.name
+            );
+        }
+        if let Some((pair, _)) = &self.diagonal {
+            return format!(
+                "Type the diagonal from {} to {} in the panel at the right, then Propose",
+                pair.a.name, pair.b.name
+            );
+        }
+        if let Some(c) = &self.calibration {
+            return c.instruction();
+        }
+        if let (Some(d), false) = (&self.opening, self.view3d) {
+            let next = if d.second().is_some() {
+                "Propose at the right, or click a wall to start again"
+            } else {
+                "click the other side, or Propose at the right"
+            };
+            return format!(
+                "{} in {}: {next}; Esc to cancel",
+                opening::kind_name(d.kind),
+                d.host_label
+            );
+        }
+        if self.view3d {
+            return self.viewer.instruction();
+        }
+        if let Some(wall) = self.plan.split {
+            let label = wall_label(&self.scene, wall);
+            return match &self.split {
+                Some((p, _)) => format!(
+                    "Split {label} at {} from node at ({}, {}): Propose in the panel at the \
+                     right, or click another point; Esc to cancel",
+                    format_length(p.offset),
+                    format_length(Length::from_nanometers(p.end.0)),
+                    format_length(Length::from_nanometers(p.end.1))
+                ),
+                None => format!(
+                    "Split {label}: click the point on the wall to split it at; Esc to cancel"
+                ),
+            };
+        }
+        let mut s = self.plan.instruction();
+        let select = self.plan.walls.is_none()
+            && self.plan.dimensions.is_none()
+            && self.plan.openings.is_none()
+            && !self.plan.equipment
+            && !self.plan.room
+            && self.plan.measure.is_none()
+            && self.plan.split.is_none();
+        if let (true, Some((version, entity, text)), Some(session)) =
+            (select, &self.delete_preview, &self.session)
+            && *version == session.version()
+            && Some(*entity) == self.plan.selected
+        {
+            s.push_str("; ");
+            s.push_str(text);
+        }
+        s
+    }
+
+    /// The last message, and why the plan cannot be drawn if it cannot.
+    fn last_message(&self) -> String {
+        match (&self.scene, &self.session) {
+            (Some((_, Err(e))), Some(_)) if self.message.is_empty() => {
+                format!("The plan cannot be drawn: {e}")
+            }
+            (Some((_, Err(e))), Some(_)) => {
+                format!("{}; the plan cannot be drawn: {e}", self.message)
+            }
+            _ => self.message.clone(),
+        }
+    }
+
+    /// The status row's two texts (T-235): the instruction then the last
+    /// message, and the pointer coordinates.
+    pub(crate) fn status_parts(&self) -> (String, String) {
+        let coordinates = if self.session.is_some() && self.view3d {
+            self.viewer.readout()
+        } else if self.session.is_some() {
+            self.plan.coordinates()
+        } else {
+            String::new()
+        };
+        // Items go by name and label wherever the line names them (T-251).
+        let items = names::items_of(&self.scene);
+        (
+            names::name_items(
+                items,
+                &status::line(&self.instruction(), &self.last_message(), ""),
+            ),
+            names::name_items(items, &coordinates),
+        )
+    }
+
+    /// The whole status line (Q-81 (a)): the two texts of the row, in order.
+    #[cfg(test)]
+    pub(crate) fn status(&self) -> String {
+        let (text, coordinates) = self.status_parts();
+        status::line(&text, "", &coordinates)
+    }
+}
