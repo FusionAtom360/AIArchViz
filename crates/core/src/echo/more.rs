@@ -1,0 +1,211 @@
+//! The echo of delete, add-constraint and the surface and roof creations.
+
+use super::*;
+
+impl<'a> Names<'a> {
+    /// `Delete W-003: also removes ...`: the requested entities, an existing
+    /// wall with the Demolish hint, then every cascaded entity (Q-85 (2)(a),
+    /// (3)(a)). Each list is sorted by its text.
+    pub(super) fn delete(&self, a: &DeleteEntity) -> String {
+        let mut names: Vec<String> = a
+            .entities
+            .ids()
+            .iter()
+            .map(|id| {
+                let name = self.removed(*id);
+                let existing = self
+                    .get(|x| &x.walls, *id)
+                    .is_some_and(|w| w.function == Function::Existing);
+                if existing {
+                    format!("{name} (existing; Demolish keeps it on the plan as removed work)")
+                } else {
+                    name
+                }
+            })
+            .collect();
+        names.sort();
+        let head = format!("Delete {}", names.join(", "));
+        let Ok(d) = crate::delete::delete(self.before, a) else {
+            return head;
+        };
+        let mut also: Vec<String> = d
+            .removed
+            .difference(a.entities.ids())
+            .map(|id| self.removed(*id))
+            .collect();
+        also.sort();
+        let mut parts = Vec::new();
+        if !also.is_empty() {
+            parts.push(format!("also removes {}", also.join(", ")));
+        }
+        let mut changed: Vec<String> = d.retargeted.iter().map(|id| self.entity(*id, 0)).collect();
+        changed.sort();
+        if !changed.is_empty() {
+            parts.push(format!("{} loses targets", changed.join(", ")));
+        }
+        // A slab over several rooms keeps the rest of them (DEC-24).
+        let mut shrunk: Vec<String> = d
+            .shrunk
+            .iter()
+            .map(|(slab, spaces)| {
+                let mut lost: Vec<String> = spaces.iter().map(|s| self.entity(*s, 0)).collect();
+                lost.sort();
+                format!("{} loses {}", self.entity(*slab, 0), lost.join(", "))
+            })
+            .collect();
+        shrunk.sort();
+        parts.extend(shrunk);
+        if parts.is_empty() {
+            head
+        } else {
+            format!("{head}: {}", parts.join("; "))
+        }
+    }
+
+    pub(super) fn add_constraint(&self, a: &AddConstraint) -> String {
+        let mut text = match &a.kind {
+            ConstraintKind::Distance {
+                a: from,
+                b: to,
+                axis: x,
+                value,
+                tolerance,
+            } => {
+                let mut t = format!(
+                    "Add the distance from {} to {} along {}: {}",
+                    self.reference(from, 0),
+                    self.reference(to, 0),
+                    axis(*x),
+                    len(*value)
+                );
+                if let Some(tol) = tolerance {
+                    t.push_str(&format!(", tolerance {}", len(*tol)));
+                }
+                t
+            }
+            ConstraintKind::Align {
+                a: p,
+                b: q,
+                axis: x,
+            } => format!(
+                "Align {} and {} on {}",
+                self.reference(p, 0),
+                self.reference(q, 0),
+                axis(*x)
+            ),
+            ConstraintKind::Equal { first, second } => format!(
+                "Make {} equal to {}",
+                self.entity(*first, 0),
+                self.entity(*second, 0)
+            ),
+            ConstraintKind::Fixed {
+                reference,
+                axis: x,
+                value,
+            } => format!(
+                "Fix {} on {} at {}",
+                self.reference(reference, 0),
+                axis(*x),
+                len(*value)
+            ),
+            ConstraintKind::MinClearance {
+                object,
+                other,
+                value,
+            } => format!(
+                "Keep at least {} between {} and {}",
+                len(*value),
+                self.entity(*object, 0),
+                self.entity(*other, 0)
+            ),
+            ConstraintKind::Diagonal {
+                a: pa,
+                b: pb,
+                value,
+                ..
+            } => format!(
+                "Check the diagonal from {} to {}: {}",
+                self.point_ref(pa, 0),
+                self.point_ref(pb, 0),
+                len(*value)
+            ),
+        };
+        text.push_str(proposed(a.source));
+        if a.status == Some(ConstraintStatus::Reference) {
+            text.push_str(", as a reference dimension");
+        }
+        if a.provenance == Some(Provenance::Transcribed) {
+            text.push_str(", transcribed from the underlay");
+        }
+        text
+    }
+
+    pub(super) fn create_surface(
+        &self,
+        kind: &str,
+        storey: Uuid,
+        boundary: &Boundary,
+        thickness: &Option<Sourced<Length>>,
+        elevation: &Option<Sourced<Length>>,
+    ) -> String {
+        let mut text = format!(
+            "Create a {kind} on {} over {}",
+            self.entity(storey, 0),
+            self.boundary(boundary, 0)
+        );
+        if let Some(t) = thickness {
+            text.push_str(&format!(", thickness {}", sourced(t)));
+        }
+        if let Some(e) = elevation {
+            text.push_str(&format!(", elevation {}", sourced(e)));
+        }
+        text
+    }
+
+    pub(super) fn create_roof(&self, a: &CreateRoof) -> String {
+        let mut text = format!(
+            "Create a shed roof on {} over {}",
+            self.entity(a.storey, 0),
+            self.boundary(&a.footprint, 0)
+        );
+        if let Some(d) = a.slope_direction {
+            text.push_str(&format!(", sloping down toward {}", direction(d)));
+        }
+        if let Some(h) = &a.high_edge_height {
+            text.push_str(&format!(", high edge {}", sourced(h)));
+        }
+        if let Some(h) = &a.low_edge_height {
+            text.push_str(&format!(", low edge {}", sourced(h)));
+        }
+        if let Some(p) = &a.pitch {
+            text.push_str(&format!(
+                ", pitch {}:{}{}",
+                p.value.rise,
+                p.value.run,
+                proposed(p.source)
+            ));
+        }
+        if let Some(r) = &a.ledger {
+            text.push_str(&format!(", ledger {}", self.reference(r, 0)));
+        }
+        if let Some(o) = &a.overhang {
+            text.push_str(&format!(
+                ", overhang +X {}, -X {}, +Y {}, -Y {}",
+                sourced(&o.pos_x),
+                sourced(&o.neg_x),
+                sourced(&o.pos_y),
+                sourced(&o.neg_y)
+            ));
+        }
+        if let Some(t) = &a.thickness {
+            text.push_str(&format!(", thickness {}", sourced(t)));
+        }
+        if let Some(f) = &a.fascia_depth {
+            text.push_str(&format!(", fascia depth {}", sourced(f)));
+        }
+        for (slot, m) in &a.material_slots {
+            text.push_str(&format!(", {slot} {}", self.entity(*m, 0)));
+        }
+        text
+    }
+}
