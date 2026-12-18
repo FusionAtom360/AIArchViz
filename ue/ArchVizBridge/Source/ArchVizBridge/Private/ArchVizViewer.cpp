@@ -2,7 +2,9 @@
 
 #include "ArchVizViewer.h"
 
+#include "ArchVizModel.h"
 #include "ArchVizRuntime.h"
+#include "Components/StaticMeshComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
 #include "Components/PrimitiveComponent.h"
@@ -34,21 +36,64 @@ namespace
 		return Slot.Owner == Element.Id || (!Element.ElementType.IsEmpty() && Slot.Owner == Element.ElementType);
 	}
 
-	/** Recolors what a material slot owns; other kinds show nothing (Q-123). */
+	/**
+	 * Recolors what a material slot owns, and swaps the mesh of what a model
+	 * slot owns to the file of the selected option; lighting shows nothing
+	 * (Q-123). A model option the package has no file for leaves the mesh.
+	 */
 	void Show(const ArchViz::FLoadResult& Loaded, const ArchViz::FVariantSlot& Slot)
 	{
-		if (Slot.Kind != TEXT("material"))
+		if (Slot.Kind == TEXT("lighting"))
 		{
 			return;
 		}
+		const FString* File = Slot.Models.Find(Slot.Selected);
+		const ArchViz::FModelSet::FEntry* Model =
+			File && Loaded.Models ? Loaded.Models->Find(*File) : nullptr;
 		for (const ArchViz::FElement& Element : Loaded.Scene.Elements)
 		{
-			UPrimitiveComponent* Mesh = Cast<UPrimitiveComponent>(Loaded.Elements.FindRef(Element.Id));
-			if (Mesh && Owns(Slot, Element))
+			if (!Owns(Slot, Element))
 			{
-				Loaded.Materials->Apply(*Mesh, Slot.Selected);
+				continue;
+			}
+			if (Slot.Kind == TEXT("material"))
+			{
+				if (UPrimitiveComponent* Mesh = Cast<UPrimitiveComponent>(Loaded.Elements.FindRef(Element.Id)))
+				{
+					Loaded.Materials->Apply(*Mesh, Slot.Selected);
+				}
+			}
+			else if (UStaticMeshComponent* Mesh = Cast<UStaticMeshComponent>(Loaded.Elements.FindRef(Element.Id));
+				Mesh && Model)
+			{
+				ArchViz::FModelSet::Show(*Mesh, *Model);
 			}
 		}
+	}
+
+	/** The distance squared to where the segment meets a model's triangles, or none. */
+	TOptional<double> ModelHit(const UStaticMeshComponent& Mesh, const ArchViz::FModel& Model,
+		const FVector& Start, const FVector& End)
+	{
+		const FTransform Place = Mesh.GetComponentTransform();
+		TOptional<double> Best;
+		for (const ArchViz::FModelSection& Section : Model.Sections)
+		{
+			for (int32 I = 0; I + 2 < Section.Indices.Num(); I += 3)
+			{
+				const auto Corner = [&](int32 K) { return Place.TransformPosition(Section.Positions[Section.Indices[I + K]]); };
+				FVector At, Normal;
+				if (FMath::SegmentTriangleIntersection(Start, End, Corner(0), Corner(1), Corner(2), At, Normal))
+				{
+					const double Distance = FVector::DistSquared(Start, At);
+					if (!Best || Distance < *Best)
+					{
+						Best = Distance;
+					}
+				}
+			}
+		}
+		return Best;
 	}
 
 	/** Every slot's selection, by slot id (Q-123). */
@@ -157,6 +202,21 @@ FString AArchVizViewer::ElementAt(const FVector& Start, const FVector& End) cons
 	double Best = TNumericLimits<double>::Max();
 	for (const TPair<FString, USceneComponent*>& Pair : Result.Elements)
 	{
+		// A model file's element: the file's own triangles, placed.
+		if (const UStaticMeshComponent* Model = Cast<UStaticMeshComponent>(Pair.Value))
+		{
+			const ArchViz::FModelSet::FEntry* Entry = Result.Models->FindByMesh(Model->GetStaticMesh());
+			if (Entry && FMath::LineBoxIntersection(Model->Bounds.GetBox().ExpandBy(1), Start, End, End - Start))
+			{
+				const TOptional<double> Hit = ModelHit(*Model, Entry->Model, Start, End);
+				if (Hit && (*Hit < Best || (*Hit == Best && Pair.Key < Nearest)))
+				{
+					Best = *Hit;
+					Nearest = Pair.Key;
+				}
+			}
+			continue;
+		}
 		UProceduralMeshComponent* Mesh = Cast<UProceduralMeshComponent>(Pair.Value);
 		if (!Mesh || !FMath::LineBoxIntersection(Mesh->Bounds.GetBox().ExpandBy(1), Start, End, End - Start))
 		{

@@ -175,16 +175,10 @@ namespace ArchViz
 		/** A new instance of the master material on every section, all maps off. */
 		UMaterialInstanceDynamic* NewInstance(UPrimitiveComponent& Component)
 		{
-			UMaterialInterface* Base = LoadObject<UMaterialInterface>(
-				nullptr, TEXT("/ArchVizBridge/M_ArchVizWorldAligned.M_ArchVizWorldAligned"));
-			if (!Base)
+			UMaterialInstanceDynamic* Material = MakeMasterInstance(Component);
+			if (!Material)
 			{
 				return nullptr;
-			}
-			UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Base, &Component);
-			for (const FMapSlot& Slot : MapSlots)
-			{
-				Material->SetScalarParameterValue(Slot.Use, 0);
 			}
 			for (int32 I = 0; I < FMath::Max(1, Component.GetNumMaterials()); ++I)
 			{
@@ -253,6 +247,27 @@ namespace ArchViz
 			Texture->UpdateResource();
 			return Texture;
 		}
+	}
+
+	UMaterialInstanceDynamic* MakeMasterInstance(UObject& Outer)
+	{
+		UMaterialInterface* Base = LoadObject<UMaterialInterface>(
+			nullptr, TEXT("/ArchVizBridge/M_ArchVizWorldAligned.M_ArchVizWorldAligned"));
+		if (!Base)
+		{
+			return nullptr;
+		}
+		UMaterialInstanceDynamic* Material = UMaterialInstanceDynamic::Create(Base, &Outer);
+		for (const FMapSlot& Slot : MapSlots)
+		{
+			Material->SetScalarParameterValue(Slot.Use, 0);
+		}
+		return Material;
+	}
+
+	UTexture2D* ReadPngTexture(const FString& File, bool bSrgb, FString& Why)
+	{
+		return ReadTexture(File, bSrgb, Why);
 	}
 
 	TSharedRef<FMaterialSet> FMaterialSet::Load(const FString& PackageDir, const FScene& Scene)

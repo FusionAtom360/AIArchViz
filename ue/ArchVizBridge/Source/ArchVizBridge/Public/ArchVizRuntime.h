@@ -12,6 +12,7 @@
 
 class AActor;
 class ULightComponent;
+class UMaterialInstanceDynamic;
 class UPrimitiveComponent;
 class USceneComponent;
 
@@ -56,6 +57,12 @@ namespace ArchViz
 	 * master material in the material id's stand-in color.
 	 */
 	ARCHVIZBRIDGE_API bool SetStandInMaterial(UPrimitiveComponent& Component, const FString& MaterialId);
+
+	/** A new instance of the master material owned by `Outer`, every map off; null when it is missing. */
+	ARCHVIZBRIDGE_API UMaterialInstanceDynamic* MakeMasterInstance(UObject& Outer);
+
+	/** A PNG file of the package as a transient texture; null with `Why` when it cannot be. */
+	ARCHVIZBRIDGE_API UTexture2D* ReadPngTexture(const FString& File, bool bSrgb, FString& Why);
 
 	/**
 	 * The scene's materials as the master material shows them (spec 12.4): the

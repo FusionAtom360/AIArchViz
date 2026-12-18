@@ -74,3 +74,15 @@ A System-generated (CC0) glTF bench for T-516 and T-517: a root node at half sca
 top and a group of two legs (one turned), material `oak` (a checker base color and a packed
 metallic-roughness image) and material `steel` (factors only, no texture coordinates).
 Its stored form is 48 x 24 x 36 in.
+
+## models/bench-package
+
+The Scene Package of two benches of `models/bench` (T-517): `EQ-001` at the origin and `EQ-002` turned one
+quarter turn, 100 in east. They name one stored model file and its two textures, so the Unreal plugin's tests
+read the stored form of T-516 as the exporter writes it. Committed; the converters test
+`the_bench_package_is_the_committed_fixture` (needs the pinned Blender) checks every file byte for byte.
+After a change to the converter or the writer, rewrite it and review the diff by hand:
+
+```powershell
+$env:ARCHVIZ_WRITE_BENCH_PACKAGE = "1"; cargo test -p archviz-converters --test it bench_package; Remove-Item Env:ARCHVIZ_WRITE_BENCH_PACKAGE
+```

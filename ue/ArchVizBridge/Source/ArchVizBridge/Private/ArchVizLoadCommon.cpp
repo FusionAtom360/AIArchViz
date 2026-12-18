@@ -18,7 +18,7 @@ namespace ArchViz
 			Error = FString::Printf(TEXT("cannot read %s"), *SceneFile);
 			return false;
 		}
-		return ParseScene(Json, Out, Error);
+		return ParseScene(Json, Out, Error) && ParseModelFields(Json, Out, Error);
 	}
 
 	namespace

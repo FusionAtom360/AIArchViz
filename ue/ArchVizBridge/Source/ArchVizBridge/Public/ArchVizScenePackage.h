@@ -37,6 +37,8 @@ namespace ArchViz
 		FString ElementType;
 		/** Where the mesh's local origin sits, in UE centimeters. */
 		FVector Translation = FVector::ZeroVector;
+		/** Quarter turns counterclockwise, only for a model file; -1 for the other GLBs. */
+		int32 Rotation = -1;
 		/** Material id per slot name. */
 		TMap<FString, FString> MaterialSlots;
 		/** Solids to build collision from, in UE world centimeters. */
@@ -83,6 +85,8 @@ namespace ArchViz
 		TArray<FString> Options;
 		/** One of Options. */
 		FString Selected;
+		/** The model file each option draws, for a model slot; may lack an option. */
+		TMap<FString, FString> Models;
 	};
 
 	/** A named viewpoint (spec 12.6), in UE centimeters. */

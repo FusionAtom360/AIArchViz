@@ -628,3 +628,18 @@ MegaLights on
 - Doc tests removed (2026-12-16), after the times above, which still include them: the check no longer runs `cargo test --doc`, and every library crate sets `doctest = false`, so `cargo test` does not run them either. There were none. A code example in a doc comment is therefore never compiled; CLAUDE.md tells agents not to write one. No check enforces it. The times without the step are not measured.
 - Deviation: none from the spec. T-521's build line 4 says to keep the doc-test run; the owner removed it.
 - Status: approved (owner, 2026-12-16, "remove the doc-test support entirely")
+
+## DEC-54: Imported models are static meshes that occurrences share; measured cost of 50 placements of a 100,000-triangle model
+- Date: 2026-12-17
+- Task or spike: T-517
+- Spec section: 12.1, 12.3, 12.4
+- Decision: path C reads the T-516 stored form as it is. Each model file of a scene (an element with a `rotation`, or an option of a model slot) is read once, built into one `UStaticMesh` (one section per material, normals, one set of texture coordinates) with one instance of the master material per material, and every occurrence that names the file gets a static mesh component that shares both. A model's materials set `UseMeshUV`, so they use the file's texture coordinates; the packed metallic-roughness map is read as glTF packs it (roughness in green, metallic in blue, each times its factor). Walls, floors and ceilings keep the world-aligned mapping. A model slot's option swaps the mesh of the owner's elements to the file `models` names; an option with no file leaves the mesh. Collision stays the footprints of scene.json (the static meshes have none).
+- Measured (this machine: Core Ultra 7 155H, 31.4 GB, RTX 4050 Laptop 6 GB; `cargo test -p archviz-xtask -- --ignored model_budget` writes the package, 50 placements of one 100,352-triangle model, 5.0 M triangles in all, plus 6 point lights):
+  - Load, packaged build, 1920 x 1080 windowed, MegaLights off: 534 ms and 675 ms in two runs (the first run had no lights); full reload 612 ms and 487 ms. In the editor with `-nullrhi` (automation test `ArchViz.ModelBudget`, `-ArchVizBudget=<folder>`): 1,604 ms.
+  - Frame time, 1,736 frames after warm-up: mean 11.5 ms, p99 29.2 ms (first run, no lights: 11.2 ms and 31.0 ms). The same run on a scene of two small benches gives 11.7 ms and p99 46.2 ms, so the mean is the display's pace and not a measure of headroom; the 5 M triangles did not lower it.
+  - Memory, packaged build, peak of the whole process sampled every 0.5 s: 1,511 MB working set and 2,373 MB of GPU memory in use, against 1,396 MB and 2,337 MB for the two-bench scene: the 50 placements cost about 115 MB and 36 MB over it. The editor's `UsedPhysical` delta for the load alone was +4 MB, which does not count render data and is not used.
+  - These are one machine and one scene of one model. No other number was tried (different model, MegaLights on, other resolution).
+- Rationale: a procedural mesh component cannot share triangles, so 50 placements would hold 50 copies and draw as 50 meshes. Sharing one static mesh keeps memory flat in the number of placements.
+- Found by the packaged build: a static mesh slot needs `UVChannelData` set, or texture streaming stops on an ensure at the first tick that sees a textured model. The editor tests (`-nullrhi`) did not hit it. The loader sets it and `ArchViz.ModelLoad` checks it.
+- Deviation: none from the spec.
+- Status: recorded (T-517)

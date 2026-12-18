@@ -11,6 +11,9 @@ namespace ArchViz
 	/** Reads and parses scene.json of the package folder. */
 	bool ReadScene(const FString& PackageDir, FScene& Out, FString& Error);
 
+	/** Adds `rotation` of the elements and `models` of the slots, which ParseScene leaves. */
+	bool ParseModelFields(const FString& Json, FScene& Scene, FString& Error);
+
 	/** Places `Component` under the owner's root at a world position. */
 	void Attach(AActor& Owner, USceneComponent& Component, const FVector& At);
 

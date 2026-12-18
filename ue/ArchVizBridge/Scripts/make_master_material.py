@@ -23,6 +23,12 @@ A material has either maps or values:
 * `Use<Map>Map` 1 takes the map's texture over the value (`Color`, `Roughness`,
   `Metallic`, 1 for occlusion, the face's own normal).
 
+`UseMeshUV` 1 takes the mesh's own texture coordinates instead (a model's
+materials, T-517; the mesh's u runs right and v down the image, as in glTF),
+and reads the normal map in the frame those coordinates make on the surface.
+`UseMetallicRoughnessMap` 1 reads glTF's packed map: roughness in green and
+metallic in blue, each times its value.
+
 The package's normal maps are OpenGL (green up the image), as glTF has them,
 and are read in world space on the plane each face is closest to, so the
 material needs no tangents from the mesh.
@@ -54,15 +60,36 @@ return Color * ((Checker > 0.5 && ((Cell.x + Cell.y) & 1)) ? 0.7 : 1.0);
 
 NORMAL_CODE = """
 float3 Face = normalize(N);
+float3 Map = normalize(S * 2 - 1);
+if (UseMesh > 0.5)
+{
+    // The model's own texture coordinates: the directions u and v grow in the
+    // world, from how position and coordinate change across the pixel.
+    float3 E1 = ddx(P);
+    float3 E2 = ddy(P);
+    float2 D1 = ddx(UV);
+    float2 D2 = ddy(UV);
+    float Det = D1.x * D2.y - D2.x * D1.y;
+    if (abs(Det) < 1e-20) { return Face; }
+    float3 Tu = (E1 * D2.y - E2 * D1.y) / Det;
+    float3 Tv = (E2 * D1.x - E1 * D2.x) / Det;
+    Tu = normalize(Tu - Face * dot(Face, Tu));
+    // v runs down the image, and the map's green runs up it.
+    float3 Up = normalize(-Tv + Face * dot(Face, Tv));
+    return Use > 0.5 ? normalize(Tu * Map.x + Up * Map.y + Face * Map.z) : Face;
+}
 float3 A = abs(N);
 float3 T, B;
 // T is the direction u grows, B the way up the image, as in the UV code.
 if (A.z >= A.x && A.z >= A.y) { T = float3(sign(N.z), 0, 0); B = float3(0, -1, 0); }
 else if (A.x >= A.y) { T = float3(0, -sign(N.x), 0); B = float3(0, 0, 1); }
 else { T = float3(sign(N.y), 0, 0); B = float3(0, 0, 1); }
-float3 Map = normalize(S * 2 - 1);
 return Use > 0.5 ? normalize(T * Map.x + B * Map.y + Face * Map.z) : Face;
 """
+
+# glTF's packed map: roughness in green and metallic in blue, each times its factor.
+GREEN_CODE = "return V * S.g;"
+BLUE_CODE = "return V * S.b;"
 
 
 def main():
@@ -142,13 +169,19 @@ def main():
     one.set_editor_property("r", 1.0)
 
     types = unreal.CustomMaterialOutputType
-    uv = custom(
+    world_uv = custom(
         {"P": position, "N": normal, "TileWidth": tile_width, "TileHeight": tile_height},
         UV_CODE,
         types.CMOT_FLOAT2,
-        -600,
+        -700,
         100,
     )
+    # A model's materials use its own texture coordinates (T-517); walls,
+    # floors and ceilings keep the world-aligned ones.
+    use_mesh_uv = scalar("UseMeshUV", 0.0, 1400)
+    use_packed = scalar("UseMetallicRoughnessMap", 0.0, 1500)
+    mesh_uv = node(unreal.MaterialExpressionTextureCoordinate, -700, 200)
+    uv = lerp(world_uv, "", mesh_uv, "", use_mesh_uv, -450, 100)
     flat = custom({"UV": uv, "Color": color, "Checker": checker}, CHECKER_CODE, types.CMOT_FLOAT3, -250, 0)
 
     # Every node says Color, the sampler type its default texture has: the
@@ -162,12 +195,22 @@ def main():
     metallic_map = texture("MetallicTexture", color_type, 1000, uv)
     occlusion_map = texture("AmbientOcclusionTexture", color_type, 1300, uv)
 
+    packed_map = texture("MetallicRoughnessTexture", color_type, 1600, uv)
+    green = custom({"V": roughness, "S": packed_map}, GREEN_CODE, types.CMOT_FLOAT1, -100, 1600)
+    blue = custom({"V": metallic, "S": packed_map}, BLUE_CODE, types.CMOT_FLOAT1, -100, 1700)
+
     base = lerp(flat, "", base_map, "RGB", use_base, 100, 0)
-    rough = lerp(roughness, "", roughness_map, "R", use_roughness, 100, 300)
-    metal = lerp(metallic, "", metallic_map, "R", use_metallic, 100, 600)
+    plain_rough = lerp(roughness, "", roughness_map, "R", use_roughness, 100, 300)
+    rough = lerp(plain_rough, "", green, "", use_packed, 300, 300)
+    plain_metal = lerp(metallic, "", metallic_map, "R", use_metallic, 100, 600)
+    metal = lerp(plain_metal, "", blue, "", use_packed, 300, 600)
     occlusion = lerp(one, "", occlusion_map, "R", use_occlusion, 100, 900)
     world_normal = custom(
-        {"S": normal_map, "N": normal, "Use": use_normal}, NORMAL_CODE, types.CMOT_FLOAT3, 100, 1200
+        {"S": normal_map, "N": normal, "Use": use_normal, "P": position, "UV": uv, "UseMesh": use_mesh_uv},
+        NORMAL_CODE,
+        types.CMOT_FLOAT3,
+        100,
+        1200,
     )
 
     properties = unreal.MaterialProperty

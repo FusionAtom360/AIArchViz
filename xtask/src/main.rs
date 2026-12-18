@@ -4,6 +4,8 @@ mod fixtures;
 mod float_lint;
 mod golden;
 mod line_limit;
+#[cfg(test)]
+mod model_budget;
 mod overflow;
 mod package;
 mod release;

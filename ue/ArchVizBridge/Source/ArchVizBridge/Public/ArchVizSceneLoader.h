@@ -36,6 +36,8 @@ namespace ArchViz
 		FScene Scene;
 		/** The scene's materials with their textures read; null before a load. */
 		TSharedPtr<class FMaterialSet> Materials;
+		/** The model files the scene draws, built once each; null before a load (T-517). */
+		TSharedPtr<class FModelSet> Models;
 	};
 
 	/** Destroys `Owner` and every element actor a load attached to it. */

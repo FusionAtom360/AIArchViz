@@ -90,10 +90,10 @@ fn the_bench_becomes_the_stored_form_at_its_declared_size() {
     );
 }
 
-#[test]
-fn the_converted_bench_goes_into_a_scene_package() {
-    let Some(config) = config() else { return };
-    let done = import(&config);
+/// The model library (by hash) and the Scene Package of two benches: one at
+/// the origin and one turned a quarter turn, 100 in east.
+fn bench_package(config: &ModelConfig) -> (BTreeMap<String, Vec<u8>>, BTreeMap<String, Vec<u8>>) {
+    let done = import(config);
     let mut library: BTreeMap<String, Vec<u8>> = BTreeMap::new();
     for bytes in done.textures.iter().chain([&done.glb]) {
         library.insert(sha256_hex(bytes), bytes.clone());
@@ -140,9 +140,9 @@ fn the_converted_bench_goes_into_a_scene_package() {
             serde_json::from_value(serde_json::json!({
                 "label": format!("EQ-00{}", n - 4), "storey": storey, "element_type": type_id,
                 "placement": {"kind": "floor",
-                    "x": {"value": 0, "source": "user_stated"},
+                    "x": {"value": i64::from(n - 5) * 100 * IN, "source": "user_stated"},
                     "y": {"value": 0, "source": "user_stated"},
-                    "rotation": 0,
+                    "rotation": n - 5,
                     "elevation": {"value": 0, "source": "user_stated"}},
                 "clearance": {
                     "front": {"value": 0, "source": "user_stated"},
@@ -150,7 +150,7 @@ fn the_converted_bench_goes_into_a_scene_package() {
                     "left": {"value": 0, "source": "user_stated"},
                     "right": {"value": 0, "source": "user_stated"}},
                 "fixed": false, "overlap_allowed": true, "light": null,
-                "center": {"x": 0, "y": 0},
+                "center": {"x": i64::from(n - 5) * 100 * IN, "y": 0},
             }))
             .unwrap(),
         );
@@ -161,10 +161,49 @@ fn the_converted_bench_goes_into_a_scene_package() {
             .cloned()
     };
     let files = write_scene_package_with(&doc, &source).unwrap_or_else(|e| panic!("{e}"));
+    (library, files)
+}
+
+#[test]
+fn the_converted_bench_goes_into_a_scene_package() {
+    let Some(config) = config() else { return };
+    let (library, files) = bench_package(&config);
     for (hex, bytes) in &library {
         assert!(files.values().any(|f| f == bytes), "{hex}");
     }
     assert_eq!(files.keys().filter(|k| k.ends_with(".glb")).count(), 1);
+}
+
+fn fixture_package() -> PathBuf {
+    Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/models/bench-package")
+}
+
+/// The package the Unreal plugin's tests load (T-517): committed, and the
+/// same bytes every time. `ARCHVIZ_WRITE_BENCH_PACKAGE=1` rewrites it; review
+/// the diff by hand.
+#[test]
+fn the_bench_package_is_the_committed_fixture() {
+    let Some(config) = config() else { return };
+    let (_, files) = bench_package(&config);
+    let (_, again) = bench_package(&config);
+    assert_eq!(files, again);
+    let dir = fixture_package();
+    if std::env::var_os("ARCHVIZ_WRITE_BENCH_PACKAGE").is_some() {
+        let _ = std::fs::remove_dir_all(&dir);
+        for (path, bytes) in &files {
+            let at = dir.join(path);
+            std::fs::create_dir_all(at.parent().unwrap()).unwrap();
+            std::fs::write(at, bytes).unwrap();
+        }
+    }
+    for (path, bytes) in &files {
+        let committed = std::fs::read(dir.join(path))
+            .unwrap_or_else(|e| panic!("{path} is not in {}: {e}", dir.display()));
+        assert!(
+            &committed == bytes,
+            "{path} differs from the committed file"
+        );
+    }
 }
 
 /// A STEP box made by FreeCAD (System-generated) keeps its own size and gets

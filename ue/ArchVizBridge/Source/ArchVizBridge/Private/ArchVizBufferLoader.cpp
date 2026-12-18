@@ -4,7 +4,9 @@
 // these meshes (12.1).
 
 #include "ArchVizLoadCommon.h"
+#include "ArchVizModel.h"
 #include "ArchVizRuntime.h"
+#include "Components/StaticMeshComponent.h"
 #include "GameFramework/Actor.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
@@ -36,6 +38,19 @@ namespace ArchViz
 				TArray<FVector2D>(), TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
 		}
 
+		/** A model file's element: a static mesh component sharing the file's mesh, turned in quarter turns. */
+		void PlaceModel(AActor& Actor, const FElement& Element, const FModelSet& Models, FLoadResult& Out)
+		{
+			UStaticMeshComponent* Component = NewObject<UStaticMeshComponent>(&Actor);
+			Attach(Actor, *Component, Element.Translation);
+			// Counterclockwise from above in the document; UE's yaw turns the other way.
+			Component->SetWorldRotation(FRotator(0, -90.0 * Element.Rotation, 0));
+			// The footprints in scene.json are the collision (spec 12.1).
+			Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
+			FModelSet::Show(*Component, *Models.Find(Element.Mesh));
+			Out.Elements.Add(Element.Id, Component);
+		}
+
 		class FBufferLoader final : public ISceneLoader
 		{
 		public:
@@ -52,7 +67,8 @@ namespace ArchViz
 				for (int32 I = 0; I < Scene.Elements.Num(); ++I)
 				{
 					const FString& Name = Scene.Elements[I].Mesh;
-					if (Name.IsEmpty())
+					// A model file is read whole by the model set.
+					if (Name.IsEmpty() || Scene.Elements[I].Rotation >= 0)
 					{
 						continue;
 					}
@@ -69,6 +85,10 @@ namespace ArchViz
 					}
 				}
 
+				if (!FModelSet::Load(PackageDir, Scene, Out.Models, Error))
+				{
+					return false;
+				}
 				Out.Materials = FMaterialSet::Load(PackageDir, Scene);
 				PlaceFiducials(Owner, Scene, Out);
 				for (int32 I = 0; I < Scene.Elements.Num(); ++I)
@@ -78,6 +98,11 @@ namespace ArchViz
 					Out.Actors.Add(Element.Id, Actor);
 					if (Element.Mesh.IsEmpty())
 					{
+						continue;
+					}
+					if (Element.Rotation >= 0)
+					{
+						PlaceModel(*Actor, Element, *Out.Models, Out);
 						continue;
 					}
 					UProceduralMeshComponent* Component = NewObject<UProceduralMeshComponent>(Actor);
