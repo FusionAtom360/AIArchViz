@@ -1920,3 +1920,37 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Recommendation: (a). The bytes do not depend on Blender's exporter, core does the validation, and there is one GLB writer.
 - Note, no answer needed for T-516: the task builds the converter and the package writer, not a command or button that imports a model into a project (materials got T-513b for this, Q-142). G-17 will need one. I recommend a T-517b added to the plan.
 - Answer: 1 (a), 2 (a), 3 (a), 4 (a), 5 (a), all recommendations (owner, 2026-12-16). T-517b was added to docs/PLAN.md (owner, 2026-12-16).
+
+## Q-147: What a lighting preset holds, where it is stored, and what cycling it changes (T-518, status: open)
+
+- Context: I read CLAUDE.md, the T-518 entry, spec 6, 11.3, 12.3 and 12.4, and Q-123 (2) with its answer (a). T-405 and T-510b are in docs/PROGRESS.md. The task's first Build step is this entry, so I stopped before any code and before any test. In the code today:
+  - A `VariantSlot` is {owner, kind, options: ids, selected: id}. `VariantKind::Lighting` exists, but nothing creates a lighting slot: `SetVariantSlot` (T-510b, DEC-50) makes material slots only and rejects any other kind.
+  - A light is data on a fixture occurrence: `Occurrence.light` = {kind, lumens, kelvin, ies}, with `Sourced` values. scene.json copies it into `lights[]` (id = the fixture, lumens, kelvin, ies, position, direction).
+  - The viewer's `Show` returns at once for a lighting slot (ArchVizViewer.cpp), so cycling one only records the id in selections.json (Q-123 2 (a)).
+  - Nothing validates a lighting slot's owner or options, and the Scene Package writer copies them as they are.
+- 1. What is a lighting option's id?
+  (a) A new document entity, a lighting preset: a name and a list of entries {fixture occurrence, lumens, kelvin, on}. Selecting it sets those lights to the entry's values; a fixture the preset does not list keeps its own values. A slot's options are preset ids.
+  (b) As (a), but a preset holds two scalars for the whole owner: a brightness percentage of each light's own lumens and an optional Kelvin that replaces each light's own. No per-fixture list.
+  (c) The options are fixture occurrence ids, one on and the others off (Q-123 2 (b)).
+  - Recommendation: (a). It is exact (lumens and Kelvin as stated values, P2), and one preset can mix a dimmed ceiling grid with a bright desk lamp. (b) cannot do that, and (c) is not what "preset" means (Q-123 said so).
+- 2. What owns a lighting slot, and which lights does a preset reach?
+  (a) The owner is a space (room). A preset's entries must name fixtures whose storey and position fall in that space, and cycling the slot changes those lights only. A space has at most one lighting slot (as a material owner has one material slot).
+  (b) The owner is a storey: one slot covers every light on it.
+  (c) The owner is a fixture occurrence or its element type, so a preset is one light's values. Cycling by looking at a fixture changes that fixture, which is how 12.3 says a slot is reached ("looks at an entity").
+  - Recommendation: (c) for what the player looks at, with entries kept per fixture as in 1 (a)? No: the two do not fit together, since a preset with entries for many fixtures cannot be reached by looking at one of them. So I recommend (a) and extending 12.3's "looks at an entity" to a space as "looks at its floor or ceiling" (the slab or ceiling of the space is tagged with the space's slot too). That changes Q-123 4 (a), which allows owners that are elements or element types only, and needs your OK. If you prefer no change to Q-123 4, take (c) with 1 (b)-style per-light values: a preset is then one light's {lumens, kelvin, on} and a room scene is several slots.
+- 3. Stored form.
+  (a) docs/SPEC.md is not edited. The document gains a `lighting_presets` table (BTreeMap by id: name, entries sorted by fixture id; every value `Sourced`). Commands: CreateLightingPreset, DeleteLightingPreset, and `SetVariantSlot` extended with a `kind` field (default material, so existing documents and commands are unchanged) that also creates a lighting slot from two or more presets. Validation: the owner is as chosen in 2, each option is a preset, each entry names an occurrence with a light, the selected option is one of the options. Echo text for each command. scene.json gains `lighting_presets` (id, name, entries with the values as numbers), the slot copies its options as now, and `lights[]` is unchanged and holds the document's own values. Schemas regenerated; schema_version stays 1 if the new key is optional and absent when empty. This is a deviation from 11.3's list, so it needs an entry in docs/DECISIONS.md.
+  (b) As (a), but presets are not entities: a lighting slot stores its options as inline values and its option ids are the slot's own `option-1`... indices. Fewer tables, but ids are not stable under reorder.
+  - Recommendation: (a).
+- 4. What UE does on cycling.
+  (a) The viewer sets each listed light component to the selected preset's values on load and on every cycle: intensity from lumens (point and rect by the standard lumens-to-candela conversion for the light kind, spot by its cone), temperature from Kelvin, visibility from `on`. A reload shows scene.json's selection (Q-123), so nothing is read back from selections.json. The automation test cycles a slot with three presets and checks each light's intensity and temperature against the preset within 1%, and the written selections.json.
+  (b) As (a), and also the on-screen line "lighting option 2 of 3" shows the preset's name.
+  - Recommendation: (b). The line exists already; the name costs one lookup.
+- 5. Scope of T-518.
+  (a) Core entity, commands, validation, echo, scene.json and schema, the UE change and its test, and the CLI through the existing command path. The app's offer to create a lighting slot (as T-510b did for materials) and a preset editor are not in T-518; they need a task of their own once the owner has seen cycling work.
+  (b) Include the app's controls: choose a room, define presets by typing lumens and Kelvin per light.
+  - Recommendation: (a). The Done when asks for a UE test, and the plan's Build line names the stored form and the cycling only.
+- Choices that go with the answers, taken unless you say otherwise:
+  - A preset's lumens and Kelvin are whole numbers like `Light`'s. A user-stated value is Stated; a default is Proposed and listed in Proposed items.
+  - Deleting an occurrence or a space that a preset or slot names is refused with the entity list, as other deletes are (consequences are not silently dropped).
+  - The preset entries use the fixture's id, never coordinates (P2).
