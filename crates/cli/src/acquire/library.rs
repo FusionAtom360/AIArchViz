@@ -1,0 +1,308 @@
+use super::*;
+
+// ----- the project's record: what the user decided, and the library
+
+/// One accepted model (10.3, 10.4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct LibraryEntry {
+    /// The user's name for it.
+    pub name: String,
+    pub asset: Asset,
+    /// The declared dimensions it was normalized to (10.2).
+    pub declared: [Length; 3],
+}
+
+#[derive(Debug, Default, Serialize, Deserialize)]
+#[serde(deny_unknown_fields)]
+struct StoredFile {
+    #[serde(default)]
+    approvals: StoredApprovals,
+    #[serde(default)]
+    pub(super) library: BTreeMap<String, LibraryEntry>,
+}
+
+/// A download waiting for the user's review.
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct PendingFetch {
+    pub id: u32,
+    /// The address it came from. Untrusted.
+    pub source_url: String,
+    pub sha256: String,
+    pub bytes: usize,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct Acquisitions {
+    pub(super) fetches: BTreeMap<u32, PendingFetch>,
+    pub(super) next_fetch: u32,
+    pub(super) materials: BTreeMap<u32, PendingMaterial>,
+    pub(super) next_material: u32,
+    pub(super) library: BTreeMap<String, LibraryEntry>,
+}
+
+/// What the user decides about a download (10.2, 10.4). The agent supplies
+/// none of it.
+#[derive(Debug, Clone)]
+pub struct Review {
+    pub name: String,
+    pub fidelity: Fidelity,
+    pub license_class: LicenseClass,
+    pub may_package: Option<bool>,
+    /// The manufacturer's declared width, depth and height.
+    pub declared: [Length; 3],
+    /// The user's note; it is what lets an Unknown license through.
+    pub note: Option<String>,
+}
+
+pub(super) fn io(e: &std::io::Error) -> CliError {
+    CliError::new(ErrorCode::Io, e.to_string())
+}
+
+/// The approvals and library a project folder keeps. A missing file is an
+/// empty record. An unreadable one is set aside as `assets.json.bad` and
+/// read as empty, which approves nothing.
+pub(crate) fn load(dir: &Path) -> (Approvals, Acquisitions) {
+    let path = dir.join(ASSETS_FILE);
+    let stored = match fs::read(&path) {
+        Err(_) => StoredFile::default(),
+        Ok(bytes) => serde_json::from_slice(&bytes).unwrap_or_else(|_| {
+            let _ = fs::rename(&path, dir.join(format!("{ASSETS_FILE}.bad")));
+            StoredFile::default()
+        }),
+    };
+    let acquisitions = Acquisitions {
+        library: stored.library,
+        ..Acquisitions::default()
+    };
+    (Approvals::from_stored(stored.approvals), acquisitions)
+}
+
+fn write_file(
+    dir: &Path,
+    approvals: &Approvals,
+    library: &BTreeMap<String, LibraryEntry>,
+) -> Result<(), CliError> {
+    let stored = StoredFile {
+        approvals: approvals.to_stored(),
+        library: library.clone(),
+    };
+    let mut text = serde_json::to_string_pretty(&stored)
+        .map_err(|e| CliError::new(ErrorCode::Io, e.to_string()))?;
+    text.push('\n');
+    let temp = dir.join(format!("{ASSETS_FILE}.tmp"));
+    let mut file = File::create(&temp).map_err(|e| io(&e))?;
+    file.write_all(text.as_bytes()).map_err(|e| io(&e))?;
+    file.sync_data().map_err(|e| io(&e))?;
+    drop(file);
+    fs::rename(&temp, dir.join(ASSETS_FILE)).map_err(|e| io(&e))
+}
+
+fn valid_domain(d: &str) -> bool {
+    d.len() <= 253
+        && d.contains('.')
+        && d.split('.').all(|label| {
+            !label.is_empty()
+                && label.len() <= 63
+                && !label.starts_with('-')
+                && !label.ends_with('-')
+                && label
+                    .bytes()
+                    .all(|b| b.is_ascii_lowercase() || b.is_ascii_digit() || b == b'-')
+        })
+}
+
+pub(super) fn refusal(e: Refusal) -> CliError {
+    CliError::new(ErrorCode::Blocked, e.to_string())
+}
+
+pub(super) fn not_found(what: &str) -> CliError {
+    CliError::new(ErrorCode::NotFound, format!("no such {what}"))
+}
+
+/// The user's side. Only the app calls these; no tool does.
+impl Shared {
+    /// The accepted models, by content hash (lower-case hex).
+    pub fn library(&self) -> &BTreeMap<String, LibraryEntry> {
+        &self.acquisitions.library
+    }
+
+    /// Downloads waiting for review, oldest first.
+    pub fn pending_fetches(&self) -> Vec<PendingFetch> {
+        self.acquisitions.fetches.values().cloned().collect()
+    }
+
+    /// Keeps `next` as the approvals, after storing them.
+    fn keep(&mut self, next: Approvals) -> Result<(), CliError> {
+        write_file(self.project.dir(), &next, &self.acquisitions.library)?;
+        self.approvals = next;
+        Ok(())
+    }
+
+    /// Adds a domain to the allowlist.
+    pub fn allow_domain(&mut self, domain: &str) -> Result<(), CliError> {
+        if !valid_domain(domain) {
+            return Err(bad(
+                "a domain is lower-case letters, digits, hyphens and dots".to_string(),
+            ));
+        }
+        let mut next = self.approvals.clone();
+        next.allow(domain);
+        self.keep(next)
+    }
+
+    /// Approves an allowed domain for fetching.
+    pub fn approve_domain(&mut self, domain: &str) -> Result<(), CliError> {
+        let mut next = self.approvals.clone();
+        next.approve_domain(domain).map_err(refusal)?;
+        self.keep(next)
+    }
+
+    /// The highest tier the built-in assistant is given, T2 to T4.
+    pub fn set_agent_tier(&mut self, tier: crate::tools::Tier) -> Result<(), CliError> {
+        let mut next = self.approvals.clone();
+        if !next.set_agent_tier(tier) {
+            return Err(bad("the assistant keeps at least T2".to_string()));
+        }
+        self.keep(next)
+    }
+
+    /// The most the project may spend, in cents.
+    pub fn set_cap_cents(&mut self, cap: u64) -> Result<(), CliError> {
+        let mut next = self.approvals.clone();
+        next.set_cap_cents(cap);
+        self.keep(next)
+    }
+
+    /// Approves a purchase, which counts against the cap and returns what
+    /// the user is to open and buy. The System does not check out.
+    pub fn approve_purchase(&mut self, id: u32) -> Result<Purchase, CliError> {
+        let mut next = self.approvals.clone();
+        next.approve_purchase(id).map_err(refusal)?;
+        let purchase = next
+            .purchase(id)
+            .map(|(p, _)| p.clone())
+            .ok_or_else(|| not_found("purchase"))?;
+        self.keep(next)?;
+        Ok(purchase)
+    }
+
+    /// Declines a purchase that is waiting.
+    pub fn decline_purchase(&mut self, id: u32) -> Result<(), CliError> {
+        self.approvals.decline_purchase(id).map_err(refusal)
+    }
+
+    /// Throws a download away.
+    pub fn reject_fetch(&mut self, id: u32) -> Result<(), CliError> {
+        let fetch = self
+            .acquisitions
+            .fetches
+            .remove(&id)
+            .ok_or_else(|| not_found("download"))?;
+        let _ = fs::remove_file(self.quarantined(&fetch.sha256));
+        Ok(())
+    }
+
+    fn quarantined(&self, hash: &str) -> PathBuf {
+        self.project
+            .dir()
+            .join(QUARANTINE)
+            .join(format!("{hash}.step"))
+    }
+
+    /// Accepts a download into the library: the license rule (10.4), then
+    /// `convert` (the T-503 converter, which gives the mesh's extents in the
+    /// file's own scale), then the 10.2 normalization to the declared size.
+    /// Any failure leaves the file in quarantine, still waiting. Returns the
+    /// content hash.
+    pub fn accept_fetch(
+        &mut self,
+        id: u32,
+        review: &Review,
+        convert: &dyn Fn(&Path) -> Result<[Length; 3], String>,
+    ) -> Result<String, CliError> {
+        let path = self.prepare_accept(id, review)?;
+        self.finish_accept(id, review, convert(&path))
+    }
+
+    /// The first half of [`accept_fetch`](Self::accept_fetch): checks the
+    /// license rule and gives the quarantined file's path, so the app can
+    /// run the converter without holding the host.
+    pub fn prepare_accept(&self, id: u32, review: &Review) -> Result<PathBuf, CliError> {
+        let fetch = self
+            .acquisitions
+            .fetches
+            .get(&id)
+            .ok_or_else(|| not_found("download"))?;
+        check_license(&self.asset_for(fetch, review)?).map_err(|e| bad(e.to_string()))?;
+        Ok(self.quarantined(&fetch.sha256))
+    }
+
+    fn asset_for(&self, fetch: &PendingFetch, review: &Review) -> Result<Asset, CliError> {
+        let hash = ContentHash::parse(&format!("sha256:{}", fetch.sha256))
+            .ok_or_else(|| bad("the download has no valid hash".to_string()))?;
+        Ok(Asset {
+            content_hash: hash,
+            source_url: Some(fetch.source_url.clone()),
+            license: review
+                .note
+                .clone()
+                .filter(|n| !n.trim().is_empty())
+                .unwrap_or_else(|| format!("{:?}, recorded by the user", review.license_class)),
+            fidelity: review.fidelity,
+            converter_log: Vec::new(),
+            license_class: review.license_class,
+            license_override_note: review.note.clone(),
+            may_package: review.may_package,
+            provenance: AssetProvenance {
+                source_urls: vec![fetch.source_url.clone()],
+                ..AssetProvenance::default()
+            },
+            kind: Default::default(),
+            maps: Default::default(),
+        })
+    }
+
+    /// The second half: takes the converter's result (the mesh's extents in
+    /// the file's own scale, or why it failed), normalizes to the declared
+    /// size and moves the file from quarantine into the library.
+    pub fn finish_accept(
+        &mut self,
+        id: u32,
+        review: &Review,
+        converted: Result<[Length; 3], String>,
+    ) -> Result<String, CliError> {
+        let fetch = self
+            .acquisitions
+            .fetches
+            .get(&id)
+            .cloned()
+            .ok_or_else(|| not_found("download"))?;
+        let mut asset = self.asset_for(&fetch, review)?;
+        check_license(&asset).map_err(|e| bad(e.to_string()))?;
+        let path = self.quarantined(&fetch.sha256);
+        let mesh = converted.map_err(|e| CliError::new(ErrorCode::CommandFailed, e))?;
+        let scale = normalize(mesh, review.declared).map_err(|e| bad(e.to_string()))?;
+        if let Some(line) = scale.log_entry() {
+            asset.converter_log.push(line);
+        }
+        let library_dir = self.project.dir().join(LIBRARY);
+        fs::create_dir_all(&library_dir).map_err(|e| io(&e))?;
+        let destination = library_dir.join(format!("{}.step", fetch.sha256));
+        fs::rename(&path, &destination).map_err(|e| io(&e))?;
+        let entry = LibraryEntry {
+            name: review.name.clone(),
+            asset,
+            declared: review.declared,
+        };
+        let mut library = self.acquisitions.library.clone();
+        library.insert(fetch.sha256.clone(), entry);
+        if let Err(e) = write_file(self.project.dir(), &self.approvals, &library) {
+            let _ = fs::rename(&destination, &path);
+            return Err(e);
+        }
+        self.acquisitions.library = library;
+        self.acquisitions.fetches.remove(&id);
+        Ok(fetch.sha256)
+    }
+}
