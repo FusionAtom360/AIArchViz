@@ -115,7 +115,11 @@ impl Drag {
                     from: o.center,
                 })
             }
-            Entity::Slab(_) | Entity::Space(_) | Entity::Ceiling(_) | Entity::Roof(_) => None,
+            Entity::Slab(_)
+            | Entity::Space(_)
+            | Entity::Ceiling(_)
+            | Entity::Roof(_)
+            | Entity::Feature(_) => None,
         }
     }
 
@@ -176,7 +180,8 @@ impl Drag {
                 | Entity::Slab(_)
                 | Entity::Space(_)
                 | Entity::Ceiling(_)
-                | Entity::Roof(_),
+                | Entity::Roof(_)
+                | Entity::Feature(_),
                 _,
             ) => None,
         };

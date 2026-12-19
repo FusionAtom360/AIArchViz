@@ -79,6 +79,11 @@
 //! under review is discarded first, with a message. The status line names
 //! the commit undone or redone by its echo text.
 //!
+//! T-506b (Q-85 (7), (8)): a selected wall, slab or space lists the operators
+//! that fit it; a form proposes ApplyOperator, a covering or light selects its
+//! feature, which offers Edit parameters and Remove (operator_ui.rs). Coverings
+//! are drawn in the plan and the 3D view.
+//!
 //! T-208 (Q-101 (5)): a first-run walkthrough (walkthrough.rs) at the left
 //! takes a new user through a small shed; the top bar opens it again.
 
@@ -115,6 +120,7 @@ mod model_import_ui;
 mod names;
 mod opening;
 mod opening_ui;
+mod operator_ui;
 mod plan_view;
 mod preview;
 mod proposal_state;
@@ -293,6 +299,8 @@ struct App {
     model_job: Option<model_import_ui::Job>,
     /// Where Blender and the texture worker are; None finds them.
     model_config: Option<archviz_converters::ModelConfig>,
+    /// The operator form being filled in (T-506b).
+    operators: operator_ui::State,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -358,6 +366,7 @@ impl App {
             texture_config: None,
             model_job: None,
             model_config: None,
+            operators: operator_ui::State::default(),
         }
     }
 
@@ -391,6 +400,7 @@ impl App {
         self.room = room::Panel::default();
         self.materials = materials_ui::Panel::default();
         self.roof = None;
+        self.operators = operator_ui::State::default();
         self.settings_panel = settings::Panel::default();
         self.report = None;
         self.reported = self.session.as_ref().map(|s| (s.version(), s.document()));

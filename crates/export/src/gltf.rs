@@ -150,16 +150,20 @@ impl Element {
     }
 }
 
+mod coverings;
 mod encode;
 mod geometry;
 mod others;
 mod walls;
 
+pub use coverings::covering_solids;
 pub use encode::{Face, Solid, solids, write_glb};
 pub(crate) use encode::{element_glb, elements};
 use geometry::*;
 use others::*;
 use walls::*;
 
+#[cfg(test)]
+mod covering_tests;
 #[cfg(test)]
 pub(crate) mod tests;

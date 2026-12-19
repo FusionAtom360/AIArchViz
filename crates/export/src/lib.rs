@@ -7,7 +7,7 @@ pub mod model_glb;
 pub mod scene;
 
 pub use dxf::{DxfError, inches, parse_inches, write_dxf};
-pub use gltf::{Face, GltfError, Solid, solids, write_glb};
+pub use gltf::{Face, GltfError, Solid, covering_solids, solids, write_glb};
 pub use ifc::{IfcError, write_ifc};
 pub use model_glb::{ModelFile, read_model_glb, write_model_glb};
 pub use scene::{

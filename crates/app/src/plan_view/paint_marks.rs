@@ -67,7 +67,11 @@ impl PlanView {
                     .iter()
                     .find(|o| o.id == id)
                     .map(|o| rect_of(&o.rect)),
-                Entity::Slab(_) | Entity::Space(_) | Entity::Ceiling(_) | Entity::Roof(_) => None,
+                Entity::Slab(_)
+                | Entity::Space(_)
+                | Entity::Ceiling(_)
+                | Entity::Roof(_)
+                | Entity::Feature(_) => None,
             };
             if let Some(shape) = shape {
                 let moved: Vec<World> = shape

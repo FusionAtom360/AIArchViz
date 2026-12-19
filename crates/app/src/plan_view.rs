@@ -41,8 +41,12 @@ use crate::viewport::{Screen, Viewport, World, clip_polygon, clip_segment};
 mod canvas;
 mod input;
 mod paint;
+mod paint_coverings;
 mod paint_dims;
 mod paint_marks;
+
+#[cfg(test)]
+pub use paint_coverings::COVERING;
 
 /// Pixels within which the pointer picks an entity or snaps to a reference.
 const PICK_PX: f64 = 6.0;

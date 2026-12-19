@@ -52,6 +52,7 @@ impl Scene {
                 .iter()
                 .find(|r| r.id == id)
                 .and_then(|r| of(&r.outline)),
+            Entity::Feature(id) => self.feature_extent(id),
         }
     }
 
@@ -65,6 +66,7 @@ impl Scene {
             Entity::Space(id) => self.spaces.iter().any(|s| s.id == id),
             Entity::Ceiling(id) => self.ceilings.iter().any(|s| s.id == id),
             Entity::Roof(id) => self.roofs.iter().any(|r| r.id == id),
+            Entity::Feature(id) => self.features.iter().any(|f| f.id == id),
         }
     }
 
@@ -76,7 +78,19 @@ impl Scene {
             near_range(p.0, r.0.0, r.1.0, tolerance) && near_range(p.1, r.0.1, r.1.1, tolerance)
         };
         if let Some(o) = self.occurrences.iter().rev().find(|o| in_rect(&o.rect)) {
-            return Some(Entity::Occurrence(o.id));
+            // A light a feature derived selects the feature (T-506b).
+            return Some(match self.feature_of(o.id) {
+                Some(feature) => Entity::Feature(feature),
+                None => Entity::Occurrence(o.id),
+            });
+        }
+        // A strip on a wall face is thinner than the pointer's tolerance:
+        // it is hit only where it is drawn, ahead of the wall (T-506b).
+        let exact = |r: &(World, World)| {
+            near_range(p.0, r.0.0, r.1.0, 0) && near_range(p.1, r.0.1, r.1.1, 0)
+        };
+        if let Some(c) = self.coverings.iter().find(|c| c.pickable && exact(&c.rect)) {
+            return Some(Entity::Feature(c.feature));
         }
         if let Some(o) = self.openings.iter().find(|o| in_rect(&o.rect)) {
             return Some(Entity::Opening(o.id));

@@ -54,6 +54,10 @@ impl Item {
 /// one, as the Unreal loader colors a whole wall.
 fn paint(doc: &Document, id: Uuid, kind: &str, triangles: &[[P3; 3]]) -> Vec<Option<[u8; 3]>> {
     let color = |m: &Uuid| doc.materials.get(m).map(|m| m.proxy.base_color);
+    if kind == "covering" {
+        let material = doc.coverings.get(&id).and_then(|c| c.material);
+        return vec![material.as_ref().and_then(color); triangles.len()];
+    }
     let selected = doc
         .variant_slots
         .values()
@@ -162,7 +166,9 @@ pub struct Hit {
 
 impl Model {
     pub fn build(doc: &Document) -> Result<Model, String> {
-        let solids = archviz_export::solids(doc).map_err(|e| e.to_string())?;
+        let mut solids = archviz_export::solids(doc).map_err(|e| e.to_string())?;
+        // Coverings are drawn but not exported yet (Q-137 (b), T-506b).
+        solids.extend(archviz_export::covering_solids(doc).map_err(|e| e.to_string())?);
         let items = solids
             .into_iter()
             .map(|s| {

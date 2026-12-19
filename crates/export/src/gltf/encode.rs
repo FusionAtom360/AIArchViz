@@ -59,8 +59,14 @@ pub struct Solid {
 
 /// Every element with a mesh, in GLB node order; datums have none.
 pub fn solids(document: &Document) -> Result<Vec<Solid>, GltfError> {
+    to_solids(elements(document)?)
+}
+
+/// The meshes of `elements` as exact solids; elements with no faces have
+/// none.
+pub(super) fn to_solids(elements: Vec<Element>) -> Result<Vec<Solid>, GltfError> {
     let mut out = Vec::new();
-    for e in elements(document)? {
+    for e in elements {
         if e.faces.is_empty() {
             continue;
         }

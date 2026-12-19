@@ -20,7 +20,8 @@ fn entity_id(entity: Entity) -> archviz_core::Uuid {
         | Entity::Slab(id)
         | Entity::Space(id)
         | Entity::Ceiling(id)
-        | Entity::Roof(id) => id,
+        | Entity::Roof(id)
+        | Entity::Feature(id) => id,
     }
 }
 
@@ -29,7 +30,12 @@ impl App {
     pub(crate) fn toggle_3d(&mut self) {
         self.view3d = !self.view3d;
         if self.view3d {
-            self.viewer.selected = self.plan.selected.map(entity_id);
+            self.viewer.selected = match (&self.session, self.plan.selected) {
+                (Some(session), Some(e)) => {
+                    Some(crate::operator_ui::viewer_id(&session.document(), e))
+                }
+                (_, e) => e.map(entity_id),
+            };
         }
     }
 
@@ -85,13 +91,17 @@ impl App {
             });
         if let viewer::Event::Select(picked) = event {
             self.plan.selected_dimension = None;
+            let doc = session.document();
+            // A covering or a light an operator derived selects its feature.
+            let feature = |id| crate::operator_ui::feature_of(&doc, id).map(Entity::Feature);
             self.plan.selected = picked.and_then(|(id, kind)| match kind {
                 "wall" => Some(Entity::Wall(id)),
                 "door" | "window" => Some(Entity::Opening(id)),
                 "slab" => Some(Entity::Slab(id)),
                 "ceiling" => Some(Entity::Ceiling(id)),
                 "roof" => Some(Entity::Roof(id)),
-                "occurrence" => Some(Entity::Occurrence(id)),
+                "covering" => feature(id),
+                "occurrence" => feature(id).or(Some(Entity::Occurrence(id))),
                 _ => None,
             });
         }

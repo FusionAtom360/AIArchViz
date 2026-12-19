@@ -308,7 +308,10 @@ impl App {
         let (Some(session), Some(entity)) = (&self.session, self.plan.selected) else {
             return;
         };
-        if matches!(entity, Entity::Opening(_) | Entity::Occurrence(_)) {
+        if matches!(
+            entity,
+            Entity::Opening(_) | Entity::Occurrence(_) | Entity::Feature(_)
+        ) {
             return;
         }
         let doc = session.document();
@@ -366,7 +369,7 @@ impl App {
             Entity::Ceiling(_) => {
                 ui.label("The ceiling finish is set on the room.");
             }
-            Entity::Opening(_) | Entity::Occurrence(_) => {}
+            Entity::Opening(_) | Entity::Occurrence(_) | Entity::Feature(_) => {}
         }
         if !matches!(entity, Entity::Space(_)) {
             variants(ui, &doc, &list, id, &mut self.materials.offered, &mut ask);

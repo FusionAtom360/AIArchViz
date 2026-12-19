@@ -11,7 +11,11 @@ use archviz_core::{
 
 use crate::viewport::World;
 
+mod features;
 mod query;
+
+pub(crate) use features::target_name;
+pub use features::{CoveringShape, FeatureShape};
 
 /// A selectable entity.
 #[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord)]
@@ -23,6 +27,8 @@ pub enum Entity {
     Space(Uuid),
     Ceiling(Uuid),
     Roof(Uuid),
+    /// An operator instance; its coverings and lights select it (T-506b).
+    Feature(Uuid),
 }
 
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -143,6 +149,10 @@ pub struct Scene {
     /// Roofs whose geometry core can derive (T-218).
     pub roofs: Vec<RoofShape>,
     pub datums: Vec<DatumShape>,
+    /// Coverings derived by operators, and the features that own them
+    /// (T-506b).
+    pub coverings: Vec<CoveringShape>,
+    pub features: Vec<FeatureShape>,
     /// Every node with its id, for the wall tool to reuse (T-224).
     pub nodes: Vec<(Uuid, World)>,
     /// Every Distance constraint, laid out for drawing (T-204d).
@@ -359,6 +369,7 @@ impl Scene {
                 edges,
             });
         }
+        scene.read_features(doc);
         scene.datums = doc
             .datums
             .iter()

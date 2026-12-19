@@ -66,6 +66,9 @@ impl App {
         self.wall_thickness_box(ui);
         self.wall_top_box(ui);
         self.material_boxes(ui);
+        self.operator_list(ui);
+        self.feature_panel(ui);
+        self.operator_form(ui);
         // The plan's tools and their forms are not shown in the 3D view.
         let plan = !self.view3d;
         if plan {
@@ -268,7 +271,8 @@ pub(crate) fn entity_id(entity: Entity) -> Uuid {
         | Entity::Slab(id)
         | Entity::Space(id)
         | Entity::Ceiling(id)
-        | Entity::Roof(id) => id,
+        | Entity::Roof(id)
+        | Entity::Feature(id) => id,
     }
 }
 
@@ -308,6 +312,13 @@ pub(crate) fn describe(scene: &Built, selected: Option<Entity>) -> String {
             .iter()
             .find(|r| r.id == id)
             .map(|_| "roof".to_string()),
+        Some(Entity::Feature(id)) => s.features.iter().find(|f| f.id == id).map(|f| {
+            format!(
+                "{} on {}",
+                crate::operator_ui::spoken(&f.operator),
+                f.targets.join(", ")
+            )
+        }),
         Some(Entity::Space(id)) => s
             .spaces
             .iter()
