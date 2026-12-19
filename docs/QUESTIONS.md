@@ -1996,3 +1996,18 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - 8. Scope of this task. The T-505 and T-515 generators are not bundled here (the plan says T-519 grows to cover them when they arrive). Confirm.
 - Recommendation overall: 1 (a), 2 (a) with your confirmation of the licence reading, 3 as written with the override warning, 4 (a), 5 (a), 6 as written, 7 as written, 8 yes.
 - Answer: all recommendations: 1 (a), 2 (a) with the licence reading accepted, 3 as written with the override warning, 4 (a), 5 (a), 6, 7 and 8 as written (owner, 2026-12-19).
+
+## Q-149: T-508 needs budgets, and no solve, export or load budget is recorded in docs/DECISIONS.md (T-508, status: open)
+
+- Context: I read CLAUDE.md, the T-508 entry in docs/PLAN.md, spec 9.8 and S-2, and searched docs/SPEC.md and docs/DECISIONS.md. T-508's dependencies are now all in docs/PROGRESS.md (T-506b landed in fd34f2d; G-9, G-10 and G-12 are recorded). I stopped before any code.
+  - The Done when reads "the budgets recorded in docs/DECISIONS.md are met". DECISIONS.md has numbers for the UE package on 500 elements (S-2, DEC-40 to DEC-42: load, reload, frame time, memory) and for the model budget (DEC-47 area: load 534 and 675 ms, p99 frame 29.2 ms), and spec 9.8 bounds an agent tool result at 8 KB with a 500-element project workable in 32K tokens. None of them sets a time limit for the solver or for the Scene Package export, or for loading a document in the app.
+  - Without a number the test cannot pass or fail, and I will not choose a limit that my own measurement then meets.
+- 1. How are the T-508 budgets set?
+  (a) I first measure a 500-element project (solve, export, document load) on this machine in a test that reports and asserts nothing, write the measured times into a DEC draft with a proposed limit of 2 x the slowest of three runs (rounded up), and you approve or change the limits. The test then asserts the approved limits (release build, this machine; CI uses a looser bound only if you say so). Reuse the S-2 figures for the UE load and the 9.8 limits for tool results.
+  (b) You state the limits now (solve, export, load), and I write them to DECISIONS.md and test them.
+  (c) Anything else (say which).
+  - Recommendation: (a). The limits come from a measurement, you keep the decision, and the same DEC draft is the record the Done when asks for.
+- 2. Q-138 is open. With the dependencies met, is its (a) "wait" now satisfied, so T-508 runs as written once 1 is answered?
+  (a) Yes. Recommended.
+  (b) No, split it (a new T-508a in docs/PLAN.md, written by you).
+- Answer:
