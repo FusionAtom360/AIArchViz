@@ -94,23 +94,14 @@ pub struct Converted {
 }
 
 impl ToolConfig {
-    /// The default install paths, or `ARCHVIZ_FREECADCMD` and
-    /// `ARCHVIZ_BLENDER` when set.
-    pub fn discover() -> ToolConfig {
-        let from_env = |name: &str, default: &str| {
-            std::env::var_os(name).map_or_else(|| PathBuf::from(default), PathBuf::from)
-        };
+    /// The limits, isolation and scratch folder every config starts with. The
+    /// tool paths and pins are filled in by `discover` (tool_paths.rs).
+    pub(crate) fn with_defaults() -> ToolConfig {
         ToolConfig {
-            freecadcmd: from_env(
-                "ARCHVIZ_FREECADCMD",
-                "C:\\Program Files\\FreeCAD 1.1\\bin\\freecadcmd.exe",
-            ),
-            blender: from_env(
-                "ARCHVIZ_BLENDER",
-                "C:\\Program Files\\Blender Foundation\\Blender 5.2\\blender.exe",
-            ),
-            freecad_version: "FreeCAD 1.1".into(),
-            blender_version: "Blender 5.2.5".into(),
+            freecadcmd: PathBuf::new(),
+            blender: PathBuf::new(),
+            freecad_version: String::new(),
+            blender_version: String::new(),
             limits: Limits::default(),
             freecad_policy: IsolationPolicy::AppContainerOrJobOnly,
             blender_policy: IsolationPolicy::AppContainerOrJobOnly,

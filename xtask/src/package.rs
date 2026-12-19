@@ -16,6 +16,10 @@ use std::ffi::OsString;
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
+use crate::package_pascal::iss_code;
+use crate::package_scenarios::{inspect_default, inspect_install, prepare_scenario, scenarios};
+use crate::package_tools::{StagedTool, iss_components, iss_files, iss_run, load_pins, stage};
+
 /// The environment variable that names `ISCC.exe`.
 pub const ISCC_ENV: &str = "ARCHVIZ_ISCC";
 
@@ -49,6 +53,8 @@ pub struct Layout {
     pub viewer_dir: PathBuf,
     /// The folder the installer is written to.
     pub out_dir: PathBuf,
+    /// The pinned external tools it carries (T-519).
+    pub tools: Vec<StagedTool>,
 }
 
 impl Layout {
@@ -58,6 +64,7 @@ impl Layout {
             app_dir: root.join("target").join("release"),
             viewer_dir: root.join("target").join("ue").join("Windows"),
             out_dir: root.join("target").join("package"),
+            tools: Vec::new(),
         }
     }
 }
@@ -76,6 +83,8 @@ pub fn iss_script(layout: &Layout) -> String {
     let viewer = layout.viewer_dir.display();
     let out = layout.out_dir.display();
     let name = installer_name(v);
+    let (components, tool_files) = (iss_components(&layout.tools), iss_files(&layout.tools));
+    let (run_section, code) = (iss_run(&layout.tools), iss_code(&layout.tools));
     format!(
         "[Setup]\n\
 AppId=ArchViz-{v}\n\
@@ -95,18 +104,19 @@ SolidCompression=no\n\
 ArchitecturesAllowed=x64compatible\n\
 ArchitecturesInstallIn64BitMode=x64compatible\n\
 \n\
-[Files]\n\
+{components}[Files]\n\
 Source: \"{app}\\archviz-app.exe\"; DestDir: \"{{app}}\\app\"; Flags: ignoreversion\n\
 Source: \"{app}\\archviz-mcp.exe\"; DestDir: \"{{app}}\\app\"; Flags: ignoreversion\n\
 Source: \"{app}\\archviz-texture-worker.exe\"; DestDir: \"{{app}}\\app\"; Flags: ignoreversion\n\
 Source: \"{viewer}\\*\"; DestDir: \"{{app}}\\viewer\"; Flags: ignoreversion recursesubdirs createallsubdirs\n\
-\n\
-[Icons]\n\
+{tool_files}\n\
+{run_section}[Icons]\n\
 Name: \"{{group}}\\ArchViz {v}\"; Filename: \"{{app}}\\app\\archviz-app.exe\"\n\
 Name: \"{{group}}\\ArchViz {v} viewer\"; Filename: \"{{app}}\\viewer\\ArchVizHost.exe\"\n\
 \n\
 [UninstallDelete]\n\
-Type: filesandordirs; Name: \"{{app}}\"\n"
+Type: filesandordirs; Name: \"{{app}}\"\n\
+{code}"
     )
 }
 
@@ -138,13 +148,14 @@ pub fn iscc_path(from_env: Option<OsString>, local_appdata: Option<OsString>) ->
 
 /// Builds the release app, then the installer. Returns its path.
 pub fn build(root: &Path) -> Result<PathBuf, String> {
-    let layout = Layout::of(root);
+    let mut layout = Layout::of(root);
     if !layout.viewer_dir.join("ArchVizHost.exe").is_file() {
         return Err(format!(
             "xtask package: no packaged viewer in {}; run `cargo xtask ue-build` first",
             layout.viewer_dir.display()
         ));
     }
+    layout.tools = stage(&layout.out_dir)?;
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
     run(
         Command::new(cargo)
@@ -257,16 +268,45 @@ fn snapshot(install_parent: &Path) -> BTreeSet<String> {
 
 /// Installs `installer` silently into a temporary folder, checks the app and
 /// the viewer are there, uninstalls, and fails on any difference from the
-/// listing taken before.
+/// listing taken before. It does this once on the machine as it is, then once
+/// for each tool case of Q-148 3 with stand-in tools (T-519).
 pub fn verify(installer: &Path, version: &str) -> Result<(), String> {
-    let parent = std::env::temp_dir().join(format!("archviz-install-check-{}", std::process::id()));
-    std::fs::create_dir_all(&parent)
-        .map_err(|e| format!("could not create {}: {e}", parent.display()))?;
-    let dir = parent.join(version);
-    let before = snapshot(&parent);
-    let result = install_and_remove(installer, &dir, &parent, &before);
+    let id = std::process::id();
+    let parent = std::env::temp_dir().join(format!("archviz-install-check-{id}"));
+    let stubs = std::env::temp_dir().join(format!("archviz-install-stubs-{id}"));
+    let empty_root = stubs.join("program-files");
+    for dir in [&parent, &empty_root] {
+        std::fs::create_dir_all(dir)
+            .map_err(|e| format!("could not create {}: {e}", dir.display()))?;
+    }
+    let result = verify_cases(installer, version, &parent, &stubs, &empty_root);
     let _ = std::fs::remove_dir_all(&parent);
+    let _ = std::fs::remove_dir_all(&stubs);
     result
+}
+
+fn verify_cases(
+    installer: &Path,
+    version: &str,
+    parent: &Path,
+    stubs: &Path,
+    empty_root: &Path,
+) -> Result<(), String> {
+    let dir = parent.join(version);
+    let before = snapshot(parent);
+    let pins = load_pins()?;
+    println!("xtask package: install on this machine as it is");
+    install_and_remove(installer, &dir, parent, &before, &[], &|d| {
+        inspect_default(d, &pins)
+    })?;
+    for case in scenarios(&pins) {
+        println!("xtask package: install case: {}", case.name);
+        let (args, made) = prepare_scenario(&pins, &case, stubs, empty_root)?;
+        install_and_remove(installer, &dir, parent, &before, &args, &|d| {
+            inspect_install(d, &made)
+        })?;
+    }
+    Ok(())
 }
 
 fn install_and_remove(
@@ -274,33 +314,18 @@ fn install_and_remove(
     dir: &Path,
     parent: &Path,
     before: &BTreeSet<String>,
+    extra_args: &[String],
+    inspect: &dyn Fn(&Path) -> Result<(), String>,
 ) -> Result<(), String> {
     run(
         Command::new(installer)
             .args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART", "/SP-"])
-            .arg(format!("/DIR={}", dir.display())),
+            .arg(format!("/DIR={}", dir.display()))
+            .args(extra_args),
         "the installer",
     )?;
-    for needed in [
-        r"app\archviz-app.exe",
-        r"app\archviz-mcp.exe",
-        r"app\archviz-texture-worker.exe",
-        r"viewer\ArchVizHost.exe",
-    ] {
-        if !dir.join(needed).is_file() {
-            return Err(format!(
-                "installed, but {} is missing",
-                dir.join(needed).display()
-            ));
-        }
-    }
     let uninstaller = dir.join("unins000.exe");
-    if !uninstaller.is_file() {
-        return Err(format!(
-            "installed, but {} is missing",
-            uninstaller.display()
-        ));
-    }
+    let installed = check_installed(dir, &uninstaller).and_then(|()| inspect(dir));
     println!("xtask package: installed {} files", tree(dir).len());
     run(
         Command::new(&uninstaller).args(["/VERYSILENT", "/SUPPRESSMSGBOXES", "/NORESTART"]),
@@ -314,12 +339,38 @@ fn install_and_remove(
         }
         std::thread::sleep(std::time::Duration::from_millis(200));
     }
+    installed?;
     let left = residue(before, &snapshot(parent));
     if left.is_empty() {
         println!("xtask package: uninstall left no residue (files, Start Menu, Uninstall keys)");
         Ok(())
     } else {
         Err(format!("uninstall left residue:\n{}", left.join("\n")))
+    }
+}
+
+/// The app, the viewer and the uninstaller are in the install folder.
+fn check_installed(dir: &Path, uninstaller: &Path) -> Result<(), String> {
+    for needed in [
+        r"app\archviz-app.exe",
+        r"app\archviz-mcp.exe",
+        r"app\archviz-texture-worker.exe",
+        r"viewer\ArchVizHost.exe",
+    ] {
+        if !dir.join(needed).is_file() {
+            return Err(format!(
+                "installed, but {} is missing",
+                dir.join(needed).display()
+            ));
+        }
+    }
+    if uninstaller.is_file() {
+        Ok(())
+    } else {
+        Err(format!(
+            "installed, but {} is missing",
+            uninstaller.display()
+        ))
     }
 }
 
@@ -333,6 +384,7 @@ mod tests {
             app_dir: PathBuf::from(r"C:\w\target\release"),
             viewer_dir: PathBuf::from(r"C:\w\target\ue\Windows"),
             out_dir: PathBuf::from(r"C:\w\target\package"),
+            tools: Vec::new(),
         }
     }
 

@@ -1,0 +1,38 @@
+# The external tools the app calls, pinned exactly (T-519, Q-148 4).
+#
+# One place for the pins: the converters' defaults, `cargo xtask package` and
+# the installer script all read this file. The versions are the same as the
+# rows in docs/DEPENDENCIES.md, and a test fails if they differ.
+#
+# A tool is "the pinned version" when `--version` prints `version_text`. The
+# default install folder is <Program Files>\<parent>\<folder>, and the
+# executable is <that folder>\<exe>. `glob` finds other installed versions
+# beside it. Only `key = "text"` lines under `[tool-id]` tables are read.
+
+[freecad]
+name = "FreeCAD"
+purpose = "STEP import"
+version = "1.1"
+version_text = "FreeCAD 1.1"
+license = "LGPL-2.0-or-later"
+env = "ARCHVIZ_FREECADCMD"
+parent = ""
+folder = "FreeCAD 1.1"
+glob = "FreeCAD*"
+exe = "bin\\freecadcmd.exe"
+license_file = "doc\\LICENSE.html"
+source_url = "https://github.com/FreeCAD/FreeCAD"
+
+[blender]
+name = "Blender"
+purpose = "mesh cleanup"
+version = "5.2.5"
+version_text = "Blender 5.2.5"
+license = "GPL-3.0-or-later"
+env = "ARCHVIZ_BLENDER"
+parent = "Blender Foundation"
+folder = "Blender 5.2"
+glob = "Blender *"
+exe = "blender.exe"
+license_file = "copyright.txt"
+source_url = "https://download.blender.org/source/"

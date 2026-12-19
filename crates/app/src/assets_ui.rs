@@ -101,6 +101,8 @@ pub(crate) struct AssetsUi {
     done: Receiver<Done>,
     sender: Sender<Done>,
     materials: materials::MaterialsReview,
+    /// Which copy of each converter tool the app uses (T-519), read once.
+    tools: Vec<String>,
 }
 
 impl Default for AssetsUi {
@@ -114,6 +116,7 @@ impl Default for AssetsUi {
             done,
             sender,
             materials: Default::default(),
+            tools: archviz_converters::tool_status(),
         }
     }
 }
@@ -310,6 +313,11 @@ impl App {
                         acts.push(Act::Allow(assets.new_domain.trim().to_ascii_lowercase()));
                     }
                 });
+                ui.separator();
+                ui.strong("Converter tools");
+                for line in &assets.tools {
+                    ui.label(line);
+                }
                 if !view.library.is_empty() {
                     ui.separator();
                     ui.strong("Library");

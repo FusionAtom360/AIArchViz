@@ -8,6 +8,10 @@ mod model;
 pub mod sandbox;
 mod texture;
 pub mod texture_work;
+mod tool_paths;
+#[cfg(test)]
+mod tool_paths_tests;
+pub use tool_paths::tool_status;
 
 pub use convert::{Converted, ImportError, ToolConfig, clean_mesh, step_to_mesh};
 pub use generator::{

@@ -1956,7 +1956,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - The preset entries use the fixture's id, never coordinates (P2).
 - Answer: 1 (a), 2 (a) with the extension of 12.3 and Q-123 4 to a space reached through its floor or ceiling, 3 (a), 4 (b), 5 (a), all recommendations, with the listed choices (owner, 2026-12-19).
 
-## Q-148: Bundling FreeCAD and Blender in the installer: size, optional or not, redistribution, and what "all dependencies" covers (T-519, status: open)
+## Q-148: Bundling FreeCAD and Blender in the installer: size, optional or not, redistribution, and what "all dependencies" covers (T-519, status: answered)
 
 - Context: I read CLAUDE.md, the T-519 entry in docs/PLAN.md, spec D-10, D-15 and 10.5, and the T-407 and T-503 lines in docs/PROGRESS.md (both present). The task's first step is this entry, so I stopped before any code and before any test. Facts from this checkout:
   - The installer is Inno Setup 6.7.3, per user, no elevation, `%LOCALAPPDATA%\Programs\ArchViz\<version>\app` and `\viewer`. `target/package/ArchViz-Setup-0.4.0.exe` is 484 MB today (the packaged UE viewer is most of it).
@@ -1994,3 +1994,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Removes the bundled copies it wrote (inside the version folder, so the existing uninstaller already covers them), the container permission grants it added, and its tool-settings entry. A pre-existing install is not in the uninstall list. `cargo xtask package --verify` extends its residue diff to the tools folder, and adds a case with a fake "other version" folder and a fake "pinned version" folder (small stub executables printing the right `--version` text) to prove the three branches without the real tools. The real-tool runs and the clean-machine run are yours.
 - 8. Scope of this task. The T-505 and T-515 generators are not bundled here (the plan says T-519 grows to cover them when they arrive). Confirm.
 - Recommendation overall: 1 (a), 2 (a) with your confirmation of the licence reading, 3 as written with the override warning, 4 (a), 5 (a), 6 as written, 7 as written, 8 yes.
+- Answer: all recommendations: 1 (a), 2 (a) with the licence reading accepted, 3 as written with the override warning, 4 (a), 5 (a), 6, 7 and 8 as written (owner, 2026-12-19).

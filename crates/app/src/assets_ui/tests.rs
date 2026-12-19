@@ -304,3 +304,12 @@ fn only_the_assets_panel_decides() {
         .unwrap_or_default();
     assert_eq!(code.matches("session.approve_purchase(").count(), 1);
 }
+
+#[test]
+fn the_panel_lists_which_copy_each_converter_uses() {
+    // T-519: one line per tool, named for its pin, whatever this machine has.
+    let lines = AssetsUi::default().tools;
+    assert_eq!(lines.len(), 2, "{lines:?}");
+    assert!(lines[0].starts_with("Blender 5.2.5: "), "{}", lines[0]);
+    assert!(lines[1].starts_with("FreeCAD 1.1: "), "{}", lines[1]);
+}

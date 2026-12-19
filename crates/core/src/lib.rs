@@ -68,6 +68,9 @@ mod split;
 mod template;
 mod text_limit;
 mod texture_import;
+mod tools;
+#[cfg(test)]
+mod tools_tests;
 mod underlay;
 mod units;
 mod validity;
@@ -175,6 +178,10 @@ pub use texture_import::{
     TextureReport, check_source_size, directx_to_opengl, map_kind_from_name, mean_srgb,
     parse_texture_report, power_of_two_side, render_texture_report, seam_score_ppm,
     validate_texture_map,
+};
+pub use tools::{
+    ToolChoice, ToolPin, ToolSetting, ToolSource, ToolsError, choose_tool, default_tool_path,
+    describe_tool, parse_pins, parse_tool_settings,
 };
 pub use underlay::{
     CalibrationError, CreateUnderlay, PIXEL_MAX, SetUnderlayCalibration, UNDERLAY_LICENSE,

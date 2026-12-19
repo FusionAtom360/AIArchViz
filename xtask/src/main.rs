@@ -7,6 +7,11 @@ mod golden;
 mod model_budget;
 mod overflow;
 mod package;
+mod package_pascal;
+mod package_scenarios;
+mod package_tools;
+#[cfg(test)]
+mod package_tools_tests;
 mod release;
 mod slice;
 mod spike;
