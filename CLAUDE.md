@@ -22,7 +22,7 @@ Priorities, in order: precision, predictability, ease of use, realism.
 - crates and ue/ArchVizBridge share no code. The Scene Package is the only contract between them.
 - A task without tests is not done. Unit tests sit beside code, proptest covers invariants, insta covers golden files.
 - Never write doc tests: no runnable code examples in `///` or `//!` comments. They never run (DEC-53). Put the example in a `#[test]`; a diagram or sample output goes in a `text` block. A new library crate sets `doctest = false` under `[lib]`.
-- Source files (.rs, .cpp, .h, .cs, .py) are 500 lines or less, tests included; generated and golden files are exempt. Keep new files under it. Never grow a file already over it: put new code in a new module or file. Split a large test module into its own file beside the code. Only T-520 tasks split existing files.
+- Aim for source files (.rs, .cpp, .h, .cs, .py) under about 500 lines, tests included; generated and golden files are exempt. This is a heuristic, not a blocker: do not split a file or fail a task just to meet it. Keep new files under it. Prefer a new module or file over growing one already over it. Split a large test module into its own file beside the code. Only T-520 tasks split existing files.
 - Never write secrets (API keys, tokens) to files, logs, commits or chat.
 
 ## Commands

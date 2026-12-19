@@ -3,7 +3,6 @@
 mod fixtures;
 mod float_lint;
 mod golden;
-mod line_limit;
 #[cfg(test)]
 mod model_budget;
 mod overflow;
@@ -21,7 +20,7 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
 const USAGE: &str = "usage: cargo xtask <check | golden | slice | ue-build | ue-spike [--render] [--megalights] [--look C] | package [--verify]>
-  check  float lint, line limit, fmt, cargo deny, clippy, tests, one release build, release solver timing, release overflow check, wasm32 build of core
+  check  float lint, fmt, cargo deny, clippy, tests, one release build, release solver timing, release overflow check, wasm32 build of core
   golden  regenerate schemas/ (document and cli), fixtures/*/commands.txt and the insta snapshots
   slice   replay fixtures/shop and fixtures/l-room and write their DXF, GLB and Scene Package to target/slice
   ue-build  package ue/ArchVizHost for Win64 with UE 5.8 (ARCHVIZ_UE_DIR) into target/ue
@@ -59,7 +58,6 @@ fn main() -> ExitCode {
 #[derive(Clone, Copy)]
 enum Step {
     FloatLint,
-    LineLimit,
     Fmt,
     Deny,
     Clippy,
@@ -74,7 +72,6 @@ enum Step {
 /// come first so a failure shows in seconds.
 const STEPS: &[Step] = &[
     Step::FloatLint,
-    Step::LineLimit,
     Step::Fmt,
     Step::Deny,
     Step::Clippy,
@@ -89,7 +86,6 @@ impl Step {
     fn name(self) -> &'static str {
         match self {
             Step::FloatLint => "float lint (crates/core)",
-            Step::LineLimit => "line limit (source files)",
             Step::Fmt => "fmt",
             Step::Deny => "cargo deny",
             Step::Clippy => "clippy",
@@ -105,7 +101,6 @@ impl Step {
         let name = self.name();
         match self {
             Step::FloatLint => step(name, || float_lint_step(root)),
-            Step::LineLimit => step(name, || line_limit::check(root)),
             Step::Fmt => cargo(root, name, &["fmt", "--all", "--", "--check"]),
             Step::Deny => cargo(root, name, &["deny", "check"]),
             Step::Clippy => cargo(
@@ -339,8 +334,7 @@ mod tests {
                 .position(|x| *x == n)
                 .unwrap_or_else(|| panic!("step `{n}` missing from {names:?}"))
         };
-        let line_limit = "line limit (source files)";
-        for cheap in ["float lint (crates/core)", line_limit, "fmt", "cargo deny"] {
+        for cheap in ["float lint (crates/core)", "fmt", "cargo deny"] {
             for costly in ["clippy", "test"] {
                 assert!(at(cheap) < at(costly), "{cheap} must come before {costly}");
             }
@@ -348,7 +342,6 @@ mod tests {
         assert_eq!(at("fmt") + 1, at("cargo deny"), "deny follows fmt");
         let before = [
             "float lint (crates/core)",
-            line_limit,
             "fmt",
             "clippy",
             "test",

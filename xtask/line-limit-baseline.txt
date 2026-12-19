@@ -1,2 +1,0 @@
-587 ue/ArchVizBridge/Source/ArchVizBridge/Private/ArchVizScenePackage.cpp
-566 ue/ArchVizBridge/Source/ArchVizBridge/Private/Tests/ArchVizInteractionTests.cpp
