@@ -535,7 +535,7 @@ MegaLights on
   Hunyuan3D-2 is left out on license alone: a client or a viewer in the excluded territory could not use the output, and the terms are custom and not GPL-compatible in the D-19 sense (the System would only run it as a separate process, never link it). Say if you want it measured anyway.
 - Rationale: TripoSR is the only candidate that fits a 6 GB GPU, runs on Windows, and carries a license with no territory or revenue terms. A front photo shows no depth, so only the anchored axis can be exact (Q-136 1).
 - Deviation: (1) 10.2 and S-6 say a mesh is normalized to "declared dimensions", and `normalize` takes three. Here one is declared and the other two are Proposed. (2) 10.5 asks converters for no network and restricted access; the generator runs under the job object alone (10 minutes, 24 GiB, 8 processes, kill on close) because the GPU and its model folders are outside an AppContainer's reach. The network is not blocked by the OS (as in DEC-46); the run is offline by `HF_HUB_OFFLINE` and `TRANSFORMERS_OFFLINE`, reads one image and one seed, and runs a fixed script. Torch checkpoints are pickles, so the weights are pinned by hash above and must come from that file only. (3) One local model was measured, not four.
-- Status: proposed, waiting for owner approval (Q-136)
+- Status: approved (owner, Q-136, 2026-12-19)
 
 ## DEC-49: IFC export, the free viewer, and what the file leaves out
 - Date: 2026-12-14
