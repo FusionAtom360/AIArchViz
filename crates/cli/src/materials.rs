@@ -150,8 +150,13 @@ pub fn prepare_material(
     }
 }
 
-/// The library file of `hash` in the project at `project`, if it is there.
+/// The library file of `hash` in the project at `project`, if it is there: a
+/// texture (`<hash>.png`) or a model (`<hash>.glb`). A hash names one file,
+/// so the extensions cannot clash.
 pub(crate) fn library_file(project: &Path, hash: &ContentHash) -> Option<Vec<u8>> {
     let hex = hash.as_str().strip_prefix("sha256:")?;
-    fs::read(project.join(LIBRARY).join(format!("{hex}.png"))).ok()
+    let library = project.join(LIBRARY);
+    ["png", "glb"]
+        .into_iter()
+        .find_map(|extension| fs::read(library.join(format!("{hex}.{extension}"))).ok())
 }

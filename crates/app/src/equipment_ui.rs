@@ -97,6 +97,22 @@ impl App {
                 return;
             }
         }
+        if ui.button("Import model file…").clicked() {
+            self.equipment.import_model = match self.equipment.import_model {
+                Some(_) => None,
+                None => Some(crate::model_import_ui::Form::default()),
+            };
+        }
+        if let Some(f) = &mut self.equipment.import_model {
+            let converting = self.model_job.is_some();
+            let mut cancel = false;
+            let start = crate::model_import_ui::form(ui, f, converting, &mut cancel);
+            if cancel {
+                self.equipment.import_model = None;
+            } else if start {
+                self.start_model_import(ui.ctx());
+            }
+        }
         ui.separator();
         if ui
             .checkbox(&mut self.equipment.ceiling, "Ceiling-mounted")

@@ -1,0 +1,149 @@
+{
+  "$defs": {
+    "Authority": {
+      "description": "Dimension authority, highest first (D-11).",
+      "enum": [
+        "user_stated_exact",
+        "manufacturer_spec",
+        "cad_derived",
+        "measured_with_tolerance",
+        "proposed_default",
+        "mesh_derived"
+      ],
+      "type": "string"
+    },
+    "DeclaredDimensions": {
+      "additionalProperties": false,
+      "description": "Declared footprint and height of an element type (10.2).",
+      "properties": {
+        "authority": {
+          "$ref": "#/$defs/Authority"
+        },
+        "depth": {
+          "$ref": "#/$defs/Length"
+        },
+        "height": {
+          "$ref": "#/$defs/Length"
+        },
+        "width": {
+          "$ref": "#/$defs/Length"
+        }
+      },
+      "required": [
+        "width",
+        "depth",
+        "height",
+        "authority"
+      ],
+      "type": "object"
+    },
+    "Fidelity": {
+      "description": "Asset fidelity tiers (10.1).",
+      "enum": [
+        "exact",
+        "library",
+        "generated",
+        "proxy"
+      ],
+      "type": "string"
+    },
+    "Length": {
+      "description": "A length in nanometers.",
+      "format": "int64",
+      "type": "integer"
+    },
+    "LicenseClass": {
+      "description": "License classes (10.4).",
+      "oneOf": [
+        {
+          "enum": [
+            "public_domain_cc0",
+            "attribution",
+            "restricted",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "commercial",
+          "description": "Purchased.",
+          "type": "string"
+        }
+      ]
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`import-model`: imports a `.glb`, `.gltf`, `.step` or `.stp` file as an\nelement type with a model.",
+  "properties": {
+    "actor": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "declared_dimensions": {
+      "$ref": "#/$defs/DeclaredDimensions"
+    },
+    "fidelity": {
+      "$ref": "#/$defs/Fidelity",
+      "default": "library",
+      "description": "Exact for a manufacturer's CAD, Library otherwise (10.1)."
+    },
+    "file": {
+      "description": "The model file.",
+      "type": "string"
+    },
+    "license": {
+      "type": "string"
+    },
+    "license_class": {
+      "$ref": "#/$defs/LicenseClass"
+    },
+    "license_override_note": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "may_package": {
+      "default": null,
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "name": {
+      "type": "string"
+    },
+    "source": {
+      "description": "Where the size comes from, e.g. a manufacturer URL.",
+      "type": "string"
+    },
+    "source_note": {
+      "description": "Where the model was bought or found.",
+      "type": "string"
+    },
+    "timestamp_ms": {
+      "default": null,
+      "format": "int64",
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "file",
+    "name",
+    "declared_dimensions",
+    "source",
+    "license_class",
+    "license",
+    "source_note"
+  ],
+  "title": "ImportModelRequest",
+  "type": "object"
+}

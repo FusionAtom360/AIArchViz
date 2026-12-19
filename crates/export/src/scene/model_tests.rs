@@ -298,6 +298,11 @@ fn a_model_that_may_not_be_packaged_is_a_proxy_box_and_is_listed() {
 fn a_model_missing_from_the_library_or_changed_is_an_error_naming_it() {
     let e = write_scene_package(&doc()).unwrap_err().to_string();
     assert!(e.contains("Mill") && e.contains("library"), "{e}");
+    // It names the file too (T-517b): the library file, `<hash>.glb`.
+    assert!(
+        e.contains("model file ") && e.contains(".glb is not"),
+        "{e}"
+    );
     let wrong = |_: &ContentHash| Some(b"other".to_vec());
     let e = write_scene_package_with(&doc(), &wrong)
         .unwrap_err()

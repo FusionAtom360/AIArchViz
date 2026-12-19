@@ -233,6 +233,8 @@ pub struct Panel {
     pub chosen: Option<Uuid>,
     /// "New type" is open with these fields.
     pub new_type: Option<TypeDraft>,
+    /// "Import model file…" is open with these fields (T-517b).
+    pub(crate) import_model: Option<crate::model_import_ui::Form>,
     /// The next placement is ceiling-mounted.
     pub ceiling: bool,
     /// The item being placed.

@@ -42,7 +42,7 @@ fn patch(defs: &mut Map<String, Value>) {
         .and_then(|d| d.get_mut("oneOf"))
         .and_then(Value::as_array_mut)
     {
-        all.retain(|b| kind_of(b) != Some("import_material"));
+        all.retain(|b| !matches!(kind_of(b), Some("import_material" | "import_model")));
     }
     defs.insert(
         "Length".into(),

@@ -35,6 +35,7 @@ mod geometry;
 mod grid;
 mod identity;
 mod import_material;
+mod import_model;
 mod inverse;
 mod items;
 mod length;
@@ -120,6 +121,7 @@ pub use geometry::{
 };
 pub use identity::{Label, LabelAllocator, LabelError, PROJECT_NAMESPACE, Uuid};
 pub use import_material::ImportMaterial;
+pub use import_model::ImportModel;
 pub use inverse::{InverseError, inverse};
 pub use items::{Rect, clearance_zone, footprint, height_range, proxy_box};
 pub use length::{Length, LengthError};

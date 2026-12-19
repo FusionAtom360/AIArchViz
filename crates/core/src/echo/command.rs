@@ -172,6 +172,24 @@ impl<'a> Names<'a> {
                     }
                 )
             }
+            Action::ImportModel(a) => {
+                let carried = a.asset.may_package == Some(true)
+                    && package_form(Some(&a.asset)) == PackageForm::Model;
+                let d = &a.declared_dimensions;
+                format!(
+                    "Import model {:?}, {} wide, {} deep, {} high, license {:?}; {}",
+                    a.name,
+                    len(d.width),
+                    len(d.depth),
+                    len(d.height),
+                    a.asset.license,
+                    if carried {
+                        "its file goes into exports"
+                    } else {
+                        "its file stays out of exports (Proxy box)"
+                    }
+                )
+            }
             Action::CreateMaterial(a) => match &a.tile_size {
                 Some(t) => format!("Create material {:?}, tile size {}", a.name, tile(t)),
                 None => format!("Create material {:?}", a.name),

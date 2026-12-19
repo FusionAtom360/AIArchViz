@@ -75,6 +75,8 @@ pub enum SceneError {
     /// A model file an element type draws cannot go into the package.
     ModelFile {
         element_type: String,
+        /// The library file, by content hash; None for a template.
+        file: Option<ContentHash>,
         problem: ModelFileProblem,
     },
     /// The target folder exists and is not empty.
@@ -147,6 +149,19 @@ impl fmt::Display for SceneError {
             }
             SceneError::ModelFile {
                 element_type,
+                file: Some(file),
+                problem,
+            } => {
+                let hex = file.as_str().strip_prefix("sha256:");
+                write!(
+                    f,
+                    "element type {element_type:?}: its model file {}.glb {problem}",
+                    hex.unwrap_or(file.as_str())
+                )
+            }
+            SceneError::ModelFile {
+                element_type,
+                file: None,
                 problem,
             } => write!(f, "element type {element_type:?}: its model file {problem}"),
             SceneError::NotEmpty(p) => write!(f, "{p} exists and is not empty"),

@@ -6,7 +6,7 @@ use super::*;
 fn schema_files_are_current() -> Result<(), String> {
     let dir = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../schemas/cli");
     let generated = schemas()?;
-    assert_eq!(generated.len(), 26, "13 subcommands x request and response");
+    assert_eq!(generated.len(), 28, "14 subcommands x request and response");
     for (name, text) in generated {
         let on_disk =
             std::fs::read_to_string(dir.join(&name)).map_err(|e| format!("{name}: {e}"))?;

@@ -50,6 +50,7 @@ pub enum Action {
     SetRoof(SetRoof),
     SetVariantSlot(SetVariantSlot),
     ImportMaterial(Box<ImportMaterial>),
+    ImportModel(Box<ImportModel>),
 }
 
 impl Action {
@@ -95,6 +96,7 @@ impl Action {
             Action::SetRoof(_) => "set_roof",
             Action::SetVariantSlot(_) => "set_variant_slot",
             Action::ImportMaterial(_) => "import_material",
+            Action::ImportModel(_) => "import_model",
         }
     }
 }

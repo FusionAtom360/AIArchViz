@@ -305,6 +305,9 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
         Action::ImportMaterial(args) => {
             crate::import_material::import_material(&mut doc, args, new_id(0), new_id(1))?;
         }
+        Action::ImportModel(args) => {
+            crate::import_model::import_model(&mut doc, args, new_id(0), new_id(1))?;
+        }
         Action::ApplyOperator(args) => crate::operator::apply_operator(&mut doc, args, new_id(0))?,
         Action::RemoveOperator(args) => doc = crate::operator::remove_operator(&doc, args)?.0,
     }

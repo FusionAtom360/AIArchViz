@@ -11,6 +11,7 @@ use crate::create::{
 use crate::document::*;
 use crate::edit::tests::{EAST, IN, STOREY, center, chain, datum, uid};
 use crate::import_material::ImportMaterial;
+use crate::import_model::ImportModel;
 use crate::room_edit::{SetCeiling, SetSlab};
 use crate::underlay::{CreateUnderlay, SetUnderlayCalibration};
 use crate::variant_slot::SetVariantSlot;
@@ -37,6 +38,15 @@ fn texture_set() -> Asset {
         provenance: Default::default(),
         kind: AssetKind::TextureSet,
         maps,
+    }
+}
+
+fn model_asset() -> Asset {
+    Asset {
+        content_hash: ContentHash::from_digest([9; 32]),
+        kind: AssetKind::Model,
+        maps: BTreeMap::new(),
+        ..texture_set()
     }
 }
 
@@ -337,7 +347,7 @@ fn one_rendering_per_command_kind() {
     rows.extend(table_c(walls, window));
     let covered: BTreeSet<String> = rows.iter().map(|(a, _)| a.kind().to_string()).collect();
     assert_eq!(covered, all_kinds());
-    assert_eq!(covered.len(), 39);
+    assert_eq!(covered.len(), 40);
     for (action, expected) in rows {
         let (text, c, after) = echo(&doc, action);
         assert_eq!(text, expected, "{}", c.action.kind());

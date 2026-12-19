@@ -12,6 +12,7 @@ mod fixtures;
 mod host;
 mod log_failure;
 mod materials;
+mod models;
 mod origin_datums;
 mod row_hint;
 mod run_undo;

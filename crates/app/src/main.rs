@@ -111,6 +111,7 @@ mod join;
 mod materials_ui;
 mod measure;
 mod model3d;
+mod model_import_ui;
 mod names;
 mod opening;
 mod opening_ui;
@@ -288,6 +289,10 @@ struct App {
     texture_job: Option<texture_import_ui::Job>,
     /// Where the texture worker is; None finds it beside the program.
     texture_config: Option<archviz_converters::TextureConfig>,
+    /// The model file being converted, if one is (T-517b).
+    model_job: Option<model_import_ui::Job>,
+    /// Where Blender and the texture worker are; None finds them.
+    model_config: Option<archviz_converters::ModelConfig>,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -351,6 +356,8 @@ impl App {
             materials: materials_ui::Panel::default(),
             texture_job: None,
             texture_config: None,
+            model_job: None,
+            model_config: None,
         }
     }
 
@@ -399,6 +406,7 @@ impl App {
         self.update_report();
         self.refresh_preview();
         self.poll_texture_import(&ui.ctx().clone());
+        self.poll_model_import(&ui.ctx().clone());
         self.escape_key(&ui.ctx().clone());
         self.step_keys(&ui.ctx().clone());
         self.shortcut_keys(&ui.ctx().clone());

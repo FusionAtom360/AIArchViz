@@ -79,5 +79,10 @@ pub fn schemas() -> Result<Vec<(String, String)>, String> {
         schema_text::<materials::ImportMaterialRequest>()?,
         schema_text::<Response<materials::ImportMaterialResult>>()?,
     ));
+    out.extend(pair(
+        "import-model",
+        schema_text::<models::ImportModelRequest>()?,
+        schema_text::<Response<models::ImportModelResult>>()?,
+    ));
     Ok(out)
 }

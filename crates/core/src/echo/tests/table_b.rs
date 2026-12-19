@@ -399,5 +399,19 @@ pub(super) fn table_c(walls: [Uuid; 3], window: Uuid) -> Vec<(Action, &'static s
             })),
             r#"Import material "Ash" with its textures, tile size 2'-0", license "CC0 1.0"; its texture files go into exports"#,
         ),
+        (
+            Action::ImportModel(Box::new(ImportModel {
+                name: "Bench".into(),
+                declared_dimensions: DeclaredDimensions {
+                    width: l(48 * IN),
+                    depth: l(24 * IN),
+                    height: l(36 * IN),
+                    authority: Authority::ManufacturerSpec,
+                },
+                source: "maker".into(),
+                asset: model_asset(),
+            })),
+            r#"Import model "Bench", 4'-0" wide, 2'-0" deep, 3'-0" high, license "CC0 1.0"; its file goes into exports"#,
+        ),
     ]
 }

@@ -1458,6 +1458,31 @@
             "idempotency_key"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/ImportModel"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "import_model",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -2975,6 +3000,35 @@
         "tile_size",
         "asset",
         "base_color"
+      ],
+      "type": "object"
+    },
+    "ImportModel": {
+      "additionalProperties": false,
+      "description": "Adds an imported model and its element type.",
+      "properties": {
+        "asset": {
+          "$ref": "#/$defs/Asset",
+          "description": "The model asset: its file by content hash, license, packaging\npermission and the converter log with the source note."
+        },
+        "declared_dimensions": {
+          "$ref": "#/$defs/DeclaredDimensions",
+          "description": "The declared size and where it comes from (10.2); the stored model is\nalready scaled to it."
+        },
+        "name": {
+          "description": "The element type's name.",
+          "type": "string"
+        },
+        "source": {
+          "description": "Where the dimensions come from, e.g. a manufacturer URL.",
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "declared_dimensions",
+        "source",
+        "asset"
       ],
       "type": "object"
     },

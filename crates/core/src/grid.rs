@@ -17,8 +17,8 @@
 use crate::command::{Action, CommandError, Motion};
 use crate::create::{CreateRoof, CreateWall};
 use crate::document::{
-    Authority, Clearance, ConstraintKind, Layer, Overhang, Placement, PropertyValue, Source,
-    Sourced, WallTop,
+    Authority, Clearance, ConstraintKind, DeclaredDimensions, Layer, Overhang, Placement,
+    PropertyValue, Source, Sourced, WallTop,
 };
 use crate::length::Length;
 use crate::units::{GRID_NM, round_half_even};
@@ -41,6 +41,14 @@ struct Stated(Vec<(String, Length)>);
 impl Stated {
     fn always(&mut self, at: &str, v: Length) {
         self.0.push((at.to_string(), v));
+    }
+
+    fn declared(&mut self, d: &DeclaredDimensions) {
+        if d.authority == Authority::UserStatedExact {
+            self.always("/args/declared_dimensions/width", d.width);
+            self.always("/args/declared_dimensions/depth", d.depth);
+            self.always("/args/declared_dimensions/height", d.height);
+        }
     }
 
     fn sourced(&mut self, at: &str, s: &Sourced<Length>) {
@@ -282,14 +290,8 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
                 s.sourced("/args/check/distance", &k.distance);
             }
         }
-        Action::CreateElementType(t) => {
-            let d = &t.declared_dimensions;
-            if d.authority == Authority::UserStatedExact {
-                s.always("/args/declared_dimensions/width", d.width);
-                s.always("/args/declared_dimensions/depth", d.depth);
-                s.always("/args/declared_dimensions/height", d.height);
-            }
-        }
+        Action::CreateElementType(t) => s.declared(&t.declared_dimensions),
+        Action::ImportModel(m) => s.declared(&m.declared_dimensions),
     }
     s.0
 }

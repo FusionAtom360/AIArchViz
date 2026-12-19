@@ -83,7 +83,24 @@ pub(super) struct Models<'a> {
 fn fail(t: &ElementType, problem: ModelFileProblem) -> SceneError {
     SceneError::ModelFile {
         element_type: t.name.clone(),
+        file: None,
         problem,
+    }
+}
+
+/// `e` with the library file it is about.
+fn named_file(e: SceneError, hash: &ContentHash) -> SceneError {
+    match e {
+        SceneError::ModelFile {
+            element_type,
+            file: None,
+            problem,
+        } => SceneError::ModelFile {
+            element_type,
+            file: Some(hash.clone()),
+            problem,
+        },
+        other => other,
     }
 }
 
@@ -164,9 +181,10 @@ impl<'a> Models<'a> {
         let path = match doc.element_types.get(&id) {
             None => None,
             Some(t) => match t.model.and_then(|m| doc.assets.get(&m)) {
-                Some(a) if package_form(Some(a)) == PackageForm::Model => {
-                    Some(self.library(t, &a.content_hash)?)
-                }
+                Some(a) if package_form(Some(a)) == PackageForm::Model => Some(
+                    self.library(t, &a.content_hash)
+                        .map_err(|e| named_file(e, &a.content_hash))?,
+                ),
                 _ => match Template::from_element_type(t) {
                     Some(template) => Some(self.template(t, &template)?),
                     None => None,
