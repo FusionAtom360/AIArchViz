@@ -14,7 +14,6 @@ text{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
 
 <!-- Open column -->
 <text x="260" y="120" class="h" font-weight="600">Open a project</text>
-<text x="260" y="146" class="m sm">A project is a folder. Pick it, or choose a recent one.</text>
 <rect x="260" y="160" width="340" height="24" class="fld"/><text x="268" y="177" class="m">Project folder</text>
 <rect x="608" y="160" width="72" height="24" rx="2" class="btn"/><text x="644" y="177" class="c">Browse…</text>
 <rect x="260" y="192" width="64" height="26" rx="2" class="sel"/><text x="292" y="210" class="c s">Open</text>
@@ -36,7 +35,6 @@ text{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
 <rect x="880" y="262" width="150" height="26" rx="2" class="btn"/><text x="955" y="280" class="c">Create project</text>
 <text x="760" y="312" class="m sm">The first storey and the origin datums are proposed for you to confirm.</text>
 
-<text x="640" y="470" class="c m sm">New to the program? The walkthrough (?) takes you through a small shed.</text>
 
 <line x1="0" y1="772" x2="1280" y2="772" class="ln"/>
 <text x="12" y="791" class="sm">Choose a project folder to open, or fill in the new project form.</text>

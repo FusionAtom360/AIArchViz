@@ -681,13 +681,13 @@ MegaLights on
 - Decision (proposed, for the owner to approve, change or reject): keep the built look (egui dark theme, the plan palette, plain widgets) and change the layout, as drawn in docs/mockups/01 to 05 (SVG), with rules in docs/mockups/statecharts.md and every built panel placed in docs/mockups/panel-inventory.md.
   1. One-row top bar: project name and version, Open, Save copy, Export, Plan/3D switch, Undo, Redo, Help. Project creation moves to a start screen shown only with no project open.
   2. A left tool rail replaces the tool buttons of the bottom bar; one tool active at a time. In 3D the rail holds Orbit, Walk, Measure, Section.
-  3. The right panel has four tabs: Inspect (tool options, then the selection), Constraints (conflicts, violations, required parameters, clearances, diagonals), Assistant (proposal details, alternatives, conversation), Project (versions, storeys, underlays, materials, assets and spending, settings, contents). A tab changes only when the user clicks it, presses Details, or presses Select on a Constraints row.
+  3. The right panel has four tabs: Inspect (tool options, then the selection), Constraints (conflicts, violations, required parameters, clearances, diagonals), Assistant (proposal details, alternatives, conversation), Project (versions, storeys, underlays, materials, assets and spending, settings, contents). A tab changes only when the user clicks it, presses Details, presses Select on a Constraints row, or sends a chat message. The assistant's input box is docked at the bottom of the right panel in every tab; Send switches to the Assistant tab (owner's idea, 2026-12-19, to be confirmed).
   4. A proposal bar above the status line, in both views and every tab, shows the echo text with Confirm and Discard. Confirm and Discard exist nowhere else.
   5. The bottom bar becomes the status line alone.
   6. The statecharts are the specification of UI behaviour: the implementation keeps one state type per chart and a test for each row of each event table.
 - Items marked New in statecharts.md that the owner is asked to approve: one active tool at a time; Undo and Redo disabled while a proposal is Pending; a confirm question when closing a project with a proposal Pending; a "Changed" label when a ticked alternative changes the echo text; Esc leaves the active tool in the plan when switching to 3D.
 - Open items for the owner:
-  1. Right panel width: 352 px at 1280 wide (the built rule is a quarter of the window, never under 300). Keep the built rule?
+  1. (Answered 2026-12-19: the right panel opens one quarter of the window wide, never under 300 px, the built rule.)
   2. The Constraints tab label carries the count of required parameters (92 in the Shop project), which stays high until each is confirmed. Show the count of conflicts and violations there instead when there are any?
   3. A download, purchase or material waiting for the user's review (assets_ui.rs, assets_materials.rs) is a decision like a proposal. The mockups give it a count on the Project tab and no bar. Does it need a bar of its own?
   4. No mockup exists for the walkthrough panel, the import dialogs or the roof, room and equipment forms; they keep their built form inside the new places.
@@ -701,3 +701,4 @@ MegaLights on
 - Rationale: precision and predictability first. The built panel makes the user scroll to find what applies and puts the text to confirm somewhere in that scroll. Fixed places, one active tool and one place to confirm remove those two causes without a new style.
 - Deviation: none from the spec.
 - Status: proposed, waiting for owner approval (Q-150)
+- Update 2026-12-19 (owner review): start screen subtitles removed; width rule as built; assistant input docked; the line "Tick one to change it instead" removed. The "Data sent to OpenAI" line replaces a sentence the first draft invented: the built disclosure (`DISCLOSURE` in crates/agent/src/prompt.rs) says what is sent to OpenAI under the user's own key; the mockup shows it as a closed line in the Assistant tab that opens to the full text. As built it is always shown, so this is a change to approve.

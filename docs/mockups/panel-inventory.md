@@ -24,7 +24,9 @@ Source: `info()` in crates/app/src/info_ui.rs, `layout()` in main.rs, bar_ui.rs,
 | Review of a pending proposal (`review`) | Proposal bar, with details in Assistant | The echo text, Confirm, Discard in the bar; changes, violations, alternatives, "rests on Proposed values" in Assistant |
 | Agent proposals not yet committed (`agent_panel`) | Assistant | List with the queue; "Confirm all (n)" moves to the proposal bar as "Confirm all" when more than one waits |
 | Held question from the agent | Assistant | Answer buttons, as built |
-| Chat (`chat_panel`): disclosure, transcript, input, Copy transcript | Assistant | Input pinned at the bottom |
+| Chat (`chat_panel`): transcript, Copy transcript | Assistant | |
+| Chat input | Docked at the bottom of the right panel, in every tab | Send switches to Assistant |
+| Chat disclosure (`DISCLOSURE`, what is sent to OpenAI) | Assistant, a line "Data sent to OpenAI" that opens to the full built text | As built it is always shown; this hides it until asked (owner to approve) |
 | Assistant waits for Confirm, Auto-commit (`auto_commit_box`) | Project, Settings | Out of the daily path; they change rarely |
 | Assets and spending, downloads and purchases waiting, converter tools, library (`assets_panel`) | Project, Assets and spending | A download or purchase waiting for the user also shows a count on the Project tab label and a line in the proposal bar's place, as a second bar of the same kind (needs the owner's decision: DEC-57 open item 3) |
 | Material waiting for review (`assets_materials`), material options, new material, materials (`materials_ui`) | Project, Materials; a material waiting for review is treated like a download waiting | Texture and model import dialogs stay dialogs |

@@ -19,7 +19,8 @@ Same look (egui dark theme, the app's own plan colors, plain widgets, no icons, 
 | --- | --- |
 | Top bar is one row: project name and version, Open, Save copy, Export, the Plan/3D switch, Undo, Redo, Help. Project creation moves to the start screen (05). | Predictable: same row in every state. |
 | Tools move to a **left rail**, grouped Draw / Annotate, each with its key. In 3D the rail shows the 3D controls. | One place for "what am I doing". The bottom bar becomes the status line only. |
-| The right panel has **four tabs**: Inspect, Constraints, Assistant, Project. A tab changes only when the user clicks it or presses an explicit "Details" or "Select" button. | Predictable. Each tab is short enough to read without a long scroll. |
+| The right panel has **four tabs**: Inspect, Constraints, Assistant, Project. A tab changes only when the user clicks it or presses "Details", "Select", or Send. | Predictable. Each tab is short enough to read without a long scroll. |
+| The assistant's input box is **docked at the bottom of the right panel in every tab**. Send switches to the Assistant tab. | The assistant is one keystroke away from any view, and the conversation still has one home. |
 | A **proposal bar** above the status line shows the text to confirm, with Confirm and Discard, in every tab and both views. Confirm and Discard exist nowhere else. | The thing the user must read is never hidden; one place to act. |
 
 ## Files
@@ -49,7 +50,7 @@ Same look (egui dark theme, the app's own plan colors, plain widgets, no icons, 
 | Warning, Proposed value | #d77d00 | `plan_view::WARNING` |
 | Existing | #787878 | `plan_view::EXISTING` |
 | Spacing | 8 px between items, 4 px inside a button | `Spacing::default()` |
-| Rail width 104, right panel 352 (resizable, never under 300), status row 28, top bar 30 | | `Panel::left`, `Panel::right`, `Panel::bottom`, `Panel::top` |
+| Rail width 104, right panel one quarter of the window (320 at 1280 wide; resizable, never under 300), status row 28, top bar 30 | | `Panel::left`, `Panel::right`, `Panel::bottom`, `Panel::top` |
 
 ## egui mapping
 
@@ -58,6 +59,7 @@ Same look (egui dark theme, the app's own plan colors, plain widgets, no icons, 
 | Top bar | `Panel::top("top")` with `ui.horizontal` |
 | Tool rail | `Panel::left("tools")`, `Button::selectable` per tool, `ui.separator` between groups |
 | Right tabs | `Panel::right("info")`, `ui.horizontal` of `selectable_value(&mut tab, ...)`, then a `ScrollArea::vertical` |
+| Docked assistant input | `Panel::bottom("ask")` inside the right panel's `Ui`, added before the scroll area, so it stays under every tab |
 | Property rows | `egui::Grid` with two columns (label, value) |
 | Section with a count | `CollapsingHeader::new("Required parameters (92)")` |
 | Proposal bar | `Panel::bottom("proposal")` added after the side panels, so it spans the canvas only |

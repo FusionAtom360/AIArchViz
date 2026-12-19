@@ -32,7 +32,7 @@ text{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
 <rect x="6" y="168" width="92" height="24" rx="2" class="sel"/><text x="14" y="185" class="s">Section</text><text x="92" y="185" class="e m sm">X</text>
 
 <!-- viewport -->
-<rect x="105" y="31" width="823" height="741" fill="#dde4e8"/>
+<rect x="105" y="31" width="855" height="741" fill="#dde4e8"/>
 <polygon points="330,430 540,520 780,400 570,310" fill="#9a9a9a"/>
 <polygon points="330,430 570,310 570,200 330,320" fill="#6e6e6e"/>
 <polygon points="570,310 780,400 780,290 570,200" fill="#5a5a5a"/>
@@ -45,33 +45,33 @@ text{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
 <text x="560" y="560" class="sm" style="fill:#444">Section Z at 4'-0", keeping below</text>
 
 <!-- canvas overlay -->
-<rect x="766" y="40" width="64" height="22" rx="2" class="btn"/><text x="798" y="56" class="c">Fit</text>
-<rect x="836" y="40" width="84" height="22" rx="2" class="btn"/><text x="878" y="56" class="c">Frame sel.</text>
+<rect x="798" y="40" width="64" height="22" rx="2" class="btn"/><text x="830" y="56" class="c">Fit</text>
+<rect x="868" y="40" width="84" height="22" rx="2" class="btn"/><text x="910" y="56" class="c">Frame sel.</text>
 
 <!-- right panel -->
-<line x1="928" y1="30" x2="928" y2="772" class="ln"/>
-<rect x="929" y="31" width="76" height="26" class="sel"/><text x="967" y="49" class="c s">Inspect</text>
-<text x="1062" y="49" class="c">Constraints  92</text>
-<text x="1166" y="49" class="c">Assistant</text>
-<text x="1246" y="49" class="c">Project</text>
-<line x1="929" y1="57" x2="1280" y2="57" class="ln"/>
-
-<text x="944" y="86" class="h" font-weight="600">Nothing selected</text>
-<text x="944" y="106" class="m sm">Click a wall, opening or item in the model to inspect it.</text>
-
-<text x="944" y="142" class="m sm">Section</text><line x1="994" y1="138" x2="1268" y2="138" class="ln"/>
-<text x="944" y="166">Axis</text><rect x="1040" y="150" width="60" height="22" class="btn"/><text x="1048" y="166">Z</text><text x="1086" y="166" class="m sm">▾</text>
-<text x="944" y="194">At</text><rect x="1040" y="178" width="84" height="22" class="fld"/><text x="1048" y="194" class="s">4'</text><text x="1134" y="194" class="m sm">reads as 4'-0"</text>
-<text x="944" y="222">Keep</text><rect x="1040" y="206" width="60" height="22" class="sel"/><text x="1070" y="222" class="c s">Below</text><rect x="1102" y="206" width="60" height="22" class="btn"/><text x="1132" y="222" class="c">Above</text>
-
-<text x="944" y="264" class="m sm">Camera</text><line x1="992" y1="260" x2="1268" y2="260" class="ln"/>
-<text x="944" y="286">Eye</text><text x="1040" y="286">~-23'-5 1/8", ~-17'-7 1/8", ~33'-10 3/4"</text>
-<text x="944" y="310">Heading</text><text x="1040" y="310">45.000 deg</text>
-<text x="944" y="334">Pitch</text><text x="1040" y="334">-30.000 deg</text>
-<text x="944" y="364">▸ View context (what the assistant sees)</text>
-
-<text x="944" y="404" class="m sm">Measure</text><line x1="992" y1="400" x2="1268" y2="400" class="ln"/>
-<text x="944" y="424" class="m sm">Off. Press M, then click two points on the model.</text>
+<line x1="960" y1="30" x2="960" y2="772" class="ln"/>
+<rect x="961" y="31" width="69" height="26" class="sel"/><text x="995.0" y="49" class="c s">Inspect</text>
+<text x="1084.0" y="49" class="c">Constraints  92</text>
+<text x="1178.0" y="49" class="c">Assistant</text>
+<text x="1249.0" y="49" class="c">Project</text>
+<line x1="961" y1="57" x2="1280" y2="57" class="ln"/>
+<text x="976" y="86" class="h" font-weight="600">Nothing selected</text>
+<text x="976" y="106" class="m sm">Click a wall, opening or item in the model.</text>
+<text x="976" y="142" class="m sm">Section</text><line x1="1026" y1="138" x2="1272" y2="138" class="ln"/>
+<text x="976" y="166">Axis</text><rect x="1060" y="150" width="60" height="22" class="btn"/><text x="1068" y="166">Z</text><text x="1106" y="166" class="m sm">▾</text>
+<text x="976" y="194">At</text><rect x="1060" y="178" width="76" height="22" class="fld"/><text x="1068" y="194" class="s">4'</text><text x="1146" y="194" class="m sm">reads as 4'-0"</text>
+<text x="976" y="222">Keep</text><rect x="1060" y="206" width="60" height="22" class="sel"/><text x="1090" y="222" class="c s">Below</text><rect x="1122" y="206" width="60" height="22" class="btn"/><text x="1152" y="222" class="c">Above</text>
+<text x="976" y="264" class="m sm">Camera</text><line x1="1020" y1="260" x2="1272" y2="260" class="ln"/>
+<text x="976" y="286">Eye</text><text x="1040" y="286" class="sm">~-23'-5 1/8", ~-17'-7 1/8", ~33'-10 3/4"</text>
+<text x="976" y="310">Heading</text><text x="1040" y="310">45.000 deg</text>
+<text x="976" y="334">Pitch</text><text x="1040" y="334">-30.000 deg</text>
+<text x="976" y="364">▸ View context</text>
+<text x="976" y="404" class="m sm">Measure</text><line x1="1026" y1="400" x2="1272" y2="400" class="ln"/>
+<text x="976" y="424" class="m sm">Off. Press M, then click two points on the model.</text>
+<!-- docked assistant input: in every tab; Send goes to the Assistant tab -->
+<line x1="961" y1="722" x2="1280" y2="722" class="ln"/>
+<rect x="976" y="732" width="214" height="26" class="fld"/><text x="984" y="750" class="m">Ask for a change</text>
+<rect x="1198" y="732" width="74" height="26" rx="2" class="btn"/><text x="1235" y="750" class="c">Send</text>
 
 <!-- status -->
 <line x1="0" y1="772" x2="1280" y2="772" class="ln"/>

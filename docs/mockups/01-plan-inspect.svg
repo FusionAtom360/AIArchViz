@@ -41,9 +41,9 @@ text{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
 <text x="14" y="382">Phases</text><text x="98" y="382" class="e m sm">P</text>
 
 <!-- canvas -->
-<rect x="105" y="31" width="823" height="741" fill="#151515"/>
+<rect x="105" y="31" width="855" height="741" fill="#151515"/>
 <g stroke="#1f1f1f" stroke-width="1">
-<path d="M105 79H928M105 127H928M105 175H928M105 223H928M105 271H928M105 319H928M105 367H928M105 415H928M105 463H928M105 511H928M105 559H928M105 607H928M105 655H928M105 703H928M105 751H928"/>
+<path d="M105 79H960M105 127H960M105 175H960M105 223H960M105 271H960M105 319H960M105 367H960M105 415H960M105 463H960M105 511H960M105 559H960M105 607H960M105 655H960M105 703H960M105 751H960"/>
 <path d="M153 31V772M201 31V772M249 31V772M297 31V772M345 31V772M393 31V772M441 31V772M489 31V772M537 31V772M585 31V772M633 31V772M681 31V772M729 31V772M777 31V772M825 31V772M873 31V772"/>
 </g>
 <!-- walls -->
@@ -74,43 +74,39 @@ text{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
 <text x="750" y="380" class="sm bl">26'-0"</text><text x="750" y="396" class="sm m">D-004 Driving</text>
 
 <!-- canvas overlay -->
-<rect x="766" y="40" width="64" height="22" rx="2" class="btn"/><text x="798" y="56" class="c">Fit</text>
-<rect x="836" y="40" width="84" height="22" rx="2" class="btn"/><text x="878" y="56" class="c">Frame sel.</text>
-<text x="920" y="762" class="e m sm">1 px = 0'-1 1/8"</text>
+<rect x="798" y="40" width="64" height="22" rx="2" class="btn"/><text x="830" y="56" class="c">Fit</text>
+<rect x="868" y="40" width="84" height="22" rx="2" class="btn"/><text x="910" y="56" class="c">Frame sel.</text>
+<text x="952" y="762" class="e m sm">1 px = 0'-1 1/8"</text>
 
 <!-- right panel -->
-<line x1="928" y1="30" x2="928" y2="772" class="ln"/>
-<rect x="929" y="31" width="76" height="26" class="sel"/><text x="967" y="49" class="c s">Inspect</text>
-<text x="1062" y="49" class="c">Constraints  92</text>
-<text x="1166" y="49" class="c">Assistant</text>
-<text x="1246" y="49" class="c">Project</text>
-<line x1="929" y1="57" x2="1280" y2="57" class="ln"/>
-
-<text x="944" y="86" class="h" font-weight="600">W-003</text><text x="1000" y="86" class="m">Wall, storey 1, new</text>
-
-<text x="944" y="116" class="m sm">Geometry</text><line x1="1000" y1="112" x2="1268" y2="112" class="ln"/>
-<text x="944" y="140">Length</text><rect x="1040" y="124" width="84" height="22" class="fld"/><text x="1048" y="140" class="s">26'-0"</text><text x="1134" y="140" class="m sm">Driving D-004, you stated</text>
-<text x="944" y="168">Thickness</text><rect x="1040" y="152" width="84" height="22" class="fld"/><text x="1048" y="168" class="am">0'-6"</text><text x="1134" y="168" class="am sm">Proposed, type to confirm</text>
-<text x="944" y="196">Top</text><rect x="1040" y="180" width="84" height="22" class="fld"/><text x="1048" y="196" class="am">9'-0"</text><text x="1134" y="196" class="am sm">Proposed, type to confirm</text>
-<text x="944" y="224">Function</text><rect x="1040" y="208" width="110" height="22" class="btn"/><text x="1048" y="224">Exterior</text><text x="1136" y="224" class="m sm">▾</text>
-
-<text x="944" y="262" class="m sm">Dimensions on this wall (2)</text><line x1="1090" y1="258" x2="1268" y2="258" class="ln"/>
-<text x="944" y="284">D-004</text><text x="1000" y="284">Length 26'-0"</text><text x="1268" y="284" class="e m sm">Driving</text>
-<text x="944" y="308">D-009</text><text x="1000" y="308">To W-008 14'-0"</text><text x="1268" y="308" class="e m sm">Reference</text>
-
-<text x="944" y="346" class="m sm">Openings (1)</text><line x1="1008" y1="342" x2="1268" y2="342" class="ln"/>
-<text x="944" y="368">O-002</text><text x="1000" y="368">Window, 5'-10" wide</text><text x="1268" y="368" class="e m sm">Select</text>
-
-<text x="944" y="406" class="m sm">Finish</text><line x1="984" y1="402" x2="1268" y2="402" class="ln"/>
-<text x="944" y="428">Outside</text><rect x="1040" y="412" width="150" height="22" class="btn"/><text x="1048" y="428">Siding, grey</text>
-<text x="944" y="456">Inside</text><rect x="1040" y="440" width="150" height="22" class="btn"/><text x="1048" y="456">Gypsum, white</text>
-
-<text x="944" y="494" class="m sm">Layers, operators</text><line x1="1036" y1="490" x2="1268" y2="490" class="ln"/>
-<text x="944" y="516">▸ Wall layers</text><text x="944" y="540">▸ Operators (0)</text>
-
-<rect x="944" y="566" width="60" height="22" rx="2" class="btn"/><text x="974" y="582" class="c">Split</text>
-<rect x="1010" y="566" width="66" height="22" rx="2" class="btn"/><text x="1043" y="582" class="c">Delete</text>
-<text x="1268" y="582" class="e m sm">Delete is a proposal, you confirm it</text>
+<line x1="960" y1="30" x2="960" y2="772" class="ln"/>
+<rect x="961" y="31" width="69" height="26" class="sel"/><text x="995.0" y="49" class="c s">Inspect</text>
+<text x="1084.0" y="49" class="c">Constraints  92</text>
+<text x="1178.0" y="49" class="c">Assistant</text>
+<text x="1249.0" y="49" class="c">Project</text>
+<line x1="961" y1="57" x2="1280" y2="57" class="ln"/>
+<text x="976" y="86" class="h" font-weight="600">W-003</text><text x="1032" y="86" class="m">Wall, storey 1, new</text>
+<text x="976" y="116" class="m sm">Geometry</text><line x1="1032" y1="112" x2="1272" y2="112" class="ln"/>
+<text x="976" y="140">Length</text><rect x="1060" y="124" width="76" height="22" class="fld"/><text x="1068" y="140" class="s">26'-0"</text><text x="1146" y="140" class="m sm">Driving D-004</text>
+<text x="976" y="168">Thickness</text><rect x="1060" y="152" width="76" height="22" class="fld"/><text x="1068" y="168" class="am">0'-6"</text><text x="1146" y="168" class="am sm">Proposed</text>
+<text x="976" y="196">Top</text><rect x="1060" y="180" width="76" height="22" class="fld"/><text x="1068" y="196" class="am">9'-0"</text><text x="1146" y="196" class="am sm">Proposed</text>
+<text x="976" y="224">Function</text><rect x="1060" y="208" width="110" height="22" class="btn"/><text x="1068" y="224">Exterior</text><text x="1156" y="224" class="m sm">▾</text>
+<text x="976" y="262" class="m sm">Dimensions on this wall (2)</text><line x1="1146" y1="258" x2="1272" y2="258" class="ln"/>
+<text x="976" y="284">D-004</text><text x="1032" y="284">Length 26'-0"</text><text x="1272" y="284" class="e m sm">Driving</text>
+<text x="976" y="308">D-009</text><text x="1032" y="308">To W-008 14'-0"</text><text x="1272" y="308" class="e m sm">Reference</text>
+<text x="976" y="346" class="m sm">Openings (1)</text><line x1="1056" y1="342" x2="1272" y2="342" class="ln"/>
+<text x="976" y="368">O-002</text><text x="1032" y="368">Window, 5'-10" wide</text><text x="1272" y="368" class="e m sm">Select</text>
+<text x="976" y="406" class="m sm">Finish</text><line x1="1020" y1="402" x2="1272" y2="402" class="ln"/>
+<text x="976" y="428">Outside</text><rect x="1060" y="412" width="150" height="22" class="btn"/><text x="1068" y="428">Siding, grey</text>
+<text x="976" y="456">Inside</text><rect x="1060" y="440" width="150" height="22" class="btn"/><text x="1068" y="456">Gypsum, white</text>
+<text x="976" y="494" class="m sm">Layers, operators</text><line x1="1086" y1="490" x2="1272" y2="490" class="ln"/>
+<text x="976" y="516">▸ Wall layers</text><text x="976" y="540">▸ Operators (0)</text>
+<rect x="976" y="566" width="60" height="22" rx="2" class="btn"/><text x="1006" y="582" class="c">Split</text>
+<rect x="1042" y="566" width="66" height="22" rx="2" class="btn"/><text x="1075" y="582" class="c">Delete</text>
+<!-- docked assistant input: in every tab; Send goes to the Assistant tab -->
+<line x1="961" y1="722" x2="1280" y2="722" class="ln"/>
+<rect x="976" y="732" width="214" height="26" class="fld"/><text x="984" y="750" class="m">Ask for a change</text>
+<rect x="1198" y="732" width="74" height="26" rx="2" class="btn"/><text x="1235" y="750" class="c">Send</text>
 
 <!-- status -->
 <line x1="0" y1="772" x2="1280" y2="772" class="ln"/>

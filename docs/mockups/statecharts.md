@@ -56,9 +56,11 @@ stateDiagram-v2
 | Shell | Open | Close project | a proposal is Pending | Open | ask "Discard the pending proposal and close?" (New) |
 | View | Plan | key 3 or switch | none | View3D | keep selection, keep tab, leave the plan tool (New: the active tool is left, see chart 2) |
 | View | View3D | key 3 or switch | none | Plan | keep selection, keep tab |
-| Tab | any | click a tab | none | that tab | none. **A tab changes only by a click, Details, or Select on a Constraints row.** (New) |
+| Tab | any | click a tab | none | that tab | none. **A tab changes only by a click, Details, Select on a Constraints row, or Send.** (New) |
 | Tab | Assistant | a proposal becomes Pending | none | Assistant | none; the tab label shows a count and the proposal bar appears (New: no auto switch) |
 | Tab | any | Details in the proposal bar | Pending | Assistant | none |
+| Tab | any | Send in the docked input | text not empty | Assistant | the message joins the conversation; the input clears and keeps focus (New) |
+| Tab | any | Enter in the docked input | text not empty | Assistant | same as Send (New) |
 | Tab | Constraints | Select on a row | the row names an entity | Inspect | select the entity on the plan or in 3D and focus its field (New) |
 | Proposal | NoProposal | a tool, form or the assistant proposes | core accepts | Pending | show the proposal bar; draw the proposal in the view (as built: review.rs) |
 | Proposal | NoProposal | propose | core rejects | NoProposal | status line shows core's message with its path and reason |
@@ -185,7 +187,7 @@ stateDiagram-v2
 | Pending | Discard | none | Idle | drop; the assistant is told |
 | Pending | no click for the wait time | wait set in Project, Settings | Idle | the assistant is told the user did not answer (as built: "Assistant waits for Confirm") |
 | Question | answer | choice picked | Idle | return the answer to the assistant |
-| any | user sends a chat message | text not empty | same | append to the conversation; the Assistant tab stays as it is |
+| any | user sends a chat message from the docked input | text not empty | same | append to the conversation; the right panel switches to Assistant (chart 1) |
 
 Confirm and Discard exist only in the bar. The Assistant tab shows the details read-only, plus the alternatives (which change the proposal) and the conversation.
 
