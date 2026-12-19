@@ -1,0 +1,43 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800">
+<title>No project open: start screen</title>
+<style>
+text{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
+.s{fill:#fff}.m{fill:#808080}.sm{font-size:11px}.h{font-size:18px;fill:#fff}.e{text-anchor:end}.c{text-anchor:middle}
+.btn{fill:#3c3c3c}.sel{fill:#005c80}.fld{fill:#0a0a0a}.ln{stroke:#333;stroke-width:1;fill:none}
+</style>
+<rect width="1280" height="800" fill="#1b1b1b"/>
+
+<!-- top bar: only what works without a project -->
+<text x="12" y="20" class="m">No project open</text>
+<rect x="1004" y="4" width="22" height="22" rx="2" class="btn"/><text x="1015" y="20" class="c">?</text>
+<line x1="0" y1="30" x2="1280" y2="30" class="ln"/>
+
+<!-- Open column -->
+<text x="260" y="120" class="h" font-weight="600">Open a project</text>
+<text x="260" y="146" class="m sm">A project is a folder. Pick it, or choose a recent one.</text>
+<rect x="260" y="160" width="340" height="24" class="fld"/><text x="268" y="177" class="m">Project folder</text>
+<rect x="608" y="160" width="72" height="24" rx="2" class="btn"/><text x="644" y="177" class="c">Browse…</text>
+<rect x="260" y="192" width="64" height="26" rx="2" class="sel"/><text x="292" y="210" class="c s">Open</text>
+
+<text x="260" y="256" class="m sm">Recent</text><line x1="304" y1="252" x2="680" y2="252" class="ln"/>
+<text x="260" y="280">Shop</text><text x="680" y="280" class="e m sm">C:\ArchVizDemo\Shop</text>
+<text x="260" y="304">Studio</text><text x="680" y="304" class="e m sm">C:\ArchVizDemo\Studio</text>
+<text x="260" y="328">Garage</text><text x="680" y="328" class="e m sm">D:\Plans\Garage</text>
+
+<!-- New column -->
+<line x1="720" y1="100" x2="720" y2="360" class="ln"/>
+<text x="760" y="120" class="h" font-weight="600">New project</text>
+<text x="760" y="146" class="m sm">Created inside the project folder named on the left.</text>
+<text x="760" y="178">Project name</text><rect x="880" y="162" width="240" height="24" class="fld"/>
+<text x="760" y="210">Building name</text><rect x="880" y="194" width="240" height="24" class="fld"/>
+<text x="760" y="242">Default unit</text>
+<rect x="880" y="226" width="64" height="24" rx="2" class="sel"/><text x="912" y="243" class="c s">Inches</text>
+<rect x="946" y="226" width="64" height="24" rx="2" class="btn"/><text x="978" y="243" class="c">Feet</text>
+<rect x="880" y="262" width="150" height="26" rx="2" class="btn"/><text x="955" y="280" class="c">Create project</text>
+<text x="760" y="312" class="m sm">The first storey and the origin datums are proposed for you to confirm.</text>
+
+<text x="640" y="470" class="c m sm">New to the program? The walkthrough (?) takes you through a small shed.</text>
+
+<line x1="0" y1="772" x2="1280" y2="772" class="ln"/>
+<text x="12" y="791" class="sm">Choose a project folder to open, or fill in the new project form.</text>
+</svg>

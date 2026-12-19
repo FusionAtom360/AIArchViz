@@ -1,0 +1,55 @@
+# Panel inventory: where each built panel goes (T-333 draft)
+
+Source: `info()` in crates/app/src/info_ui.rs, `layout()` in main.rs, bar_ui.rs, top_bar_ui.rs. Q-150 3: no mockup for these, only a place. "Inspect: tool options" means the section at the top of the Inspect tab, shown while that tool is active, above the selection (statecharts.md chart 2). "Inspect: selection" means shown when the selected entity is of that kind, in the order of 01-plan-inspect.svg (geometry, dimensions on it, openings, finish, layers and operators, actions).
+
+## Window frame
+
+| Built | Now | New place |
+| --- | --- | --- |
+| Top bar rows 1 to 4: project folder, Browse, Recent, Open, Close | Open project | Top bar: Open… (a popup with the folder field and Recent list); Close under the project name (a small menu) |
+| New project name, default unit, building name, Create in project folder | Start screen | 05-start.svg, only with no project open |
+| Save copy, Export | Top bar | Save copy…, Export… (popups) |
+| Walkthrough button | Help | Top bar `?` |
+| Walkthrough panel (left) | Panel | Unchanged: `Panel::left`, drawn between the rail and the canvas while open |
+| Bottom bar: 3D view, Fit, Frame selected, Undo, Redo | Bar | Plan/3D switch and Undo, Redo in the top bar; Fit and Frame selected as a canvas overlay |
+| Bottom bar: Draw walls, Dimension, Opening, Equipment, Room, Measure, Phases, Split | Bar | Left rail (Select, Draw group, Annotate group, Show group) |
+| Bottom bar in 3D: Orbit, Walk, Measure, Section and its axis, at, Keep below | Bar | Left rail (Camera, Inspect groups); section fields in Inspect |
+| Status line and pointer coordinates | Bar | Status line, unchanged |
+| Pointer scale "1 px = ..." | Plan | Canvas overlay, bottom right |
+
+## Right panel, by tab
+
+| Built section (function) | Tab | Notes |
+| --- | --- | --- |
+| Review of a pending proposal (`review`) | Proposal bar, with details in Assistant | The echo text, Confirm, Discard in the bar; changes, violations, alternatives, "rests on Proposed values" in Assistant |
+| Agent proposals not yet committed (`agent_panel`) | Assistant | List with the queue; "Confirm all (n)" moves to the proposal bar as "Confirm all" when more than one waits |
+| Held question from the agent | Assistant | Answer buttons, as built |
+| Chat (`chat_panel`): disclosure, transcript, input, Copy transcript | Assistant | Input pinned at the bottom |
+| Assistant waits for Confirm, Auto-commit (`auto_commit_box`) | Project, Settings | Out of the daily path; they change rarely |
+| Assets and spending, downloads and purchases waiting, converter tools, library (`assets_panel`) | Project, Assets and spending | A download or purchase waiting for the user also shows a count on the Project tab label and a line in the proposal bar's place, as a second bar of the same kind (needs the owner's decision: DEC-57 open item 3) |
+| Material waiting for review (`assets_materials`), material options, new material, materials (`materials_ui`) | Project, Materials; a material waiting for review is treated like a download waiting | Texture and model import dialogs stay dialogs |
+| Draw walls options: Existing, Thickness (`wall_tool_panel`) | Inspect: tool options | |
+| Equipment tool (`equipment_panel`), Room tool (`room_panel`), Split and merge (`split_and_merge`), Opening kinds and Opening (`opening_kinds`, `opening_box`) | Inspect: tool options | |
+| Dimension tool forms: dimension kinds, box, fixed, diagonal, edit, split (`dimension_kinds`, `dimension_box`, `fixed_box`, `diagonal_box`, `edit_box`, `split_box`) | Inspect: tool options | |
+| Assertions, add a clearance (`assertion_panel`) | Constraints, Clearances | The "Use selection as item" buttons become "Add clearance…" with a two-step pick |
+| Dimension status (`dimension_status`) | Constraints | Counts in the summary line |
+| Diagonal, out of square (`out_of_square_panel`) | Constraints, Diagonals and out of square | |
+| Required parameters, wall layers, thickness rows (`interview`) | Constraints, Required parameters | Wall layers stays under the wall in Inspect; the list here links to it with Select |
+| Selection line, wall state, function, thickness, top, dimensions (`wall_state`, `wall_function`, `selection_dimensions`, `wall_thickness_box`, `wall_top_box`) | Inspect: selection | 01-plan-inspect.svg |
+| Material boxes (`material_boxes`) | Inspect: selection | The Finish block |
+| Operator list, feature panel, operator form (`operator_list`, `feature_panel`, `operator_form`) | Inspect: selection | The Operators row; its form opens inline, below the row |
+| Opening fields, roof fields, roof panel, room fields (`opening_fields`, `roof_fields`, `roof_panel`, `room_fields`) | Inspect: selection | One form per kind of selection, same layout as the wall |
+| Rotate buttons (`rotate_buttons`) | Inspect: selection (equipment) | |
+| View context (`view_context`) and the camera line | Inspect, in 3D | 02-view3d.svg |
+| Report "Changed in version N" (`report::show`) | Project, Last change | Also, after a commit, one line in the status line |
+| Folder path, version, "commands sent from the command line run here" | Top bar (name, version) and Project, Versions | The command-line sentence moves to the Project tab |
+| Storey settings, storey panel (`storey_panel`) | Project, Storeys | |
+| Underlays, calibration (`underlay_panel`) | Project, Underlays | Calibration is a tool state while it runs (Esc leaves it, as built) |
+| Project contents tree (`contents`) | Project, Contents | |
+| Settings panel, preferences (`settings_ui`) | Project, Settings | |
+
+## What this leaves out on purpose
+
+- No icons, badges or colors beyond the app's plan palette. A count in a tab label is text.
+- No floating tool windows. Dialogs stay for file pickers, texture and model import, and the confirm-on-close question.
+- Nothing in the table changes what core computes, or any command, spec or file format.

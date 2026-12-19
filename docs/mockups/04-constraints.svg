@@ -1,0 +1,97 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800">
+<title>Plan view, Constraints tab</title>
+<style>
+text{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
+.s{fill:#fff}.m{fill:#808080}.sm{font-size:11px}.h{font-size:15px;fill:#fff}.e{text-anchor:end}.c{text-anchor:middle}
+.am{fill:#d77d00}.bl{fill:#008cff}.gr{fill:#28965a}.rd{fill:#e62828}
+.btn{fill:#3c3c3c}.sel{fill:#005c80}.fld{fill:#0a0a0a}.ln{stroke:#333;stroke-width:1;fill:none}
+</style>
+<rect width="1280" height="800" fill="#1b1b1b"/>
+
+<!-- top bar -->
+<text x="12" y="20" class="s" font-weight="600">Shop</text>
+<text x="52" y="20" class="m">version 71</text>
+<rect x="150" y="4" width="62" height="22" rx="2" class="btn"/><text x="181" y="20" class="c">Open…</text>
+<rect x="218" y="4" width="84" height="22" rx="2" class="btn"/><text x="260" y="20" class="c">Save copy…</text>
+<rect x="308" y="4" width="62" height="22" rx="2" class="btn"/><text x="339" y="20" class="c">Export…</text>
+<rect x="760" y="4" width="48" height="22" rx="2" class="sel"/><text x="784" y="20" class="c s">Plan</text>
+<rect x="810" y="4" width="48" height="22" rx="2" class="btn"/><text x="834" y="20" class="c">3D</text>
+<rect x="880" y="4" width="56" height="22" rx="2" class="btn"/><text x="908" y="20" class="c">Undo</text>
+<rect x="942" y="4" width="56" height="22" rx="2" class="btn" opacity=".5"/><text x="970" y="20" class="c m">Redo</text>
+<rect x="1004" y="4" width="22" height="22" rx="2" class="btn"/><text x="1015" y="20" class="c">?</text>
+<line x1="0" y1="30" x2="1280" y2="30" class="ln"/>
+
+<!-- rail -->
+<line x1="104" y1="30" x2="104" y2="772" class="ln"/>
+<text x="12" y="52" class="m sm">Select</text>
+<rect x="6" y="58" width="92" height="24" rx="2" class="sel"/><text x="14" y="75" class="s">Select</text><text x="92" y="75" class="e m sm">Esc</text>
+<line x1="6" y1="94" x2="98" y2="94" class="ln"/>
+<text x="12" y="112" class="m sm">Draw</text>
+<text x="14" y="136">Walls</text><text x="98" y="136" class="e m sm">W</text>
+<text x="14" y="162">Opening</text><text x="98" y="162" class="e m sm">O</text>
+<text x="14" y="188">Equipment</text><text x="98" y="188" class="e m sm">E</text>
+<text x="14" y="214">Room</text><text x="98" y="214" class="e m sm">R</text>
+<text x="14" y="240">Split wall</text><text x="98" y="240" class="e m sm">S</text>
+<line x1="6" y1="256" x2="98" y2="256" class="ln"/>
+<text x="12" y="274" class="m sm">Annotate</text>
+<text x="14" y="298">Dimension</text><text x="98" y="298" class="e m sm">D</text>
+<text x="14" y="324">Measure</text><text x="98" y="324" class="e m sm">M</text>
+
+<!-- canvas: the band saw, row 2 of Violations, is marked -->
+<rect x="105" y="31" width="823" height="741" fill="#151515"/>
+<g stroke="#9a9a9a" stroke-width="5" fill="none"><path d="M380 160H680M380 590H680M380 160V590M680 160V590M380 500H520"/></g>
+<rect x="540" y="150" width="52" height="52" fill="none" stroke="#e62828" stroke-width="3"/>
+<text x="544" y="180" class="sm rd">Band saw</text>
+<g fill="none" stroke="#28965a" stroke-width="1.5"><rect x="396" y="176" width="64" height="34"/><rect x="500" y="300" width="84" height="46"/><rect x="396" y="440" width="50" height="40"/></g>
+<path d="M680 160V590" stroke="#e62828" stroke-width="5"/>
+<text x="690" y="378" class="sm rd">W-003 conflict</text>
+<g stroke="#d77d00" stroke-width="1" stroke-dasharray="4 3" fill="none"><path d="M380 640H680M380 596V646M680 596V646"/></g>
+<text x="530" y="656" class="c sm am">~18'-0"</text>
+<circle cx="380" cy="590" r="4" fill="#be3cbe"/>
+<rect x="766" y="40" width="64" height="22" rx="2" class="btn"/><text x="798" y="56" class="c">Fit</text>
+<rect x="836" y="40" width="84" height="22" rx="2" class="btn"/><text x="878" y="56" class="c">Frame sel.</text>
+
+<!-- right panel: Constraints tab -->
+<line x1="928" y1="30" x2="928" y2="772" class="ln"/>
+<text x="967" y="49" class="c">Inspect</text>
+<rect x="1005" y="31" width="116" height="26" class="sel"/><text x="1062" y="49" class="c s">Constraints  92</text>
+<text x="1166" y="49" class="c">Assistant</text>
+<text x="1246" y="49" class="c">Project</text>
+<line x1="929" y1="57" x2="1280" y2="57" class="ln"/>
+
+<text x="944" y="82" class="s" font-weight="600">1 conflict, 2 violations</text>
+
+<text x="944" y="112" class="rd" font-weight="600">Conflicts (1)</text>
+<text x="944" y="132" class="sm">D-004 26'-0" and D-011 26'-0 1/2" both fix W-003.</text>
+<rect x="944" y="140" width="96" height="22" rx="2" class="btn"/><text x="992" y="156" class="c sm">Drive D-004</text>
+<rect x="1046" y="140" width="96" height="22" rx="2" class="btn"/><text x="1094" y="156" class="c sm">Drive D-011</text>
+<rect x="1148" y="140" width="56" height="22" rx="2" class="btn"/><text x="1176" y="156" class="c sm">Select</text>
+
+<text x="944" y="196" class="rd" font-weight="600">Violations (2)</text>
+<text x="944" y="216" class="sm">Band saw overlaps W-007</text>
+<rect x="1090" y="202" width="56" height="20" rx="2" class="btn"/><text x="1118" y="216" class="c sm">Select</text>
+<rect x="1152" y="202" width="116" height="20" rx="2" class="btn"/><text x="1210" y="216" class="c sm">Acknowledge</text>
+<text x="944" y="242" class="sm">O-002 is 0'-3" from the wall end, minimum 0'-6"</text>
+<rect x="1090" y="248" width="56" height="20" rx="2" class="btn"/><text x="1118" y="262" class="c sm">Select</text>
+<rect x="1152" y="248" width="116" height="20" rx="2" class="btn"/><text x="1210" y="262" class="c sm">Acknowledge</text>
+
+<line x1="929" y1="284" x2="1280" y2="284" class="ln"/>
+<text x="944" y="306" class="s" font-weight="600">▾ Required parameters (92)</text>
+<text x="944" y="328" class="m sm">Show</text><rect x="980" y="314" width="150" height="20" class="btn"/><text x="988" y="328" class="sm">Proposed, not confirmed</text><text x="1116" y="328" class="m sm">▾</text>
+<rect x="944" y="344" width="46" height="20" rx="2" class="btn"/><text x="967" y="358" class="c sm">Select</text><text x="998" y="358" class="sm">storey 1, default ceiling height</text><text x="1268" y="358" class="e sm am">9'-0"</text>
+<rect x="944" y="370" width="46" height="20" rx="2" class="btn"/><text x="967" y="384" class="c sm">Select</text><text x="998" y="384" class="sm">slab 1, elevation</text><text x="1268" y="384" class="e sm am">0'-0"</text>
+<rect x="944" y="396" width="46" height="20" rx="2" class="btn"/><text x="967" y="410" class="c sm">Select</text><text x="998" y="410" class="sm">slab 1, thickness</text><text x="1268" y="410" class="e sm am">0'-4"</text>
+<rect x="944" y="422" width="46" height="20" rx="2" class="btn"/><text x="967" y="436" class="c sm">Select</text><text x="998" y="436" class="sm">roof 1, fascia depth</text><text x="1268" y="436" class="e sm am">0'-6"</text>
+<text x="944" y="462" class="m sm">87 more. Type a value in the field that Select opens to confirm it.</text>
+
+<line x1="929" y1="478" x2="1280" y2="478" class="ln"/>
+<text x="944" y="500">▸ Underconstrained (3)</text>
+<text x="944" y="524">▸ Clearances (1)</text>
+<text x="944" y="548">▸ Diagonals and out of square (0)</text>
+<text x="944" y="572">▸ Dimensions by wall</text>
+
+<!-- status -->
+<line x1="0" y1="772" x2="1280" y2="772" class="ln"/>
+<text x="12" y="791" class="sm">Select: click to select, drag to move; scroll zooms, right drag pans</text>
+<text x="1268" y="791" class="e m sm">x 18'-4 3/8"   y 12'-0"</text>
+</svg>

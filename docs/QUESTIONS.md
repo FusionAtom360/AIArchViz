@@ -2012,7 +2012,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) No, split it (a new T-508a in docs/PLAN.md, written by you).
 - Answer: 1 (a), 2 (a), as recommended (owner, 2026-12-19, "Yes to both").
 
-## Q-150: T-333 names no mockup format, no statechart notation, no view inventory, and ends at an owner approval (T-333, status: open)
+## Q-150: T-333 names no mockup format, no statechart notation, no view inventory, and ends at an owner approval (T-333, status: answered)
 
 - Context: I read CLAUDE.md, the T-333 entry in docs/PLAN.md, FEEDBACK-3 item 11, and the app crate (crates/app/src, 22,000 lines, one `egui::CentralPanel` in main.rs and the panels spread over about 40 `*_ui` modules). T-332 and T-332b are in docs/PROGRESS.md. I stopped before drafting anything.
   - The Build says "mockups of the app's main views (plan, 3D, chat and proposals, constraints) ... No product code." Your instruction adds: translates well to `egui`, governed by statecharts, drafted completely before building, keep the current style, clean up the layout.
@@ -2041,4 +2041,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (a) Yes, none. Recommended.
   (b) Add a test that every SVG parses and every state in each chart appears in the event table (this needs a new dependency or a hand-written check).
 - 6. Looking at the current app: I will open the running app and use docs/user-guide screenshots to keep the current style (colors, type, spacing). Say if there is a layout complaint you want fixed first, beyond "needs cleaning up" (for example the panel I should look at, or what feels crowded).
-- Answer: (pending)
+- Answer: 1 (a), 2 (a), 3 (a), 4 (a), 5 (a), as recommended (owner, 2026-12-19, "Yes to all, as recommended"). 6: the right panel is the most crowded.

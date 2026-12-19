@@ -673,3 +673,31 @@ MegaLights on
 - Rationale: a limit must come from a measurement and be approved by the owner, so that a test can fail. 2 x the slowest run leaves room for a slower machine and still catches a return to the 6 s case.
 - Deviation: none from the spec.
 - Status: proposed, waiting for owner approval (Q-149)
+
+## DEC-57: UI and UX redesign direction (mockups in docs/mockups)
+- Date: 2026-12-19
+- Task or spike: T-333
+- Spec section: none changed. Touches 8.3, 8.4 (proposal and commit), 7.5, 7.7 (conflicts, violations) only in where the app shows them.
+- Decision (proposed, for the owner to approve, change or reject): keep the built look (egui dark theme, the plan palette, plain widgets) and change the layout, as drawn in docs/mockups/01 to 05 (SVG), with rules in docs/mockups/statecharts.md and every built panel placed in docs/mockups/panel-inventory.md.
+  1. One-row top bar: project name and version, Open, Save copy, Export, Plan/3D switch, Undo, Redo, Help. Project creation moves to a start screen shown only with no project open.
+  2. A left tool rail replaces the tool buttons of the bottom bar; one tool active at a time. In 3D the rail holds Orbit, Walk, Measure, Section.
+  3. The right panel has four tabs: Inspect (tool options, then the selection), Constraints (conflicts, violations, required parameters, clearances, diagonals), Assistant (proposal details, alternatives, conversation), Project (versions, storeys, underlays, materials, assets and spending, settings, contents). A tab changes only when the user clicks it, presses Details, or presses Select on a Constraints row.
+  4. A proposal bar above the status line, in both views and every tab, shows the echo text with Confirm and Discard. Confirm and Discard exist nowhere else.
+  5. The bottom bar becomes the status line alone.
+  6. The statecharts are the specification of UI behaviour: the implementation keeps one state type per chart and a test for each row of each event table.
+- Items marked New in statecharts.md that the owner is asked to approve: one active tool at a time; Undo and Redo disabled while a proposal is Pending; a confirm question when closing a project with a proposal Pending; a "Changed" label when a ticked alternative changes the echo text; Esc leaves the active tool in the plan when switching to 3D.
+- Open items for the owner:
+  1. Right panel width: 352 px at 1280 wide (the built rule is a quarter of the window, never under 300). Keep the built rule?
+  2. The Constraints tab label carries the count of required parameters (92 in the Shop project), which stays high until each is confirmed. Show the count of conflicts and violations there instead when there are any?
+  3. A download, purchase or material waiting for the user's review (assets_ui.rs, assets_materials.rs) is a decision like a proposal. The mockups give it a count on the Project tab and no bar. Does it need a bar of its own?
+  4. No mockup exists for the walkthrough panel, the import dialogs or the roof, room and equipment forms; they keep their built form inside the new places.
+- Not checked: how the mockups look at other window sizes (a window under 1000 px wide has no layout here), and nobody has used them. The SVGs were rendered in a browser only to check overlap; they were not built in egui.
+- Draft implementation tasks (to enter docs/PLAN.md only after approval, each with its own tests; none is written there yet):
+  - A. Statechart types: one state enum and transition function per chart in crates/app, with a test per event-table row (no drawing). Spec: this DEC. Done when every row of charts 1 to 5 has a passing test.
+  - B. Shell: top bar, start screen, left rail, status-only bottom bar. Done when the plan and 3D views work with the new frame and the existing app tests pass.
+  - C. Right panel tabs, Inspect and Project: move the `info()` sections per panel-inventory.md. Done when no section of the built panel is missing and the Inspect tab fits a wall selection without scrolling at 1080 px high.
+  - D. Proposal bar, Assistant tab and Constraints tab. Done when a proposal from the plan, a form and the agent each shows in the bar in every tab, and Esc never discards one.
+  - E. Owner gate: look at the built result in the running window and compare with docs/mockups.
+- Rationale: precision and predictability first. The built panel makes the user scroll to find what applies and puts the text to confirm somewhere in that scroll. Fixed places, one active tool and one place to confirm remove those two causes without a new style.
+- Deviation: none from the spec.
+- Status: proposed, waiting for owner approval (Q-150)

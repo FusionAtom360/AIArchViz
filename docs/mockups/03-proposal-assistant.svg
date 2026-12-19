@@ -1,0 +1,110 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800">
+<title>A proposal pending: proposal bar and Assistant tab</title>
+<style>
+text{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
+.s{fill:#fff}.m{fill:#808080}.sm{font-size:11px}.h{font-size:15px;fill:#fff}.e{text-anchor:end}.c{text-anchor:middle}
+.am{fill:#d77d00}.bl{fill:#008cff}.gr{fill:#28965a}.tl{fill:#00a0aa}
+.btn{fill:#3c3c3c}.sel{fill:#005c80}.fld{fill:#0a0a0a}.ln{stroke:#333;stroke-width:1;fill:none}
+</style>
+<rect width="1280" height="800" fill="#1b1b1b"/>
+
+<!-- top bar -->
+<text x="12" y="20" class="s" font-weight="600">Shop</text>
+<text x="52" y="20" class="m">version 71</text>
+<rect x="150" y="4" width="62" height="22" rx="2" class="btn"/><text x="181" y="20" class="c">Open…</text>
+<rect x="218" y="4" width="84" height="22" rx="2" class="btn"/><text x="260" y="20" class="c">Save copy…</text>
+<rect x="308" y="4" width="62" height="22" rx="2" class="btn"/><text x="339" y="20" class="c">Export…</text>
+<rect x="760" y="4" width="48" height="22" rx="2" class="sel"/><text x="784" y="20" class="c s">Plan</text>
+<rect x="810" y="4" width="48" height="22" rx="2" class="btn"/><text x="834" y="20" class="c">3D</text>
+<rect x="880" y="4" width="56" height="22" rx="2" class="btn"/><text x="908" y="20" class="c">Undo</text>
+<rect x="942" y="4" width="56" height="22" rx="2" class="btn" opacity=".5"/><text x="970" y="20" class="c m">Redo</text>
+<rect x="1004" y="4" width="22" height="22" rx="2" class="btn"/><text x="1015" y="20" class="c">?</text>
+<line x1="0" y1="30" x2="1280" y2="30" class="ln"/>
+
+<!-- rail (tools are idle while a proposal waits; the plan stays usable) -->
+<line x1="104" y1="30" x2="104" y2="772" class="ln"/>
+<text x="12" y="52" class="m sm">Select</text>
+<rect x="6" y="58" width="92" height="24" rx="2" class="sel"/><text x="14" y="75" class="s">Select</text><text x="92" y="75" class="e m sm">Esc</text>
+<line x1="6" y1="94" x2="98" y2="94" class="ln"/>
+<text x="12" y="112" class="m sm">Draw</text>
+<text x="14" y="136">Walls</text><text x="98" y="136" class="e m sm">W</text>
+<text x="14" y="162">Opening</text><text x="98" y="162" class="e m sm">O</text>
+<text x="14" y="188">Equipment</text><text x="98" y="188" class="e m sm">E</text>
+<text x="14" y="214">Room</text><text x="98" y="214" class="e m sm">R</text>
+<text x="14" y="240">Split wall</text><text x="98" y="240" class="e m sm">S</text>
+<line x1="6" y1="256" x2="98" y2="256" class="ln"/>
+<text x="12" y="274" class="m sm">Annotate</text>
+<text x="14" y="298">Dimension</text><text x="98" y="298" class="e m sm">D</text>
+<text x="14" y="324">Measure</text><text x="98" y="324" class="e m sm">M</text>
+
+<!-- canvas, shortened by the proposal bar -->
+<rect x="105" y="31" width="823" height="665" fill="#151515"/>
+<g stroke="#1f1f1f" stroke-width="1">
+<path d="M105 79H928M105 127H928M105 175H928M105 223H928M105 271H928M105 319H928M105 367H928M105 415H928M105 463H928M105 511H928M105 559H928M105 607H928M105 655H928"/>
+<path d="M153 31V696M201 31V696M249 31V696M297 31V696M345 31V696M393 31V696M441 31V696M489 31V696M537 31V696M585 31V696M633 31V696M681 31V696M729 31V696M777 31V696M825 31V696M873 31V696"/>
+</g>
+<g stroke="#9a9a9a" stroke-width="5" fill="none"><path d="M380 160H680M380 590H680M380 160V590M380 500H520"/></g>
+<path d="M680 160V590" stroke="#787878" stroke-width="5" stroke-dasharray="6 5"/>
+<path d="M697 160V590" stroke="#00a0aa" stroke-width="6"/>
+<path d="M680 160H697M680 590H697" stroke="#00a0aa" stroke-width="5"/>
+<text x="540" y="150" class="sm">W-007</text><text x="530" y="612" class="sm">W-001</text>
+<text x="338" y="380" class="sm">W-008</text><text x="708" y="300" class="sm tl">W-003 (proposed)</text>
+<g fill="none" stroke="#28965a" stroke-width="1.5"><rect x="396" y="176" width="64" height="34"/><rect x="500" y="300" width="84" height="46"/><rect x="396" y="440" width="50" height="40"/></g>
+<g fill="none" stroke="#28965a" stroke-width="1" stroke-dasharray="4 3"><rect x="540" y="176" width="52" height="52"/><rect x="600" y="200" width="60" height="30"/></g>
+<g fill="none" stroke="#00a0aa" stroke-width="1.5"><rect x="557" y="176" width="52" height="52"/><rect x="617" y="200" width="60" height="30"/></g>
+<text x="400" y="197" class="sm gr">CO2 laser</text><text x="560" y="206" class="sm tl">Band saw</text><text x="620" y="219" class="sm tl">Drill press</text>
+<text x="506" y="327" class="sm gr">Large table</text><text x="400" y="464" class="sm gr">Tool chest</text>
+<circle cx="380" cy="590" r="4" fill="#be3cbe"/>
+<g stroke="#b4b4b4" stroke-width="1" stroke-dasharray="4 3" fill="none"><path d="M380 640H680M380 596V646M680 596V646"/></g>
+<text x="530" y="656" class="c sm">18'-0"</text>
+<g stroke="#00a0aa" stroke-width="1" stroke-dasharray="4 3" fill="none"><path d="M760 160V590M703 160H766M703 590H766"/></g>
+<text x="770" y="380" class="sm tl">27'-0"</text><text x="770" y="396" class="sm m">was 26'-0"</text>
+
+<!-- proposal bar: the one place Confirm and Discard exist -->
+<rect x="105.5" y="697.5" width="822" height="74" fill="#1b1b1b" stroke="#00a0aa" stroke-width="2"/>
+<text x="118" y="718" class="s" font-weight="600">Move wall W-003 east 1'-0".</text>
+<text x="118" y="738">Dimension D-004 changes from 26'-0" to 27'-0". Band saw and Drill press move east 1'-0".</text>
+<text x="118" y="758" class="m sm">Asks because: 2 items on the far side move with the wall. Alternatives (2) in the Assistant tab.</text>
+<rect x="748" y="706" width="80" height="26" rx="2" class="sel"/><text x="788" y="724" class="c s">Confirm</text>
+<rect x="836" y="706" width="80" height="26" rx="2" class="btn"/><text x="876" y="724" class="c">Discard</text>
+<text x="916" y="758" class="e sm bl">Details</text>
+
+<!-- right panel: Assistant tab -->
+<line x1="928" y1="30" x2="928" y2="772" class="ln"/>
+<text x="967" y="49" class="c">Inspect</text>
+<text x="1062" y="49" class="c">Constraints  92</text>
+<rect x="1120" y="31" width="92" height="26" class="sel"/><text x="1166" y="49" class="c s">Assistant  1</text>
+<text x="1246" y="49" class="c">Project</text>
+<line x1="929" y1="57" x2="1280" y2="57" class="ln"/>
+
+<text x="944" y="84" class="m sm">Proposal details (read only; Confirm is in the bar below the plan)</text>
+<text x="944" y="108">▾ Changes (3)</text>
+<text x="962" y="130" class="sm">W-003 moves east 1'-0"</text>
+<text x="962" y="148" class="sm">D-004 26'-0" to 27'-0"</text>
+<text x="962" y="166" class="sm">Band saw, Drill press move east 1'-0"</text>
+<text x="944" y="190">▸ Violations (0)</text>
+<text x="944" y="212">▾ Alternatives (2)</text>
+<text x="962" y="232" class="sm m">Tick one to change it instead, so what lies beyond holds still.</text>
+<rect x="962" y="240" width="12" height="12" fill="none" stroke="#808080"/><text x="982" y="251" class="sm">Hold the far side; change D-005 instead</text>
+<rect x="962" y="260" width="12" height="12" fill="none" stroke="#808080"/><text x="982" y="271" class="sm">Hold the items; change the room width</text>
+<text x="944" y="296" class="sm am">The result rests on Proposed values: wall thickness.</text>
+<line x1="929" y1="312" x2="1280" y2="312" class="ln"/>
+
+<text x="944" y="336" class="m sm">Conversation</text>
+<text x="944" y="360" class="s">You</text>
+<text x="944" y="378" class="sm">Make the shop 1 ft longer to the east.</text>
+<text x="944" y="412" class="s">Assistant</text>
+<text x="944" y="430" class="sm">I proposed moving W-003 east 1'-0". The two items on that</text>
+<text x="944" y="446" class="sm">side move with it. Confirm below the plan when you have read it.</text>
+
+<line x1="929" y1="672" x2="1280" y2="672" class="ln"/>
+<text x="944" y="690" class="m sm" >Claude sees this conversation and a summary of the model.</text>
+<rect x="944" y="700" width="244" height="26" class="fld"/><text x="952" y="718" class="m">Ask for a change</text>
+<rect x="1196" y="700" width="72" height="26" rx="2" class="btn"/><text x="1232" y="718" class="c">Send</text>
+<text x="944" y="750" class="m sm">Copy transcript</text>
+
+<!-- status -->
+<line x1="0" y1="772" x2="1280" y2="772" class="ln"/>
+<text x="12" y="791" class="sm">A proposal is waiting for Confirm or Discard.</text>
+<text x="1268" y="791" class="e m sm">x 18'-4 3/8"   y 12'-0"</text>
+</svg>

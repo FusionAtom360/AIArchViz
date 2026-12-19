@@ -1,0 +1,80 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800">
+<title>3D view, Orbit, section on, Inspect tab</title>
+<style>
+text{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
+.s{fill:#fff}.m{fill:#808080}.sm{font-size:11px}.h{font-size:15px;fill:#fff}.e{text-anchor:end}.c{text-anchor:middle}
+.am{fill:#d77d00}.bl{fill:#008cff}
+.btn{fill:#3c3c3c}.sel{fill:#005c80}.fld{fill:#0a0a0a}.ln{stroke:#333;stroke-width:1;fill:none}
+</style>
+<rect width="1280" height="800" fill="#1b1b1b"/>
+
+<!-- top bar (same row as the plan) -->
+<text x="12" y="20" class="s" font-weight="600">Shop</text>
+<text x="52" y="20" class="m">version 71</text>
+<rect x="150" y="4" width="62" height="22" rx="2" class="btn"/><text x="181" y="20" class="c">Open…</text>
+<rect x="218" y="4" width="84" height="22" rx="2" class="btn"/><text x="260" y="20" class="c">Save copy…</text>
+<rect x="308" y="4" width="62" height="22" rx="2" class="btn"/><text x="339" y="20" class="c">Export…</text>
+<rect x="760" y="4" width="48" height="22" rx="2" class="btn"/><text x="784" y="20" class="c">Plan</text>
+<rect x="810" y="4" width="48" height="22" rx="2" class="sel"/><text x="834" y="20" class="c s">3D</text>
+<rect x="880" y="4" width="56" height="22" rx="2" class="btn"/><text x="908" y="20" class="c">Undo</text>
+<rect x="942" y="4" width="56" height="22" rx="2" class="btn" opacity=".5"/><text x="970" y="20" class="c m">Redo</text>
+<rect x="1004" y="4" width="22" height="22" rx="2" class="btn"/><text x="1015" y="20" class="c">?</text>
+<line x1="0" y1="30" x2="1280" y2="30" class="ln"/>
+
+<!-- rail: the 3D controls take the place of the plan tools -->
+<line x1="104" y1="30" x2="104" y2="772" class="ln"/>
+<text x="12" y="52" class="m sm">Camera</text>
+<rect x="6" y="58" width="92" height="24" rx="2" class="sel"/><text x="14" y="75" class="s">Orbit</text><text x="92" y="75" class="e m sm">O</text>
+<text x="14" y="102">Walk</text><text x="98" y="102" class="e m sm">W</text>
+<line x1="6" y1="116" x2="98" y2="116" class="ln"/>
+<text x="12" y="134" class="m sm">Inspect</text>
+<text x="14" y="158">Measure</text><text x="98" y="158" class="e m sm">M</text>
+<rect x="6" y="168" width="92" height="24" rx="2" class="sel"/><text x="14" y="185" class="s">Section</text><text x="92" y="185" class="e m sm">X</text>
+
+<!-- viewport -->
+<rect x="105" y="31" width="823" height="741" fill="#dde4e8"/>
+<polygon points="330,430 540,520 780,400 570,310" fill="#9a9a9a"/>
+<polygon points="330,430 570,310 570,200 330,320" fill="#6e6e6e"/>
+<polygon points="570,310 780,400 780,290 570,200" fill="#5a5a5a"/>
+<polygon points="400,396 470,362 470,300 400,334" fill="#8a5a2a"/>
+<polygon points="650,350 720,386 720,330 650,294" fill="#5f9fd0" opacity=".8"/>
+<g fill="#4aa070" stroke="#2e6b4a"><polygon points="470,430 520,455 560,435 510,410"/><polygon points="600,380 640,400 670,385 630,365"/><polygon points="520,380 545,392 565,382 540,370"/></g>
+<polygon points="330,430 540,520 540,470 330,380" fill="#4a4a4a"/>
+<polygon points="540,520 780,400 780,350 540,470" fill="#3f3f3f"/>
+<path d="M330 380L540 470L780 350" stroke="#00b4c8" stroke-width="2" fill="none"/>
+<text x="560" y="560" class="sm" style="fill:#444">Section Z at 4'-0", keeping below</text>
+
+<!-- canvas overlay -->
+<rect x="766" y="40" width="64" height="22" rx="2" class="btn"/><text x="798" y="56" class="c">Fit</text>
+<rect x="836" y="40" width="84" height="22" rx="2" class="btn"/><text x="878" y="56" class="c">Frame sel.</text>
+
+<!-- right panel -->
+<line x1="928" y1="30" x2="928" y2="772" class="ln"/>
+<rect x="929" y="31" width="76" height="26" class="sel"/><text x="967" y="49" class="c s">Inspect</text>
+<text x="1062" y="49" class="c">Constraints  92</text>
+<text x="1166" y="49" class="c">Assistant</text>
+<text x="1246" y="49" class="c">Project</text>
+<line x1="929" y1="57" x2="1280" y2="57" class="ln"/>
+
+<text x="944" y="86" class="h" font-weight="600">Nothing selected</text>
+<text x="944" y="106" class="m sm">Click a wall, opening or item in the model to inspect it.</text>
+
+<text x="944" y="142" class="m sm">Section</text><line x1="994" y1="138" x2="1268" y2="138" class="ln"/>
+<text x="944" y="166">Axis</text><rect x="1040" y="150" width="60" height="22" class="btn"/><text x="1048" y="166">Z</text><text x="1086" y="166" class="m sm">▾</text>
+<text x="944" y="194">At</text><rect x="1040" y="178" width="84" height="22" class="fld"/><text x="1048" y="194" class="s">4'</text><text x="1134" y="194" class="m sm">reads as 4'-0"</text>
+<text x="944" y="222">Keep</text><rect x="1040" y="206" width="60" height="22" class="sel"/><text x="1070" y="222" class="c s">Below</text><rect x="1102" y="206" width="60" height="22" class="btn"/><text x="1132" y="222" class="c">Above</text>
+
+<text x="944" y="264" class="m sm">Camera</text><line x1="992" y1="260" x2="1268" y2="260" class="ln"/>
+<text x="944" y="286">Eye</text><text x="1040" y="286">~-23'-5 1/8", ~-17'-7 1/8", ~33'-10 3/4"</text>
+<text x="944" y="310">Heading</text><text x="1040" y="310">45.000 deg</text>
+<text x="944" y="334">Pitch</text><text x="1040" y="334">-30.000 deg</text>
+<text x="944" y="364">▸ View context (what the assistant sees)</text>
+
+<text x="944" y="404" class="m sm">Measure</text><line x1="992" y1="400" x2="1268" y2="400" class="ln"/>
+<text x="944" y="424" class="m sm">Off. Press M, then click two points on the model.</text>
+
+<!-- status -->
+<line x1="0" y1="772" x2="1280" y2="772" class="ln"/>
+<text x="12" y="791" class="sm">Orbit: drag to orbit, right drag to pan, wheel to zoom, double click to orbit about a point</text>
+<text x="1268" y="791" class="e m sm">Z 4'-0"</text>
+</svg>
