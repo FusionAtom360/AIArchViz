@@ -2011,3 +2011,34 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (a) Yes. Recommended.
   (b) No, split it (a new T-508a in docs/PLAN.md, written by you).
 - Answer: 1 (a), 2 (a), as recommended (owner, 2026-12-19, "Yes to both").
+
+## Q-150: T-333 names no mockup format, no statechart notation, no view inventory, and ends at an owner approval (T-333, status: open)
+
+- Context: I read CLAUDE.md, the T-333 entry in docs/PLAN.md, FEEDBACK-3 item 11, and the app crate (crates/app/src, 22,000 lines, one `egui::CentralPanel` in main.rs and the panels spread over about 40 `*_ui` modules). T-332 and T-332b are in docs/PROGRESS.md. I stopped before drafting anything.
+  - The Build says "mockups of the app's main views (plan, 3D, chat and proposals, constraints) ... No product code." Your instruction adds: translates well to `egui`, governed by statecharts, drafted completely before building, keep the current style, clean up the layout.
+  - Nothing in docs/ defines a statechart notation or a mockup format (no mention of Mermaid, SCXML or SVG in the spec or plan). docs/user-guide holds screenshots of the current app, which is the only record of "the current style".
+  - The Done when ("the owner approves a direction, recorded in docs/DECISIONS.md, and its implementation tasks are written into this plan") needs you, so a session can only get as far as a draft ready for review. It cannot finish the task alone. Plan entries also need your approval before they enter docs/PLAN.md.
+  - "A task without tests is not done" does not fit a task with no product code.
+- 1. What form do the mockups take?
+  (a) Static SVG files in docs/mockups, drawn only with what egui can do (its default spacing, panel types, widgets, the app's current fonts and colors, read from the code), one file per view and state. Nothing to build or run, nothing that can drift into product code, every element maps to a named egui widget in a legend.
+  (b) A throwaway egui binary (an xtask or a crate outside the workspace) that draws the layouts. Exact fidelity, but it is code, adds a build target, and conflicts with "No product code".
+  (c) Hand-drawn images or another tool (say which).
+  - Recommendation: (a).
+- 2. What notation for the statecharts?
+  (a) Mermaid `stateDiagram-v2` in markdown files in docs/mockups (text, diffable, hierarchy and parallel regions supported, renders on GitHub). One chart for the app shell (modes, panels, focus) and one per view.
+  (b) SCXML or another formal format, which a later task could check against code.
+  (c) Plain tables of state, event, guard, next state, action.
+  - Recommendation: (a), with the event table from (c) beside each chart so the transitions are exact.
+- 3. Which views and states are covered? The plan lists four views, but the app now has operators, materials, roof, equipment, underlay, review, interview, export, assets and settings panels, and "drafted completely" would need all of them to have a home.
+  (a) Mockups for the four named views (plan, 3D, chat and proposals, constraints) plus the empty, drawing, selection, proposal-pending and error states of each, and a table that assigns every existing panel and dialog to a place in the new layout, with no mockup for those.
+  (b) A mockup for every panel as well.
+  (c) The four views only.
+  - Recommendation: (a).
+- 4. Where does the work stop? I will write the mockups, statecharts and a layout inventory, add a proposed DEC entry marked "proposed, awaiting owner approval", and commit them. I will not write implementation tasks into docs/PLAN.md, and I will not mark the task done until you approve. The draft implementation tasks go in the DEC entry as text for you to approve.
+  (a) Yes. Recommended.
+  (b) Also write the draft tasks into docs/PLAN.md marked "Drafted for the owner's approval", as T-339 and T-338 are.
+- 5. Tests: there is no code, so I would write none and say so in the PROGRESS line.
+  (a) Yes, none. Recommended.
+  (b) Add a test that every SVG parses and every state in each chart appears in the event table (this needs a new dependency or a hand-written check).
+- 6. Looking at the current app: I will open the running app and use docs/user-guide screenshots to keep the current style (colors, type, spacing). Say if there is a layout complaint you want fixed first, beyond "needs cleaning up" (for example the panel I should look at, or what feels crowded).
+- Answer: (pending)
