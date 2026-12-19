@@ -783,7 +783,7 @@ T-239 to T-244 make `cargo xtask check` faster. Measured on 2026-12-01 with a wa
 
 ## 8. Phase 3: Agent
 
-Phase 3 builds the tool surface first, proves it through an existing harness over MCP, and only then adds the built-in agent. Exit: T-301 to T-308 done and the S-5 thresholds met, or pivot trigger 3 applied. T-380 to T-390 close the findings of docs/REVIEW-3.md and must be done before the phase-3 tag (section 11). T-332b (done, owner to read docs/USABILITY-2.md) and T-334 to T-338 (drafted from docs/USABILITY-1.md and USABILITY-2.md, awaiting the owner's approval) follow T-332. T-320 to T-333 act on the owner feedback in docs/FEEDBACK-3.md and Q-124; T-320 to T-332 are also done before the tag, and T-333 is an owner gate that does not block it, and neither do its implementation tasks T-333a to T-333e.
+Phase 3 builds the tool surface first, proves it through an existing harness over MCP, and only then adds the built-in agent. Exit: T-301 to T-308 done and the S-5 thresholds met, or pivot trigger 3 applied. T-380 to T-390 close the findings of docs/REVIEW-3.md and must be done before the phase-3 tag (section 11). T-332b (done, owner to read docs/USABILITY-2.md) and T-334 to T-338 (drafted from docs/USABILITY-1.md and USABILITY-2.md, awaiting the owner's approval) follow T-332. T-320 to T-333 act on the owner feedback in docs/FEEDBACK-3.md and Q-124; T-320 to T-332 are also done before the tag, and T-333 is an owner gate that does not block it, and neither do its implementation tasks T-333a to T-333f.
 
 **T-301 Query tools.** Spec 9.1, 9.8. Depends on T-117.
 
@@ -1002,7 +1002,7 @@ Phase 3 builds the tool surface first, proves it through an existing harness ove
 
 - Build: mockups of the app's main views (plan, 3D, chat and proposals, constraints) for the owner to review, using the functions that exist by then. No product code.
 - Done when: the owner approves a direction, recorded in docs/DECISIONS.md, and its implementation tasks are written into this plan.
-- Result (2026-12-19): the mockups, statecharts and panel inventory are in docs/mockups; the direction is DEC-57, approved by the owner with the New rules of docs/mockups/statecharts.md; the implementation tasks are T-333a to T-333e below.
+- Result (2026-12-19): the mockups, statecharts and panel inventory are in docs/mockups; the direction is DEC-57, approved by the owner with the New rules of docs/mockups/statecharts.md; the implementation tasks are T-333a to T-333e below; the import dialog and Library window (owner-approved the same day) are T-333f.
 
 **T-333a Statechart types for the UI.** DEC-57 6; docs/mockups/statecharts.md charts 1 to 5. Depends on T-333.
 
@@ -1028,6 +1028,11 @@ Phase 3 builds the tool surface first, proves it through an existing harness ove
 
 - Build: nothing.
 - Done when: the owner has used the app on the Shop project and the walkthrough project, compared it with docs/mockups, and recorded in docs/DECISIONS.md what to change; each change becomes a task.
+
+**T-333f Import dialog and Library window.** DEC-57 addendum; docs/mockups/06 to 09 and import-flow.md; spec 10.1 to 10.6. Depends on T-333d.
+
+- Build: (a) one Import dialog for a model file, a texture folder and the review of an assistant download (source read-only), with the fields of the built forms, errors under the field that failed, Esc as Cancel, and Cancel disabled while a conversion runs; (b) the Library window (Waiting for you, Models, Materials, Rules, the library list) opened from Project, Assets and spending, which shows the count of what waits; (c) the import statechart of import-flow.md as a state type with a test per row of its table; (d) an import ends in a proposal in the proposal bar, and the echo text for it comes from core: if the built echo text lacks the fidelity, license class and whether the files go into a package, add them in core first, with a test. An import stays refused while a proposal is Pending, and a finished conversion waits for it.
+- Done when: the tests above, written first; every function of the built assets, material and import panels is reachable (listed against panel-inventory.md); a core test for the echo text of an asset import; I looked at each of the four mockup states in the running window and say so.
 
 ## 9. Phase 4: Unreal
 

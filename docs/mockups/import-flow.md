@@ -1,6 +1,6 @@
 # Material and asset import (mockups 06 to 09; addendum to T-333)
 
-Draft for owner review. Same rules as statecharts.md: "as built" cites the module, "New" needs approval. Source of the built flow: `model_import_ui.rs`, `texture_import_ui.rs`, `assets_ui.rs`, `assets_materials.rs`, `materials_ui.rs`, spec 10.1 to 10.6.
+Approved by the owner 2026-12-19 (DEC-57 addendum; implementation is T-333f). Same rules as statecharts.md: "as built" cites the module, "New" needs approval. Source of the built flow: `model_import_ui.rs`, `texture_import_ui.rs`, `assets_ui.rs`, `assets_materials.rs`, `materials_ui.rs`, spec 10.1 to 10.6.
 
 ## What the built app does
 
@@ -71,13 +71,13 @@ stateDiagram-v2
 | Converting | worker returns ok | no proposal Pending | Closed | propose the asset and its use; the proposal bar appears (as built: `propose_model`, `propose_import`) |
 | Converting | worker returns ok | a proposal is Pending | Waiting | hold the result (as built: `poll_model_import` returns while pending); the dialog says "Done. It is proposed when you confirm or discard the proposal above." (New text) |
 | Converting | worker fails | none | Editing | "Not imported: <reason>" at the top of the form; the user's fields are kept (as built) |
-| Converting | Cancel | none | open question 1 | |
+| Converting | Cancel | none | Converting | Cancel is disabled while Converting, with the reason in the dialog (question 1 (a)) |
 | Editing | Esc | none | Closed | the typed fields are dropped (New: Esc is Cancel in a dialog) |
 | Closed, Editing | the project closes | none | Closed | a running conversion is dropped (as built: "dropped if another project is open") |
 
 The Library window has no state beyond which tab is shown, which waiting items exist, and whether a Review dialog is open. Approve domain, Decline and Reject are single actions that change the library or the allowed list and show their result on the status line (as built).
 
-## Open questions (for the owner)
+## Open questions (settled 2026-12-19: 1 (a), 2 as written, 3 no hint, 4 refuse while Pending; see DEC-57)
 
 1. Cancel while a conversion runs: the built code has a Cancel button but no way to stop the worker, so Cancel would only hide the dialog and the result would still be proposed. Options: (a) Cancel is disabled while Converting and the dialog says why; (b) Cancel stops the converter process (needs core and converter work, a task of its own). Recommendation: (a) now, (b) later.
 2. The proposal text in 09 ("Library material, CC0 1.0. Tile size 3'-3" by 3'-3", published by the library. It goes into a delivered package.") must come from core, as the echo text does for any proposal. It must not be built in the UI. If the built echo text does not say the fidelity, license and packaging, that is a core change before the UI task.
