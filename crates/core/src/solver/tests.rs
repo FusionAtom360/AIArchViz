@@ -330,3 +330,5 @@ mod openings;
 mod equal;
 
 mod conflicts;
+
+mod coordinates;

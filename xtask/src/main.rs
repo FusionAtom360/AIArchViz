@@ -96,7 +96,7 @@ impl Step {
             Step::Clippy => "clippy",
             Step::Test => "test",
             Step::ReleaseBuild => "release test build (timing and overflow)",
-            Step::Timing => "solver timing (release, under 50 ms)",
+            Step::Timing => "timing (release: solve under 50 ms, export, load)",
             Step::Overflow => "overflow checks (release build of core)",
             Step::Wasm32 => "wasm32 build (archviz-core)",
         }
@@ -351,7 +351,7 @@ mod tests {
             "clippy",
             "test",
             "release test build (timing and overflow)",
-            "solver timing (release, under 50 ms)",
+            "timing (release: solve under 50 ms, export, load)",
             "overflow checks (release build of core)",
             "wasm32 build (archviz-core)",
             "cargo deny",

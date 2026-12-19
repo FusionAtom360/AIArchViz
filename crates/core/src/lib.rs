@@ -163,7 +163,7 @@ pub use room_edit::{SetCeiling, SetSlab, SetSpace};
 pub use rotate::{RotateOccurrence, RotateRefusal, Turns};
 pub use solver::{
     Conflict, ConstraintReport, FreeClass, LayerA, Member, Outcome, Solution, SolveError, Solver,
-    reference_coordinate,
+    reference_coordinate, reference_coordinates,
 };
 pub use space::{
     PolygonError, SpaceError, boundary_outline, bounding_walls, check_polygon, polygon_area,

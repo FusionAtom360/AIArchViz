@@ -657,3 +657,19 @@ MegaLights on
 - Not done: a preset editor or a "make a lighting slot" control in the app (a later task), and a check that a fixture moved out of its space after the slot was made (the slot is validated when it is set).
 - Deviation: 11.3's list of scene.json contents does not name these keys; docs/SPEC.md is not edited.
 - Status: approved (owner, 2026-12-19, "accept recommendations" to Q-147)
+
+## DEC-56: Time budgets for a 500-element project: solve, export and load
+- Date: 2026-12-19
+- Task or spike: T-508
+- Spec section: 9.8, 13.2, S-2
+- Decision (Q-149 1 (a)): three budgets, measured on one workload (250 walls, 125 windows, 125 pieces of equipment, 1,500 constraints, solved and written back, from `crates/timing/src/tests.rs`), release build, this machine (Core Ultra 7 155H, 31.4 GB), ten runs each, the slowest run judged:
+  - Solve: under 50 ms (unchanged, T-106; `LIMIT_MICROS`). Measured in `cargo xtask check`: min 2.1 ms, median 2.7 ms, max 3.8 ms.
+  - Export to the Scene Package, DXF, GLB and IFC together: under 1,100,000 us (`EXPORT_LIMIT_MICROS`). Measured after the fix below, three runs: max 538,503 us, 512,513 us, 509,138 us (median 470 to 484 ms); in `cargo xtask check`: median 394 ms, max 422 ms. The limit is 2 x the slowest of the three runs, rounded up to 0.1 s.
+  - Load, canonical JSON to a document: under 100,000 us (`LOAD_LIMIT_MICROS`). Measured, five runs: max 40,723 us (the first, cold run), 28,066, 25,674, 23,022 and 21,194 us; in `cargo xtask check`: median 20.0 ms, max 27.5 ms. The limit is 2 x the slowest, rounded up to 0.1 s.
+  - Unreal Engine load of 500 elements and of 50 placements of a 100,000-triangle model stay as recorded in DEC-40 to DEC-42 and DEC-54. 9.8's 8 KB bound on a tool result is unchanged. Neither is re-measured here.
+- Found by the test: the first export measurement took 5.4 s at best, median 6.05 s and 8.6 s at worst (one run of the DXF writer alone: 13.8 s). The cause is `reference_coordinate`, which solves the whole document on every call, and the DXF writer called it twice for each of the 1,500 constraints. Fixed by `reference_coordinates` in core (one solve per axis for a whole list of pairs, tested to equal one call per pair); the DXF writer's bytes are unchanged (its snapshot and golden tests pass). The same one-call-per-pair pattern is still used by the app's dimension drawing and `query/report.rs`, one pair at a time; they were not measured here.
+- Enforcement: `cargo xtask check` runs the solve, export and load tests in release (`xtask/src/timing.rs`) and fails when a test did not run, failed, or printed a maximum at or over its limit; pass and fail handling of the new tests is itself tested. The tests are `#[ignore]`d in debug builds, as the solver test is.
+- Not covered: the IFC writer's time on its own, the app's frame time, memory, and any machine other than the development machine (CI runs the same limits; if CI's machine is slower, the limits need your decision, not a loosened test).
+- Rationale: a limit must come from a measurement and be approved by the owner, so that a test can fail. 2 x the slowest run leaves room for a slower machine and still catches a return to the 6 s case.
+- Deviation: none from the spec.
+- Status: proposed, waiting for owner approval (Q-149)

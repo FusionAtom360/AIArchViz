@@ -55,7 +55,7 @@ fn distance(a: Reference, b: Reference, axis: Axis, value: Length) -> Constraint
 /// - 125 floor occurrences on a row 12 ft apart at y = -20 ft. Each has y
 ///   from the datum, x from the previous center (the first from the
 ///   datum), and a redundant x from the datum.
-fn five_hundred_mixed() -> Result<Document, String> {
+pub(crate) fn five_hundred_mixed() -> Result<Document, String> {
     let mut doc = Document::new(
         Project {
             id: id("project", 0),

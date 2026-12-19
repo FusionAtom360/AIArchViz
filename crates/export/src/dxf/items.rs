@@ -4,7 +4,7 @@ use super::DxfError;
 use super::out::{IN, LINE_PITCH};
 use archviz_core::{
     Axis, ConstraintKind, ConstraintStatus, DatumGeometry, Direction, Document, Function, Length,
-    Point, RequiredParameter, boundary_outline, footprint, format_length, reference_coordinate,
+    Point, RequiredParameter, boundary_outline, footprint, format_length, reference_coordinates,
     wall_geometry, wall_profiles,
 };
 
@@ -114,6 +114,8 @@ pub(super) fn items(doc: &Document) -> Result<Vec<Item>, DxfError> {
     }))
     .unwrap_or(((0, 0), (0, 0)));
     let (mut nx, mut ny) = (0i64, 0i64);
+    let mut spans = Vec::new();
+    let mut ends = Vec::new();
     for c in doc.constraints.values() {
         let ConstraintKind::Distance {
             a, b, axis, value, ..
@@ -125,12 +127,17 @@ pub(super) fn items(doc: &Document) -> Result<Vec<Item>, DxfError> {
         if c.status != ConstraintStatus::Driving || value.nanometers() == 0 {
             continue;
         }
-        let pa = reference_coordinate(doc, a, *axis)
-            .map_err(DxfError::Solve)?
-            .nanometers();
-        let pb = reference_coordinate(doc, b, *axis)
-            .map_err(DxfError::Solve)?
-            .nanometers();
+        spans.push((*axis, *value));
+        ends.extend([(*a, *axis), (*b, *axis)]);
+    }
+    // One solve for every dimension's two ends (T-508).
+    let coordinates = reference_coordinates(doc, &ends).map_err(DxfError::Solve)?;
+    for ((axis, value), ends) in spans.iter().zip(coordinates.chunks(2)) {
+        let (pa, pb) = match ends {
+            [a, b] => (a.nanometers(), b.nanometers()),
+            _ => continue,
+        };
+        let axis = &axis;
         let label = format_length(Length::from_nanometers(value.nanometers().saturating_abs()));
         let mid = pa / 2 + pb / 2;
         match axis {

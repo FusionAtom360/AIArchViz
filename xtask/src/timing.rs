@@ -1,21 +1,42 @@
-//! The solver timing step of `cargo xtask check` (T-106, T-198).
+//! The timing step of `cargo xtask check` (T-106, T-198, T-508).
 //!
-//! The step runs `tests::solver_500_mixed_elements_under_50_ms` of
-//! archviz-timing in a release build and fails unless that one test ran, passed and printed a
-//! maximum solve time under [`LIMIT_MICROS`].
+//! The step runs three release tests of archviz-timing, one cargo run each:
+//! `tests::solver_500_mixed_elements_under_50_ms`, and the export and load
+//! tests of the same 500 elements. Each must run, pass and print a maximum
+//! time under its limit.
 
-use archviz_timing::{LIMIT_MICROS, PREFIX};
+use archviz_timing::{EXPORT_LIMIT_MICROS, LIMIT_MICROS, LOAD_LIMIT_MICROS, PERF_PREFIX, PREFIX};
 use std::path::Path;
 use std::process::{Command, Stdio};
 
-/// The test the step runs, as libtest names it.
+/// The solver test the step runs, as libtest names it.
 pub const TEST: &str = "tests::solver_500_mixed_elements_under_50_ms";
 
-/// Runs the timing test in release and judges its output.
+/// The export test (T-508).
+pub const EXPORT_TEST: &str = "perf::export_500_mixed_elements_under_budget";
+
+/// The load test (T-508).
+pub const LOAD_TEST: &str = "perf::load_500_mixed_elements_under_budget";
+
+/// Runs the timing tests in release and judges their output.
 pub fn step(root: &Path) -> Result<(), String> {
+    run(root, TEST, verdict)?;
+    run(root, EXPORT_TEST, |ok, out| {
+        perf_verdict(ok, out, EXPORT_LIMIT_MICROS, "export")
+    })?;
+    run(root, LOAD_TEST, |ok, out| {
+        perf_verdict(ok, out, LOAD_LIMIT_MICROS, "load")
+    })
+}
+
+fn run(
+    root: &Path,
+    test: &str,
+    judge: impl Fn(bool, &str) -> Result<String, String>,
+) -> Result<(), String> {
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
     let args = crate::release::args(&crate::release::Run::Test {
-        name: TEST,
+        name: test,
         nocapture: true,
     });
     let out = Command::new(cargo)
@@ -25,7 +46,7 @@ pub fn step(root: &Path) -> Result<(), String> {
         .output()
         .map_err(|e| format!("could not run cargo {}: {e}", args.join(" ")))?;
     let stdout = String::from_utf8_lossy(&out.stdout);
-    match verdict(out.status.success(), &stdout) {
+    match judge(out.status.success(), &stdout) {
         Ok(line) => {
             println!("{line}");
             Ok(())
@@ -37,16 +58,36 @@ pub fn step(root: &Path) -> Result<(), String> {
 /// Passes only when the test exited successfully, exactly one test passed,
 /// and the printed maximum is under the limit. Returns the timing line.
 pub fn verdict(success: bool, stdout: &str) -> Result<String, String> {
+    judge(success, stdout, PREFIX, LIMIT_MICROS, "solver")
+}
+
+/// [`verdict`] for the export and load tests, which print [`PERF_PREFIX`].
+pub fn perf_verdict(
+    success: bool,
+    stdout: &str,
+    limit: u128,
+    what: &str,
+) -> Result<String, String> {
+    judge(success, stdout, PERF_PREFIX, limit, what)
+}
+
+fn judge(
+    success: bool,
+    stdout: &str,
+    prefix: &str,
+    limit: u128,
+    what: &str,
+) -> Result<String, String> {
     let line = stdout
         .lines()
         .map(str::trim)
-        .find(|l| l.starts_with(PREFIX))
+        .find(|l| l.starts_with(prefix))
         .ok_or("the timing test printed no measurement; did it run?")?;
     let max = micros_after(line, "max ")
         .ok_or_else(|| format!("no maximum time in the timing line: {line}"))?;
-    if max >= LIMIT_MICROS {
+    if max >= limit {
         return Err(format!(
-            "solver took {max} us, not under the {LIMIT_MICROS} us limit: {line}"
+            "{what} took {max} us, not under the {limit} us limit: {line}"
         ));
     }
     if !success {
@@ -71,7 +112,10 @@ fn micros_after(line: &str, key: &str) -> Option<u128> {
 
 #[cfg(test)]
 mod tests {
-    use super::{LIMIT_MICROS, PREFIX, verdict};
+    use super::{
+        EXPORT_LIMIT_MICROS, LIMIT_MICROS, LOAD_LIMIT_MICROS, PERF_PREFIX, PREFIX, perf_verdict,
+        verdict,
+    };
 
     fn output(max: u128, result: &str) -> String {
         format!(
@@ -127,5 +171,46 @@ mod tests {
             let stdout = format!("{PREFIX} {bad}\ntest result: {OK}\n");
             assert!(verdict(true, &stdout).is_err(), "{bad}");
         }
+    }
+
+    fn perf_output(max: u128, result: &str) -> String {
+        format!(
+            "running 1 test\n{PERF_PREFIX} export (scene package, dxf, glb, ifc), 10 runs: min 400000 us, median 450000 us, max {max} us (limit 1100000 us)\ntest perf::x ... ok\n\ntest result: {result}\n"
+        )
+    }
+
+    /// T-508: the export and load tests are judged like the solver test.
+    #[test]
+    fn perf_step_passes_under_and_fails_at_or_over_its_limit() -> Result<(), String> {
+        for (limit, what) in [(EXPORT_LIMIT_MICROS, "export"), (LOAD_LIMIT_MICROS, "load")] {
+            let line = perf_verdict(true, &perf_output(limit - 1, OK), limit, what)?;
+            assert!(line.starts_with(PERF_PREFIX));
+            for max in [limit, limit + 1] {
+                let e = perf_verdict(false, &perf_output(max, FAILED), limit, what).err();
+                assert!(
+                    e.as_deref()
+                        .is_some_and(|e| e.contains(&format!("{what} took {max} us"))),
+                    "{e:?}"
+                );
+            }
+            // Even if the test's own assert were lost, the step judges the number.
+            assert!(perf_verdict(true, &perf_output(limit, OK), limit, what).is_err());
+        }
+        Ok(())
+    }
+
+    #[test]
+    fn perf_step_fails_when_the_test_failed_or_did_not_run() {
+        let limit = EXPORT_LIMIT_MICROS;
+        assert!(perf_verdict(false, &perf_output(1_000, FAILED), limit, "export").is_err());
+        let ignored = "running 1 test\ntest perf::x ... ignored\n\ntest result: ok. 0 passed; 0 failed; 1 ignored\n";
+        for stdout in [ignored, ""] {
+            assert!(
+                perf_verdict(true, stdout, limit, "export").is_err(),
+                "{stdout}"
+            );
+        }
+        let unreadable = format!("{PERF_PREFIX} max 12ms\ntest result: {OK}\n");
+        assert!(perf_verdict(true, &unreadable, limit, "export").is_err());
     }
 }

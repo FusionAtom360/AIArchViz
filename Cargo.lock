@@ -221,6 +221,7 @@ name = "archviz-timing"
 version = "0.4.0"
 dependencies = [
  "archviz-core",
+ "archviz-export",
 ]
 
 [[package]]

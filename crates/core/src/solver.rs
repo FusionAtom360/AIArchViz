@@ -294,8 +294,8 @@ mod run;
 use axis::{Axis1, Label, authority, half, on_axis, wall_frame};
 use content::content;
 use engine::{Engine, along_frame, edge_shift};
-pub use graph::reference_coordinate;
 pub(crate) use graph::{AxisGraph, EdgeKind, Owner, axis_graph, resolve_reference};
+pub use graph::{reference_coordinate, reference_coordinates};
 
 fn to_length(v: i128) -> Result<Length, SolveError> {
     i64::try_from(v)

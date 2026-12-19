@@ -1698,7 +1698,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Recommendation: (a).
 - Answer: 1 (b), 2 (a), 3 (a), as recommended (owner, 2026-12-14).
 
-## Q-138: T-508 runs last, and 14 of the tasks it depends on are not in docs/PROGRESS.md (T-508, status: open)
+## Q-138: T-508 runs last, and 14 of the tasks it depends on are not in docs/PROGRESS.md (T-508, status: answered)
 
 - Context: I read CLAUDE.md, the T-508 entry in docs/PLAN.md and its Phase 5 ordering paragraph ("T-508 runs last. Exit: T-501 to T-517, T-506b and T-510b done and gates G-9, G-10, G-12, G-13, G-14 and G-17 passed."). T-508 "Depends on every other Phase 5 task". I stopped before any code.
   - In docs/PROGRESS.md: T-501, T-502, T-503, T-504, T-505 and T-506 are present.
@@ -1713,7 +1713,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) Split it. Run the part that does not depend on the missing tasks now (the developer README, and the 500-element performance test against today's solve, export and load), and leave the user guide and the final budget check for a later session. This changes the task's shape, so it needs a new task ID (for example T-508a) in docs/PLAN.md, written by the owner.
   (c) Run it as written anyway, with the missing tasks listed as not covered. Not recommended: the results would have to be redone.
   - Recommendation: (a).
-- Answer:
+- Answer: (a), the dependencies have landed (owner, 2026-12-19, Q-149 2).
 
 ## Q-139: The material's tile size is one length, not a width and height, and where a texture set, a material's fidelity and its license live (T-509, status: answered)
 
@@ -1997,7 +1997,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Recommendation overall: 1 (a), 2 (a) with your confirmation of the licence reading, 3 as written with the override warning, 4 (a), 5 (a), 6 as written, 7 as written, 8 yes.
 - Answer: all recommendations: 1 (a), 2 (a) with the licence reading accepted, 3 as written with the override warning, 4 (a), 5 (a), 6, 7 and 8 as written (owner, 2026-12-19).
 
-## Q-149: T-508 needs budgets, and no solve, export or load budget is recorded in docs/DECISIONS.md (T-508, status: open)
+## Q-149: T-508 needs budgets, and no solve, export or load budget is recorded in docs/DECISIONS.md (T-508, status: answered)
 
 - Context: I read CLAUDE.md, the T-508 entry in docs/PLAN.md, spec 9.8 and S-2, and searched docs/SPEC.md and docs/DECISIONS.md. T-508's dependencies are now all in docs/PROGRESS.md (T-506b landed in fd34f2d; G-9, G-10 and G-12 are recorded). I stopped before any code.
   - The Done when reads "the budgets recorded in docs/DECISIONS.md are met". DECISIONS.md has numbers for the UE package on 500 elements (S-2, DEC-40 to DEC-42: load, reload, frame time, memory) and for the model budget (DEC-47 area: load 534 and 675 ms, p99 frame 29.2 ms), and spec 9.8 bounds an agent tool result at 8 KB with a 500-element project workable in 32K tokens. None of them sets a time limit for the solver or for the Scene Package export, or for loading a document in the app.
@@ -2010,4 +2010,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - 2. Q-138 is open. With the dependencies met, is its (a) "wait" now satisfied, so T-508 runs as written once 1 is answered?
   (a) Yes. Recommended.
   (b) No, split it (a new T-508a in docs/PLAN.md, written by you).
-- Answer:
+- Answer: 1 (a), 2 (a), as recommended (owner, 2026-12-19, "Yes to both").

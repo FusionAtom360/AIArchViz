@@ -249,3 +249,29 @@ pub(crate) fn resolve_reference(
         Uuid::from_bytes([0; 16]),
     )
 }
+
+/// [`reference_coordinate`] for many pairs at once, in order: the solve and
+/// the engine are built once per axis instead of once per pair (T-508). The
+/// first reference that cannot be resolved fails the whole batch.
+pub fn reference_coordinates(
+    doc: &Document,
+    pairs: &[(Reference, Axis)],
+) -> Result<Vec<Length>, SolveError> {
+    let engine = Engine::new(doc, Length::from_nanometers(0))?;
+    let (mut x_graph, mut y_graph) = (None, None);
+    let mut out = Vec::with_capacity(pairs.len());
+    for (reference, axis) in pairs {
+        let (var, constant) = engine.resolve(reference, *axis, Uuid::from_bytes([0; 16]))?;
+        let slot = match axis {
+            Axis::X => &mut x_graph,
+            Axis::Y => &mut y_graph,
+        };
+        if slot.is_none() {
+            *slot = Some(axis_graph(doc, *axis)?);
+        }
+        let values = slot.as_ref().map(|g| &g.values);
+        let base = values.and_then(|v| v.get(var).copied()).unwrap_or(0);
+        out.push(to_length(base + constant)?);
+    }
+    Ok(out)
+}
