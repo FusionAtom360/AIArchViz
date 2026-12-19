@@ -476,6 +476,61 @@
       ],
       "type": "object"
     },
+    "SceneLightingEntry": {
+      "additionalProperties": false,
+      "description": "What one fixture's light shows while a preset is selected (12.4).",
+      "properties": {
+        "fixture": {
+          "$ref": "#/$defs/Uuid",
+          "description": "The fixture occurrence, which is also the id of its light."
+        },
+        "kelvin": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "lumens": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        },
+        "on": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "fixture",
+        "lumens",
+        "kelvin",
+        "on"
+      ],
+      "type": "object"
+    },
+    "SceneLightingPreset": {
+      "additionalProperties": false,
+      "description": "An option of a lighting slot (12.3, 12.4; Q-147). A light the preset\ndoes not list keeps the values `lights` gives it.",
+      "properties": {
+        "entries": {
+          "description": "Sorted by fixture.",
+          "items": {
+            "$ref": "#/$defs/SceneLightingEntry"
+          },
+          "type": "array"
+        },
+        "id": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "entries"
+      ],
+      "type": "object"
+    },
     "SceneMaterial": {
       "additionalProperties": false,
       "description": "A material (10.1, 11.3, Q-140). The Proxy values are always written, as\nthe form a runtime falls back to; `textures` is present only when the\nmaterial is packaged with its texture set, and then `fidelity` is its own.\nA material exported in its Proxy form has fidelity Proxy and no textures.\nRoughness and metallic are integer thousandths, 0 to 1000.",
@@ -640,6 +695,13 @@
         "owner": {
           "$ref": "#/$defs/Uuid"
         },
+        "reach": {
+          "description": "The slabs and ceilings of the owner space, for a lighting slot: the\nelements the player looks at to cycle it (12.3, Q-147). Sorted.",
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": "array"
+        },
         "selected": {
           "$ref": "#/$defs/Uuid"
         }
@@ -731,6 +793,13 @@
     "fiducials": {
       "items": {
         "$ref": "#/$defs/Fiducial"
+      },
+      "type": "array"
+    },
+    "lighting_presets": {
+      "description": "The options of the lighting slots, by id; absent while there are none.",
+      "items": {
+        "$ref": "#/$defs/SceneLightingPreset"
       },
       "type": "array"
     },

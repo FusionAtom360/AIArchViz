@@ -104,6 +104,7 @@ impl<'a> Names<'a> {
             Action::SetCeiling(a) => self.set_surface(a.ceiling, a.thickness, a.elevation, None),
             Action::SetRoof(a) => self.set_roof(a),
             Action::SetVariantSlot(a) => self.set_variant_slot(a),
+            Action::CreateLightingPreset(a) => self.create_lighting_preset(a),
             Action::SetWallTop(a) => {
                 let was = self
                     .before

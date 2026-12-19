@@ -77,6 +77,8 @@ const OAK: Uuid = Uuid::from_bytes([6, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0,
 const SAW: Uuid = Uuid::from_bytes([11, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
 const SLOT: Uuid = Uuid::from_bytes([12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
 const SHOP: Uuid = Uuid::from_bytes([13, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+const EVENING: Uuid = Uuid::from_bytes([21, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
+const DAY: Uuid = Uuid::from_bytes([21, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
 const SCAN: Uuid = Uuid::from_bytes([14, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
 const FLOOR: Uuid = Uuid::from_bytes([15, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
 const ROOF: Uuid = Uuid::from_bytes([17, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
@@ -168,6 +170,15 @@ pub(crate) fn labeled_chain() -> (Document, [Uuid; 3], [Uuid; 3], Uuid) {
             },
         },
     );
+    for (id, name) in [(EVENING, "Evening"), (DAY, "Day")] {
+        doc.lighting_presets.insert(
+            id,
+            LightingPreset {
+                name: name.into(),
+                entries: Vec::new(),
+            },
+        );
+    }
     doc.variant_slots.insert(
         SLOT,
         VariantSlot {
@@ -347,7 +358,7 @@ fn one_rendering_per_command_kind() {
     rows.extend(table_c(walls, window));
     let covered: BTreeSet<String> = rows.iter().map(|(a, _)| a.kind().to_string()).collect();
     assert_eq!(covered, all_kinds());
-    assert_eq!(covered.len(), 40);
+    assert_eq!(covered.len(), 41);
     for (action, expected) in rows {
         let (text, c, after) = echo(&doc, action);
         assert_eq!(text, expected, "{}", c.action.kind());

@@ -40,6 +40,7 @@ fn check_kind(doc: &Document, id: Uuid) -> Result<(), CommandError> {
         || doc.element_types.contains_key(&id)
         || doc.assets.contains_key(&id)
         || doc.variant_slots.contains_key(&id)
+        || doc.lighting_presets.contains_key(&id)
         || doc.camera_bookmarks.contains_key(&id);
     if known {
         Ok(())
@@ -209,6 +210,7 @@ pub(crate) fn delete(doc: &Document, args: &DeleteEntity) -> Result<Deletion, Co
     drop_ids(&mut after.coverings, &removed);
     drop_ids(&mut after.constraints, &removed);
     drop_ids(&mut after.variant_slots, &removed);
+    drop_ids(&mut after.lighting_presets, &removed);
     drop_ids(&mut after.assets, &removed);
     drop_ids(&mut after.roofs, &removed);
     drop_ids(&mut after.underlays, &removed);

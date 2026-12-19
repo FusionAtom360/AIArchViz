@@ -200,17 +200,44 @@ impl<'a> Names<'a> {
     }
 
     /// `Offer material "Oak" or material "Ash" on W-001, showing material
-    /// "Oak"`, or the removal of those options (DEC-50).
+    /// "Oak"`, or the removal of those options (DEC-50); a lighting slot
+    /// offers lighting presets on a space (Q-147).
     pub(super) fn set_variant_slot(&self, a: &SetVariantSlot) -> String {
         let owner = self.entity(a.owner, 0);
         let Some(selected) = a.selected else {
-            return format!("Remove the material options of {owner}");
+            return format!("Remove the {} options of {owner}", variant_kind(a.kind));
         };
         let options: Vec<String> = a.options.iter().map(|m| self.entity(*m, 0)).collect();
         format!(
             "Offer {} on {owner}, showing {}",
             options.join(" or "),
             self.entity(selected, 0)
+        )
+    }
+
+    /// `Create lighting preset "Dim": EQ-001 400 lm at 2700 K, EQ-002 off`.
+    pub(super) fn create_lighting_preset(
+        &self,
+        a: &crate::lighting_preset::CreateLightingPreset,
+    ) -> String {
+        let lights = a.entries.iter().map(|e| {
+            let fixture = self.entity(e.fixture, 0);
+            if e.on {
+                format!(
+                    "{fixture} {} lm{} at {} K{}",
+                    e.lumens.value,
+                    proposed(e.lumens.source),
+                    e.kelvin.value,
+                    proposed(e.kelvin.source)
+                )
+            } else {
+                format!("{fixture} off")
+            }
+        });
+        format!(
+            "Create lighting preset {:?}: {}",
+            a.name.trim(),
+            join(lights)
         )
     }
 

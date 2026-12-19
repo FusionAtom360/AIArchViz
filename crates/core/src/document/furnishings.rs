@@ -217,6 +217,28 @@ pub struct Light {
     pub ies: Option<Uuid>,
 }
 
+/// What one light fixture shows while a lighting preset is selected
+/// (spec 12.4; Q-147).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LightingEntry {
+    /// An occurrence that has a light.
+    pub fixture: Uuid,
+    pub lumens: Sourced<u32>,
+    pub kelvin: Sourced<u32>,
+    pub on: bool,
+}
+
+/// A named set of light values: the option of a lighting variant slot. A
+/// fixture it does not list keeps the values of its own light (Q-147).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct LightingPreset {
+    pub name: String,
+    /// Sorted by fixture, one entry for each.
+    pub entries: Vec<LightingEntry>,
+}
+
 /// A placed object (IfcFurniture, IfcBuildingElementProxy, IfcLightFixture).
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]

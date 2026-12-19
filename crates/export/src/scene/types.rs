@@ -172,6 +172,32 @@ pub struct SceneVariantSlot {
     /// The file each option draws, for a model slot.
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub models: BTreeMap<Uuid, String>,
+    /// The slabs and ceilings of the owner space, for a lighting slot: the
+    /// elements the player looks at to cycle it (12.3, Q-147). Sorted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub reach: Vec<Uuid>,
+}
+
+/// What one fixture's light shows while a preset is selected (12.4).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneLightingEntry {
+    /// The fixture occurrence, which is also the id of its light.
+    pub fixture: Uuid,
+    pub lumens: u32,
+    pub kelvin: u32,
+    pub on: bool,
+}
+
+/// An option of a lighting slot (12.3, 12.4; Q-147). A light the preset
+/// does not list keeps the values `lights` gives it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneLightingPreset {
+    pub id: Uuid,
+    pub name: String,
+    /// Sorted by fixture.
+    pub entries: Vec<SceneLightingEntry>,
 }
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
@@ -225,6 +251,9 @@ pub struct Scene {
     /// Every material, by id; every material slot of an element names one.
     pub materials: Vec<SceneMaterial>,
     pub variant_slots: Vec<SceneVariantSlot>,
+    /// The options of the lighting slots, by id; absent while there are none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub lighting_presets: Vec<SceneLightingPreset>,
     pub lights: Vec<SceneLight>,
     /// Every value still at its Proposed default (7.4, 12.4).
     pub proposed_items: Vec<RequiredParameter>,

@@ -1160,6 +1160,53 @@
       ],
       "type": "string"
     },
+    "LightingEntry": {
+      "additionalProperties": false,
+      "description": "What one light fixture shows while a lighting preset is selected\n(spec 12.4; Q-147).",
+      "properties": {
+        "fixture": {
+          "$ref": "#/$defs/Uuid",
+          "description": "An occurrence that has a light."
+        },
+        "kelvin": {
+          "$ref": "#/$defs/Sourced2"
+        },
+        "lumens": {
+          "$ref": "#/$defs/Sourced2"
+        },
+        "on": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "fixture",
+        "lumens",
+        "kelvin",
+        "on"
+      ],
+      "type": "object"
+    },
+    "LightingPreset": {
+      "additionalProperties": false,
+      "description": "A named set of light values: the option of a lighting variant slot. A\nfixture it does not list keeps the values of its own light (Q-147).",
+      "properties": {
+        "entries": {
+          "description": "Sorted by fixture, one entry for each.",
+          "items": {
+            "$ref": "#/$defs/LightingEntry"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "entries"
+      ],
+      "type": "object"
+    },
     "Material": {
       "additionalProperties": false,
       "description": "A material (Q-6, Q-139).\n\nIts license class, packaging permission and provenance are those of the\ntexture-set Asset it names (`asset`), as for a model (T-501); a material\nwith no asset is a Proxy and always packages (10.1, 10.4).",
@@ -2526,6 +2573,13 @@
       "additionalProperties": {
         "$ref": "#/$defs/LayerSet"
       },
+      "type": "object"
+    },
+    "lighting_presets": {
+      "additionalProperties": {
+        "$ref": "#/$defs/LightingPreset"
+      },
+      "description": "The options of lighting slots (Q-147); absent from the file while\nthere are none.",
       "type": "object"
     },
     "materials": {

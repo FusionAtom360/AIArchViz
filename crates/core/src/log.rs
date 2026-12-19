@@ -220,6 +220,7 @@ fn extend_baseline(baseline: &mut Document, document: &Document) {
         coverings,
         constraints,
         variant_slots,
+        lighting_presets,
         assets,
         roofs,
         underlays,
@@ -244,6 +245,7 @@ fn extend_baseline(baseline: &mut Document, document: &Document) {
     extend(&mut baseline.coverings, coverings);
     extend(&mut baseline.constraints, constraints);
     extend(&mut baseline.variant_slots, variant_slots);
+    extend(&mut baseline.lighting_presets, lighting_presets);
     extend(&mut baseline.assets, assets);
     extend(&mut baseline.roofs, roofs);
     extend(&mut baseline.underlays, underlays);

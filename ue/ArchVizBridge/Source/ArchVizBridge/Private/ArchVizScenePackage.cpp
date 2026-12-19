@@ -203,6 +203,19 @@ namespace ArchViz
 					}
 					Slot.Options.Add(MoveTemp(Option));
 				}
+				const TArray<TSharedPtr<FJsonValue>>* Reach = nullptr;
+				if (S->TryGetArrayField(TEXT("reach"), Reach))
+				{
+					for (const TSharedPtr<FJsonValue>& Value : *Reach)
+					{
+						FString Element;
+						if (!Value->TryGetString(Element))
+						{
+							return Fail(Error, TEXT("scene.json: a variant slot's reach is not an id"));
+						}
+						Slot.Reach.Add(MoveTemp(Element));
+					}
+				}
 				if ((Slot.Kind != TEXT("material") && Slot.Kind != TEXT("model") && Slot.Kind != TEXT("lighting")) ||
 					!Slot.Options.Contains(Slot.Selected))
 				{
@@ -211,6 +224,35 @@ namespace ArchViz
 				Out.VariantSlots.Add(MoveTemp(Slot));
 			}
 			Out.VariantSlots.Sort([](const FVariantSlot& A, const FVariantSlot& B) { return A.Id < B.Id; });
+
+			FObjects Presets;
+			if (Root.HasField(TEXT("lighting_presets")) && !Objects(Root, TEXT("lighting_presets"), Presets))
+			{
+				return Fail(Error, TEXT("scene.json: lighting_presets is not a list"));
+			}
+			for (const TSharedPtr<FJsonObject>& P : Presets)
+			{
+				FLightingPreset Preset;
+				FObjects Entries;
+				if (!P->TryGetStringField(TEXT("id"), Preset.Id) || !P->TryGetStringField(TEXT("name"), Preset.Name) ||
+					!Objects(*P, TEXT("entries"), Entries))
+				{
+					return Fail(Error, TEXT("scene.json: a lighting preset is incomplete"));
+				}
+				for (const TSharedPtr<FJsonObject>& E : Entries)
+				{
+					FLightingEntry Entry;
+					if (!E->TryGetStringField(TEXT("fixture"), Entry.Fixture) ||
+						!E->TryGetNumberField(TEXT("lumens"), Entry.Lumens) ||
+						!E->TryGetNumberField(TEXT("kelvin"), Entry.Kelvin) ||
+						!E->TryGetBoolField(TEXT("on"), Entry.bOn))
+					{
+						return Fail(Error, TEXT("scene.json: a lighting preset's entry is incomplete"));
+					}
+					Preset.Entries.Add(MoveTemp(Entry));
+				}
+				Out.LightingPresets.Add(MoveTemp(Preset));
+			}
 
 			TMap<FString, double> Elevations;
 			for (const TSharedPtr<FJsonObject>& S : Storeys)

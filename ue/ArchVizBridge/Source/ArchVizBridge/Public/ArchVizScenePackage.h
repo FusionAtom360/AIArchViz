@@ -87,6 +87,26 @@ namespace ArchViz
 		FString Selected;
 		/** The model file each option draws, for a model slot; may lack an option. */
 		TMap<FString, FString> Models;
+		/** The elements a lighting slot is reached through (Q-147); empty for the others. */
+		TArray<FString> Reach;
+	};
+
+	/** What one fixture's light shows while a lighting preset is selected. */
+	struct FLightingEntry
+	{
+		/** The fixture, which is also the id of its light. */
+		FString Fixture;
+		double Lumens = 0;
+		double Kelvin = 0;
+		bool bOn = true;
+	};
+
+	/** An option of a lighting slot; a light it does not list keeps its own values. */
+	struct FLightingPreset
+	{
+		FString Id;
+		FString Name;
+		TArray<FLightingEntry> Entries;
 	};
 
 	/** A named viewpoint (spec 12.6), in UE centimeters. */
@@ -125,6 +145,7 @@ namespace ArchViz
 		FString ProjectId;
 		TArray<FMaterial> Materials;
 		TArray<FVariantSlot> VariantSlots;
+		TArray<FLightingPreset> LightingPresets;
 		/** By name, then id. */
 		TArray<FBookmark> Bookmarks;
 		/** A bookmark id; empty without one. */

@@ -228,6 +228,7 @@ fn variants(
                         .collect();
                     let action = Action::SetVariantSlot(SetVariantSlot {
                         slot: None,
+                        kind: VariantKind::Material,
                         owner,
                         selected: options.first().copied(),
                         options,
@@ -258,6 +259,7 @@ fn variants(
     if ui.button("Remove material options").clicked() {
         let action = Action::SetVariantSlot(SetVariantSlot {
             slot: Some(*id),
+            kind: VariantKind::Material,
             owner,
             options: Vec::new(),
             selected: None,

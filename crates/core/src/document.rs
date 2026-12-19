@@ -110,6 +110,10 @@ pub struct Document {
     pub coverings: BTreeMap<Uuid, Covering>,
     pub constraints: BTreeMap<Uuid, Constraint>,
     pub variant_slots: BTreeMap<Uuid, VariantSlot>,
+    /// The options of lighting slots (Q-147); absent from the file while
+    /// there are none.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub lighting_presets: BTreeMap<Uuid, LightingPreset>,
     pub assets: BTreeMap<Uuid, Asset>,
     pub roofs: BTreeMap<Uuid, Roof>,
     pub underlays: BTreeMap<Uuid, Underlay>,
@@ -157,6 +161,7 @@ impl Document {
             coverings: BTreeMap::new(),
             constraints: BTreeMap::new(),
             variant_slots: BTreeMap::new(),
+            lighting_presets: BTreeMap::new(),
             assets: BTreeMap::new(),
             roofs: BTreeMap::new(),
             underlays: BTreeMap::new(),

@@ -1438,6 +1438,31 @@
           "additionalProperties": false,
           "properties": {
             "args": {
+              "$ref": "#/$defs/CreateLightingPreset"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "create_lighting_preset",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
               "$ref": "#/$defs/ImportMaterial"
             },
             "id": {
@@ -1898,6 +1923,27 @@
         "declared_dimensions",
         "source",
         "license"
+      ],
+      "type": "object"
+    },
+    "CreateLightingPreset": {
+      "additionalProperties": false,
+      "description": "Creates a lighting preset: the values some light fixtures show while the\npreset is the selected option of a lighting slot.",
+      "properties": {
+        "entries": {
+          "description": "One entry for each fixture, in any order.",
+          "items": {
+            "$ref": "#/$defs/LightingEntry"
+          },
+          "type": "array"
+        },
+        "name": {
+          "type": "string"
+        }
+      },
+      "required": [
+        "name",
+        "entries"
       ],
       "type": "object"
     },
@@ -3240,6 +3286,32 @@
         "rect"
       ],
       "type": "string"
+    },
+    "LightingEntry": {
+      "additionalProperties": false,
+      "description": "What one light fixture shows while a lighting preset is selected\n(spec 12.4; Q-147).",
+      "properties": {
+        "fixture": {
+          "$ref": "#/$defs/Uuid",
+          "description": "An occurrence that has a light."
+        },
+        "kelvin": {
+          "$ref": "#/$defs/Sourced2"
+        },
+        "lumens": {
+          "$ref": "#/$defs/Sourced2"
+        },
+        "on": {
+          "type": "boolean"
+        }
+      },
+      "required": [
+        "fixture",
+        "lumens",
+        "kelvin",
+        "on"
+      ],
+      "type": "object"
     },
     "LogEntry": {
       "additionalProperties": false,
@@ -4897,8 +4969,13 @@
       "additionalProperties": false,
       "description": "Creates, replaces or removes a material variant slot.",
       "properties": {
+        "kind": {
+          "$ref": "#/$defs/VariantKind",
+          "default": "material",
+          "description": "Material (the default) or lighting; a replaced or removed slot has\nthis kind already."
+        },
         "options": {
-          "description": "Two or more materials; empty removes the slot.",
+          "description": "Two or more materials, or lighting presets; empty removes the slot.",
           "items": {
             "$ref": "#/$defs/Uuid"
           },
@@ -4906,7 +4983,7 @@
         },
         "owner": {
           "$ref": "#/$defs/Uuid",
-          "description": "The wall, slab, ceiling or roof the slot's materials cover."
+          "description": "A material slot: the wall, slab, ceiling or roof its materials\ncover. A lighting slot: the space whose lights its presets set."
         },
         "selected": {
           "anyOf": [
@@ -5424,6 +5501,15 @@
     "Uuid": {
       "description": "An entity identifier. Serialized as a lowercase hyphenated string.",
       "format": "uuid",
+      "type": "string"
+    },
+    "VariantKind": {
+      "description": "What a variant slot swaps.",
+      "enum": [
+        "material",
+        "model",
+        "lighting"
+      ],
       "type": "string"
     },
     "Violation": {

@@ -302,6 +302,9 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
         Action::SetVariantSlot(args) => {
             crate::variant_slot::set_variant_slot(&mut doc, args, new_id(0))?;
         }
+        Action::CreateLightingPreset(args) => {
+            crate::lighting_preset::create_lighting_preset(&mut doc, args, new_id(0))?;
+        }
         Action::ImportMaterial(args) => {
             crate::import_material::import_material(&mut doc, args, new_id(0), new_id(1))?;
         }

@@ -46,6 +46,9 @@ impl<'a> Names<'a> {
         if let Some(x) = self.get(|x| &x.materials, id) {
             return format!("material {:?}", x.name);
         }
+        if let Some(x) = self.get(|x| &x.lighting_presets, id) {
+            return format!("lighting preset {:?}", x.name);
+        }
         if let Some(x) = self.get(|x| &x.element_types, id) {
             return format!("type {:?}", x.name);
         }

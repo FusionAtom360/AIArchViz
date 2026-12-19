@@ -49,6 +49,7 @@ pub enum Action {
     SetWallTop(SetWallTop),
     SetRoof(SetRoof),
     SetVariantSlot(SetVariantSlot),
+    CreateLightingPreset(CreateLightingPreset),
     ImportMaterial(Box<ImportMaterial>),
     ImportModel(Box<ImportModel>),
 }
@@ -95,6 +96,7 @@ impl Action {
             Action::SetWallTop(_) => "set_wall_top",
             Action::SetRoof(_) => "set_roof",
             Action::SetVariantSlot(_) => "set_variant_slot",
+            Action::CreateLightingPreset(_) => "create_lighting_preset",
             Action::ImportMaterial(_) => "import_material",
             Action::ImportModel(_) => "import_model",
         }

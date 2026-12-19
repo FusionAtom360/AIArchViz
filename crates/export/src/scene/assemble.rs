@@ -108,9 +108,28 @@ pub(super) fn scene_and_assets(
                 options: v.options.clone(),
                 selected: v.selected,
                 models: models.options(v.kind, &v.options)?,
+                reach: reach(doc, v),
             })
         })
         .collect::<Result<_, SceneError>>()?;
+    let lighting_presets = doc
+        .lighting_presets
+        .iter()
+        .map(|(id, p)| SceneLightingPreset {
+            id: *id,
+            name: p.name.clone(),
+            entries: p
+                .entries
+                .iter()
+                .map(|e| SceneLightingEntry {
+                    fixture: e.fixture,
+                    lumens: e.lumens.value,
+                    kelvin: e.kelvin.value,
+                    on: e.on,
+                })
+                .collect(),
+        })
+        .collect();
     assets.extend(models.files);
     let scene = Scene {
         schema_version: SCENE_SCHEMA_VERSION,
@@ -130,10 +149,32 @@ pub(super) fn scene_and_assets(
         elements,
         materials,
         variant_slots,
+        lighting_presets,
         lights: lights(doc)?,
         proposed_items: package_proposed_items(doc)?,
         camera_bookmarks,
         default_walk_start: doc.default_walk_start,
     };
     Ok((scene, assets))
+}
+
+/// The slabs and ceilings built from the space a lighting slot is on: what
+/// the player looks at to cycle it (Q-147). Empty for any other slot.
+fn reach(doc: &Document, slot: &archviz_core::VariantSlot) -> Vec<Uuid> {
+    if slot.kind != VariantKind::Lighting {
+        return Vec::new();
+    }
+    let from = |b: &Boundary| match b {
+        Boundary::FromSpace { space } => *space == slot.owner,
+        Boundary::FromSpaces { spaces } => spaces.contains(&slot.owner),
+        Boundary::Explicit { .. } => false,
+    };
+    let slabs = doc.slabs.iter().filter(|(_, s)| from(&s.boundary));
+    let ceilings = doc.ceilings.iter().filter(|(_, c)| from(&c.boundary));
+    let mut ids: Vec<Uuid> = slabs
+        .map(|(id, _)| *id)
+        .chain(ceilings.map(|(id, _)| *id))
+        .collect();
+    ids.sort();
+    ids
 }

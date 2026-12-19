@@ -4,6 +4,7 @@
 
 #include "ArchVizModel.h"
 #include "ArchVizRuntime.h"
+#include "Components/LightComponent.h"
 #include "Components/StaticMeshComponent.h"
 #include "Components/DirectionalLightComponent.h"
 #include "Components/ExponentialHeightFogComponent.h"
@@ -30,21 +31,75 @@ namespace
 		return Scene.Elements.FindByPredicate([&](const ArchViz::FElement& E) { return E.Id == Id; });
 	}
 
-	/** A slot's owner is an element, or the type of occurrences (Q-123 4). */
+	/**
+	 * A slot's owner is an element, or the type of occurrences (Q-123 4); a
+	 * lighting slot of a space is reached through the floor and ceiling it
+	 * lists (Q-147).
+	 */
 	bool Owns(const ArchViz::FVariantSlot& Slot, const ArchViz::FElement& Element)
 	{
+		if (Slot.Reach.Num() > 0)
+		{
+			return Slot.Reach.Contains(Element.Id);
+		}
 		return Slot.Owner == Element.Id || (!Element.ElementType.IsEmpty() && Slot.Owner == Element.ElementType);
+	}
+
+	const ArchViz::FLightingPreset* FindPreset(const ArchViz::FScene& Scene, const FString& Id)
+	{
+		return Scene.LightingPresets.FindByPredicate([&](const ArchViz::FLightingPreset& P) { return P.Id == Id; });
+	}
+
+	void SetLight(const ArchViz::FLoadResult& Loaded, const FString& Fixture, double Lumens, double Kelvin, bool bOn)
+	{
+		if (ULightComponent* Light = Loaded.Lights.FindRef(Fixture))
+		{
+			Light->SetIntensity(static_cast<float>(Lumens));
+			Light->SetTemperature(static_cast<float>(Kelvin));
+			Light->SetVisibility(bOn);
+		}
+	}
+
+	/**
+	 * Sets the lights of the selected preset. Every light any option of the
+	 * slot sets first goes back to its own values from scene.json, so a light
+	 * the selected preset does not list shows those (Q-147).
+	 */
+	void ShowLighting(const ArchViz::FLoadResult& Loaded, const ArchViz::FVariantSlot& Slot)
+	{
+		for (const FString& Option : Slot.Options)
+		{
+			const ArchViz::FLightingPreset* Preset = FindPreset(Loaded.Scene, Option);
+			for (int32 I = 0; Preset && I < Preset->Entries.Num(); ++I)
+			{
+				const ArchViz::FLight* Own = Loaded.Scene.Lights.FindByPredicate(
+					[&](const ArchViz::FLight& L) { return L.Id == Preset->Entries[I].Fixture; });
+				if (Own)
+				{
+					SetLight(Loaded, Own->Id, Own->Lumens, Own->Kelvin, true);
+				}
+			}
+		}
+		if (const ArchViz::FLightingPreset* Selected = FindPreset(Loaded.Scene, Slot.Selected))
+		{
+			for (const ArchViz::FLightingEntry& Entry : Selected->Entries)
+			{
+				SetLight(Loaded, Entry.Fixture, Entry.Lumens, Entry.Kelvin, Entry.bOn);
+			}
+		}
 	}
 
 	/**
 	 * Recolors what a material slot owns, and swaps the mesh of what a model
-	 * slot owns to the file of the selected option; lighting shows nothing
-	 * (Q-123). A model option the package has no file for leaves the mesh.
+	 * slot owns to the file of the selected option; a lighting slot sets
+	 * the lights of the selected preset (Q-123, Q-147). A model option the
+	 * package has no file for leaves the mesh.
 	 */
 	void Show(const ArchViz::FLoadResult& Loaded, const ArchViz::FVariantSlot& Slot)
 	{
 		if (Slot.Kind == TEXT("lighting"))
 		{
+			ShowLighting(Loaded, Slot);
 			return;
 		}
 		const FString* File = Slot.Models.Find(Slot.Selected);
@@ -299,7 +354,13 @@ FString AArchVizViewer::Describe(const FString& SlotId, const FString& ElementId
 		return FString();
 	}
 	// Doors, slabs and the like have no label: their kind names them.
-	return FString::Printf(TEXT("%s %s option %d of %d"),
+	FString Out = FString::Printf(TEXT("%s %s option %d of %d"),
 		Element->Label.IsEmpty() ? *Element->Kind : *Element->Label, *Slot->Kind,
 		Slot->Options.Find(Slot->Selected) + 1, Slot->Options.Num());
+	// A lighting preset is named (Q-147).
+	if (const ArchViz::FLightingPreset* Preset = Slot->Kind == TEXT("lighting") ? FindPreset(Result.Scene, Slot->Selected) : nullptr)
+	{
+		Out += TEXT(": ") + Preset->Name;
+	}
+	return Out;
 }

@@ -14,6 +14,8 @@
 //! - a constraint goes when it names a removed entity or one of its
 //!   references, and an Equal goes when it names a removed constraint;
 //! - a variant slot goes with its owner;
+//! - a lighting preset is deleted like any entity; one a slot offers, and a
+//!   fixture a preset sets, are in use (Q-147);
 //! - a removed target is dropped from a feature, and a feature left with no
 //!   target goes with its children.
 //!
@@ -261,6 +263,10 @@ pub(crate) fn uses(doc: &Document) -> Vec<(Uuid, Uuid)> {
     for (id, s) in &doc.variant_slots {
         add(*id, &[s.owner, s.selected]);
         add(*id, &s.options);
+    }
+    for (id, p) in &doc.lighting_presets {
+        let fixtures: Vec<Uuid> = p.entries.iter().map(|e| e.fixture).collect();
+        add(*id, &fixtures);
     }
     for (id, r) in &doc.roofs {
         add(*id, &[r.storey]);

@@ -349,6 +349,7 @@ pub(super) fn table_c(walls: [Uuid; 3], window: Uuid) -> Vec<(Action, &'static s
         (
             Action::SetVariantSlot(SetVariantSlot {
                 slot: None,
+                kind: VariantKind::Material,
                 owner: walls[0],
                 options: vec![OAK, STUD],
                 selected: Some(OAK),
@@ -358,11 +359,64 @@ pub(super) fn table_c(walls: [Uuid; 3], window: Uuid) -> Vec<(Action, &'static s
         (
             Action::SetVariantSlot(SetVariantSlot {
                 slot: Some(SLOT),
+                kind: VariantKind::Material,
                 owner: walls[0],
                 options: Vec::new(),
                 selected: None,
             }),
             "Remove the material options of W-001",
+        ),
+        (
+            Action::SetVariantSlot(SetVariantSlot {
+                slot: None,
+                kind: VariantKind::Lighting,
+                owner: SHOP,
+                options: vec![EVENING, DAY],
+                selected: Some(EVENING),
+            }),
+            r#"Offer lighting preset "Evening" or lighting preset "Day" on space "Shop", showing lighting preset "Evening""#,
+        ),
+        (
+            Action::SetVariantSlot(SetVariantSlot {
+                slot: Some(SLOT),
+                kind: VariantKind::Lighting,
+                owner: SHOP,
+                options: Vec::new(),
+                selected: None,
+            }),
+            r#"Remove the lighting options of space "Shop""#,
+        ),
+        (
+            Action::CreateLightingPreset(crate::lighting_preset::CreateLightingPreset {
+                name: "Dim".into(),
+                entries: vec![
+                    LightingEntry {
+                        fixture: SAW,
+                        lumens: Sourced {
+                            value: 400,
+                            source: Source::UserStated,
+                        },
+                        kelvin: Sourced {
+                            value: 2700,
+                            source: Source::Proposed,
+                        },
+                        on: true,
+                    },
+                    LightingEntry {
+                        fixture: SAW,
+                        lumens: Sourced {
+                            value: 0,
+                            source: Source::UserStated,
+                        },
+                        kelvin: Sourced {
+                            value: 2700,
+                            source: Source::UserStated,
+                        },
+                        on: false,
+                    },
+                ],
+            }),
+            r#"Create lighting preset "Dim": EQ-001 400 lm at 2700 K (Proposed), EQ-001 off"#,
         ),
         (
             Action::SetSpace(SetSpace {

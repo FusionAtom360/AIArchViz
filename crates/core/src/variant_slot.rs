@@ -1,6 +1,8 @@
 //! SetVariantSlot (spec 6, 12.3; Q-144, DEC-50): creates, replaces and removes
-//! the material variant slot of a wall, slab, ceiling or roof. Which option
-//! is selected afterwards is changed by SetVariantSelection.
+//! the material variant slot of a wall, slab, ceiling or roof, or (kind
+//! lighting, Q-147) the lighting slot of a space, which
+//! [`crate::lighting_preset`] handles. Which option is selected afterwards is
+//! changed by SetVariantSelection.
 
 use std::collections::BTreeSet;
 
@@ -17,12 +19,21 @@ use crate::identity::Uuid;
 pub struct SetVariantSlot {
     /// Null creates a slot; an existing one is replaced, or removed.
     pub slot: Option<Uuid>,
-    /// The wall, slab, ceiling or roof the slot's materials cover.
+    /// Material (the default) or lighting; a replaced or removed slot has
+    /// this kind already.
+    #[serde(default = "material_kind")]
+    pub kind: VariantKind,
+    /// A material slot: the wall, slab, ceiling or roof its materials
+    /// cover. A lighting slot: the space whose lights its presets set.
     pub owner: Uuid,
-    /// Two or more materials; empty removes the slot.
+    /// Two or more materials, or lighting presets; empty removes the slot.
     pub options: Vec<Uuid>,
     /// One of the options; null when removing.
     pub selected: Option<Uuid>,
+}
+
+fn material_kind() -> VariantKind {
+    VariantKind::Material
 }
 
 fn invalid(text: &str) -> CommandError {
@@ -68,6 +79,13 @@ pub(crate) fn set_variant_slot(
     args: &SetVariantSlot,
     new_id: Uuid,
 ) -> Result<(), CommandError> {
+    match args.kind {
+        VariantKind::Material => {}
+        VariantKind::Lighting => {
+            return crate::lighting_preset::set_lighting_slot(doc, args, new_id);
+        }
+        VariantKind::Model => return Err(invalid("a model slot cannot be set by this command")),
+    }
     if args.options.is_empty() {
         let slot = args
             .slot
@@ -162,6 +180,7 @@ mod tests {
     fn set(slot: Option<Uuid>, owner: Uuid, options: &[Uuid], selected: Option<Uuid>) -> Action {
         Action::SetVariantSlot(SetVariantSlot {
             slot,
+            kind: VariantKind::Material,
             owner,
             options: options.to_vec(),
             selected,

@@ -1921,7 +1921,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Note, no answer needed for T-516: the task builds the converter and the package writer, not a command or button that imports a model into a project (materials got T-513b for this, Q-142). G-17 will need one. I recommend a T-517b added to the plan.
 - Answer: 1 (a), 2 (a), 3 (a), 4 (a), 5 (a), all recommendations (owner, 2026-12-16). T-517b was added to docs/PLAN.md (owner, 2026-12-16).
 
-## Q-147: What a lighting preset holds, where it is stored, and what cycling it changes (T-518, status: open)
+## Q-147: What a lighting preset holds, where it is stored, and what cycling it changes (T-518, status: answered)
 
 - Context: I read CLAUDE.md, the T-518 entry, spec 6, 11.3, 12.3 and 12.4, and Q-123 (2) with its answer (a). T-405 and T-510b are in docs/PROGRESS.md. The task's first Build step is this entry, so I stopped before any code and before any test. In the code today:
   - A `VariantSlot` is {owner, kind, options: ids, selected: id}. `VariantKind::Lighting` exists, but nothing creates a lighting slot: `SetVariantSlot` (T-510b, DEC-50) makes material slots only and rejects any other kind.
@@ -1954,3 +1954,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - A preset's lumens and Kelvin are whole numbers like `Light`'s. A user-stated value is Stated; a default is Proposed and listed in Proposed items.
   - Deleting an occurrence or a space that a preset or slot names is refused with the entity list, as other deletes are (consequences are not silently dropped).
   - The preset entries use the fixture's id, never coordinates (P2).
+- Answer: 1 (a), 2 (a) with the extension of 12.3 and Q-123 4 to a space reached through its floor or ceiling, 3 (a), 4 (b), 5 (a), all recommendations, with the listed choices (owner, 2026-12-19).

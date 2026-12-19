@@ -643,3 +643,17 @@ MegaLights on
 - Found by the packaged build: a static mesh slot needs `UVChannelData` set, or texture streaming stops on an ensure at the first tick that sees a textured model. The editor tests (`-nullrhi`) did not hit it. The loader sets it and `ArchViz.ModelLoad` checks it.
 - Deviation: none from the spec.
 - Status: recorded (T-517)
+
+## DEC-55: Lighting presets, lighting slots on a space, and what scene.json adds for them
+- Date: 2026-12-19
+- Task or spike: T-518
+- Spec section: 6, 11.3, 12.3, 12.4
+- Decision (Q-147, all recommendations):
+  - A lighting preset is a document entity, `lighting_presets` (by id; name; entries sorted by fixture, each `{fixture, lumens, kelvin, on}` with `Sourced` lumens and Kelvin). A fixture is an occurrence that has a light. A light a preset does not list keeps its own light's values. The table is absent from the document file while it is empty.
+  - New command `create_lighting_preset {name, entries}`. A preset is deleted with `delete_entity`; one a slot offers, and a fixture a preset sets, are in use and refuse the delete (the plan's "DeleteLightingPreset" is not a separate command).
+  - `set_variant_slot` gains `kind` (default material, so every existing command and document reads as before). Kind lighting: the owner is a space, the options are two or more presets that set only lights of fixtures on the space's storey and inside its boundary, one lighting slot per space. Kind model is refused.
+  - scene.json gains `lighting_presets` (id, name, entries with plain numbers), absent while there are none, and `reach` on a lighting slot: the ids of the slabs and ceilings built from the slot's space, sorted. `lights` is unchanged and holds each light's own values. `schema_version` stays 1: both keys are optional and absent from every existing package.
+  - 12.3 and Q-123 4 are extended: a lighting slot is cycled by looking at its space's slab or ceiling. UE sets each light of the selected preset (intensity in lumens, temperature, visibility) on load and on each cycle, after putting every light any option of the slot sets back to its own values. The on-screen line names the preset. A reload shows the document's selection, as for other slots.
+- Not done: a preset editor or a "make a lighting slot" control in the app (a later task), and a check that a fixture moved out of its space after the slot was made (the slot is validated when it is set).
+- Deviation: 11.3's list of scene.json contents does not name these keys; docs/SPEC.md is not edited.
+- Status: approved (owner, 2026-12-19, "accept recommendations" to Q-147)
