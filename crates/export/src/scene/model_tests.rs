@@ -4,6 +4,7 @@ use std::collections::BTreeMap;
 
 use serde_json::{Value, json};
 
+use super::materials::PNG_SIGNATURE;
 use super::*;
 use crate::gltf::tests::{IN, l_room, len, uid, user};
 use crate::model_glb::tests::stored_box;

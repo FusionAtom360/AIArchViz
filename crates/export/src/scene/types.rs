@@ -1,0 +1,239 @@
+//! The scene.json data model.
+
+use super::*;
+
+/// The unit of every length in scene.json.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Unit {
+    Nanometer,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Handedness {
+    Right,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum Compass {
+    East,
+    North,
+    Up,
+}
+
+/// The world frame (5.4): right-handed, X east, Y north, Z up.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CoordinateSystem {
+    pub handedness: Handedness,
+    pub x: Compass,
+    pub y: Compass,
+    pub z: Compass,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneProject {
+    pub id: Uuid,
+    pub name: String,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneStorey {
+    pub id: Uuid,
+    pub name: String,
+    pub elevation: Length,
+    pub floor_to_floor: Length,
+    pub default_ceiling_height: Length,
+}
+
+/// A Point datum: a labeled fiducial for conformance checks (S-3, Q-54).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Fiducial {
+    pub id: Uuid,
+    pub name: String,
+    pub x: Length,
+    pub y: Length,
+    pub z: Length,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, PartialOrd, Ord, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum ElementKind {
+    Wall,
+    Door,
+    Window,
+    Slab,
+    Ceiling,
+    Roof,
+    Occurrence,
+}
+
+/// A collision solid: a counterclockwise plan outline between two heights.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct CollisionPrism {
+    pub outline: Vec<[Length; 2]>,
+    pub z_min: Length,
+    pub z_max: Length,
+}
+
+/// An asset by id and content hash.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct AssetRef {
+    pub asset: Uuid,
+    pub content_hash: ContentHash,
+}
+
+/// What only occurrences carry.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct OccurrenceInfo {
+    pub element_type: Uuid,
+    pub fidelity: Fidelity,
+    pub fixed: bool,
+    /// The type's model; the mesh in the package is still its proxy box
+    /// until the asset library resolves models (Q-57).
+    pub model: Option<AssetRef>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneElement {
+    pub id: Uuid,
+    pub kind: ElementKind,
+    /// The human label (W-007, EQ-012) of walls and occurrences.
+    pub label: Option<String>,
+    pub name: String,
+    pub storey: Uuid,
+    /// The element's GLB in the package: "assets/<id>.glb", or a model file
+    /// named by content hash that other elements may share.
+    pub mesh: Option<String>,
+    /// Where the mesh's local origin sits in the world: its lowest corner,
+    /// or for a model file the footprint center on its bottom.
+    pub translation: [Length; 3],
+    /// Quarter turns counterclockwise about the origin, only for a model
+    /// file (the other GLBs are authored turned).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub rotation: Option<u8>,
+    /// Solids the runtime builds collision from (12.1). Empty for doors and
+    /// windows, so their openings stay passable.
+    pub collision: Vec<CollisionPrism>,
+    /// Material per named slot.
+    pub material_slots: BTreeMap<String, Uuid>,
+    pub occurrence: Option<OccurrenceInfo>,
+}
+
+/// The physical size of one texture repeat, in nanometers (10.2).
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneTileSize {
+    pub width: Length,
+    pub height: Length,
+}
+
+/// A material (10.1, 11.3, Q-140). The Proxy values are always written, as
+/// the form a runtime falls back to; `textures` is present only when the
+/// material is packaged with its texture set, and then `fidelity` is its own.
+/// A material exported in its Proxy form has fidelity Proxy and no textures.
+/// Roughness and metallic are integer thousandths, 0 to 1000.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneMaterial {
+    pub id: Uuid,
+    pub name: String,
+    pub fidelity: Fidelity,
+    /// sRGB.
+    pub base_color: [u8; 3],
+    pub roughness: Thousandths,
+    pub metallic: Thousandths,
+    /// One texture repeat, when the material has a tile size.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub tile_size: Option<SceneTileSize>,
+    /// Package paths of the texture files by map kind, e.g.
+    /// "assets/textures/<sha256 hex>.png".
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub textures: BTreeMap<MapKind, String>,
+}
+
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneVariantSlot {
+    pub id: Uuid,
+    pub owner: Uuid,
+    pub kind: VariantKind,
+    pub options: Vec<Uuid>,
+    pub selected: Uuid,
+    /// The file each option draws, for a model slot.
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub models: BTreeMap<Uuid, String>,
+}
+
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum LightDirection {
+    Down,
+}
+
+/// A physical light (12.4) at its fixture's footprint center and bottom.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneLight {
+    /// The fixture occurrence.
+    pub id: Uuid,
+    pub kind: LightKind,
+    pub lumens: u32,
+    pub kelvin: u32,
+    pub ies: Option<AssetRef>,
+    pub position: [Length; 3],
+    /// Down for spot and rect lights; none for point lights.
+    pub direction: Option<LightDirection>,
+}
+
+/// A named viewpoint (12.6); `z` is the absolute eye height.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneBookmark {
+    pub id: Uuid,
+    pub name: String,
+    pub storey: Uuid,
+    pub x: Length,
+    pub y: Length,
+    pub z: Length,
+    /// Plan heading in thousandths of a degree, 0 = east, counterclockwise.
+    pub heading_millidegrees: u32,
+    /// Whether the eye height is still the Proposed default.
+    pub eye_height_proposed: bool,
+}
+
+/// The content of scene.json (11.3, Q-59).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Scene {
+    pub schema_version: u32,
+    pub unit: Unit,
+    pub coordinate_system: CoordinateSystem,
+    pub project: SceneProject,
+    pub storeys: Vec<SceneStorey>,
+    pub fiducials: Vec<Fiducial>,
+    pub elements: Vec<SceneElement>,
+    /// Every material, by id; every material slot of an element names one.
+    pub materials: Vec<SceneMaterial>,
+    pub variant_slots: Vec<SceneVariantSlot>,
+    pub lights: Vec<SceneLight>,
+    /// Every value still at its Proposed default (7.4, 12.4).
+    pub proposed_items: Vec<RequiredParameter>,
+    pub camera_bookmarks: Vec<SceneBookmark>,
+    pub default_walk_start: Option<Uuid>,
+}
+
+/// The JSON Schema of scene.json, pretty-printed with sorted keys and a
+/// trailing newline: the content of schemas/scene.schema.json.
+pub fn scene_schema_json() -> Result<String, CanonicalError> {
+    to_pretty_json(&schemars::schema_for!(Scene))
+}
