@@ -1,6 +1,6 @@
 # Statecharts for the redesigned UI (T-333 draft)
 
-Notation (Q-150 2): Mermaid `stateDiagram-v2`, one chart per concern, with an event table beside it. A table row is the exact rule; the chart is the overview. "As built" marks a rule the app already follows (with the module); "New" marks a rule this redesign adds. Anything marked "New" needs the owner's approval in DEC-57.
+Notation (Q-150 2): Mermaid `stateDiagram-v2`, one chart per concern, with an event table beside it. A table row is the exact rule; the chart is the overview. "As built" marks a rule the app already follows (with the module); "New" marks a rule this redesign adds. Every "New" rule was approved by the owner on 2026-12-19 (DEC-57).
 
 Conventions
 - Regions that run at the same time (`--` in a chart) are independent: a change in one never changes another unless a table row says so.

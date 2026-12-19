@@ -783,7 +783,7 @@ T-239 to T-244 make `cargo xtask check` faster. Measured on 2026-12-01 with a wa
 
 ## 8. Phase 3: Agent
 
-Phase 3 builds the tool surface first, proves it through an existing harness over MCP, and only then adds the built-in agent. Exit: T-301 to T-308 done and the S-5 thresholds met, or pivot trigger 3 applied. T-380 to T-390 close the findings of docs/REVIEW-3.md and must be done before the phase-3 tag (section 11). T-332b (done, owner to read docs/USABILITY-2.md) and T-334 to T-338 (drafted from docs/USABILITY-1.md and USABILITY-2.md, awaiting the owner's approval) follow T-332. T-320 to T-333 act on the owner feedback in docs/FEEDBACK-3.md and Q-124; T-320 to T-332 are also done before the tag, and T-333 is an owner gate that does not block it.
+Phase 3 builds the tool surface first, proves it through an existing harness over MCP, and only then adds the built-in agent. Exit: T-301 to T-308 done and the S-5 thresholds met, or pivot trigger 3 applied. T-380 to T-390 close the findings of docs/REVIEW-3.md and must be done before the phase-3 tag (section 11). T-332b (done, owner to read docs/USABILITY-2.md) and T-334 to T-338 (drafted from docs/USABILITY-1.md and USABILITY-2.md, awaiting the owner's approval) follow T-332. T-320 to T-333 act on the owner feedback in docs/FEEDBACK-3.md and Q-124; T-320 to T-332 are also done before the tag, and T-333 is an owner gate that does not block it, and neither do its implementation tasks T-333a to T-333e.
 
 **T-301 Query tools.** Spec 9.1, 9.8. Depends on T-117.
 
@@ -1002,6 +1002,32 @@ Phase 3 builds the tool surface first, proves it through an existing harness ove
 
 - Build: mockups of the app's main views (plan, 3D, chat and proposals, constraints) for the owner to review, using the functions that exist by then. No product code.
 - Done when: the owner approves a direction, recorded in docs/DECISIONS.md, and its implementation tasks are written into this plan.
+- Result (2026-12-19): the mockups, statecharts and panel inventory are in docs/mockups; the direction is DEC-57, approved by the owner with the New rules of docs/mockups/statecharts.md; the implementation tasks are T-333a to T-333e below.
+
+**T-333a Statechart types for the UI.** DEC-57 6; docs/mockups/statecharts.md charts 1 to 5. Depends on T-333.
+
+- Build: in crates/app, one module per chart (shell, plan tool, 3D controls, proposal, constraints), each a state enum and a pure transition function from (state, event) to (state, action), with no egui in it. The existing `escape.rs` rule becomes a row of the plan tool chart. One active tool at a time. Undo and Redo are disabled while a proposal is Pending; closing a project with a proposal Pending asks first. The modules are not yet wired to the screen.
+- Done when: a test for each row of each event table in statecharts.md (the row's id is in the test name); a proptest that no event sequence leaves two tools active and that Esc never changes a Pending proposal; no file over 500 lines.
+
+**T-333b Window frame.** DEC-57 1, 2, 5; docs/mockups/01, 02, 05. Depends on T-333a.
+
+- Build: the one-row top bar (project name, version, Open, Save copy, Export, Plan/3D, Undo, Redo, Help), the start screen shown with no project open, the left tool rail (plan tools; 3D controls in 3D), Fit and Frame selected and the scale as canvas overlays, and the status line as the only bottom bar. The right panel keeps its built content until T-333c. Wired to the T-333a charts.
+- Done when: every function of the built top bar and bottom bar is reachable (listed against docs/mockups/panel-inventory.md); the keys of shortcuts.rs behave as before; the app tests pass; I looked at the plan and 3D views in the running window and say so.
+
+**T-333c Right panel tabs.** DEC-57 3; docs/mockups/01, 02, 04; panel-inventory.md. Depends on T-333b.
+
+- Build: the Inspect, Constraints, Assistant and Project tabs, the panel opening one quarter of the window wide and never under 300 px, the sections of `info()` moved as panel-inventory.md says, and a tab changing only by a click, Details, Select on a Constraints row, or Send. The assistant input is docked at the bottom in every tab; the data disclosure is a closed line that opens to the built text. The Constraints tab label counts conflicts and violations when there are any and required parameters otherwise (DEC-57 open item 2, as drawn).
+- Done when: no section listed in panel-inventory.md is missing; the built panel tests pass or are moved with their section; the tab never changes without one of the listed events (a test over the chart); a wall selection fits the Inspect tab without scrolling in a 1080 px high window, looked at in the running window.
+
+**T-333d Proposal bar.** DEC-57 4; docs/mockups/03; statecharts.md chart 4. Depends on T-333c.
+
+- Build: the proposal bar above the status line, in both views and every tab, with the echo text, Confirm, Discard, Details and the "Changed" label when a ticked alternative changes the text; Confirm and Discard removed from every other place; the Assistant tab shows details, alternatives and the conversation, read only except the alternatives. A download, purchase or material waiting for review shows a count on the Project tab and no bar (DEC-57 open item 3, as drawn).
+- Done when: a proposal made from a plan tool, a form and the agent each shows in the bar in every tab and in 3D; the echo text in the bar equals the text core returns; Esc never discards one; a stale proposal disables Confirm and says why; the built review and agent-panel tests pass or are moved.
+
+**T-333e Look at the new layout.** Owner gate. Depends on T-333d.
+
+- Build: nothing.
+- Done when: the owner has used the app on the Shop project and the walkthrough project, compared it with docs/mockups, and recorded in docs/DECISIONS.md what to change; each change becomes a task.
 
 ## 9. Phase 4: Unreal
 
