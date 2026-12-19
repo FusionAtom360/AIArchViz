@@ -1955,3 +1955,42 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Deleting an occurrence or a space that a preset or slot names is refused with the entity list, as other deletes are (consequences are not silently dropped).
   - The preset entries use the fixture's id, never coordinates (P2).
 - Answer: 1 (a), 2 (a) with the extension of 12.3 and Q-123 4 to a space reached through its floor or ceiling, 3 (a), 4 (b), 5 (a), all recommendations, with the listed choices (owner, 2026-12-19).
+
+## Q-148: Bundling FreeCAD and Blender in the installer: size, optional or not, redistribution, and what "all dependencies" covers (T-519, status: open)
+
+- Context: I read CLAUDE.md, the T-519 entry in docs/PLAN.md, spec D-10, D-15 and 10.5, and the T-407 and T-503 lines in docs/PROGRESS.md (both present). The task's first step is this entry, so I stopped before any code and before any test. Facts from this checkout:
+  - The installer is Inno Setup 6.7.3, per user, no elevation, `%LOCALAPPDATA%\Programs\ArchViz\<version>\app` and `\viewer`. `target/package/ArchViz-Setup-0.4.0.exe` is 484 MB today (the packaged UE viewer is most of it).
+  - docs/DEPENDENCIES.md pins FreeCAD 1.1 (LGPL-2.0-or-later) and Blender 5.2.5 (GPL-3.0-or-later), run as separate processes only, found by `ARCHVIZ_FREECADCMD` / `ARCHVIZ_BLENDER` or their default install folders. D-10 says they are optional converters, never in the critical path, "core works if they are absent".
+  - This machine has FreeCAD 1.1 and Blender 4.4, 4.5, 5.1, 5.2 and 5.3 under Program Files, so the "other versions only" case is easy to reproduce here, but a "clean machine" is not available to me.
+  - I have not measured the size of either tool's install folder; the first thing T-519 would do is measure them and the installer after compression.
+  - The Done-when asks for runs on a clean Windows machine. I cannot do that here (the same limit as T-407, Q-128 4), so that part is the owner's.
+- 1. Installer size and whether the tools are an optional installer component.
+  (a) Inno Setup components: "ArchViz app and viewer" (required), "FreeCAD 1.1 (STEP import)" and "Blender 5.2.5 (mesh cleanup)" both ticked by default and individually untickable. Silent installs take `/COMPONENTS=` or `/TASKS=` the same way. Unticked means the app behaves as D-10 says (converters absent, Proxy fallback). Detection (below) runs for a ticked component only.
+  (b) Always installed, no choice. Simpler, but the installer grows by both tools whether or not the user imports STEP or runs Blender.
+  (c) Two installers: the current one, and a separate "ArchViz tools" one.
+  - Recommendation: (a). It keeps D-10 true in the product and gives a small install for users who never import manufacturer CAD. If one 2 GB-class file is a problem for distribution, (c) is the fallback.
+- 2. Redistribution terms.
+  (a) Ship each tool's official release files unmodified, with its license text and a written source offer (FreeCAD LGPL-2.1+, with its bundled components' licenses; Blender GPL-3.0+ with its bundled components and the Blender source link for the exact version). The app only starts them as separate processes, so ArchViz itself stays under its own terms. This is my reading of the licenses, not legal advice; confirm you accept it, or have it checked, before the installer is given to anyone outside this project.
+  (b) Do not redistribute: the installer downloads the pinned release from the official site at install time and verifies a pinned SHA-256. Smaller installer, no source-offer duty for us, but the install needs a network and the official URL must stay valid.
+  - Recommendation: (a), because the Done-when says the installer installs the tools and an offline machine must work. (b) is the alternative if you do not want to carry the license duties.
+- 3. Detection and the pin rule (as the plan words it, restated so you can correct it).
+  - For each tool the installer looks at: the configured path variable, the default folder, and any other installed version (for Blender, every `Blender Foundation\Blender x.y` folder; for FreeCAD, every `FreeCAD x.y`). It runs `--version` and compares the exact text, as the converter does today.
+  - Pinned version found: use it, copy nothing. Other versions only: leave them untouched, install the pinned copy under `%LOCALAPPDATA%\Programs\ArchViz\<version>\tools\<tool>` and use that. Nothing found: install the pinned copy there. Never write to Program Files and never touch an existing install.
+  - The choice is written to the app's tool settings as a path, and the app's asset or settings screen shows "FreeCAD 1.1: <path> (found | bundled)".
+  - The `ARCHVIZ_*` variable still wins at run time if set (so tests and a power user can override).
+  - Question: is "the configured path counts as found only if it is the pinned version" right? A configured path to another version would then be ignored in favour of the pinned copy. Recommendation: yes, a pin is exact (Q-132); the variable is the explicit override and is honoured as the user's choice with a warning in the settings line when it is not the pinned version.
+- 4. Where the pins live ("kept in one place").
+  (a) One small file, `tools.toml` at the repository root: tool, version, `--version` text, SHA-256 of the official archive, default folder, license id. `xtask package`, the converter crate (through a build-time include of the file, so no I/O in core) and docs/DEPENDENCIES.md's check read it; a test fails if DEPENDENCIES.md disagrees.
+  (b) Keep the pins in docs/DEPENDENCIES.md only and parse it. Less duplication, but a prose table is a poor machine contract.
+  - Recommendation: (a).
+- 5. What "all dependencies" covers.
+  - Today the installer carries the app and the packaged UE viewer. The viewer needs the Visual C++ 2015-2022 x64 runtime, and UE 5.8 has its own prerequisites (the packaged build's `Engine\Extras\Redist\en-us\UEPrereqSetup_x64.exe`, which includes that runtime and needs elevation). Per-user, no-elevation install (Q-128) is at odds with running that.
+  (a) Tools only (FreeCAD, Blender), now. The VC++ runtime and UE prerequisites stay as they are in T-407 (the owner's clean-machine run will show whether they are missing); if they are, that is a separate task.
+  (b) Also run the VC++ redistributable and the UE prerequisite installer when they are missing. This asks for elevation on those machines and contradicts "no elevation" unless it is an optional, prompted step.
+  - Recommendation: (a). The plan's Build line names the tools the app calls; a prerequisite step changes the installer's privilege model and deserves its own answer once a clean machine shows whether it is needed.
+- 6. The container's access (T-503).
+  - The AppContainer needs read and execute on the tool folder. For our own copy under the per-user version folder the installer grants that to the container's SID (`icacls` with the package SID, run by the installer, inside the folder it created). For a found, pre-existing install it does not change that install's permissions; if the container cannot read it, the app shows the converter as unavailable with the reason, instead of editing someone else's folder. Program Files already grants read and execute to ALL APPLICATION PACKAGES, so this normally holds. Confirm that is acceptable.
+- 7. Uninstall.
+  - Removes the bundled copies it wrote (inside the version folder, so the existing uninstaller already covers them), the container permission grants it added, and its tool-settings entry. A pre-existing install is not in the uninstall list. `cargo xtask package --verify` extends its residue diff to the tools folder, and adds a case with a fake "other version" folder and a fake "pinned version" folder (small stub executables printing the right `--version` text) to prove the three branches without the real tools. The real-tool runs and the clean-machine run are yours.
+- 8. Scope of this task. The T-505 and T-515 generators are not bundled here (the plan says T-519 grows to cover them when they arrive). Confirm.
+- Recommendation overall: 1 (a), 2 (a) with your confirmation of the licence reading, 3 as written with the override warning, 4 (a), 5 (a), 6 as written, 7 as written, 8 yes.
