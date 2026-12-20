@@ -84,7 +84,15 @@ fn the_shop_fixtures_equipment_can_be_entered_in_the_app() {
         };
         if want.turns() == 1 {
             app.plan.selected = Some(Entity::Occurrence(id));
-            click_on(&ctx, &mut app, "Rotate 90° left");
+            // The Rotation drop-down of the selected item: 0° to 90°.
+            crate::inspect_support::click(&ctx, &mut app, "0°");
+            let open = crate::bar_ui::tests::texts_in(&ctx, &mut app, crate::inspect_support::SIZE);
+            let option = open
+                .iter()
+                .rfind(|(t, _)| t == "90°")
+                .map(|(_, r)| r.center())
+                .unwrap_or_else(|| panic!("90° not offered: {open:?}"));
+            crate::inspect_support::click_pos(&ctx, &mut app, option);
             confirm_offscreen(&mut app);
             app.plan.selected = None;
         } else {

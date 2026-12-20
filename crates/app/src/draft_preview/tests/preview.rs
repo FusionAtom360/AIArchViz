@@ -1,4 +1,5 @@
 use super::*;
+use crate::inspect_support::type_and_enter;
 
 /// T-252 Done when: the preview equals, in geometry, the plan after
 /// Confirm for a new opening, a retyped offset and a resize.
@@ -27,9 +28,8 @@ fn the_preview_equals_the_plan_after_confirming() {
 
     // A retyped offset, then each size.
     let offset = doc_of(&s.app).openings[&id].offset.value.nanometers();
-    if let Some((_, text)) = &mut s.app.opening_edit {
-        *text = format_length(Length::from_nanometers(offset + FT));
-    }
+    let text = format_length(Length::from_nanometers(offset + FT));
+    s.app.typed.insert(format!("{id}/offset"), text.clone());
     let before = openings(scene_of(&s.app));
     let moved = drawn_preview(&s.ctx, &mut s.app);
     assert_ne!(vec![shape(&moved)], before);
@@ -40,15 +40,13 @@ fn the_preview_equals_the_plan_after_confirming() {
             .as_ref()
             .map_or_else(Scene::default, |p| p.after.clone()),
     );
-    click_on(&s.ctx, &mut s.app, "Move");
+    type_and_enter(&s.ctx, &mut s.app, format!("{id}/offset"), &text);
     confirm_offscreen(&mut s.app);
     let _ = away(&s.ctx, &mut s.app);
     assert_eq!(openings(scene_of(&s.app)), want, "{}", s.app.message);
     assert!(s.app.plan.draft.is_none(), "the box follows the opening");
 
-    if let Some((_, sizes)) = &mut s.app.opening_sizes {
-        sizes[0] = "2'".to_string();
-    }
+    s.app.typed.insert(format!("{id}/width"), "2'".to_string());
     let resized = drawn_preview(&s.ctx, &mut s.app);
     assert_eq!(resized.end - resized.start, 2 * FT);
     let want = openings(
@@ -58,7 +56,7 @@ fn the_preview_equals_the_plan_after_confirming() {
             .as_ref()
             .map_or_else(Scene::default, |p| p.after.clone()),
     );
-    click_on(&s.ctx, &mut s.app, "Resize");
+    type_and_enter(&s.ctx, &mut s.app, format!("{id}/width"), "2'");
     confirm_offscreen(&mut s.app);
     let _ = away(&s.ctx, &mut s.app);
     assert_eq!(openings(scene_of(&s.app)), want, "{}", s.app.message);
@@ -68,7 +66,7 @@ fn the_preview_equals_the_plan_after_confirming() {
     click_on(&s.ctx, &mut s.app, "Undo");
     click_on(&s.ctx, &mut s.app, "Undo");
     let _ = away(&s.ctx, &mut s.app);
-    assert!(s.app.plan.draft.is_none(), "{:?}", s.app.opening_edit);
+    assert!(s.app.plan.draft.is_none(), "{:?}", s.app.typed);
 }
 
 /// T-252 Done when: changing each field changes the drawn preview, for
@@ -158,15 +156,11 @@ fn fields_that_do_not_parse_remove_the_preview_and_say_why() {
         .unwrap_or_else(|| panic!("an opening"));
     app.plan.selected = Some(Entity::Opening(id));
     let _ = away(&ctx, &mut app);
-    if let Some((_, sizes)) = &mut app.opening_sizes {
-        sizes[1] = "5'".to_string();
-    }
+    app.typed.insert(format!("{id}/height"), "5'".to_string());
     // A height has no plan geometry: the opening itself is drawn proposed.
     let o = drawn_preview(&ctx, &mut app);
     assert_eq!(o.id, id);
-    if let Some((_, text)) = &mut app.opening_edit {
-        *text = "x".to_string();
-    }
+    app.typed.insert(format!("{id}/offset"), "x".to_string());
     let _ = away(&ctx, &mut app);
     assert!(app.plan.draft.is_none());
     assert!(said(&ctx, &mut app));

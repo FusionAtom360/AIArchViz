@@ -108,6 +108,7 @@ mod draft_preview;
 mod drag;
 mod draw;
 mod equipment;
+mod equipment_inspect;
 mod equipment_ui;
 mod escape;
 mod export_ui;
@@ -117,6 +118,9 @@ mod gpu;
 mod grab;
 mod import_ui;
 mod info_ui;
+mod inspect_rows;
+#[cfg(test)]
+mod inspect_support;
 mod interview;
 mod interview_ui;
 mod join;
@@ -127,6 +131,7 @@ mod model3d;
 mod model_import_ui;
 mod names;
 mod opening;
+mod opening_inspect;
 mod opening_ui;
 mod operator_ui;
 mod panel_ui;
@@ -180,7 +185,6 @@ use crate::scene::Entity;
 use crate::scene::Scene;
 use crate::session::Session;
 use crate::session::View;
-use archviz_core::Length;
 use archviz_core::Uuid;
 use eframe::egui;
 use std::collections::BTreeMap;
@@ -269,14 +273,6 @@ struct App {
     merge_preview: Option<(u64, Uuid, Mergeable)>,
     /// The opening being placed: its draft and the fields typed (T-215).
     opening: Option<opening::Draft>,
-    /// The offset typed for the selected opening, and the opening it is
-    /// for (T-215).
-    opening_edit: Option<(Uuid, String)>,
-    /// The width, height and sill typed for the selected opening, and the
-    /// opening they are for; blank leaves a size unchanged (Q-87).
-    opening_sizes: Option<(Uuid, [String; 3])>,
-    /// The selected opening's offset when its box was last drawn.
-    opening_edit_from: Option<(Uuid, Length)>,
     /// What the opening preview on the plan was made from (T-252).
     draft_preview: Option<draft_preview::DraftPreview>,
     /// The Equipment panel: the type chosen, "New type" and the item being
@@ -367,9 +363,6 @@ impl App {
             split: None,
             merge_preview: None,
             opening: None,
-            opening_edit: None,
-            opening_sizes: None,
-            opening_edit_from: None,
             draft_preview: None,
             equipment: equipment::Panel::default(),
             room: room::Panel::default(),
@@ -417,9 +410,6 @@ impl App {
         self.split = None;
         self.merge_preview = None;
         self.opening = None;
-        self.opening_edit = None;
-        self.opening_sizes = None;
-        self.opening_edit_from = None;
         self.draft_preview = None;
         self.equipment = equipment::Panel::default();
         self.room = room::Panel::default();

@@ -3,12 +3,8 @@
 use crate::App;
 use crate::WARN;
 use crate::dimension;
-use crate::info_ui::wall_label;
 use crate::opening;
-use crate::scene::Entity;
-use crate::widgets::length_input_with;
 use crate::widgets::length_text;
-use crate::widgets::length_text_inline;
 use archviz_core::OpeningEdge;
 use archviz_core::OpeningKind;
 use archviz_core::format_length;
@@ -193,87 +189,6 @@ impl App {
         {
             self.opening = None;
             self.propose_actions(&what, vec![action]);
-        }
-    }
-
-    /// For a selected opening: its fields, the offset retypable through
-    /// MoveOpening and the sizes through SetOpeningSize, a blank size box
-    /// leaving that size as it is (T-215, T-215b, Q-87).
-    pub(crate) fn opening_fields(&mut self, ui: &mut egui::Ui) {
-        let (Some(session), Some(Entity::Opening(id))) = (&self.session, self.plan.selected) else {
-            self.opening_edit = None;
-            self.opening_sizes = None;
-            return;
-        };
-        let doc = session.document();
-        let Some(o) = doc.openings.get(&id) else {
-            return;
-        };
-        let unit = doc.project.default_unit;
-        ui.separator();
-        ui.strong(format!(
-            "{} in {}",
-            opening::kind_name(o.kind),
-            wall_label(&self.scene, o.host)
-        ));
-        ui.label(format!(
-            "Offset from {} to its {}:",
-            opening::reference_name(&doc, &o.reference),
-            opening::edge_name(o.anchor)
-        ));
-        // The box is filled again when the opening has moved since.
-        let moved = self
-            .opening_edit_from
-            .is_some_and(|(e, v)| e == id && v != o.offset.value);
-        if moved || self.opening_edit.as_ref().is_none_or(|(e, _)| *e != id) {
-            self.opening_edit = Some((id, format_length(o.offset.value)));
-        }
-        self.opening_edit_from = Some((id, o.offset.value));
-        let Some((_, text)) = &mut self.opening_edit else {
-            return;
-        };
-        let typed = length_input_with(ui, text, unit, "Move", dimension::parse_signed);
-        let sill = opening::has_sill(o.kind).then_some(("Sill", &o.sill));
-        let current = [("Width", &o.width), ("Height", &o.height)]
-            .into_iter()
-            .chain(sill);
-        if self.opening_sizes.as_ref().is_none_or(|(e, _)| *e != id) {
-            self.opening_sizes = Some((id, Default::default()));
-        }
-        let Some((_, sizes)) = &mut self.opening_sizes else {
-            return;
-        };
-        for ((name, v), text) in current.zip(sizes.iter_mut()) {
-            ui.horizontal(|ui| {
-                ui.label(format!(
-                    "{name} {} ({:?}); new:",
-                    format_length(v.value),
-                    v.source
-                ));
-                length_text_inline(ui, text, unit);
-            });
-        }
-        let resize = opening::resize_action(id, sizes, unit);
-        if let Some(note) = self.draft_preview.as_ref().and_then(|d| d.note()) {
-            ui.label(note);
-        }
-        if let Err(e) = &resize {
-            ui.colored_label(WARN, e);
-        }
-        let resize_clicked = ui
-            .add_enabled(matches!(resize, Ok(Some(_))), egui::Button::new("Resize"))
-            .clicked();
-        if let Some(typed) = typed {
-            match opening::retype_action(&doc, id, typed) {
-                Ok(action) => self.propose_actions("Move opening", vec![action]),
-                Err(e) => self.message = format!("Move opening: {e}"),
-            }
-        } else if resize_clicked
-            && let Ok(Some(action)) = resize
-            && !self.refused_by_pending("Resize opening")
-        {
-            self.opening_sizes = None;
-            self.propose_actions("Resize opening", vec![action]);
         }
     }
 }

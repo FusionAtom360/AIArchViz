@@ -15,15 +15,11 @@ use archviz_core::format_length;
 use eframe::egui;
 use eframe::egui::Pos2;
 use eframe::egui::Rect;
-use eframe::egui::vec2;
 
 mod support;
 
+use crate::inspect_support::*;
 use support::*;
-
-const SIZE: egui::Vec2 = vec2(1920.0, 1080.0);
-
-type Drawn = Vec<(String, Rect)>;
 
 fn doc_of(app: &App) -> Document {
     document(app)
@@ -42,25 +38,6 @@ fn select_wall_with_opening(name: &str) -> (egui::Context, App, Uuid) {
         .unwrap_or_else(|| panic!("W-007 of the shop has no opening"));
     app.plan.selected = Some(Entity::Wall(host));
     (ctx, app, host)
-}
-
-fn has(drawn: &Drawn, text: &str) -> bool {
-    drawn.iter().any(|(t, _)| t == text)
-}
-
-/// The panel's texts on the row of `label`, left to right.
-fn row(drawn: &Drawn, label: &str) -> Vec<String> {
-    let at = rect(drawn, label);
-    let mut on: Vec<&(String, Rect)> = drawn
-        .iter()
-        .filter(|(_, r)| r.min.x > 1400.0 && (r.center().y - at.center().y).abs() < 5.0)
-        .collect();
-    on.sort_by(|a, b| a.1.min.x.total_cmp(&b.1.min.x));
-    on.into_iter().map(|(t, _)| t.clone()).collect()
-}
-
-fn pending_what(app: &App) -> Option<&str> {
-    app.pending.as_ref().map(|(what, _)| what.as_str())
 }
 
 fn function_word(f: Function) -> &'static str {
@@ -437,17 +414,15 @@ fn other_selections_keep_the_built_forms() {
     let (ctx, mut app) = open_shop("wi-others");
     texts_in(&ctx, &mut app, SIZE);
     let doc = doc_of(&app);
-    let opening = *doc
-        .openings
+    let space = *doc
+        .spaces
         .keys()
         .next()
-        .unwrap_or_else(|| panic!("no opening"));
-    app.plan.selected = Some(Entity::Opening(opening));
+        .unwrap_or_else(|| panic!("no space"));
+    app.plan.selected = Some(Entity::Space(space));
     let drawn = texts_in(&ctx, &mut app, SIZE);
     assert!(
-        drawn
-            .iter()
-            .any(|(t, _)| t.starts_with("Selection: opening")),
+        drawn.iter().any(|(t, _)| t.starts_with("Selection: space")),
         "{drawn:?}"
     );
 }

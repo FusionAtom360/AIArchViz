@@ -11,9 +11,7 @@ use archviz_core::Action;
 use archviz_core::Function;
 use archviz_core::Length;
 use archviz_core::MergeWalls;
-use archviz_core::RotateOccurrence;
 use archviz_core::SplitWall;
-use archviz_core::Turns;
 use archviz_core::Uuid;
 use archviz_core::format_length;
 use eframe::egui;
@@ -221,42 +219,6 @@ impl App {
         }
     }
 
-    /// For a selected Floor occurrence: rotate 90° left, 90° right or 180°
-    /// about its center, each through the review panel (T-211).
-    pub(crate) fn rotate_buttons(&mut self, ui: &mut egui::Ui) {
-        let Some(Entity::Occurrence(id)) = self.plan.selected else {
-            return;
-        };
-        let Some((_, Ok(scene))) = &self.scene else {
-            return;
-        };
-        let Some(item) = scene.occurrences.iter().find(|o| o.id == id && o.floor) else {
-            return;
-        };
-        let label = item.label.clone();
-        let mut chosen = None;
-        ui.horizontal_wrapped(|ui| {
-            for (text, turns) in ROTATIONS {
-                if ui.button(text).clicked() {
-                    chosen = Some((text, turns));
-                }
-            }
-        });
-        let Some((text, turns)) = chosen else {
-            return;
-        };
-        let Some(turns) = Turns::new(turns) else {
-            return;
-        };
-        self.propose_actions(
-            &format!("{text} {label}"),
-            vec![Action::RotateOccurrence(RotateOccurrence {
-                occurrence: id,
-                turns,
-            })],
-        );
-    }
-
     /// The walls `wall` can be merged with, sorted by label: each wall that
     /// shares a node with it and for which core accepts MergeWalls, proposed
     /// against a copy of the document (nothing is sent or stored). Worked
@@ -336,13 +298,6 @@ pub(crate) fn mergeable(doc: &archviz_core::Document, wall: Uuid) -> Vec<(Uuid, 
     found.sort_by(|a, b| a.1.cmp(&b.1));
     found
 }
-
-/// The rotate buttons and their counterclockwise quarter turns (T-211).
-pub(crate) const ROTATIONS: [(&str, u8); 3] = [
-    ("Rotate 90° left", 1),
-    ("Rotate 90° right", 3),
-    ("Rotate 180°", 2),
-];
 
 #[cfg(test)]
 mod tests;

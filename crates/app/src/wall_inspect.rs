@@ -3,12 +3,18 @@
 //! as a drop-down, the dimensions on the wall and its openings as rows,
 //! Finish, closed rows for the layers and operators, and Split and Delete.
 //! Dimensions and openings have no id of their own to show (Q-152), and the
-//! faces are Left and Right (DEC-59).
+//! faces are Left and Right (DEC-59). The helpers it shares with the other
+//! kinds are in inspect_rows.rs (T-333q).
 
 use crate::App;
-use crate::WARN;
-use crate::dimension;
 use crate::info_ui::function_name;
+use crate::inspect_rows::FIELD;
+use crate::inspect_rows::LENGTH;
+use crate::inspect_rows::capitalized;
+use crate::inspect_rows::header;
+use crate::inspect_rows::length_field;
+use crate::inspect_rows::source_tag;
+use crate::inspect_rows::tag_cell;
 use crate::interview;
 use crate::scene::Entity;
 use archviz_core::Action;
@@ -17,7 +23,6 @@ use archviz_core::ConstraintStatus;
 use archviz_core::Document;
 use archviz_core::Function;
 use archviz_core::Length;
-use archviz_core::ProjectUnit;
 use archviz_core::Reference;
 use archviz_core::SetWallFunction;
 use archviz_core::SetWallTop;
@@ -27,21 +32,6 @@ use archviz_core::Uuid;
 use archviz_core::WallTop;
 use archviz_core::format_length;
 use eframe::egui;
-use std::collections::BTreeMap;
-
-/// The width of a value field.
-const FIELD: f32 = 84.0;
-/// What a dimension row keeps for its status and buttons.
-const ROW_TAIL: f32 = 150.0;
-
-/// "Proposed" or "stated": what a value's source says.
-fn source_tag(source: Source) -> &'static str {
-    if source == Source::Proposed {
-        "Proposed"
-    } else {
-        "stated"
-    }
-}
 
 /// The wall's length along its axis, from its ends in the scene.
 fn wall_length(app: &App, id: Uuid) -> Option<Length> {
@@ -71,56 +61,6 @@ fn length_is_driven(doc: &Document, id: Uuid) -> bool {
     })
 }
 
-/// A field for a length: the typed text, or the current value when nothing
-/// is typed. The parsed length when Enter is pressed on a typed value, and
-/// the reason a typed value does not parse. Escape in the field, or a click
-/// elsewhere, drops what was typed.
-fn length_field(
-    ui: &mut egui::Ui,
-    typed: &mut BTreeMap<String, String>,
-    key: &str,
-    shown: &str,
-    unit: ProjectUnit,
-) -> (Option<Length>, Option<String>) {
-    let mut text = typed.get(key).cloned().unwrap_or_else(|| shown.to_string());
-    let edit = ui
-        .add(egui::TextEdit::singleline(&mut text).desired_width(FIELD))
-        .on_hover_text("Type a length and press Enter to propose it");
-    if edit.changed() {
-        typed.insert(key.to_string(), text.clone());
-    }
-    let entered = edit.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-    let escaped = edit.has_focus() && ui.input(|i| i.key_pressed(egui::Key::Escape));
-    if edit.clicked_elsewhere() || escaped {
-        typed.remove(key);
-        return (None, None);
-    }
-    if !typed.contains_key(key) {
-        return (None, None);
-    }
-    match dimension::parse_value(&text, unit) {
-        Ok(value) => (entered.then_some(value), None),
-        Err(why) => (None, Some(why)),
-    }
-}
-
-/// A grid cell with the tag of a value, or the warning on what was typed.
-fn tag_cell(ui: &mut egui::Ui, tag: &str, warning: Option<String>) {
-    match warning {
-        Some(why) => {
-            ui.add(egui::Label::new(egui::RichText::new(why).small().color(WARN)).truncate());
-        }
-        None => {
-            let color = if tag == "Proposed" {
-                ui.visuals().warn_fg_color
-            } else {
-                ui.visuals().weak_text_color()
-            };
-            ui.label(egui::RichText::new(tag).small().color(color));
-        }
-    }
-}
-
 impl App {
     /// The whole Inspect section of the selected wall `id`.
     pub(crate) fn wall_inspect(&mut self, ui: &mut egui::Ui, id: Uuid) {
@@ -135,19 +75,12 @@ impl App {
             .storeys
             .get(&wall.storey)
             .map_or("", |s| s.name.as_str());
-        ui.horizontal(|ui| {
-            ui.label(
-                egui::RichText::new(wall.label.to_string())
-                    .size(15.0)
-                    .strong(),
-            );
-            let line = format!("Wall, {storey}, {}", function_name(wall.function));
-            ui.label(egui::RichText::new(line).weak());
-        });
+        let line = format!("Wall, {storey}, {}", function_name(wall.function));
+        header(ui, &wall.label.to_string(), &line);
         self.wall_state(ui);
         self.geometry_rows(ui, &doc, id);
         if !self.view3d {
-            self.dimension_rows(ui, &doc, id);
+            self.dimension_rows(ui, &doc, Entity::Wall(id), "Dimensions on this wall");
         }
         self.opening_rows(ui, &doc, id);
         self.wall_finish(ui, id);
@@ -210,14 +143,16 @@ impl App {
 
                 ui.label("Thickness");
                 let key = format!("{id}/thickness");
-                let (entered, warning) = length_field(ui, &mut self.typed, &key, &total, unit);
+                let (entered, warning) =
+                    length_field(ui, &mut self.typed, &key, &total, (LENGTH, unit));
                 thickness = entered;
                 tag_cell(ui, thickness_tag, warning);
                 ui.end_row();
 
                 ui.label("Top");
                 let key = format!("{id}/top-height");
-                let (entered, warning) = length_field(ui, &mut self.typed, &key, &top, unit);
+                let (entered, warning) =
+                    length_field(ui, &mut self.typed, &key, &top, (LENGTH, unit));
                 height = entered;
                 tag_cell(ui, top_tag, warning);
                 ui.end_row();
@@ -335,56 +270,6 @@ impl App {
         }
     }
 
-    /// "Dimensions on this wall (n)": each constraint naming the wall as a
-    /// row of its text, Driving or Reference, Select and, for a length, Retype.
-    fn dimension_rows(&mut self, ui: &mut egui::Ui, doc: &Document, id: Uuid) {
-        let Some((_, Ok(scene))) = &self.scene else {
-            return;
-        };
-        let rows = crate::selection_dims::rows(doc, scene, Entity::Wall(id));
-        let items = scene.occurrences.clone();
-        crate::widgets::section(ui, &format!("Dimensions on this wall ({})", rows.len()));
-        let (mut select, mut retype) = (None, None);
-        for row in &rows {
-            ui.horizontal(|ui| {
-                let text = if row.value.is_empty() {
-                    row.label.clone()
-                } else {
-                    format!("{} {}", row.label, row.value)
-                };
-                let width = (ui.available_width() - ROW_TAIL).max(60.0);
-                ui.add_sized(
-                    [width, 18.0],
-                    egui::Label::new(crate::names::name_items(&items, &text)).truncate(),
-                );
-                let status = match row.status {
-                    ConstraintStatus::Driving => "Driving",
-                    ConstraintStatus::Reference => "Reference",
-                };
-                ui.label(egui::RichText::new(status).small().weak());
-                if ui
-                    .small_button("Select")
-                    .on_hover_text("Select this dimension on the plan")
-                    .clicked()
-                {
-                    select = Some(row.id);
-                }
-                if row.retypable && ui.small_button("Retype").clicked() {
-                    retype = Some(row.id);
-                }
-            });
-            if let Some(check) = &row.check {
-                ui.label(check);
-            }
-        }
-        if let Some(id) = select {
-            self.select_dimension_row(id);
-        }
-        if let Some(id) = retype {
-            self.edit_dimension(id);
-        }
-    }
-
     /// "Openings (n)": each opening in the wall as a row with Select.
     fn opening_rows(&mut self, ui: &mut egui::Ui, doc: &Document, id: Uuid) {
         let mut here: Vec<(archviz_core::Length, Uuid, String)> = doc
@@ -445,15 +330,6 @@ impl App {
             self.split_and_merge(ui);
         }
     }
-}
-
-/// The word with a capital first letter.
-fn capitalized(word: &str) -> String {
-    let mut chars = word.chars();
-    chars
-        .next()
-        .map(|c| c.to_uppercase().chain(chars).collect())
-        .unwrap_or_default()
 }
 
 #[cfg(test)]

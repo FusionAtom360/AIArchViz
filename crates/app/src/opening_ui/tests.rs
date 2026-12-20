@@ -1,5 +1,8 @@
 use crate::App;
 use crate::dimension;
+use crate::inspect_support::SIZE;
+use crate::inspect_support::row;
+use crate::inspect_support::type_and_enter;
 use crate::opening;
 use crate::scene;
 use crate::scene::Entity;
@@ -187,19 +190,20 @@ fn a_selected_opening_shows_its_fields_and_its_offset_is_retyped() {
         .map(|(id, o)| (*id, o.clone()))
         .unwrap_or_else(|| panic!("an opening"));
     app.plan.selected = Some(Entity::Opening(id));
-    let drawn = texts(&ctx, &mut app);
-    let width = format!(
-        "Width {} ({:?}); new:",
-        format_length(o.width.value),
-        o.width.source
+    let drawn = crate::bar_ui::tests::texts_in(&ctx, &mut app, SIZE);
+    let width = format_length(o.width.value);
+    assert_eq!(
+        row(&drawn, "Width")[..2],
+        ["Width", width.as_str()],
+        "{drawn:?}"
     );
-    assert!(drawn.iter().any(|(t, _)| *t == width), "{width}: {drawn:?}");
-    assert_eq!(app.opening_edit, Some((id, format_length(o.offset.value))));
     let moved = o.offset.value.nanometers() + 6 * INCH;
-    if let Some((_, text)) = &mut app.opening_edit {
-        *text = format_length(Length::from_nanometers(moved));
-    }
-    click_on(&ctx, &mut app, "Move");
+    type_and_enter(
+        &ctx,
+        &mut app,
+        format!("{id}/offset"),
+        &format_length(Length::from_nanometers(moved)),
+    );
     let (what, _) = app
         .pending
         .as_ref()
@@ -227,18 +231,19 @@ fn retyping_an_openings_size_changes_only_that_size_and_undo_restores_it() {
         .unwrap_or_else(|| panic!("a window"));
     app.plan.selected = Some(Entity::Opening(id));
     texts(&ctx, &mut app);
-    click_on(&ctx, &mut app, "Resize");
-    assert!(app.pending.is_none());
+    assert!(app.pending.is_none(), "nothing typed, nothing proposed");
     let before = to_canonical_json(&doc_of(&app)).unwrap_or_default();
-    for which in 0..3 {
+    for (which, name) in ["width", "height", "sill"].into_iter().enumerate() {
         app.plan.selected = Some(Entity::Opening(id));
         texts(&ctx, &mut app);
         let current = [o.width.value, o.height.value, o.sill.value][which];
         let typed = Length::from_nanometers(current.nanometers() + 2 * INCH);
-        if let Some((_, boxes)) = &mut app.opening_sizes {
-            boxes[which] = format_length(typed);
-        }
-        click_on(&ctx, &mut app, "Resize");
+        type_and_enter(
+            &ctx,
+            &mut app,
+            format!("{id}/{name}"),
+            &format_length(typed),
+        );
         let (what, _) = app
             .pending
             .as_ref()
@@ -335,15 +340,12 @@ fn only_a_door_shows_no_sill_in_its_form_and_when_selected() {
         .unwrap_or_else(|| panic!("{}", app.message));
     app.leave_opening();
     app.plan.selected = Some(Entity::Opening(cased.0));
-    let line = |o: &archviz_core::Opening| {
-        format!(
-            "Sill {} ({:?}); new:",
-            format_length(o.sill.value),
-            o.sill.source
-        )
-    };
+    // The Sill row (T-333q): its label, and its value drawn beside it.
+    let line = |o: &archviz_core::Opening| format_length(o.sill.value);
     let drawn = sill_texts(&ctx, &mut app);
-    assert!(drawn.contains(&line(&cased.1)), "{drawn:?}");
+    assert_eq!(drawn, ["Sill"], "{drawn:?}");
+    let all = crate::bar_ui::tests::texts_in(&ctx, &mut app, SIZE);
+    assert_eq!(row(&all, "Sill")[1], line(&cased.1), "{all:?}");
 
     let (ctx, mut app, doc) = shop_app("t248-selected");
     for kind in [OpeningKind::Door, OpeningKind::Window] {
@@ -357,7 +359,9 @@ fn only_a_door_shows_no_sill_in_its_form_and_when_selected() {
         if kind == OpeningKind::Door {
             assert!(drawn.is_empty(), "a selected door: {drawn:?}");
         } else {
-            assert!(drawn.contains(&line(o)), "a selected {kind:?}: {drawn:?}");
+            assert_eq!(drawn, ["Sill"], "a selected {kind:?}: {drawn:?}");
+            let all = crate::bar_ui::tests::texts_in(&ctx, &mut app, SIZE);
+            assert_eq!(row(&all, "Sill")[1], line(o), "{all:?}");
         }
     }
 }

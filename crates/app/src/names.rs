@@ -271,8 +271,8 @@ mod tests {
         click_at(&ctx, &mut app, at);
         assert_eq!(app.plan.selected, Some(Entity::Occurrence(*id)));
         let drawn = texts(&ctx, &mut app);
-        let selection = format!("Selection: {named}");
-        assert!(drawn.iter().any(|(t, _)| *t == selection), "{drawn:?}");
+        // The header of the item's Inspect layout (T-333q).
+        assert!(drawn.iter().any(|(t, _)| *t == named), "{drawn:?}");
         let status = app.status();
         assert!(
             status.contains(&format!("; Delete removes {named}")),

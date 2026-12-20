@@ -118,9 +118,10 @@ fn with_auto_commit_on_each_common_edit_commits_or_says_why_it_asks() {
     app.plan.selected = Some(Entity::Opening(*opening));
     texts(&ctx, &mut app);
     let moved = Length::from_nanometers(o.offset.value.nanometers() + INCH);
-    app.opening_edit = Some((*opening, archviz_core::format_length(moved)));
+    let text = archviz_core::format_length(moved);
+    let key = format!("{opening}/offset");
     let r = with_the_box_on(&ctx, &mut app, |ctx, app| {
-        click_on(ctx, app, "Move");
+        crate::inspect_support::type_and_enter(ctx, app, key, &text);
     });
     got.push(("retype an opening's offset", r));
 

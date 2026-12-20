@@ -201,13 +201,14 @@ fn merge_buttons_appear_exactly_for_the_walls_core_accepts() {
     assert_eq!(merged.openings, doc.openings);
 }
 
-/// T-211 Done when: the app's buttons propose the matching command. A
-/// selected Floor occurrence of the shop shows the three buttons; each
-/// proposes RotateOccurrence for exactly it with 1 (left), 3 (right) or
-/// 2 (180°) counterclockwise quarter turns through the review panel,
-/// and nothing commits until Confirm. A selected wall shows none.
+/// T-211 Done when: the app proposes the matching command. A selected
+/// Floor occurrence of the shop has a Rotation drop-down (T-333q; it was
+/// three buttons); each choice proposes RotateOccurrence for exactly it
+/// with 1 (90° left), 3 (90° right) or 2 (180°) counterclockwise quarter
+/// turns through the review panel, and nothing commits until Confirm. A
+/// selected wall has none.
 #[test]
-fn rotate_buttons_propose_the_matching_command() {
+fn the_rotation_drop_down_proposes_the_matching_command() {
     let ctx = context();
     let mut app = App::new();
     let (dir, doc) = shop("rotate-in-app");
@@ -218,7 +219,7 @@ fn rotate_buttons_propose_the_matching_command() {
         texts(ctx, app)
             .into_iter()
             .map(|(t, _)| t)
-            .filter(|t| t.starts_with("Rotate "))
+            .filter(|t| t == "Rotation")
             .collect()
     };
     let wall = wall_shape(&app, "W-008");
@@ -233,22 +234,24 @@ fn rotate_buttons_propose_the_matching_command() {
     let label = item.label.to_string();
     let start = floor_rotation(&doc, *id).unwrap_or_default();
     app.plan.selected = Some(Entity::Occurrence(*id));
-    assert_eq!(
-        rotate_texts(&ctx, &mut app),
-        ["Rotate 90° left", "Rotate 90° right", "Rotate 180°"]
-    );
-    for (text, turns) in [
-        ("Rotate 90° left", 1),
-        ("Rotate 90° right", 3),
-        ("Rotate 180°", 2),
-    ] {
+    assert_eq!(rotate_texts(&ctx, &mut app), ["Rotation"]);
+    let degrees = |turns: u8| format!("{}°", u32::from(turns) * 90);
+    for turns in [1u8, 3, 2] {
         app.pending = None;
-        assert!(!click_on(&ctx, &mut app, text));
+        let goal = degrees((start + turns) % 4);
+        crate::inspect_support::click(&ctx, &mut app, &degrees(start));
+        let open = crate::bar_ui::tests::texts_in(&ctx, &mut app, crate::inspect_support::SIZE);
+        let option = open
+            .iter()
+            .rfind(|(t, _)| *t == goal)
+            .map(|(_, r)| r.center())
+            .unwrap_or_else(|| panic!("{goal} not offered: {open:?}"));
+        crate::inspect_support::click_pos(&ctx, &mut app, option);
         let (what, review) = app
             .pending
             .as_ref()
-            .unwrap_or_else(|| panic!("{text}: {}", app.status()));
-        assert_eq!(what, &format!("{text} {label}"));
+            .unwrap_or_else(|| panic!("{goal}: {}", app.status()));
+        assert_eq!(what, &format!("Rotate {label} to {goal}"));
         let confirmed = review.clone().confirm();
         let command = &confirmed.pending().action["commands"][0];
         assert_eq!(command["kind"], "rotate_occurrence", "{command}");

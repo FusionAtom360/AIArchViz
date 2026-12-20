@@ -39,18 +39,17 @@ impl App {
             self.edit_box(ui);
             self.split_box(ui);
         }
-        // A wall is laid out as 01-plan-inspect.svg draws it (T-333o); the
-        // other kinds keep their built forms.
+        // A wall is laid out as 01-plan-inspect.svg draws it (T-333o), and a
+        // door, window or equipment item the same way (T-333q); the other
+        // kinds keep their built forms.
         match (self.plan.selected, self.plan.selected_dimension) {
             (Some(Entity::Wall(id)), None) => self.wall_inspect(ui, id),
+            (Some(Entity::Opening(id)), None) => self.opening_inspect(ui, id),
+            (Some(Entity::Occurrence(id)), None) => self.equipment_inspect(ui, id),
             _ => self.other_selection(ui),
         }
         self.feature_panel(ui);
         self.operator_form(ui);
-        if !self.view3d {
-            self.rotate_buttons(ui);
-        }
-        self.opening_fields(ui);
         self.roof_fields(ui);
         self.roof_panel(ui);
         self.room_fields(ui);

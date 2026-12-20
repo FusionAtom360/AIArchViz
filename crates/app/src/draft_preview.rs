@@ -10,6 +10,7 @@ use archviz_core::{Action, Command, Uuid, format_length};
 use crate::App;
 use crate::dimension::parse_signed;
 use crate::opening;
+use crate::opening_inspect::size_keys;
 use crate::preview::{self, Proposed};
 use crate::scene::Entity;
 
@@ -83,7 +84,7 @@ impl App {
         let o = doc.openings.get(&id)?;
         let changes = || -> Result<Vec<Action>, String> {
             let mut actions = Vec::new();
-            if let Some((_, text)) = self.opening_edit.as_ref().filter(|(e, _)| *e == id)
+            if let Some(text) = self.typed.get(&format!("{id}/offset"))
                 && *text != format_length(o.offset.value)
             {
                 let typed = parse_signed(text, unit).map_err(|e| format!("offset: {e}"))?;
@@ -91,9 +92,8 @@ impl App {
                     actions.push(opening::retype_action(&doc, id, typed)?);
                 }
             }
-            if let Some((_, sizes)) = self.opening_sizes.as_ref().filter(|(e, _)| *e == id) {
-                actions.extend(opening::resize_action(id, sizes, unit)?);
-            }
+            let sizes = size_keys(id).map(|k| self.typed.get(&k).cloned().unwrap_or_default());
+            actions.extend(opening::resize_action(id, &sizes, unit)?);
             Ok(actions)
         };
         let actions = changes();
