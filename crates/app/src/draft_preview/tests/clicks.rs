@@ -174,7 +174,49 @@ fn other_walls_and_third_clicks_start_again() {
     // Afterwards a click on a reference re-picks it, keeping both sides.
     let sides = (drafted(&s.app).site.at, drafted(&s.app).second());
     let again = drafted(&s.app).reference.clone();
-    click_wall(&s.ctx, &mut s.app, &s.host, face);
+    // The face of a crossing wall meets the host's center line at that wall's
+    // end node, which is picked first within the tolerance. Zoom in about the
+    // face and click 40 mm off the center line, on the crossing wall's side,
+    // where only the face is within reach.
+    let about = screen(&s.app, on_wall(&s.host, face));
+    let wheel = egui::Event::MouseWheel {
+        unit: egui::MouseWheelUnit::Point,
+        delta: egui::vec2(0.0, 400.0),
+        phase: egui::TouchPhase::Move,
+        source: egui::MouseWheelSource::Wheel,
+        modifiers: egui::Modifiers::default(),
+    };
+    shapes_after(&s.ctx, &mut s.app, about, vec![wheel]);
+    for _ in 0..30 {
+        shapes_after(&s.ctx, &mut s.app, about, Vec::new());
+    }
+    let (a, b) = (screen(&s.app, (0, 0)), screen(&s.app, (FT, 0)));
+    let tol = (8.0 * FT as f64 / f64::from((b.x - a.x).abs())) as i64;
+    assert!(tol < 40_000_000, "zoomed in far enough: {tol}");
+    // Click the crossing wall's other face: a different reference.
+    let other = scene_of(&s.app)
+        .walls
+        .iter()
+        .filter(|w| w.across == scene::along(s.host.direction))
+        .find_map(|w| match (w.left == face, w.right == face) {
+            (true, _) => Some(w.right),
+            (_, true) => Some(w.left),
+            _ => None,
+        })
+        .unwrap_or_else(|| panic!("the wall of the face"));
+    let (x, y) = on_wall(&s.host, other);
+    let off = |d: i64| match scene::along(s.host.direction) {
+        Axis::X => (x, y + d),
+        Axis::Y => (x + d, y),
+    };
+    let side = [-40_000_000, 40_000_000]
+        .into_iter()
+        .find(|d| {
+            crate::dimension::pick(scene_of(&s.app), off(*d), tol).is_some_and(|p| p != again)
+        })
+        .unwrap_or_else(|| panic!("a side of the host where the other face is picked"));
+    let target = screen(&s.app, off(side));
+    click_at(&s.ctx, &mut s.app, target);
     assert_eq!((drafted(&s.app).site.at, drafted(&s.app).second()), sides);
     assert_ne!(drafted(&s.app).reference, again, "{reference:?}");
 }

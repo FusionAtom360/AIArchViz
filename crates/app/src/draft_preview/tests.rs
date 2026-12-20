@@ -42,7 +42,7 @@ fn setup(tag: &str) -> Setup {
     let mut app = App::new();
     app.opened(Session::open(&dir, Box::new(|| {})));
     let _ = texts(&ctx, &mut app);
-    click_on(&ctx, &mut app, "Opening tool");
+    click_on(&ctx, &mut app, "Opening");
     let host = scene_of(&app)
         .walls
         .iter()

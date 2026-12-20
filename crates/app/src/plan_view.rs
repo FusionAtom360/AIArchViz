@@ -474,13 +474,14 @@ impl PlanView {
                 ));
             }
         }
-        if let Some(v) = &self.viewport {
-            s.push_str(&format!(
-                "   1 px = {}",
-                length(v.nm(1.0)).trim_start_matches('~')
-            ));
-        }
         s.trim_start().to_string()
+    }
+
+    /// The scale, shown at the canvas corner (T-333b): what 1 px is.
+    pub fn scale_text(&self) -> Option<String> {
+        self.viewport
+            .as_ref()
+            .map(|v| format!("1 px = {}", length(v.nm(1.0)).trim_start_matches('~')))
     }
 }
 

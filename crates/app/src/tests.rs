@@ -27,7 +27,13 @@ fn every_message_is_in_the_status_line_after_the_instruction_and_before_the_coor
 
     // Select mode: the pointer is over the plan, so coordinates show.
     let line = check(&ctx, &mut app, "Message 2 (select).", "Select:");
-    assert!(line.contains("x ") && line.contains("1 px ="), "{line}");
+    // The scale is a canvas overlay now (T-333b), not part of the line.
+    assert!(line.contains("x ") && !line.contains("1 px ="), "{line}");
+    assert!(
+        app.plan
+            .scale_text()
+            .is_some_and(|s| s.starts_with("1 px = "))
+    );
 
     // Wall mode: the next point and the scale.
     app.toggle_walls();

@@ -7,9 +7,9 @@ file and a Scene Package that a packaged Unreal Engine viewer loads.
 
 Priorities, in order: precision, predictability, ease of use, realism.
 
-- Specification: [docs/SPEC.md](docs/SPEC.md). Plan: [docs/PLAN.md](docs/PLAN.md).
-- Rules for contributors and for Claude Code sessions: [CLAUDE.md](CLAUDE.md).
-- Using the app (not a developer guide): [docs/USER-GUIDE.md](docs/USER-GUIDE.md).
+- Specification: [docs/SPEC.md](SPEC.md). Plan: [docs/PLAN.md](PLAN.md).
+- Rules for contributors and for Claude Code sessions: [CLAUDE.md](../CLAUDE.md).
+- Using the app (not a developer guide): [docs/USER-GUIDE.md](USER-GUIDE.md).
 
 ## The ideas you need before reading code
 
@@ -35,7 +35,7 @@ Priorities, in order: precision, predictability, ease of use, realism.
 | `crates/core` | The document model, solver, commands, validation and pure export logic. No I/O, no clock, no randomness, builds for wasm32. |
 | `crates/export` | Writers for DXF, glTF (GLB), IFC4 and the Scene Package. |
 | `crates/cli` | The `archviz` binary: JSON in, JSON out, one command per call. |
-| `crates/mcp` | `archviz-mcp`, an MCP server over stdio that forwards calls to the app ([docs/MCP.md](docs/MCP.md)). |
+| `crates/mcp` | `archviz-mcp`, an MCP server over stdio that forwards calls to the app ([docs/MCP.md](MCP.md)). |
 | `crates/agent` | The agent loop and provider adapters. |
 | `crates/app` | The egui app and its wgpu viewer. |
 | `crates/converters` | Sandboxed runners for the external tools (FreeCAD, Blender, mesh and material generators). |
@@ -99,12 +99,12 @@ The timing step runs three release tests on a 500-element project (250 walls, 12
 windows and 125 pieces of equipment, with 1,500 constraints): a solve under 50 ms, an
 export to all four formats and a load from canonical JSON. Their limits are
 `LIMIT_MICROS`, `EXPORT_LIMIT_MICROS` and `LOAD_LIMIT_MICROS` in `crates/timing/src/lib.rs`
-and are recorded in [docs/DECISIONS.md](docs/DECISIONS.md) (DEC-56).
+and are recorded in [docs/DECISIONS.md](DECISIONS.md) (DEC-56).
 
 | Command | What it does |
 | --- | --- |
 | `cargo xtask golden` | Regenerates `schemas/`, `fixtures/*/commands.txt` and the insta snapshots. Review every diff by hand before committing. |
-| `cargo xtask slice` | Replays the shop and L-room fixtures and writes their DXF, GLB and Scene Package to `target/slice` ([docs/SLICE.md](docs/SLICE.md)). |
+| `cargo xtask slice` | Replays the shop and L-room fixtures and writes their DXF, GLB and Scene Package to `target/slice` ([docs/SLICE.md](SLICE.md)). |
 | `cargo xtask ue-build` | Packages `ue/ArchVizHost` for Win64 into `target/ue`. Give it a long background limit; an orphaned cook locks DLLs. |
 | `cargo xtask ue-spike` | Runs the packaged build on the 500-element packages and prints the load table. |
 | `cargo xtask package [--verify]` | Builds the per-user Windows installer; `--verify` installs and uninstalls it in a temp folder and fails on residue. |
@@ -115,7 +115,7 @@ and are recorded in [docs/DECISIONS.md](docs/DECISIONS.md) (DEC-56).
   `Result`.
 - No doc tests. Never write runnable examples in `///` or `//!` comments; put the
   example in a `#[test]`. A new library crate sets `doctest = false` under `[lib]`.
-- A new dependency goes in [docs/DEPENDENCIES.md](docs/DEPENDENCIES.md) with its
+- A new dependency goes in [docs/DEPENDENCIES.md](DEPENDENCIES.md) with its
   license and reason, and `cargo deny check` must pass.
 - Unit tests sit beside the code, `proptest` covers invariants and `insta` covers
   golden files.
@@ -124,13 +124,13 @@ and are recorded in [docs/DECISIONS.md](docs/DECISIONS.md) (DEC-56).
 
 ## How work is done here
 
-One task per session. Read the task in [docs/PLAN.md](docs/PLAN.md) and the spec
+One task per session. Read the task in [docs/PLAN.md](PLAN.md) and the spec
 sections it cites, write failing tests first, implement, run `cargo xtask check`, then
-commit as `T-xxx: title`, add one line to [docs/PROGRESS.md](docs/PROGRESS.md) and push.
-A spec question goes to [docs/QUESTIONS.md](docs/QUESTIONS.md) with options and a
+commit as `T-xxx: title`, add one line to [docs/PROGRESS.md](PROGRESS.md) and push.
+A spec question goes to [docs/QUESTIONS.md](QUESTIONS.md) with options and a
 recommendation, and the owner answers it. `docs/SPEC.md` is never edited by a session;
-a deviation is an entry in [docs/DECISIONS.md](docs/DECISIONS.md) that the owner approves.
+a deviation is an entry in [docs/DECISIONS.md](DECISIONS.md) that the owner approves.
 
 ## Licenses
 
-GPL-3.0-or-later at the root ([LICENSE](LICENSE)); MIT inside `ue/ArchVizBridge`.
+GPL-3.0-or-later at the root ([LICENSE](../LICENSE)); MIT inside `ue/ArchVizBridge`.

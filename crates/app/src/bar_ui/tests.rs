@@ -10,11 +10,11 @@ use eframe::egui::Rect;
 use eframe::egui::vec2;
 
 const PLAN_TOOLS: [&str; 6] = [
-    "Draw walls",
+    "Walls",
     "Dimension",
-    "Opening tool",
-    "Equipment tool",
-    "Room tool",
+    "Opening",
+    "Equipment",
+    "Room",
     "Phases",
 ];
 const VIEW_CONTROLS: [&str; 4] = ["Orbit", "Walk", "Measure", "Section"];

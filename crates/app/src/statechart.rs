@@ -6,13 +6,32 @@
 //! action out. Every test name starts with the id of the table row it
 //! checks (`c1_05` is row C1.05).
 //!
-//! Not yet wired to the screen: the module is compiled for tests only until
-//! T-333b uses it.
+//! T-333b wires the shell (chart 1: close, view switch, Undo and Redo) and
+//! the plan tool (chart 2: the rail and the tool keys) to the screen. The
+//! 3D chart stays unwired: its row C3.04 arms Measure only from off, while
+//! the built key M also turns it off, and T-333b keeps the keys as built.
+//! The proposal bar and constraints charts wait for T-333c and T-333d.
 
+#[cfg(test)]
 mod constraints;
+#[cfg(test)]
 mod controls3d;
 #[cfg(test)]
 mod model_tests;
 mod plan_tool;
+#[cfg(test)]
 mod proposal_bar;
 mod shell;
+
+pub(crate) use plan_tool::Event as PlanEvent;
+pub(crate) use plan_tool::Mode as PlanMode;
+pub(crate) use plan_tool::Plan;
+pub(crate) use plan_tool::Tool;
+pub(crate) use plan_tool::step as plan_step;
+pub(crate) use shell::Action as ShellAction;
+pub(crate) use shell::Event as ShellEvent;
+pub(crate) use shell::ProjectState;
+pub(crate) use shell::Region;
+pub(crate) use shell::Shell;
+pub(crate) use shell::View;
+pub(crate) use shell::step as shell_step;

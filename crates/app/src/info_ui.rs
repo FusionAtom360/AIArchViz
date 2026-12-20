@@ -86,6 +86,13 @@ impl App {
             self.room_panel(ui);
         }
         if self.view3d {
+            let unit = self
+                .session
+                .as_ref()
+                .map_or(archviz_core::ProjectUnit::Inches, |s| {
+                    s.document().project.default_unit
+                });
+            self.viewer.section_fields(ui, unit);
             self.view_context(ui);
         }
         if plan {

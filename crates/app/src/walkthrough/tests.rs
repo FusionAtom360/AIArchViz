@@ -104,9 +104,9 @@ fn it_opens_on_first_run_and_stays_closed_after_close() {
     assert!(!Walkthrough::at_start(Some(seen)).open, "next run");
 
     // The top bar opens it again, with or without a project.
-    click_on(&ctx, &mut app, "Walkthrough");
+    click_on(&ctx, &mut app, "?");
     assert!(app.walkthrough.open);
-    click_on(&ctx, &mut app, "Walkthrough");
+    click_on(&ctx, &mut app, "?");
     assert!(!app.walkthrough.open);
     let _ = std::fs::remove_dir_all(&dir);
 }
@@ -256,7 +256,7 @@ fn following_the_pages_builds_the_shed() {
     let _ = texts(&s.ctx, &mut s.app);
 
     // Step 1: the storey and datum, then the outside walls and their sizes.
-    s.click("Draw walls");
+    s.click("Walls");
     s.confirm("storey and datum");
     s.app.wall_thickness = "0'-6\"".to_string();
     for (x, y) in [(0, 0), (16, 0), (16, 12), (0, 12), (0, 0)] {
@@ -274,7 +274,7 @@ fn following_the_pages_builds_the_shed() {
     assert_eq!(wall_box(&doc_of(&s.app)), [0, 0, 16 * FT, 12 * FT]);
 
     // Step 2: the inside wall, then where it is.
-    s.click("Draw walls");
+    s.click("Walls");
     s.plan(6 * FT, 3 * IN);
     s.plan(6 * FT, 12 * FT - 3 * IN);
     s.enter();
@@ -299,7 +299,7 @@ fn following_the_pages_builds_the_shed() {
 
     // Steps 3 to 5: the doors and the window.
     let south = 3 * IN;
-    s.click("Opening tool");
+    s.click("Opening");
     // Each is measured from the inside face the card names.
     s.opening(
         OpeningKind::Door,
@@ -322,7 +322,7 @@ fn following_the_pages_builds_the_shed() {
     assert_eq!(doc_of(&s.app).openings.len(), 3);
 
     // Step 6: the rooms.
-    s.click("Room tool");
+    s.click("Room");
     s.room((3 * FT, 6 * FT), "Office");
     s.room((11 * FT, 6 * FT), "Shop");
     let doc = doc_of(&s.app);
@@ -331,7 +331,7 @@ fn following_the_pages_builds_the_shed() {
     assert!(!doc.slabs.is_empty());
 
     // Step 7: the workbench.
-    s.click("Equipment tool");
+    s.click("Equipment");
     s.click("New type");
     let Some(t) = &mut s.app.equipment.new_type else {
         panic!("New type");
@@ -370,10 +370,10 @@ fn following_the_pages_builds_the_shed() {
     );
     assert_eq!(wall_box(&doc_of(&s.app)), [0, 0, 16 * FT, 12 * FT]);
 
-    // Step 8: the 3D view and back, by its key.
-    s.click("3D view");
+    // Step 8: the 3D view and back, by the switch in the top bar.
+    s.click("3D");
     assert!(s.app.view3d);
-    s.click("3D view");
+    s.click("Plan");
     assert!(!s.app.view3d);
 
     // Step 9: the change, by retyping the dimension.

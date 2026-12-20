@@ -1,5 +1,10 @@
 //! Chart 1 of docs/mockups/statecharts.md: project, view, right tab and the
 //! proposal region of the shell. Rows C1.01 to C1.21.
+//!
+//! The screen builds the events of T-333b (open, create, close, view switch,
+//! Undo, Redo); the rest are built when T-333c and T-333d wire the tabs and
+//! the proposal bar, so the unused ones are allowed outside tests until then.
+#![cfg_attr(not(test), allow(dead_code))]
 
 /// Is a project open?
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

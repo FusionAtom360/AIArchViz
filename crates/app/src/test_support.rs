@@ -142,11 +142,24 @@ pub(crate) fn highlighted(
 
 /// A press and release of the primary button on the text `label`.
 pub(crate) fn click_on(ctx: &Context, app: &mut App, label: &str) -> bool {
+    click_text(ctx, app, label, false)
+}
+
+/// `click_on` the last text `label` drawn: the right panel's, not the
+/// rail's, where both show it ("Opening", "Select").
+pub(crate) fn click_last(ctx: &Context, app: &mut App, label: &str) -> bool {
+    click_text(ctx, app, label, true)
+}
+
+fn click_text(ctx: &Context, app: &mut App, label: &str, last: bool) -> bool {
     let drawn = texts(ctx, app);
-    let (_, rect) = drawn
-        .iter()
-        .find(|(t, _)| t == label)
-        .unwrap_or_else(|| panic!("{label} not drawn"));
+    let mut found = drawn.iter().filter(|(t, _)| t == label);
+    let (_, rect) = if last {
+        found.next_back()
+    } else {
+        found.next()
+    }
+    .unwrap_or_else(|| panic!("{label} not drawn"));
     let at = rect.center();
     let press = |pressed| egui::Event::PointerButton {
         pos: at,
@@ -156,6 +169,33 @@ pub(crate) fn click_on(ctx: &Context, app: &mut App, label: &str) -> bool {
     };
     highlighted(ctx, app, at, vec![press(true)]);
     highlighted(ctx, app, at, vec![press(false)])
+}
+
+/// Chooses `unit` ("Inches" or "Feet") in the menu of the project's name in
+/// the top bar.
+pub(crate) fn choose_unit(ctx: &Context, app: &mut App, unit: &str) {
+    let name = app
+        .session
+        .as_ref()
+        .map(|s| s.document().project.name)
+        .unwrap_or_else(|| panic!("no project"));
+    click_on(ctx, app, &name);
+    click_on(ctx, app, unit);
+}
+
+/// Puts the keyboard focus in a text box: opens the Open… popup of the top
+/// bar and focuses its project folder box. The focus takes hold in the frame
+/// that draws the box, so one more frame is drawn.
+pub(crate) fn focus_text_box(ctx: &Context, app: &mut App) {
+    click_on(ctx, app, "Open…");
+    ctx.memory_mut(|m| m.request_focus(egui::Id::unique(crate::top_bar_ui::FOLDER_BOX)));
+    texts(ctx, app);
+}
+
+/// Takes the focus out of the box of `focus_text_box` and closes its popup.
+pub(crate) fn blur_text_box(ctx: &Context) {
+    ctx.memory_mut(|m| m.surrender_focus(egui::Id::unique(crate::top_bar_ui::FOLDER_BOX)));
+    egui::Popup::close_all(ctx);
 }
 
 /// `highlighted` with the pointer over the plan.

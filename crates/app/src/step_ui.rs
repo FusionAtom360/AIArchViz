@@ -1,40 +1,49 @@
-//! Undo and redo in the bottom bar and by key (T-212).
+//! Undo and redo in the top bar and by key (T-212, T-333b).
 
 use crate::App;
 use crate::session::Step;
+use crate::statechart::ShellAction;
+use crate::statechart::ShellEvent;
 use eframe::egui;
 
 impl App {
-    /// Why Undo or Redo is disabled now, or None when it is enabled.
+    /// Why Undo or Redo is disabled now, or None when it is enabled: no
+    /// project, nothing to undo or redo, or a proposal Pending (C1.21).
     pub(crate) fn step_blocked(&self, step: Step) -> Option<String> {
-        match &self.session {
-            None => Some("No project is open.".to_string()),
-            Some(session) => session.blocked(step),
+        let Some(session) = &self.session else {
+            return Some("No project is open.".to_string());
+        };
+        if let Some(why) = session.blocked(step) {
+            return Some(why);
         }
+        let event = match step {
+            Step::Undo => ShellEvent::Undo,
+            Step::Redo => ShellEvent::Redo,
+        };
+        let (_, action) = crate::statechart::shell_step(self.shell_state(), event);
+        matches!(action, ShellAction::None).then(|| {
+            format!(
+                "A proposal is waiting: Confirm or Discard it before you {}.",
+                step.name()
+            )
+        })
     }
 
     /// Undoes or redoes at once (Q-86 (3)(a)). With nothing to undo or
-    /// redo, nothing changes, the proposal under review included, and the
-    /// message says why. Otherwise a proposal under review is discarded
-    /// first, and the message says so.
+    /// redo, or a proposal waiting, nothing changes, the proposal under
+    /// review included, and the message says why.
     pub(crate) fn take_step(&mut self, step: Step) {
         if let Some(why) = self.step_blocked(step) {
             self.message = why;
             return;
         }
         let verb = step.name();
-        let discarded = self
-            .pending
-            .as_ref()
-            .map(|(what, _)| format!("{what}: discarded to {verb}. "))
-            .unwrap_or_default();
-        self.release();
         let Some(session) = &self.session else {
             return;
         };
         self.message = match session.step(step) {
-            Ok(done) => format!("{discarded}{done}."),
-            Err(e) => format!("{discarded}Could not {verb}: {e}"),
+            Ok(done) => format!("{done}."),
+            Err(e) => format!("Could not {verb}: {e}"),
         };
     }
 
@@ -94,7 +103,6 @@ mod tests {
     use crate::App;
     use crate::session::Step;
     use crate::test_support::*;
-    use crate::top_bar_ui::TOP_TEXT_BOXES;
     use eframe::egui;
     use eframe::egui::Context;
     use eframe::egui::Pos2;
@@ -198,7 +206,7 @@ mod tests {
         commit_node(&ctx, &mut app, 1);
         let after = canonical(&app);
         let pointer = Pos2::new(1200.0, 600.0);
-        ctx.memory_mut(|m| m.request_focus(egui::Id::unique(TOP_TEXT_BOXES[0])));
+        focus_text_box(&ctx, &mut app);
         for event in [
             ctrl(egui::Key::Z, false),
             ctrl(egui::Key::Y, false),
@@ -209,15 +217,15 @@ mod tests {
             assert_eq!(canonical(&app), after);
         }
         // Out of the text box, Ctrl+Z undoes it.
-        ctx.memory_mut(|m| m.surrender_focus(egui::Id::unique(TOP_TEXT_BOXES[0])));
+        blur_text_box(&ctx);
         shapes_after(&ctx, &mut app, pointer, vec![ctrl(egui::Key::Z, false)]);
         assert_eq!(version(&app), 2, "{}", app.status());
         let _ = std::fs::remove_dir_all(&dir);
     }
 
     /// T-212 Done when: edits made by the CLI while the app is open are
-    /// undone in the same order. A proposal under review is discarded
-    /// first, with a message.
+    /// undone in the same order. A proposal under review blocks Undo until
+    /// it is discarded (T-333b, C1.21).
     #[test]
     fn cli_edits_are_undone_in_the_same_order() {
         let ctx = context();
@@ -239,15 +247,23 @@ mod tests {
         app.propose_actions("Node", vec![node_at(4)]);
         assert!(app.pending.is_some());
         let pointer = Pos2::new(1200.0, 600.0);
+        // While the proposal waits, Ctrl+Z changes nothing and says why
+        // (C1.21); once it is discarded the undos run in order.
+        shapes_after(&ctx, &mut app, pointer, vec![ctrl(egui::Key::Z, false)]);
+        assert!(app.pending.is_some(), "the proposal is kept");
+        assert_eq!(canonical(&app), states[3]);
+        assert!(
+            app.status().contains("A proposal is waiting"),
+            "{}",
+            app.status()
+        );
+        app.release();
         for k in (1..=3).rev() {
             shapes_after(&ctx, &mut app, pointer, vec![ctrl(egui::Key::Z, false)]);
             assert!(app.pending.is_none());
             assert_eq!(canonical(&app), states[k - 1], "undo of commit {k}");
             let status = app.status();
             assert!(status.contains(&format!("Undid commit {k}: ")), "{status}");
-            if k == 3 {
-                assert!(status.contains("Node: discarded to undo."), "{status}");
-            }
         }
         let _ = std::fs::remove_dir_all(&dir);
     }

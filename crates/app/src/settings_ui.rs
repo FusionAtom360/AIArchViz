@@ -117,8 +117,9 @@ mod tests {
         click_on(&ctx, &mut app, "Undo");
         assert_eq!(canonical(&app), before, "undo of the bare 6 in inches");
 
-        // The unit is proposed, not committed.
-        click_on(&ctx, &mut app, "Feet");
+        // The unit is proposed, not committed. It is in the menu of the
+        // project's name in the top bar.
+        choose_unit(&ctx, &mut app, "Feet");
         assert!(app.pending.is_some(), "{}", app.message);
         assert_eq!(canonical(&app), before, "nothing commits before Confirm");
         commit_review(&mut app);
@@ -142,9 +143,9 @@ mod tests {
 
         // Choosing the unit already set proposes nothing.
         app.pending = None;
-        click_on(&ctx, &mut app, "Feet");
+        choose_unit(&ctx, &mut app, "Feet");
         assert!(app.pending.is_none());
-        click_on(&ctx, &mut app, "Inches");
+        choose_unit(&ctx, &mut app, "Inches");
         commit_review(&mut app);
         assert_eq!(canonical(&app), before, "inches again is the original");
         click_on(&ctx, &mut app, "Undo");

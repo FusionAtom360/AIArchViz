@@ -7,7 +7,7 @@
 
 use crate::App;
 use crate::camera::Mode;
-use crate::scene::Entity;
+use crate::statechart::Tool;
 use eframe::egui;
 
 /// What a shortcut, or its button, does.
@@ -103,25 +103,23 @@ impl App {
     pub(crate) fn run_command(&mut self, command: Command) {
         let open = self.session.is_some();
         match command {
+            // With no project the start screen shows, and Fit and Frame
+            // have no view to act on.
+            _ if !open => {}
             Command::ToggleView => self.toggle_3d(),
             Command::Fit => self.fit(),
             Command::Frame => self.frame_selected(),
-            _ if !open => {}
-            Command::Walls => self.toggle_walls(),
-            Command::Dimension => self.toggle_dimensions(),
-            Command::Opening => self.toggle_openings(),
-            Command::Equipment => self.toggle_equipment(),
-            Command::Room => self.toggle_room(),
-            Command::Split => {
-                if let Some(Entity::Wall(id)) = self.plan.selected {
-                    self.toggle_split(id);
-                }
-            }
+            Command::Walls => self.pick_tool(Tool::Walls),
+            Command::Dimension => self.pick_tool(Tool::Dimension),
+            Command::Opening => self.pick_tool(Tool::Opening),
+            Command::Equipment => self.pick_tool(Tool::Equipment),
+            Command::Room => self.pick_tool(Tool::Room),
+            Command::Split => self.pick_tool(Tool::Split),
             Command::Phases => self.plan.phases = !self.plan.phases,
             Command::Orbit => self.viewer.camera.mode = Mode::Orbit,
             Command::Walk => self.viewer.camera.mode = Mode::Walk,
             Command::Measure if self.view3d => self.viewer.toggle_measure(),
-            Command::Measure => self.toggle_plan_measure(),
+            Command::Measure => self.pick_tool(Tool::Measure),
             Command::Section => self.viewer.section_on = !self.viewer.section_on,
         }
     }
@@ -169,7 +167,9 @@ mod tests {
     use crate::bar_ui::tests::click_in;
     use crate::bar_ui::tests::open_shop;
     use crate::bar_ui::tests::texts_in;
+    use crate::scene::Entity;
     use crate::test_support::*;
+    use crate::top_bar_ui::FOLDER_BOX;
     use eframe::egui::Context;
     use eframe::egui::Pos2;
     use eframe::egui::vec2;
@@ -177,17 +177,18 @@ mod tests {
     const SIZE: egui::Vec2 = vec2(1600.0, 900.0);
 
     /// The button's label, in the view it is shown.
-    fn label(command: Command) -> &'static str {
+    fn label(command: Command, view3d: bool) -> &'static str {
         match command {
-            Command::ToggleView => "3D view",
+            Command::ToggleView if view3d => "Plan",
+            Command::ToggleView => "3D",
             Command::Fit => "Fit",
-            Command::Frame => "Frame selected",
-            Command::Walls => "Draw walls",
+            Command::Frame => "Frame sel.",
+            Command::Walls => "Walls",
             Command::Dimension => "Dimension",
-            Command::Opening => "Opening tool",
-            Command::Equipment => "Equipment tool",
-            Command::Room => "Room tool",
-            Command::Split => "Split",
+            Command::Opening => "Opening",
+            Command::Equipment => "Equipment",
+            Command::Room => "Room",
+            Command::Split => "Split wall",
             Command::Phases => "Phases",
             Command::Orbit => "Orbit",
             Command::Walk => "Walk",
@@ -273,7 +274,7 @@ mod tests {
                 visited += 1;
                 let (ctx, mut by_click) = set_up(&format!("keys-click-{n}-{view3d}"), view3d);
                 let (_, mut by_key) = set_up(&format!("keys-key-{n}-{view3d}"), view3d);
-                click_in(&ctx, &mut by_click, SIZE, label(s.command));
+                click_in(&ctx, &mut by_click, SIZE, label(s.command, view3d));
                 let untouched = state(&by_key, Some(s.command));
                 press(&ctx, &mut by_key, s.key, egui::Modifiers::default());
                 let (clicked, pressed) = (
@@ -318,7 +319,7 @@ mod tests {
         for view3d in [false, true] {
             let (ctx, mut app) = set_up(&format!("hover-{view3d}"), view3d);
             for s in TABLE.iter().filter(|s| s.view.applies(!view3d)) {
-                let at = rect_center(&texts_in(&ctx, &mut app, SIZE), label(s.command));
+                let at = rect_center(&texts_in(&ctx, &mut app, SIZE), label(s.command, view3d));
                 let tip = hover_text_at(&ctx, &mut app, at);
                 let want = format!("({})", key_name(s.key));
                 assert!(
@@ -393,9 +394,9 @@ mod tests {
                         s.command
                     );
                 }
-                ctx.memory_mut(|m| {
-                    m.request_focus(egui::Id::unique(crate::top_bar_ui::TOP_TEXT_BOXES[0]));
-                });
+                // The Open… popup's folder box, in the window of these clicks.
+                click_in(&ctx, &mut app, SIZE, "Open…");
+                ctx.memory_mut(|m| m.request_focus(egui::Id::unique(FOLDER_BOX)));
                 texts_in(&ctx, &mut app, SIZE);
                 press(&ctx, &mut app, s.key, egui::Modifiers::default());
                 assert_eq!(state(&app, None), before, "{:?} in a text box", s.command);

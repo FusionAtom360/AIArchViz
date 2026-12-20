@@ -33,7 +33,7 @@ fn a_space_without_slab_or_ceiling_is_selected_deleted_and_made_again() {
     click_on(&ctx, &mut app, "Confirm");
     assert!(doc_of(&app).spaces.is_empty(), "{}", app.message);
 
-    click_on(&ctx, &mut app, "Room tool");
+    click_on(&ctx, &mut app, "Room");
     app.room_click(middle);
     let Some(draft) = &mut app.room.draft else {
         panic!("a draft: {}", app.message);
@@ -65,7 +65,7 @@ fn a_selected_space_names_its_ceiling_and_slab_in_the_panel() {
 fn the_room_tool_offers_only_the_missing_slab() {
     let (ctx, mut app, [space, slab, _]) = shed_with_room("room-refit-slab");
     remove(&mut app, &[slab]);
-    click_on(&ctx, &mut app, "Room tool");
+    click_on(&ctx, &mut app, "Room");
     app.room_click((8 * FT, 6 * FT));
     let drawn = texts(&ctx, &mut app);
     let has = |label: &str| drawn.iter().any(|(t, _)| t == label);
@@ -112,7 +112,7 @@ fn every_disabled_propose_says_why() {
         assert!(app.pending.is_none(), "{reason}: Propose was enabled");
     };
     // The space lacks neither part.
-    click_on(&ctx, &mut app, "Room tool");
+    click_on(&ctx, &mut app, "Room");
     app.room_click((8 * FT, 6 * FT));
     check(&ctx, &mut app, "it has its floor slab and ceiling already");
 
@@ -182,7 +182,7 @@ fn clicks_on_the_shop_step_through_slab_ceiling_space_and_roof() {
     app.room_click((seed.x.nanometers(), seed.y.nanometers()));
     click_on(&ctx, &mut app, "Propose");
     commit_review(&mut app);
-    click_on(&ctx, &mut app, "Room tool");
+    click_on(&ctx, &mut app, "Room");
     let doc = doc_of(&app);
     assert_eq!(doc.ceilings.len(), 1, "{}", app.message);
     assert_eq!((doc.spaces.len(), doc.slabs.len()), (4, 1));

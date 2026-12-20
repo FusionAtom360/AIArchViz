@@ -434,7 +434,7 @@ fn shed_with_room(tag: &str) -> (egui::Context, crate::App, [Uuid; 3]) {
     let (dir, _) = g5_shed(tag);
     let (ctx, mut app) = app_with_room_tool(&dir);
     make_room(&ctx, &mut app, (8 * FT, 6 * FT), "Shed", "");
-    click_on(&ctx, &mut app, "Room tool");
+    click_on(&ctx, &mut app, "Room");
     assert!(!app.plan.room);
     let doc = doc_of(&app);
     let ids = [

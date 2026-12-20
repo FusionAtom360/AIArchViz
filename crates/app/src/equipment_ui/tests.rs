@@ -231,7 +231,7 @@ fn an_overlapping_item_shows_its_violation_and_it_can_be_accepted() {
         existing.center.x.nanometers(),
         existing.center.y.nanometers(),
     );
-    click_on(&ctx, &mut app, "Equipment tool");
+    click_on(&ctx, &mut app, "Equipment");
     place_at(&ctx, &mut app, &name, center);
     let review = review_of(&app);
     assert!(

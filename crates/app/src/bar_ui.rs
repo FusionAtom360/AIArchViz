@@ -1,28 +1,16 @@
-//! The bottom bar (T-222, Q-94 (2), (12), (13)): two rows, the buttons of
-//! the view shown, then the one status line (T-204b) below them, so
-//! neither runs off the window. The plan shows its tools; the 3D view shows
-//! its controls (orbit, walk, measure, section) in their place.
+//! The bottom bar (T-222, Q-94 (2), (12), (13); T-333b, DEC-57 5): the
+//! status line alone, one fixed-height row. The buttons it once held are in
+//! the top bar (view switch, Undo, Redo), the left rail (tools and 3D
+//! controls) and the canvas overlays (Fit, Frame selected, the scale).
 
 use crate::App;
-use crate::shortcuts::Command;
-use crate::shortcuts::hover;
 use crate::status;
 use eframe::egui;
 
 impl App {
-    /// The bottom bar: buttons, then the status line.
+    /// The bottom bar: the status line and nothing else.
     pub(crate) fn bottom_bar(&mut self, ui: &mut egui::Ui) {
-        egui::Panel::bottom("status").show(ui, |ui| {
-            ui.horizontal_wrapped(|ui| {
-                self.common_buttons(ui);
-                if self.view3d {
-                    self.view_buttons(ui);
-                } else {
-                    self.plan_buttons(ui);
-                }
-            });
-            self.status_row(ui);
-        });
+        egui::Panel::bottom("status").show(ui, |ui| self.status_row(ui));
     }
 
     /// The status row (T-235): always one row of `status::ROW_HEIGHT`. The
@@ -85,107 +73,6 @@ impl App {
         };
         if !framed {
             self.message = "Frame selected: the selection is not in this view.".to_string();
-        }
-    }
-
-    /// The buttons of both views: the view switch, Fit, Frame selected, Undo
-    /// and Redo.
-    fn common_buttons(&mut self, ui: &mut egui::Ui) {
-        if ui
-            .add(egui::Button::selectable(self.view3d, "3D view"))
-            .on_hover_text(hover(
-                "Switch between the plan and the 3D view",
-                Command::ToggleView,
-            ))
-            .clicked()
-        {
-            self.run_command(Command::ToggleView);
-        }
-        if ui
-            .button("Fit")
-            .on_hover_text(hover("Fit the whole model in the view", Command::Fit))
-            .clicked()
-        {
-            self.run_command(Command::Fit);
-        }
-        if ui
-            .button("Frame selected")
-            .on_hover_text(hover("Zoom to the whole selected element", Command::Frame))
-            .clicked()
-        {
-            self.run_command(Command::Frame);
-        }
-        self.step_buttons(ui);
-    }
-
-    /// The 3D controls: orbit, walk, measure and the section.
-    fn view_buttons(&mut self, ui: &mut egui::Ui) {
-        let unit = self
-            .session
-            .as_ref()
-            .map_or(archviz_core::ProjectUnit::Inches, |s| {
-                s.document().project.default_unit
-            });
-        let open = self.session.is_some();
-        ui.add_enabled_ui(open, |ui| self.viewer.controls(ui, unit));
-    }
-
-    /// The plan's tools.
-    fn plan_buttons(&mut self, ui: &mut egui::Ui) {
-        let open = self.session.is_some();
-        let tools = [
-            (
-                self.plan.walls.is_some(),
-                "Draw walls",
-                "Click to place each point; click the first point to close, Enter or                  double-click to finish, Esc to cancel",
-                Command::Walls,
-            ),
-            (
-                self.plan.dimensions.is_some(),
-                "Dimension",
-                "Pick two references (wall face, wall center or datum), then type the                  value in the panel at the right; Esc to cancel",
-                Command::Dimension,
-            ),
-            (
-                self.plan.openings.is_some(),
-                "Opening tool",
-                "Place a door, window or opening by clicking on a wall, or on a                  reference along the wall to measure from it; Esc to cancel",
-                Command::Opening,
-            ),
-            (
-                self.plan.equipment,
-                "Equipment tool",
-                "Place equipment by clicking where its center goes",
-                Command::Equipment,
-            ),
-            (
-                self.plan.room,
-                "Room tool",
-                "Click inside walls to make a space, floor slab and ceiling",
-                Command::Room,
-            ),
-            (
-                self.plan.measure.is_some(),
-                "Measure",
-                "Click two points (wall faces and datums snap) to read the distance in X, in Y and \
-                 straight; nothing is changed",
-                Command::Measure,
-            ),
-            (
-                self.plan.phases,
-                "Phases",
-                "Show existing, new and demolished walls together, with each changed                  existing wall's baseline position",
-                Command::Phases,
-            ),
-        ];
-        for (on, label, tip, command) in tools {
-            if ui
-                .add_enabled(open, egui::Button::selectable(on, label))
-                .on_hover_text(hover(tip, command))
-                .clicked()
-            {
-                self.run_command(command);
-            }
         }
     }
 }

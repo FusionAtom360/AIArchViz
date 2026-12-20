@@ -127,7 +127,7 @@ fn with_auto_commit_on_each_common_edit_commits_or_says_why_it_asks() {
     got.push(("retype an opening's offset", r));
 
     let (ctx, mut app, _) = t203_room_with_room_tool("auto-retype");
-    click_on(&ctx, &mut app, "Room tool");
+    click_on(&ctx, &mut app, "Room");
     let doc = document(&app);
     let six = distance_value(&doc, 135 * INCH);
     app.edit_dimension(six);
@@ -233,7 +233,7 @@ fn with_auto_commit_on_each_common_edit_commits_or_says_why_it_asks() {
     got.push(("delete a room", r));
 
     let (ctx, mut app, _) = t203_room_with_room_tool("auto-storey");
-    click_on(&ctx, &mut app, "Room tool");
+    click_on(&ctx, &mut app, "Room");
     let r = with_the_box_on(&ctx, &mut app, |ctx, app| {
         retype_storey(ctx, app, ["", "", "", "9'"]);
     });
@@ -241,7 +241,7 @@ fn with_auto_commit_on_each_common_edit_commits_or_says_why_it_asks() {
 
     let (ctx, mut app, _) = shop_app("auto-unit");
     let r = with_the_box_on(&ctx, &mut app, |ctx, app| {
-        click_on(ctx, app, "Feet");
+        choose_unit(ctx, app, "Feet");
     });
     got.push(("default unit", r));
 

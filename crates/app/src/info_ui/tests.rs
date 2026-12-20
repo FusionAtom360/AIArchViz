@@ -5,7 +5,6 @@ use crate::scene::Scene;
 use crate::scene::tests::shop;
 use crate::session::Session;
 use crate::test_support::*;
-use crate::top_bar_ui::TOP_TEXT_BOXES;
 use archviz_core::Uuid;
 use eframe::egui;
 use eframe::egui::Pos2;
@@ -68,10 +67,10 @@ fn deleting_a_wall_of_the_t203_room_is_reviewed_and_undone_exactly() {
     assert!(status.contains(&names), "{status}");
 
     // Delete in a text box proposes nothing.
-    ctx.memory_mut(|m| m.request_focus(egui::Id::unique(TOP_TEXT_BOXES[0])));
+    focus_text_box(&ctx, &mut app);
     shapes_after(&ctx, &mut app, at, vec![key(egui::Key::Delete)]);
     assert!(app.pending.is_none(), "Delete in a text box does nothing");
-    ctx.memory_mut(|m| m.surrender_focus(egui::Id::unique(TOP_TEXT_BOXES[0])));
+    blur_text_box(&ctx);
 
     // Delete opens a review listing the wall and its dimension.
     shapes_after(&ctx, &mut app, at, vec![key(egui::Key::Delete)]);

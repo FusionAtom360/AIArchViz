@@ -45,7 +45,7 @@ pub(super) fn draw_room(app: &mut App) {
 /// The T-203 room (four dimensioned walls) with no tool on.
 pub(super) fn plain_room(tag: &str) -> (eframe::egui::Context, App) {
     let (ctx, mut app, _) = t203_room_with_room_tool(tag);
-    click_on(&ctx, &mut app, "Room tool");
+    click_on(&ctx, &mut app, "Room");
     (ctx, app)
 }
 
@@ -57,8 +57,8 @@ pub(super) fn place_opening(
     kind: &str,
     sizes: [&str; 3],
 ) {
-    click_on(ctx, app, "Opening tool");
-    click_on(ctx, app, kind);
+    click_on(ctx, app, "Opening");
+    click_last(ctx, app, kind);
     let doc = document(app);
     let host = wall_id(&doc, "W-001");
     let shape = wall_shape(app, "W-001");

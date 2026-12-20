@@ -85,7 +85,12 @@
 //! are drawn in the plan and the 3D view.
 //!
 //! T-208 (Q-101 (5)): a first-run walkthrough (walkthrough.rs) at the left
-//! takes a new user through a small shed; the top bar opens it again.
+//! takes a new user through a small shed; the top bar's ? opens it again.
+//!
+//! T-333b (DEC-57 1, 2, 5): the window frame (frame_ui.rs). One top bar row
+//! (top_bar_ui.rs), a start screen with no project open (start_ui.rs), a
+//! left tool rail (rail_ui.rs), Fit, Frame selected and the scale on the
+//! canvas, and the status line as the only bottom bar (bar_ui.rs).
 
 mod agent_overlay;
 mod agent_ui;
@@ -107,6 +112,7 @@ mod equipment_ui;
 mod escape;
 mod export_ui;
 mod fonts;
+mod frame_ui;
 mod gpu;
 mod grab;
 mod info_ui;
@@ -124,6 +130,7 @@ mod operator_ui;
 mod plan_view;
 mod preview;
 mod proposal_state;
+mod rail_ui;
 mod recent;
 mod report;
 mod review;
@@ -142,7 +149,7 @@ mod snap;
 #[cfg(test)]
 mod source_files;
 mod split;
-#[cfg(test)]
+mod start_ui;
 mod statechart;
 mod status;
 mod status_text;
@@ -303,6 +310,9 @@ struct App {
     model_config: Option<archviz_converters::ModelConfig>,
     /// The operator form being filled in (T-506b).
     operators: operator_ui::State,
+    /// What the window frame remembers: the close question, the start
+    /// screen's unit (T-333b).
+    frame: frame_ui::Frame,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -369,6 +379,7 @@ impl App {
             model_job: None,
             model_config: None,
             operators: operator_ui::State::default(),
+            frame: frame_ui::Frame::default(),
         }
     }
 
@@ -410,52 +421,12 @@ impl App {
         self.plan.auto_marked.clear();
         self.chat.clear();
     }
-
-    /// The whole window: project controls on top, tools and the status line
-    /// in the bottom bar (bar_ui.rs), the info and review panel at the right, the plan in
-    /// the middle.
-    fn layout(&mut self, ui: &mut egui::Ui) {
-        self.update_report();
-        self.refresh_preview();
-        self.poll_texture_import(&ui.ctx().clone());
-        self.poll_model_import(&ui.ctx().clone());
-        self.escape_key(&ui.ctx().clone());
-        self.step_keys(&ui.ctx().clone());
-        self.shortcut_keys(&ui.ctx().clone());
-        egui::Panel::top("top").show(ui, |ui| self.top_bar(ui));
-        self.bottom_bar(ui);
-        self.walkthrough_panel(ui);
-        let window = ui.ctx().content_rect().width();
-        egui::Panel::right("info")
-            .resizable(true)
-            .default_size(side_panel_width(window))
-            .show(ui, |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| self.info(ui));
-            });
-        egui::CentralPanel::default().show(ui, |ui| {
-            if self.view3d {
-                self.view_3d(ui);
-            } else {
-                self.plan(ui);
-            }
-        });
-        self.note_text_focus(&ui.ctx().clone());
-        // After the views ran, so the pose, selection and hover are this
-        // frame's (T-304b).
-        self.report_view();
-    }
 }
 
 impl eframe::App for App {
     fn ui(&mut self, ui: &mut egui::Ui, _frame: &mut eframe::Frame) {
         self.layout(ui);
     }
-}
-
-/// The side panel opens one quarter of the window wide, never under 300 px
-/// (Q-97 (9)).
-fn side_panel_width(window: f32) -> f32 {
-    (window / 4.0).max(300.0)
 }
 
 /// The window opens maximized, keeping its title bar and the taskbar

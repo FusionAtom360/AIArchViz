@@ -31,7 +31,7 @@ fn waiting(app: &mut App) -> (String, Vec<String>) {
 fn a_pending_proposal_is_not_replaced_by_the_unit_buttons_or_delete() {
     let (ctx, mut app, doc) = shop_app("pending-unit");
     let before = waiting(&mut app);
-    click_on(&ctx, &mut app, "Feet");
+    choose_unit(&ctx, &mut app, "Feet");
     refused(&app, &before);
     assert!(
         app.message.starts_with("Default unit feet: "),
@@ -59,7 +59,7 @@ fn a_pending_proposal_is_not_replaced_by_the_unit_buttons_or_delete() {
     app.delete(opening);
     assert_eq!(held(&app).0, "Delete");
     app.release();
-    click_on(&ctx, &mut app, "Feet");
+    choose_unit(&ctx, &mut app, "Feet");
     assert_eq!(held(&app).0, "Default unit feet");
 }
 
@@ -120,7 +120,7 @@ fn a_wall_run_is_kept_while_a_proposal_waits() {
 #[test]
 fn the_opening_form_and_thickness_box_keep_their_text_while_a_proposal_waits() {
     let (ctx, mut app, doc) = shop_app("pending-opening");
-    click_on(&ctx, &mut app, "Opening tool");
+    click_on(&ctx, &mut app, "Opening");
     let host = wall_id(&doc, "W-003");
     let shape = wall_shape(&app, "W-003");
     let along = crate::scene::along(shape.direction);

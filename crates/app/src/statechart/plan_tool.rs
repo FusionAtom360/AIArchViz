@@ -2,6 +2,11 @@
 //! progress. Rows C2.01 to C2.14 (C2.11 also starts the 3D rail, see
 //! controls3d.rs). One tool is active at a time: `Mode` holds exactly one.
 //! The built `escape.rs` rule is rows C2.07 to C2.10.
+//!
+//! The screen builds only `ToolKey` (the rail and the tool keys, T-333b); the
+//! other events stay with the plan's own handlers, so the unused ones are
+//! allowed outside tests.
+#![cfg_attr(not(test), allow(dead_code))]
 
 /// A tool the rail offers; `Select` is the default.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]

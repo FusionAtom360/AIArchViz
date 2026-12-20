@@ -55,7 +55,7 @@ fn a_conflicting_dimension_is_red_and_delete_in_a_text_box_does_nothing() {
     // and press Delete: no proposal.
     click_on(&ctx, &mut app, "11'-3\"");
     assert_eq!(app.plan.selected_dimension, Some(id));
-    ctx.memory_mut(|m| m.request_focus(egui::Id::unique(TOP_TEXT_BOXES[0])));
+    focus_text_box(&ctx, &mut app);
     shapes_after(&ctx, &mut app, pointer, vec![key(egui::Key::Delete)]);
     assert!(
         app.pending.is_none(),

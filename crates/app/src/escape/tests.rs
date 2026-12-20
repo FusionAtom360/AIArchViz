@@ -5,7 +5,6 @@ use crate::dimension::Kind;
 use crate::dimension::Picked;
 use crate::scene::Entity;
 use crate::test_support::*;
-use crate::top_bar_ui::TOP_TEXT_BOXES;
 use archviz_core::Action;
 use archviz_core::CreateNode;
 use archviz_core::Length;
@@ -301,9 +300,7 @@ fn esc_in_a_text_box_changes_no_tool() {
     };
     tool.click(scene, (0, 0), INCH, INCH);
     let points = app.plan.walls.as_ref().map(|t| t.points().len());
-    ctx.memory_mut(|m| m.request_focus(egui::Id::unique(TOP_TEXT_BOXES[0])));
-    // The focus takes hold in the frame that draws the box.
-    texts(&ctx, &mut app);
+    focus_text_box(&ctx, &mut app);
     esc(&ctx, &mut app);
     assert!(app.plan.walls.is_some());
     assert_eq!(app.plan.walls.as_ref().map(|t| t.points().len()), points);

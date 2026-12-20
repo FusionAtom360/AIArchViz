@@ -316,7 +316,8 @@ fn each_rows_select_button_selects_its_entity() {
         let drawn = tall_frames(&ctx, &mut app, Vec::new(), Pos2::ZERO);
         let (_, rect) = drawn
             .iter()
-            .filter(|(t, _)| t == "Select")
+            // Not the rail's Select row, at the left.
+            .filter(|(t, r)| t == "Select" && r.min.x > 200.0)
             .nth(i)
             .unwrap_or_else(|| panic!("no Select button {i}"));
         let at = rect.center();

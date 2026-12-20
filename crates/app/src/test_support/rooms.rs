@@ -11,7 +11,7 @@ pub(crate) fn bare_shop_with_equipment_tool(tag: &str) -> (Context, App) {
     let mut app = App::new();
     app.opened(Session::open(&dir, Box::new(|| {})));
     let _ = texts(&ctx, &mut app);
-    click_on(&ctx, &mut app, "Equipment tool");
+    click_on(&ctx, &mut app, "Equipment");
     assert!(app.plan.equipment);
     (ctx, app)
 }
@@ -84,7 +84,7 @@ pub(crate) fn t203_room_with_room_tool(tag: &str) -> (Context, App, viewport::Wo
     let (dir, doc) = crate::session::dimension_tests::t203_room(tag);
     app.opened(Session::open(&dir, Box::new(|| {})));
     let _ = texts(&ctx, &mut app);
-    click_on(&ctx, &mut app, "Room tool");
+    click_on(&ctx, &mut app, "Room");
     assert!(app.plan.room);
     let scene = Scene::build(&doc).unwrap_or_else(|e| panic!("{e}"));
     let points: Vec<_> = scene
@@ -139,7 +139,7 @@ pub(crate) fn room_made(tag: &str) -> (Context, App, viewport::World, [Uuid; 3])
     click_on(&ctx, &mut app, "Propose");
     accept_all(&mut app);
     confirm_offscreen(&mut app);
-    click_on(&ctx, &mut app, "Room tool");
+    click_on(&ctx, &mut app, "Room");
     assert!(!app.plan.room);
     let doc = doc_of(&app);
     let first = |ids: Vec<&Uuid>| ids.first().map_or_else(|| panic!("one"), |id| **id);
@@ -257,7 +257,7 @@ pub(crate) fn app_with_room_tool(dir: &std::path::Path) -> (Context, App) {
     let mut app = App::new();
     app.opened(Session::open(dir, Box::new(|| {})));
     let _ = texts(&ctx, &mut app);
-    click_on(&ctx, &mut app, "Room tool");
+    click_on(&ctx, &mut app, "Room");
     assert!(app.plan.room);
     (ctx, app)
 }

@@ -30,7 +30,7 @@ fn the_shop_fixtures_openings_can_be_entered_in_the_app() {
     let mut app = App::new();
     app.opened(Session::open(&dir, Box::new(|| {})));
     let _ = texts(&ctx, &mut app);
-    click_on(&ctx, &mut app, "Opening tool");
+    click_on(&ctx, &mut app, "Opening");
 
     for want in full.openings.values() {
         let host = &full.walls[&want.host];
@@ -45,7 +45,7 @@ fn the_shop_fixtures_openings_can_be_entered_in_the_app() {
         let at = want.start.nanometers() + shift;
         let pointer = centerline(&full, want.host, at);
 
-        click_on(&ctx, &mut app, opening::kind_name(want.kind));
+        click_last(&ctx, &mut app, opening::kind_name(want.kind));
         assert_eq!(app.plan.openings, Some(want.kind));
         let site = opening::site(scene_of(&app), pointer, 1000, INCH / 16)
             .unwrap_or_else(|| panic!("no wall at {pointer:?}"));
@@ -121,7 +121,7 @@ fn an_opening_too_close_to_a_wall_end_shows_its_violation_before_confirm() {
     let mut app = App::new();
     app.opened(Session::open(&dir, Box::new(|| {})));
     let _ = texts(&ctx, &mut app);
-    click_on(&ctx, &mut app, "Opening tool");
+    click_on(&ctx, &mut app, "Opening");
     let (wall, shape) = {
         let scene = scene_of(&app);
         let w = scene
@@ -285,7 +285,7 @@ fn drafting(tag: &str) -> (eframe::egui::Context, App) {
     let mut app = App::new();
     app.opened(Session::open(&dir, Box::new(|| {})));
     let _ = texts(&ctx, &mut app);
-    click_on(&ctx, &mut app, "Opening tool");
+    click_on(&ctx, &mut app, "Opening");
     let wall = scene_of(&app)
         .walls
         .iter()
@@ -313,7 +313,7 @@ fn drafting(tag: &str) -> (eframe::egui::Context, App) {
 fn only_a_door_shows_no_sill_in_its_form_and_when_selected() {
     let (ctx, mut app) = drafting("t248-form");
     for kind in opening::KINDS {
-        click_on(&ctx, &mut app, opening::kind_name(kind));
+        click_last(&ctx, &mut app, opening::kind_name(kind));
         assert_eq!(app.opening.as_ref().map(|d| d.kind), Some(kind));
         let drawn = sill_texts(&ctx, &mut app);
         let want: &[&str] = if kind == OpeningKind::Door {

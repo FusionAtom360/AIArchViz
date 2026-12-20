@@ -20,7 +20,8 @@ pub(crate) fn empty_project(tag: &str) -> (std::path::PathBuf, Document) {
     let _ = std::fs::remove_dir_all(&base);
     let dir = base.join("project");
     let req = archviz_cli::NewRequest {
-        name: "Room".to_string(),
+        // Not a tool's name: the top bar shows it, and tests find buttons by text.
+        name: "Study".to_string(),
         building: "Main".to_string(),
         project_id: None,
         building_id: None,

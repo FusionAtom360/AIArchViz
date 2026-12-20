@@ -28,7 +28,16 @@ fn entity_id(entity: Entity) -> archviz_core::Uuid {
 impl App {
     /// Swaps the plan and the 3D view; the plan's selection carries over.
     pub(crate) fn toggle_3d(&mut self) {
-        self.view3d = !self.view3d;
+        // The shell chart (C1.06, C1.07) and the plan tool chart (C2.11):
+        // switching to 3D leaves the plan's tool; the selection stays.
+        let (next, action) = crate::statechart::shell_step(
+            self.shell_state(),
+            crate::statechart::ShellEvent::SwitchView,
+        );
+        if action == crate::statechart::ShellAction::LeavePlanTool {
+            self.leave_plan_tools();
+        }
+        self.view3d = next.view == crate::statechart::View::View3d;
         if self.view3d {
             self.viewer.selected = match (&self.session, self.plan.selected) {
                 (Some(session), Some(e)) => {

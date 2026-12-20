@@ -255,38 +255,17 @@ impl Viewer {
         true
     }
 
-    /// The 3D controls, drawn in the app's bottom bar (T-222): orbit and
-    /// walk, measure, and the section with its axis, offset and side.
-    pub fn controls(&mut self, ui: &mut egui::Ui, unit: ProjectUnit) {
-        for (mode, name, command) in [
-            (Mode::Orbit, "Orbit", Command::Orbit),
-            (Mode::Walk, "Walk", Command::Walk),
-        ] {
-            let tip = match mode {
-                Mode::Orbit => "Drag to turn the model about the point looked at",
-                Mode::Walk => "Look around with the mouse and walk with W, A, S and D",
-            };
-            if ui
-                .add(egui::Button::selectable(self.camera.mode == mode, name))
-                .on_hover_text(hover(tip, command))
-                .clicked()
-            {
-                self.camera.mode = mode;
-            }
-        }
-        if ui
-            .add(egui::Button::selectable(self.measuring, "Measure"))
-            .on_hover_text(hover(
-                "Click two points to measure between",
-                Command::Measure,
-            ))
-            .clicked()
-        {
-            self.toggle_measure();
-        }
-        ui.separator();
-        ui.checkbox(&mut self.section_on, "Section")
+    /// The section's fields, drawn in the right panel in 3D (T-333b; orbit,
+    /// walk, measure and the section switch are in the rail): its axis, its
+    /// offset with the parser echo, and the side kept.
+    pub fn section_fields(&mut self, ui: &mut egui::Ui, unit: ProjectUnit) {
+        ui.strong("Section plane")
             .on_hover_text(hover("Cut the model with a plane", Command::Section));
+        ui.horizontal_wrapped(|ui| self.section_row(ui, unit));
+        ui.separator();
+    }
+
+    fn section_row(&mut self, ui: &mut egui::Ui, unit: ProjectUnit) {
         egui::ComboBox::from_id_salt("section-axis")
             .selected_text(["X", "Y", "Z"][self.section_axis.min(2)])
             .width(40.0)

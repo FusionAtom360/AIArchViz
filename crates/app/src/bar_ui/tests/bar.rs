@@ -1,11 +1,12 @@
 use super::status::bar_rects;
 use super::*;
 
-/// T-222 done when: at 1280 px wide every bottom-bar button and the
-/// whole status line are on screen in both views, the status line in
-/// its own row below the buttons.
+/// T-222 done when: at 1280 px wide every button of the frame (top bar,
+/// rail, canvas) and the whole status line are on screen in both views,
+/// the status line in its own row below them (T-333b: the buttons are no
+/// longer in the bottom bar).
 #[test]
-fn at_1280_px_every_bar_button_and_the_whole_status_line_are_on_screen_in_both_views() {
+fn at_1280_px_every_frame_button_and_the_whole_status_line_are_on_screen_in_both_views() {
     let (ctx, mut app) = open_shop("bar-1280");
     let size = vec2(1280.0, 720.0);
     let screen = Rect::from_min_size(Pos2::ZERO, size);
@@ -13,11 +14,13 @@ fn at_1280_px_every_bar_button_and_the_whole_status_line_are_on_screen_in_both_v
     app.message = "A long message that goes on and on to see that the status line \
                        is shown whole, and not cut off at the edge of the window. "
         .repeat(3);
-    let plan_buttons: Vec<&str> = ["3D view", "Fit", "Undo", "Redo"]
+    let frame = ["Plan", "3D", "Fit", "Frame sel.", "Undo", "Redo"];
+    let plan_buttons: Vec<&str> = frame
         .into_iter()
         .chain(PLAN_TOOLS)
+        .chain(["Select", "Split wall"])
         .collect();
-    let view_buttons: Vec<&str> = ["3D view", "Fit", "Undo", "Redo"]
+    let view_buttons: Vec<&str> = frame
         .into_iter()
         .chain(VIEW_CONTROLS)
         .chain(["Keep below"])
@@ -124,7 +127,6 @@ fn the_wall_tools_options_are_in_the_side_panel_not_the_bar() {
     assert!(!is_drawn(&before, "Existing") && !is_drawn(&before, "Thickness"));
     app.toggle_walls();
     let drawn = texts_in(&ctx, &mut app, size);
-    let bar_top = rect_of(&drawn, "Fit").min.y;
     let panel_left = size.x - 400.0;
     for label in ["Draw walls", "Existing", "Thickness"] {
         let at = drawn
@@ -133,15 +135,25 @@ fn the_wall_tools_options_are_in_the_side_panel_not_the_bar() {
             .map(|(_, r)| *r)
             .find(|r| r.min.x >= panel_left)
             .unwrap_or_else(|| panic!("{label} not in the side panel: {drawn:?}"));
-        assert!(at.max.y < bar_top, "{label} {at:?} is in the bar");
+        assert!(at.min.y > 40.0, "{label} {at:?} is in the top bar");
     }
-    // The bar's buttons, left to right, are the same as before.
-    let mut order: Vec<(f32, &str)> = ["3D view", "Fit", "Undo", "Redo"]
+    assert!(
+        rect_of(&drawn, "Walls").max.x < 120.0,
+        "Walls is in the rail"
+    );
+    // The rail's tools, top to bottom, are in the order of the mockup.
+    let mut order: Vec<(f32, &str)> = PLAN_TOOLS
         .into_iter()
-        .chain(PLAN_TOOLS)
-        .map(|l| (rect_of(&drawn, l).min.x, l))
+        .map(|l| (rect_of(&drawn, l).min.y, l))
         .collect();
-    let sorted: Vec<&str> = order.iter().map(|(_, l)| *l).collect();
+    let sorted = [
+        "Walls",
+        "Opening",
+        "Equipment",
+        "Room",
+        "Dimension",
+        "Phases",
+    ];
     order.sort_by(|a, b| a.0.total_cmp(&b.0));
     assert_eq!(order.iter().map(|(_, l)| *l).collect::<Vec<_>>(), sorted);
 }

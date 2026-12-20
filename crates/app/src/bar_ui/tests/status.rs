@@ -10,9 +10,9 @@ fn width_of(ctx: &Context, text: &str) -> f32 {
     })
 }
 
-/// The bar's top edge, the status row, and the coordinates, as drawn.
+/// The bar's top edge, the status row, and the coordinates, as drawn. The
+/// bar is the status row alone (T-333b), the lowest text of the window.
 pub(super) fn bar_rects(drawn: &[(String, Rect)], app: &App) -> (f32, Rect, Option<Rect>) {
-    let top = rect_of(drawn, "Fit").min.y;
     let coordinates = if app.session.is_some() && app.view3d {
         app.viewer.readout()
     } else if app.session.is_some() {
@@ -22,9 +22,11 @@ pub(super) fn bar_rects(drawn: &[(String, Rect)], app: &App) -> (f32, Rect, Opti
     };
     let left = drawn
         .iter()
-        .find(|(t, r)| r.min.y > top && t.starts_with(&app.instruction()[..8]))
+        .filter(|(t, _)| t.starts_with(&app.instruction()[..8]))
         .map(|(_, r)| *r)
+        .max_by(|a, b| a.min.y.total_cmp(&b.min.y))
         .unwrap_or_else(|| panic!("no status text: {drawn:?}"));
+    let top = left.min.y;
     let coordinates = drawn
         .iter()
         .find(|(t, _)| !coordinates.is_empty() && *t == coordinates)
@@ -244,15 +246,15 @@ fn the_longer_guidance_is_on_the_tool_buttons_hover_text() {
             for c in &o.shapes {
                 crate::test_support::collect(&c.shape, &mut out);
             }
-            if let Some((t, _)) = out.iter().find(|(t, _)| t.contains("Esc")) {
+            if let Some((t, _)) = out.iter().find(|(t, _)| t.contains("Esc to cancel")) {
                 text = t.clone();
             }
         }
         text
     };
-    for label in ["Draw walls", "Dimension", "Opening tool"] {
+    for label in ["Walls", "Dimension", "Opening"] {
         let text = guidance(&ctx, &mut app, label);
-        assert!(text.contains("Esc"), "{label}: {text:?}");
+        assert!(text.contains("Esc to cancel"), "{label}: {text:?}");
     }
 }
 

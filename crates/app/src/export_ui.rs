@@ -63,7 +63,7 @@ impl App {
         let open = self.session.is_some();
         let mut chosen = None;
         ui.add_enabled_ui(open, |ui| {
-            ui.menu_button("Export", |ui| {
+            ui.menu_button("Export…", |ui| {
                 for (format, label) in FORMATS {
                     if ui.button(label).clicked() {
                         chosen = Some(format);

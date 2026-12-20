@@ -40,11 +40,12 @@ pub(crate) const PAGES: &[Page] = &[
     Page {
         title: "Start a new project",
         lines: &[
-            "At the top, press Browse… and choose an empty folder for the project.",
-            "Type Shed in New project name and in Building name, then press Create in \
-             project folder.",
-            "Default unit, at the top, says how a number typed without a unit is read. The \
-             lengths in these pages carry their units, so you can leave it.",
+            "On the start screen, press Browse… and choose an empty folder for the project.",
+            "Under New project, type Shed in Project name and in Building name, then press \
+             Create project.",
+            "Default unit says how a number typed without a unit is read. The lengths in \
+             these pages carry their units, so you can leave it. Once a project is open, it \
+             is in the menu of the project's name in the top bar.",
         ],
     },
     Page {
@@ -52,7 +53,7 @@ pub(crate) const PAGES: &[Page] = &[
         lines: &[
             "The shed is 16'-0\" wide (west to east) and 12'-0\" deep (south to north), \
              outside. North is up. All walls are new and 0'-6\" thick.",
-            "Press Draw walls. The first time, this proposes the storey and origin datum: \
+            "Press Walls in the rail at the left. The first time, this proposes the storey and origin datum: \
              press Confirm.",
             "In the panel at the right, type 0'-6\" in Thickness and leave Existing off.",
             "Click the four corners of a rectangle, starting on the purple dot named Origin (the origin datum), then click \
@@ -73,7 +74,7 @@ pub(crate) const PAGES: &[Page] = &[
         lines: &[
             "It runs north to south. Its center is 6'-0\" from the inside face of the west \
              wall.",
-            "Press Draw walls. Click the middle of the south wall's thickness about where \
+            "Press Walls. Click the middle of the south wall's thickness about where \
              the new wall goes, then the north wall, and press Enter. Confirm. The south \
              and north walls are each split in two, so that the walls join.",
             "Press Dimension. Click the inside face of the west wall, then the center of \
@@ -85,7 +86,7 @@ pub(crate) const PAGES: &[Page] = &[
         lines: &[
             "In the south wall, 3'-0\" wide and 6'-8\" high, its near edge 1'-0\" from the \
              inside face of the west wall.",
-            "Press Opening tool and, in the panel, Door. Click once on the south wall, in \
+            "Press Opening and, in the panel, Door. Click once on the south wall, in \
              the west room, nearer the west end.",
             "The panel says what it measures from: the west wall's face. Type 1'-0\" in \
              Offset, 3'-0\" in Width and 6'-8\" in Height. Press Propose, then Confirm.",
@@ -119,7 +120,7 @@ pub(crate) const PAGES: &[Page] = &[
         title: "6. The rooms",
         lines: &[
             "Two rooms, Office (west) and Shop (east), each with a floor and a ceiling.",
-            "Press Room tool and click inside the west room. Type Office in Name, leave \
+            "Press Room and click inside the west room. Type Office in Name, leave \
              Floor slab and Ceiling ticked, press Propose, then Confirm.",
             "Do the same inside the east room with the name Shop.",
         ],
@@ -129,7 +130,7 @@ pub(crate) const PAGES: &[Page] = &[
         lines: &[
             "6'-0\" wide, 2'-0\" deep and 3'-0\" high, in the Shop, 0'-6\" from both the \
              north wall and the east wall.",
-            "Press Equipment tool, then New type. Type Workbench, 6'-0\", 2'-0\" and 3'-0\" \
+            "Press Equipment, then New type. Type Workbench, 6'-0\", 2'-0\" and 3'-0\" \
              in the boxes, press Create type, then Confirm.",
             "Press Workbench in the panel, click in the Shop near its north-east corner, \
              clear of the walls, press Propose, then Confirm.",
@@ -141,8 +142,8 @@ pub(crate) const PAGES: &[Page] = &[
     Page {
         title: "8. Look in 3D",
         lines: &[
-            "Press 3D view and drag to look around. Fit shows the whole shed.",
-            "Press 3D view again to come back to the plan.",
+            "Press 3D in the top bar and drag to look around. Fit shows the whole shed.",
+            "Press Plan to come back to the plan.",
         ],
     },
     Page {
