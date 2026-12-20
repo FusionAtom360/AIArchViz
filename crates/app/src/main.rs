@@ -142,6 +142,8 @@ mod snap;
 #[cfg(test)]
 mod source_files;
 mod split;
+#[cfg(test)]
+mod statechart;
 mod status;
 mod status_text;
 mod step_ui;
