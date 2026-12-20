@@ -6,6 +6,9 @@ use crate::App;
 use crate::statechart::Tab;
 use eframe::egui;
 
+/// The share of the Assistant tab's height the proposal details take.
+const DETAILS_SHARE: f32 = 0.45;
+
 impl App {
     pub(super) fn tab_body(&mut self, ui: &mut egui::Ui) {
         match self.panel.tab {
@@ -84,10 +87,29 @@ impl App {
 
     /// The details of the proposals the bar shows, the commits made without
     /// review, then the conversation (T-333d, 03).
+    ///
+    /// The details are in an area of fixed height that scrolls inside, so
+    /// they growing or opening never moves the conversation below them
+    /// (T-333k, DEC-58 7); the panel does not scroll this tab.
     fn assistant_tab(&mut self, ui: &mut egui::Ui) {
-        self.review_details(ui);
-        self.agent_details(ui);
-        self.auto_commit_log(ui);
+        let has_details = self.pending.is_some()
+            || self
+                .session
+                .as_ref()
+                .is_some_and(|s| !s.proposals().is_empty() || !s.auto_commits().is_empty());
+        if has_details {
+            let height = (ui.available_height() * DETAILS_SHARE).floor();
+            egui::ScrollArea::vertical()
+                .id_salt("assistant-details")
+                .auto_shrink([false, false])
+                .max_height(height)
+                .show(ui, |ui| {
+                    self.review_details(ui);
+                    self.agent_details(ui);
+                    self.auto_commit_log(ui);
+                });
+            ui.separator();
+        }
         self.chat_transcript(ui);
     }
 

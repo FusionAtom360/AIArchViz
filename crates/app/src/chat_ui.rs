@@ -16,6 +16,9 @@ use eframe::egui;
 use crate::App;
 use crate::statechart::ShellEvent;
 
+/// The height kept below the transcript for its two buttons.
+const BUTTON_ROW: f32 = 32.0;
+
 type Connect = Box<dyn Fn() -> Result<Box<dyn AgentBackend>, AgentError>>;
 
 /// A request's end: the agent, the typed message, how many notes went with it
@@ -98,6 +101,20 @@ impl Chat {
         self.running = None;
         // A new set: a request left running still holds the old one.
         self.mine = Mine::default();
+        self.notes.clear();
+    }
+
+    /// Clear chat (DEC-58 9): empties the transcript and the agent's memory
+    /// of it, so the next message starts a new conversation. The proposals
+    /// the chat made stay its own, so Confirm still commits them; project
+    /// data is not touched. Not while a request runs.
+    pub(crate) fn new_conversation(&mut self) {
+        if self.busy() {
+            return;
+        }
+        self.lines.clear();
+        self.problems.clear();
+        self.agent = None;
         self.notes.clear();
     }
 
@@ -251,30 +268,51 @@ impl Chat {
 
 impl App {
     /// The conversation, in the Assistant tab: what is sent to OpenAI as a
-    /// closed line that opens to the built text, then the lines said.
+    /// closed line that opens to the built text, then the lines said, in an
+    /// area that follows the newest line unless the owner scrolled up
+    /// (DEC-58 7). Copy transcript and Clear chat stay below it.
     pub(crate) fn chat_transcript(&mut self, ui: &mut egui::Ui) {
         let Some(session) = &self.session else {
             return;
         };
         let chat = &self.chat;
-        egui::CollapsingHeader::new("Data sent to OpenAI")
-            .default_open(false)
+        // The buttons' row is reserved; the transcript takes the rest.
+        let rest = (ui.available_height() - BUTTON_ROW).max(40.0);
+        egui::ScrollArea::vertical()
+            .id_salt("transcript")
+            .auto_shrink([false, false])
+            .stick_to_bottom(true)
+            .max_height(rest)
             .show(ui, |ui| {
-                ui.label(DISCLOSURE);
+                egui::CollapsingHeader::new("Data sent to OpenAI")
+                    .default_open(false)
+                    .show(ui, |ui| {
+                        ui.label(DISCLOSURE);
+                    });
+                for line in &chat.lines {
+                    ui.label(line);
+                }
+                if chat.busy() {
+                    // The exchange stays open while a commit waits for Confirm.
+                    ui.label(if session.waiting().is_empty() {
+                        "Thinking..."
+                    } else {
+                        "Waiting for your Confirm in Agent proposals..."
+                    });
+                }
             });
-        for line in &chat.lines {
-            ui.label(line);
-        }
-        if chat.busy() {
-            // The exchange stays open while a commit waits for Confirm.
-            ui.label(if session.waiting().is_empty() {
-                "Thinking..."
-            } else {
-                "Waiting for your Confirm in Agent proposals..."
-            });
-        }
-        if ui.button("Copy transcript").clicked() {
-            ui.ctx().copy_text(chat.transcript());
+        let mut clear = false;
+        ui.horizontal(|ui| {
+            if ui.button("Copy transcript").clicked() {
+                ui.ctx().copy_text(chat.transcript());
+            }
+            clear = ui
+                .add_enabled(!chat.busy(), egui::Button::new("Clear chat"))
+                .on_hover_text("Empties the conversation. The project and any proposal stay.")
+                .clicked();
+        });
+        if clear {
+            self.chat.new_conversation();
         }
     }
 

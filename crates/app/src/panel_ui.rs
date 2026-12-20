@@ -99,12 +99,22 @@ impl App {
             .resizable(false)
             .show_separator_line(true)
             .show(ui, |ui| self.tab_row(ui));
+        // The mockups inset the content 16 px from the panel's edge.
+        let margin = egui::Margin::symmetric(8, 4);
+        if self.panel.tab == Tab::Assistant {
+            // This tab divides the height itself: its details and its
+            // transcript scroll inside their own areas (T-333k).
+            egui::Frame::new()
+                .inner_margin(margin)
+                .show(ui, |ui| self.tab_body(ui));
+            self.panel.scrolled = None;
+            return;
+        }
         let shown = egui::ScrollArea::vertical()
             .auto_shrink([false, false])
             .show(ui, |ui| {
-                // The mockups inset the content 16 px from the panel's edge.
                 egui::Frame::new()
-                    .inner_margin(egui::Margin::symmetric(8, 4))
+                    .inner_margin(margin)
                     .show(ui, |ui| self.tab_body(ui));
             });
         self.panel.scrolled = Some((shown.content_size.y, shown.inner_rect.height()));
