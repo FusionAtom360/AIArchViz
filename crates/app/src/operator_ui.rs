@@ -43,6 +43,8 @@ pub(crate) struct Draft {
     targets: Vec<Uuid>,
     /// The feature an edit replaces.
     replaces: Option<Uuid>,
+    /// The selection the form was opened for; it closes when that changes.
+    selection: Option<Entity>,
     /// The text typed for each parameter, by name; blank takes the default.
     pub(crate) fields: BTreeMap<String, String>,
 }
@@ -209,6 +211,7 @@ impl App {
                 operator,
                 targets: vec![id],
                 replaces: None,
+                selection: Some(selected),
                 fields: BTreeMap::new(),
             });
         }
@@ -271,11 +274,32 @@ impl App {
                 operator: feature.operator.clone(),
                 targets: feature.targets.clone(),
                 replaces: Some(id),
+                selection: Some(Entity::Feature(id)),
                 fields,
             });
         }
-        let what = format!("Remove {} from {names}", spoken(&feature.operator));
-        if remove && !self.refused_by_pending(&what) {
+        if remove {
+            self.remove_feature(id);
+        }
+    }
+
+    /// Proposes removing the feature `id` (the Remove button, and Delete on a
+    /// selected feature: core refuses DeleteEntity of one).
+    pub(crate) fn remove_feature(&mut self, id: Uuid) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let doc = session.document();
+        let Some(feature) = doc.features.get(&id) else {
+            self.message = "Delete: that operator is already gone".to_string();
+            return;
+        };
+        let what = format!(
+            "Remove {} from {}",
+            spoken(&feature.operator),
+            names_of(&doc, &feature.targets)
+        );
+        if !self.refused_by_pending(&what) {
             self.propose_actions(
                 &what,
                 vec![Action::RemoveOperator(RemoveOperator { feature: id })],
@@ -292,6 +316,11 @@ impl App {
         let Some(draft) = &mut self.operators.draft else {
             return;
         };
+        // A form never targets what is not selected.
+        if draft.selection != self.plan.selected {
+            self.operators.draft = None;
+            return;
+        }
         let schema = operator_schemas()
             .into_iter()
             .find(|s| s.operator == draft.operator);
@@ -409,5 +438,7 @@ fn choose(ui: &mut egui::Ui, doc: &Document, p: &ParameterSchema, text: &mut Str
         });
 }
 
+#[cfg(test)]
+mod form_tests;
 #[cfg(test)]
 mod tests;

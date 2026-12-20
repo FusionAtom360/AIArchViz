@@ -214,6 +214,7 @@ impl App {
                     }
                 }
             }
+            Event::Delete(Entity::Feature(id)) => self.remove_feature(id),
             Event::Delete(entity) => self.delete(entity_id(entity)),
             Event::Split(point) => {
                 self.split = Some((point, format_length(point.offset)));
