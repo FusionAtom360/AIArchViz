@@ -66,7 +66,6 @@ impl App {
                 });
             ui.separator();
             self.viewer.section_fields(ui, unit);
-            self.view_context(ui);
         }
     }
 

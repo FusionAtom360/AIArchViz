@@ -20,9 +20,11 @@ pub(super) fn bar_rects(drawn: &[(String, Rect)], app: &App) -> (f32, Rect, Opti
     } else {
         String::new()
     };
+    // The text the row draws starts with the 3D view line, then the instruction.
+    let shown = app.status_parts().0;
     let left = drawn
         .iter()
-        .filter(|(t, _)| t.starts_with(&app.instruction()[..8]))
+        .filter(|(t, _)| t.starts_with(&shown[..8]))
         .map(|(_, r)| *r)
         .max_by(|a, b| a.min.y.total_cmp(&b.min.y))
         .unwrap_or_else(|| panic!("no status text: {drawn:?}"));

@@ -111,11 +111,14 @@ impl App {
         };
         // Items go by name and label wherever the line names them (T-251).
         let items = names::items_of(&self.scene);
+        // In 3D the camera's pose comes first (T-333l).
+        let text = status::line(&self.instruction(), &self.last_message(), "");
+        let text = match self.view3d_line() {
+            Some(view) if self.session.is_some() => status::line(&view, &text, ""),
+            _ => text,
+        };
         (
-            names::name_items(
-                items,
-                &status::line(&self.instruction(), &self.last_message(), ""),
-            ),
+            names::name_items(items, &text),
             names::name_items(items, &coordinates),
         )
     }

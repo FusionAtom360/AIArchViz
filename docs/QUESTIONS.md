@@ -2060,4 +2060,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Recommendation: (a).
 - 3. When the typed text does not parse, the slider keeps its last good position and the warning stays under the field, as built. Say if you want it disabled instead.
   - Recommendation: keep it enabled.
-- Answer: (owner to answer)
+- Answer: 1 (c), 2 (a), 3 keep it enabled, as recommended (owner, 2026-12-19, "Take the recommendations").

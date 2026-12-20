@@ -347,3 +347,58 @@ fn the_view_context_follows_the_3d_camera_and_selection() {
     assert_eq!(plan.selection, context.selection);
     assert_eq!(plan.hovered, None);
 }
+
+/// T-333l done when: the status bar text equals the old Inspect line, and
+/// the Inspect tab no longer has the view line or the "view context" pane.
+#[test]
+fn the_view_line_is_in_the_status_bar_and_not_in_the_inspect_tab() {
+    let ctx = context();
+    let mut app = App::new();
+    let (dir, _) = shop("viewer-status-line");
+    app.opened(Session::open(&dir, Box::new(|| {})));
+    assert!(app.view3d_line().is_none(), "the plan has no view line");
+    app.toggle_3d();
+    let drawn = texts(&ctx, &mut app);
+    let ViewFrame::ThreeD(c) = app.viewer.context().frame else {
+        panic!("not the 3D view");
+    };
+    let (h, p) = (c.heading.value(), c.pitch.value());
+    let old = format!(
+        "View: eye ({}, {}, {}), heading {}.{:03} deg, pitch {}{}.{:03} deg",
+        format_length(c.x),
+        format_length(c.y),
+        format_length(c.z),
+        h / 1000,
+        h % 1000,
+        if p < 0 { "-" } else { "" },
+        p.unsigned_abs() / 1000,
+        p.unsigned_abs() % 1000,
+    );
+    assert_eq!(app.view3d_line(), Some(old.clone()));
+    let (status, _) = app.status_parts();
+    assert!(status.starts_with(&old), "{status}");
+    assert!(
+        drawn.iter().any(|(t, _)| t.starts_with(&old)),
+        "the status bar does not draw it"
+    );
+    // Only the status bar draws it, and nothing is a "view context" pane.
+    app.panel.tab = crate::statechart::Tab::Inspect;
+    let drawn = texts(&ctx, &mut app);
+    assert_eq!(
+        drawn
+            .iter()
+            .filter(|(t, _)| t.contains("View: eye"))
+            .count(),
+        1,
+        "{drawn:?}"
+    );
+    assert!(
+        !drawn.iter().any(|(t, _)| t.contains("View context")),
+        "{drawn:?}"
+    );
+    // A move of the camera moves the line.
+    app.viewer.camera.mode = crate::camera::Mode::Walk;
+    app.toggle_3d();
+    app.toggle_3d();
+    assert!(app.view3d_line().is_some());
+}

@@ -83,3 +83,64 @@ fn the_shop_renders_on_the_gpu() {
     );
     assert_eq!(id, again);
 }
+
+/// T-333l: the slider's ends are core's padded box of the model on the axis,
+/// counted in steps of 1/16 in.
+#[test]
+fn the_slider_range_comes_from_core_and_the_model_bounds() {
+    let (_, doc) = crate::scene::tests::shop("viewer-slider-range");
+    let mut v = Viewer::new();
+    assert_eq!(v.section_steps(), None, "no model yet");
+    v.refresh(1, || doc);
+    let (lo, hi) = v
+        .model()
+        .and_then(Model::bounds)
+        .unwrap_or_else(|| panic!("no bounds"));
+    let step = archviz_core::SECTION_STEP.nanometers();
+    for axis in 0..3 {
+        v.section_axis = axis;
+        let nm = |x: i128| archviz_core::Length::from_nanometers(x as i64);
+        let (a, b) = archviz_core::section_range(nm(lo[axis]), nm(hi[axis]))
+            .unwrap_or_else(|| panic!("no range"));
+        assert_eq!(
+            v.section_steps(),
+            Some(a.nanometers() / step..=b.nanometers() / step),
+            "axis {axis}"
+        );
+    }
+}
+
+/// T-333l done when: the slider and the typed value agree.
+#[test]
+fn the_slider_and_the_typed_value_agree() {
+    let (_, doc) = crate::scene::tests::shop("viewer-slider-agree");
+    let mut v = Viewer::new();
+    v.refresh(1, || doc);
+    v.section_on = true;
+    let step = archviz_core::SECTION_STEP.nanometers();
+    let at = |v: &Viewer| match v.section(ProjectUnit::Inches) {
+        Some(Ok(s)) => s.at,
+        other => panic!("{other:?}"),
+    };
+    // A slider move sets the typed text, which reads back to the same step.
+    for index in [0, 1, 100, 768, -5, -193, 17] {
+        v.set_section_position(index);
+        assert_eq!(at(&v), index * step, "step {index}: {}", v.section_text);
+        assert_eq!(v.section_position(ProjectUnit::Inches), index);
+    }
+    // A typed value moves the slider.
+    v.section_text = "4'".to_string();
+    assert_eq!(v.section_position(ProjectUnit::Inches), 768);
+    v.section_text = "-1'-3 1/16\"".to_string();
+    assert_eq!(v.section_position(ProjectUnit::Inches), -(15 * 16 + 1));
+    // A typed value that does not read leaves the slider where it was; the
+    // section is not drawn until it reads.
+    v.section_text = "four".to_string();
+    assert_eq!(v.section_position(ProjectUnit::Inches), -(15 * 16 + 1));
+    assert!(matches!(v.section(ProjectUnit::Inches), Some(Err(_))));
+    // A typed value past the ends keeps its text; the slider stops at its end.
+    v.section_text = "1000'".to_string();
+    let end = v.section_steps().map(|r| *r.end());
+    assert_eq!(Some(v.section_position(ProjectUnit::Inches)), end);
+    assert_eq!(at(&v), 1000 * 304_800_000);
+}

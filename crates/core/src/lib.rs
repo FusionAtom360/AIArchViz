@@ -62,6 +62,7 @@ mod room_edit;
 #[cfg(test)]
 mod room_resize_tests;
 mod rotate;
+mod section;
 mod solver;
 mod space;
 mod split;
@@ -161,6 +162,7 @@ pub use roof::{RoofGeometry, RoofProblem, derive_roofs, roof_geometry, roof_outl
 pub use roof_edit::SetRoof;
 pub use room_edit::{SetCeiling, SetSlab, SetSpace};
 pub use rotate::{RotateOccurrence, RotateRefusal, Turns};
+pub use section::{SECTION_MARGIN, SECTION_STEP, section_range};
 pub use solver::{
     Conflict, ConstraintReport, FreeClass, LayerA, Member, Outcome, Solution, SolveError, Solver,
     reference_coordinate, reference_coordinates,

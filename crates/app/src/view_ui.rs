@@ -66,26 +66,26 @@ impl App {
         }
     }
 
-    /// The view context as get_view_context returns it (9.1).
-    pub(crate) fn view_context(&self, ui: &mut egui::Ui) {
-        let context = self.current_view_context();
-        if let ViewFrame::ThreeD(c) = context.frame {
-            ui.label(format!(
-                "View: eye ({}, {}, {}), heading {}.{:03} deg, pitch {}{}.{:03} deg",
-                format_length(c.x),
-                format_length(c.y),
-                format_length(c.z),
-                c.heading.value() / 1000,
-                c.heading.value() % 1000,
-                if c.pitch.value() < 0 { "-" } else { "" },
-                c.pitch.value().unsigned_abs() / 1000,
-                c.pitch.value().unsigned_abs() % 1000,
-            ));
+    /// The camera's pose as one line, for the status bar in the 3D view
+    /// (T-333l, DEC-58 8); None in the plan.
+    pub(crate) fn view3d_line(&self) -> Option<String> {
+        if !self.view3d {
+            return None;
         }
-        egui::CollapsingHeader::new("View context").show(ui, |ui| {
-            let json = archviz_core::to_canonical_json(&context).unwrap_or_else(|e| e.to_string());
-            ui.monospace(json);
-        });
+        let ViewFrame::ThreeD(c) = self.viewer.context().frame else {
+            return None;
+        };
+        Some(format!(
+            "View: eye ({}, {}, {}), heading {}.{:03} deg, pitch {}{}.{:03} deg",
+            format_length(c.x),
+            format_length(c.y),
+            format_length(c.z),
+            c.heading.value() / 1000,
+            c.heading.value() % 1000,
+            if c.pitch.value() < 0 { "-" } else { "" },
+            c.pitch.value().unsigned_abs() / 1000,
+            c.pitch.value().unsigned_abs() % 1000,
+        ))
     }
 
     pub(crate) fn view_3d(&mut self, ui: &mut egui::Ui) {

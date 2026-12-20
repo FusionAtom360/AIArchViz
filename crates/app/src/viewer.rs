@@ -11,7 +11,7 @@
 //! faster), the wheel steps forward and back. A click selects; with
 //! Measure on, two clicks measure between the vertices nearest the pointer.
 
-use archviz_core::{Document, ProjectUnit, Uuid, ViewContext, format_length};
+use archviz_core::{Document, Length, ProjectUnit, Uuid, ViewContext, format_length};
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke};
 use eframe::egui_wgpu::RenderState;
 
@@ -50,6 +50,9 @@ pub struct Viewer {
     /// 0 = X, 1 = Y, 2 = Z.
     pub section_axis: usize,
     pub section_text: String,
+    /// The slider's step when the typed text last read (T-333l); the slider
+    /// stays there while the text does not read.
+    section_last: i64,
     /// Keep the side below (or west, or south of) the plane.
     pub keep_below: bool,
     /// Measure mode: clicks pick vertices.
@@ -104,6 +107,7 @@ impl Viewer {
             section_on: false,
             section_axis: 2,
             section_text: "4'".to_string(),
+            section_last: 4 * 192,
             keep_below: true,
             measuring: false,
             first: None,
@@ -136,6 +140,40 @@ impl Viewer {
                 keep_below: self.keep_below,
             }),
         )
+    }
+
+    /// The slider's ends in steps of 1/16 in: the model's box on the section's
+    /// axis, padded and put on the grid by core (T-333l, Q-151). None until a
+    /// model is built.
+    pub fn section_steps(&self) -> Option<std::ops::RangeInclusive<i64>> {
+        let (lo, hi) = self.model()?.bounds()?;
+        let nm = |x: i128| i64::try_from(x).ok().map(Length::from_nanometers);
+        let axis = self.section_axis.min(2);
+        let (a, b) = archviz_core::section_range(nm(lo[axis])?, nm(hi[axis])?)?;
+        let step = archviz_core::SECTION_STEP.nanometers();
+        Some(a.nanometers().div_euclid(step)..=b.nanometers().div_euclid(step))
+    }
+
+    /// Where the slider sits: the typed offset in steps, held inside the
+    /// slider's ends; where it last was while the text does not read.
+    pub fn section_position(&mut self, unit: ProjectUnit) -> i64 {
+        if let Ok(at) = crate::dimension::parse_signed(&self.section_text, unit) {
+            self.section_last = at
+                .nanometers()
+                .div_euclid(archviz_core::SECTION_STEP.nanometers());
+        }
+        match self.section_steps() {
+            Some(range) => self.section_last.clamp(*range.start(), *range.end()),
+            None => self.section_last,
+        }
+    }
+
+    /// Puts the section at `step` steps of 1/16 in by writing the typed text,
+    /// so the slider and the text always say the same value.
+    pub fn set_section_position(&mut self, step: i64) {
+        let nm = step.saturating_mul(archviz_core::SECTION_STEP.nanometers());
+        self.section_text = format_length(Length::from_nanometers(nm));
+        self.section_last = step;
     }
 
     /// What the viewer asks of the user now.
@@ -262,7 +300,25 @@ impl Viewer {
         ui.strong("Section plane")
             .on_hover_text(hover("Cut the model with a plane", Command::Section));
         ui.horizontal_wrapped(|ui| self.section_row(ui, unit));
+        self.section_slider(ui, unit);
         ui.separator();
+    }
+
+    /// The slider beside the typed offset (T-333l): it sets the same value.
+    /// It is as wide as the panel leaves it and never widens it.
+    fn section_slider(&mut self, ui: &mut egui::Ui, unit: ProjectUnit) {
+        let Some(range) = self.section_steps() else {
+            return;
+        };
+        let mut step = self.section_position(unit);
+        ui.spacing_mut().slider_width = (ui.available_width() - 16.0).clamp(40.0, 260.0);
+        let moved = ui
+            .add(egui::Slider::new(&mut step, range).show_value(false))
+            .on_hover_text("Drag to move the section plane by 1/16 in")
+            .changed();
+        if moved {
+            self.set_section_position(step);
+        }
     }
 
     fn section_row(&mut self, ui: &mut egui::Ui, unit: ProjectUnit) {
