@@ -156,14 +156,14 @@ fn the_rail_lists_the_plan_tools_and_in_3d_the_camera_controls() {
     let mut last = f32::MIN;
     for label in plan {
         let r = rect_of(&drawn, label);
-        assert!(r.max.x < 120.0, "{label} {r:?} is not in the rail");
+        assert!(r.max.x < 140.0, "{label} {r:?} is not in the rail");
         assert!(r.min.y > last, "{label} {r:?} is out of order");
         last = r.min.y;
     }
     for key in ["Esc", "W", "O", "E", "R", "S", "D", "M", "P"] {
         let r = drawn
             .iter()
-            .find(|(t, r)| t == key && r.max.x < 120.0)
+            .find(|(t, r)| t == key && r.max.x < 140.0)
             .unwrap_or_else(|| panic!("key {key} not in the rail: {drawn:?}"));
         assert!(r.1.min.y > 30.0, "{key}: {r:?}");
     }
@@ -180,7 +180,7 @@ fn the_rail_lists_the_plan_tools_and_in_3d_the_camera_controls() {
     let mut last = f32::MIN;
     for label in ["Orbit", "Walk", "Measure", "Section"] {
         let r = rect_of(&drawn, label);
-        assert!(r.max.x < 120.0, "{label} {r:?} is not in the rail");
+        assert!(r.max.x < 140.0, "{label} {r:?} is not in the rail");
         assert!(r.min.y > last, "{label} {r:?} is out of order");
         last = r.min.y;
     }
@@ -189,7 +189,7 @@ fn the_rail_lists_the_plan_tools_and_in_3d_the_camera_controls() {
     }
     for label in ["Walls", "Opening", "Phases", "Select"] {
         assert!(
-            !drawn.iter().any(|(t, r)| t == label && r.max.x < 120.0),
+            !drawn.iter().any(|(t, r)| t == label && r.max.x < 140.0),
             "{label} is drawn in the rail in 3D"
         );
     }
@@ -365,4 +365,23 @@ fn closing_with_a_pending_proposal_asks_first() {
     click_in(&ctx, &mut app, SIZE, "Discard and close");
     assert!(app.session.is_none() && app.pending.is_none());
     assert_eq!(app.message, "Closed.");
+}
+
+/// A rail label stays on one line: at 104 px "Equipment" and "Dimension"
+/// wrapped in the app's font.
+#[test]
+fn no_rail_label_wraps() {
+    let (ctx, mut app) = open_shop("frame-rail-wrap");
+    for view3d in [false, true] {
+        if view3d {
+            click_in(&ctx, &mut app, SIZE, "3D");
+        }
+        let drawn = texts_in(&ctx, &mut app, SIZE);
+        for (text, r) in drawn
+            .iter()
+            .filter(|(_, r)| r.max.x < 140.0 && r.min.y > 30.0)
+        {
+            assert!(r.height() < 20.0, "{text} wraps: {r:?}");
+        }
+    }
 }

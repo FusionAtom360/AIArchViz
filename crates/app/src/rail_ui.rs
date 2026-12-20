@@ -13,8 +13,10 @@ use crate::statechart::PlanMode;
 use crate::statechart::Tool;
 use eframe::egui;
 
-/// The rail's width, margins excluded (docs/mockups/README.md, style tokens).
-pub(crate) const RAIL_WIDTH: f32 = 104.0;
+/// The rail's width, margins excluded. The mockup draws 104 (docs/mockups/
+/// README.md, style tokens); in the app's font "Equipment" and "Dimension"
+/// wrap at that width, so the rail is 128.
+pub(crate) const RAIL_WIDTH: f32 = 128.0;
 
 /// One row of the rail.
 struct Row {

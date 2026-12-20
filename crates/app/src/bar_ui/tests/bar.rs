@@ -138,7 +138,7 @@ fn the_wall_tools_options_are_in_the_side_panel_not_the_bar() {
         assert!(at.min.y > 40.0, "{label} {at:?} is in the top bar");
     }
     assert!(
-        rect_of(&drawn, "Walls").max.x < 120.0,
+        rect_of(&drawn, "Walls").max.x < 140.0,
         "Walls is in the rail"
     );
     // The rail's tools, top to bottom, are in the order of the mockup.
