@@ -298,3 +298,28 @@ fn a_wall_selection_fits_the_inspect_tab_at_1080_high() {
         "content {content} in a view of {view}"
     );
 }
+
+/// T-333n (d): Default unit is a row of the Project tab's Settings section,
+/// proposed through the review as the menu in the top bar does.
+#[test]
+fn the_project_tab_settings_hold_the_default_unit_row() {
+    let (ctx, mut app) = open_shop("panel-default-unit");
+    app.panel.tab = Tab::Project;
+    let drawn = texts_in(&ctx, &mut app, SIZE);
+    assert!(!has(&drawn, "Default unit:"), "closed: {drawn:?}");
+    click_in(&ctx, &mut app, SIZE, "Settings");
+    let drawn = texts_in(&ctx, &mut app, SIZE);
+    assert!(has(&drawn, "Default unit:"), "{drawn:?}");
+    let now = app
+        .session
+        .as_ref()
+        .map(|s| s.document().project.default_unit);
+    let (other, name) = if now == Some(archviz_core::ProjectUnit::Feet) {
+        ("Inches", "inches")
+    } else {
+        ("Feet", "feet")
+    };
+    click_in(&ctx, &mut app, SIZE, other);
+    let held = app.pending.as_ref().map(|(what, _)| what.as_str());
+    assert_eq!(held, Some(format!("Default unit {name}").as_str()));
+}

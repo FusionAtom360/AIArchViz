@@ -241,6 +241,12 @@ impl App {
                 )
             })
         });
+        // The Steps list of the walkthrough takes the Esc first: it closes
+        // only the list (walkthrough-flow.md, W.11).
+        if pressed && self.walkthrough.list_open {
+            self.walkthrough_event(crate::walkthrough::Event::Dismiss);
+            return;
+        }
         // The Import dialog takes Esc as its Cancel (import-flow.md).
         if !pressed
             || self.import_open()

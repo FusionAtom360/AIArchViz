@@ -5,10 +5,38 @@ use crate::WARN;
 use crate::settings;
 use crate::widgets::length_text;
 use crate::widgets::length_text_signed;
+use archviz_core::ProjectUnit;
 use archviz_core::format_length;
 use eframe::egui;
 
 impl App {
+    /// The Default unit row of the Project tab's Settings (T-333n (d)): the
+    /// choice the project's name menu in the top bar also makes, proposed
+    /// through the review.
+    pub(crate) fn unit_row(&mut self, ui: &mut egui::Ui) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let unit = session.document().project.default_unit;
+        let mut chosen = None;
+        ui.horizontal(|ui| {
+            ui.label("Default unit:");
+            for (this, name) in [(ProjectUnit::Inches, "Inches"), (ProjectUnit::Feet, "Feet")] {
+                if ui.selectable_label(unit == this, name).clicked() {
+                    chosen = Some(this);
+                }
+            }
+        });
+        if let Some(next) = chosen
+            && let Some(action) = settings::unit_action(unit, next)
+        {
+            self.propose_actions(
+                &format!("Default unit {}", settings::unit_name(next)),
+                vec![action],
+            );
+        }
+    }
+
     /// Each storey's name, elevation, floor-to-floor and default ceiling
     /// height with their sources and a box for each; blank leaves a field
     /// unchanged. "Change storey" proposes SetStorey through the review

@@ -148,6 +148,7 @@ impl App {
         egui::CollapsingHeader::new("Settings")
             .default_open(false)
             .show(ui, |ui| {
+                self.unit_row(ui);
                 self.auto_commit_box(ui);
             });
         egui::CollapsingHeader::new("Project contents")
