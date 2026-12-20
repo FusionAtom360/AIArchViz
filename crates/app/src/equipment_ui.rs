@@ -37,7 +37,7 @@ impl App {
             let d = &t.declared_dimensions;
             ui.horizontal(|ui| {
                 if ui
-                    .add(egui::Button::selectable(
+                    .add(crate::widgets::choice(
                         self.equipment.chosen == Some(id),
                         &name,
                     ))
@@ -131,7 +131,7 @@ impl App {
                 ui.horizontal(|ui| {
                     for kind in equipment::LIGHT_KINDS {
                         if ui
-                            .add(egui::Button::selectable(
+                            .add(crate::widgets::choice(
                                 draft.light_kind == kind,
                                 equipment::light_name(kind),
                             ))

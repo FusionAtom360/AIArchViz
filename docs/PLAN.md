@@ -1079,6 +1079,26 @@ Phase 3 builds the tool surface first, proves it through an existing harness ove
 - Build: the Inspect tab of a selected wall laid out as 01-plan-inspect.svg: (a) a header with the bold element id and a line "Wall, storey 1, new"; (b) Geometry as rows of label, field and status tag (Length with its driving dimension, Thickness and Top with Proposed or stated), replacing the text lines and the separate "Set thickness" and "Set height" boxes; (c) Function as a drop-down; (d) "Dimensions on this wall (n)" as rows (id, text, Driving or Reference, Select); (e) "Openings (n)" as rows with Select; (f) Finish as Outside and Inside pickers; (g) Wall layers and Operators as closed rows with counts; (h) Split and Delete at the bottom, Delete proposing DeleteEntity as the Delete key does. Other selection kinds keep their built forms until a later task. Many built tests match the text "Selection: …" and the old box labels: change them to the new layout, and list each changed test in the PROGRESS line.
 - Done when: tests written first for each of (a) to (h); the tab still fits 1080 px high and the panel width test of T-333i passes; every function of the built wall panel is still reachable (listed against the old one); I looked at the running window beside the mockup and say so.
 
+**T-333p Rail bottom controls, 3D view line slot, Split colour.** DEC-60 (1) to (3). Depends on T-333o.
+
+- Build: Plan/3D, Undo, Redo and ? at the bottom of the left rail (plan and 3D; ? stays in the top bar with no project); the 3D view line in the status bar's right slot, shortened to eye, heading and pitch, with the hover and measure readout moved to the left text; Split drawn as a filled button; every other `Button::selectable` used as a choice or switch in a panel audited and fixed (`widgets::choice`; the rail and the Plan/3D switch keep their flat form).
+- Done when: tests written first (positions in the rail, slot contents, a fill on the unselected Split); every command still reachable; I looked at the running window and say so.
+
+**T-333q Inspect layout for openings and equipment.** DEC-60 (4). Depends on T-333p.
+
+- Build: the field, tag and header helpers of wall_inspect.rs moved to a shared module (wall_inspect.rs is 460 lines); a selected door or window and a selected equipment item laid out as the wall: header, Geometry rows (opening: offset, width, height, sill; equipment: X, Y, rotation, with elevation, clearances, Fixed and Overlap read-only), dimensions, operators, Select host wall, Delete. Old forms removed; each changed test listed in the PROGRESS line.
+- Done when: tests first for each row and button; every function of the old forms reachable; the tab fits 1080 px; looked at the running window.
+
+**T-333r Inspect layout for roofs, spaces, slabs, ceilings and operator features.** DEC-60 (4). Depends on T-333q.
+
+- Build: the same layout for each; operator parameters as inline rows; Delete or Remove on each; panel-inventory.md updated.
+- Done when: as T-333q.
+
+**T-333s Inspect layout for dimensions, then a quality sweep.** DEC-60 (4). Depends on T-333r.
+
+- Build: a selected dimension with Value, Status and References rows, Select and Delete, no double-click needed; then every selection kind and nothing selected checked against the mockup and the old forms, in 3D and the plan.
+- Done when: tests first; a list of old controls against new ones; looked at the running window for each kind.
+
 ## 9. Phase 4: Unreal
 
 Phase 4 proves runtime ingest first, then builds the loader, interaction and installer on whichever path passes. Exit: T-401 to T-408 done, S-2 and S-3 passed in UE, and gates G-8 and G-11 passed. Unreal C++ must build with Visual Studio 2022 and UE 5.8; Claude Code cannot judge visual results, so every visual check ends at a human gate.

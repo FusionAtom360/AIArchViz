@@ -13,14 +13,8 @@ fn width_of(ctx: &Context, text: &str) -> f32 {
 /// The bar's top edge, the status row, and the coordinates, as drawn. The
 /// bar is the status row alone (T-333b), the lowest text of the window.
 pub(super) fn bar_rects(drawn: &[(String, Rect)], app: &App) -> (f32, Rect, Option<Rect>) {
-    let coordinates = if app.session.is_some() && app.view3d {
-        app.viewer.readout()
-    } else if app.session.is_some() {
-        app.plan.coordinates()
-    } else {
-        String::new()
-    };
-    // The text the row draws starts with the 3D view line, then the instruction.
+    let coordinates = app.status_parts().1;
+    // The text the row draws at the left (the 3D view line is in the slot).
     let shown = app.status_parts().0;
     let left = drawn
         .iter()

@@ -7,6 +7,15 @@ use archviz_core::ProjectUnit;
 use archviz_core::format_length;
 use eframe::egui;
 
+/// A button for one choice of a group, or a switch such as Split: filled
+/// like every other button, and highlighted while it is the choice made or
+/// the mode on. `Button::selectable` has no fill while off, which on a panel
+/// reads as plain text (DEC-60 3). The rail and the Plan/3D switch keep the
+/// flat form their mockups draw.
+pub(crate) fn choice<'a>(on: bool, text: impl egui::IntoAtoms<'a>) -> egui::Button<'a> {
+    egui::Button::new(text).selected(on)
+}
+
 /// A text box for a length, its parser echo (5.2) and a button; the parsed
 /// value when the button is clicked.
 pub(crate) fn length_input(

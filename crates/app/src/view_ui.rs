@@ -25,6 +25,18 @@ fn entity_id(entity: Entity) -> archviz_core::Uuid {
     }
 }
 
+/// Thousandths of a degree as degrees to one decimal, rounded half away
+/// from zero, with the degree sign: 45000 is "45.0°", -29960 is "-30.0°".
+fn degrees(thousandths: i64) -> String {
+    let tenths = (thousandths.unsigned_abs() + 50) / 100;
+    let sign = if thousandths < 0 && tenths != 0 {
+        "-"
+    } else {
+        ""
+    };
+    format!("{sign}{}.{}°", tenths / 10, tenths % 10)
+}
+
 impl App {
     /// Swaps the plan and the 3D view; the plan's selection carries over.
     pub(crate) fn toggle_3d(&mut self) {
@@ -66,8 +78,9 @@ impl App {
         }
     }
 
-    /// The camera's pose as one line, for the status bar in the 3D view
-    /// (T-333l, DEC-58 8); None in the plan.
+    /// The camera's pose as one short line for the status bar's right slot
+    /// in the 3D view (T-333l, DEC-60 1); None in the plan. Angles are in
+    /// tenths of a degree.
     pub(crate) fn view3d_line(&self) -> Option<String> {
         if !self.view3d {
             return None;
@@ -76,15 +89,12 @@ impl App {
             return None;
         };
         Some(format!(
-            "View: eye ({}, {}, {}), heading {}.{:03} deg, pitch {}{}.{:03} deg",
+            "eye {} {} {}  hdg {}  pitch {}",
             format_length(c.x),
             format_length(c.y),
             format_length(c.z),
-            c.heading.value() / 1000,
-            c.heading.value() % 1000,
-            if c.pitch.value() < 0 { "-" } else { "" },
-            c.pitch.value().unsigned_abs() / 1000,
-            c.pitch.value().unsigned_abs() % 1000,
+            degrees(i64::from(c.heading.value())),
+            degrees(i64::from(c.pitch.value())),
         ))
     }
 

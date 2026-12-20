@@ -39,11 +39,6 @@ fn the_top_bar_is_one_row_in_the_order_of_the_mockup() {
         "Open…",
         "Save copy…",
         "Export…",
-        "Plan",
-        "3D",
-        "Undo",
-        "Redo",
-        "?",
     ];
     let first = rect_of(&drawn, order[0]);
     let mut right_of = f32::MIN;

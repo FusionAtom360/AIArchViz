@@ -102,21 +102,22 @@ impl App {
     /// The status row's two texts (T-235): the instruction then the last
     /// message, and the pointer coordinates.
     pub(crate) fn status_parts(&self) -> (String, String) {
-        let coordinates = if self.session.is_some() && self.view3d {
-            self.viewer.readout()
+        // In 3D the right slot holds the camera's pose, where the plan holds
+        // the pointer, and what the pointer is over goes to the left text
+        // (T-333p, DEC-60 1).
+        let (readout, coordinates) = if self.session.is_some() && self.view3d {
+            (
+                self.viewer.readout(),
+                self.view3d_line().unwrap_or_default(),
+            )
         } else if self.session.is_some() {
-            self.plan.coordinates()
+            (String::new(), self.plan.coordinates())
         } else {
-            String::new()
+            (String::new(), String::new())
         };
         // Items go by name and label wherever the line names them (T-251).
         let items = names::items_of(&self.scene);
-        // In 3D the camera's pose comes first (T-333l).
-        let text = status::line(&self.instruction(), &self.last_message(), "");
-        let text = match self.view3d_line() {
-            Some(view) if self.session.is_some() => status::line(&view, &text, ""),
-            _ => text,
-        };
+        let text = status::line(&readout, &self.instruction(), &self.last_message());
         (
             names::name_items(items, &text),
             names::name_items(items, &coordinates),

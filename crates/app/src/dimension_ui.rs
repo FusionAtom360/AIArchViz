@@ -135,7 +135,7 @@ impl App {
             for kind in dimension::Kind::ALL {
                 let on = tool.kind() == kind;
                 if ui
-                    .add(egui::Button::selectable(on, kind.name()))
+                    .add(crate::widgets::choice(on, kind.name()))
                     .on_hover_text(match kind {
                         dimension::Kind::Distance => "Two references and a typed value",
                         dimension::Kind::Align => "Two references held to one coordinate",

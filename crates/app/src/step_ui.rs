@@ -71,8 +71,8 @@ impl App {
     }
 
     /// The Undo and Redo buttons, each disabled with its reason.
-    pub(crate) fn step_buttons(&mut self, ui: &mut egui::Ui) {
-        let mut buttons = [
+    pub(crate) fn step_buttons(&mut self, ui: &mut egui::Ui, width: f32) {
+        let buttons = [
             (Step::Undo, "Undo", "Undo the last commit at once (Ctrl+Z)."),
             (
                 Step::Redo,
@@ -80,10 +80,6 @@ impl App {
                 "Redo the last undone commit at once (Ctrl+Y or Ctrl+Shift+Z).",
             ),
         ];
-        // Drawn in order whichever way the row runs.
-        if ui.layout().prefer_right_to_left() {
-            buttons.reverse();
-        }
         for (step, label, hint) in buttons {
             let blocked = self.step_blocked(step);
             let count = self.session.as_ref().map_or(0, |s| s.step_len(step));
@@ -93,7 +89,10 @@ impl App {
                 hint.to_string()
             };
             let response = ui
-                .add_enabled(blocked.is_none(), egui::Button::new(label))
+                .add_enabled(
+                    blocked.is_none(),
+                    egui::Button::new(label).min_size(egui::vec2(width, 0.0)),
+                )
                 .on_hover_text(hint)
                 .on_disabled_hover_text(blocked.unwrap_or_default());
             if response.clicked() {

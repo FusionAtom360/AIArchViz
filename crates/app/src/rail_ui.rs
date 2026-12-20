@@ -254,12 +254,29 @@ impl App {
             .resizable(false)
             .exact_size(RAIL_WIDTH)
             .show(ui, |ui| {
+                // Panels before the content: the bottom group is laid out
+                // first and the tools take what is above it (DEC-60 2).
+                egui::Panel::bottom("rail-bottom")
+                    .resizable(false)
+                    .show_separator_line(false)
+                    .show(ui, |ui| self.rail_bottom(ui));
                 if self.view3d {
                     self.rail_groups(ui, &VIEW_GROUPS, None);
                 } else {
                     self.rail_groups(ui, &PLAN_GROUPS, Some(&SELECT));
                 }
             });
+    }
+
+    /// Plan and 3D, Undo and Redo, each pair on a row, then ?.
+    fn rail_bottom(&mut self, ui: &mut egui::Ui) {
+        let full = ui.available_width();
+        let half = ((full - ui.spacing().item_spacing.x) / 2.0).floor();
+        ui.add_space(4.0);
+        ui.horizontal(|ui| self.view_switch(ui, half));
+        ui.horizontal(|ui| self.step_buttons(ui, half));
+        self.help_button(ui, full);
+        ui.add_space(4.0);
     }
 
     fn rail_groups(&mut self, ui: &mut egui::Ui, groups: &[(&str, &[Row])], select: Option<&Row>) {

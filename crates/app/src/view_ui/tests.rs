@@ -348,8 +348,9 @@ fn the_view_context_follows_the_3d_camera_and_selection() {
     assert_eq!(plan.hovered, None);
 }
 
-/// T-333l done when: the status bar text equals the old Inspect line, and
-/// the Inspect tab no longer has the view line or the "view context" pane.
+/// T-333l done when, as DEC-60 1 changes it: the status bar's right slot has
+/// the view line, shortened, and the Inspect tab has neither it nor the "view
+/// context" pane.
 #[test]
 fn the_view_line_is_in_the_status_bar_and_not_in_the_inspect_tab() {
     let ctx = context();
@@ -363,37 +364,38 @@ fn the_view_line_is_in_the_status_bar_and_not_in_the_inspect_tab() {
         panic!("not the 3D view");
     };
     let (h, p) = (c.heading.value(), c.pitch.value());
-    let old = format!(
-        "View: eye ({}, {}, {}), heading {}.{:03} deg, pitch {}{}.{:03} deg",
+    let tenths = |v: i64| {
+        format!(
+            "{}{}.{}°",
+            if v < 0 { "-" } else { "" },
+            v.abs() / 1000,
+            v.abs() % 1000 / 100
+        )
+    };
+    let line = format!(
+        "eye {} {} {}  hdg {}  pitch {}",
         format_length(c.x),
         format_length(c.y),
         format_length(c.z),
-        h / 1000,
-        h % 1000,
-        if p < 0 { "-" } else { "" },
-        p.unsigned_abs() / 1000,
-        p.unsigned_abs() % 1000,
+        tenths(i64::from(h)),
+        tenths(i64::from(p)),
     );
-    assert_eq!(app.view3d_line(), Some(old.clone()));
-    let (status, _) = app.status_parts();
-    assert!(status.starts_with(&old), "{status}");
-    assert!(
-        drawn.iter().any(|(t, _)| t.starts_with(&old)),
-        "the status bar does not draw it"
+    assert_eq!(app.view3d_line(), Some(line.clone()));
+    let (status, slot) = app.status_parts();
+    assert_eq!(slot, line);
+    assert!(!status.contains(&line), "{status}");
+    assert_eq!(
+        drawn.iter().filter(|(t, _)| *t == line).count(),
+        1,
+        "the status bar does not draw it once: {drawn:?}"
     );
-    // Only the status bar draws it, and nothing is a "view context" pane.
+    // The Inspect tab has neither it nor a "view context" pane.
     app.panel.tab = crate::statechart::Tab::Inspect;
     let drawn = texts(&ctx, &mut app);
-    assert_eq!(
-        drawn
-            .iter()
-            .filter(|(t, _)| t.contains("View: eye"))
-            .count(),
-        1,
-        "{drawn:?}"
-    );
     assert!(
-        !drawn.iter().any(|(t, _)| t.contains("View context")),
+        !drawn
+            .iter()
+            .any(|(t, _)| t.contains("View context") || t.contains("View: eye")),
         "{drawn:?}"
     );
     // A move of the camera moves the line.
@@ -401,4 +403,16 @@ fn the_view_line_is_in_the_status_bar_and_not_in_the_inspect_tab() {
     app.toggle_3d();
     app.toggle_3d();
     assert!(app.view3d_line().is_some());
+}
+
+/// Angles are shown to a tenth of a degree, rounded away from zero at the
+/// half, and a value that rounds to zero has no sign.
+#[test]
+fn angles_are_shown_to_a_tenth_of_a_degree() {
+    assert_eq!(super::degrees(45_000), "45.0°");
+    assert_eq!(super::degrees(-29_960), "-30.0°");
+    assert_eq!(super::degrees(12_345), "12.3°");
+    assert_eq!(super::degrees(12_350), "12.4°");
+    assert_eq!(super::degrees(-20), "0.0°");
+    assert_eq!(super::degrees(0), "0.0°");
 }

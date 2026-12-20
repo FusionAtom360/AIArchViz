@@ -181,7 +181,7 @@ impl App {
         let (mut split, mut delete) = (false, false);
         ui.horizontal_wrapped(|ui| {
             split = ui
-                .add(egui::Button::selectable(splitting, "Split"))
+                .add(crate::widgets::choice(splitting, "Split"))
                 .on_hover_text(crate::shortcuts::hover(
                     "Click the point on the wall to split it at, then Propose",
                     crate::shortcuts::Command::Split,

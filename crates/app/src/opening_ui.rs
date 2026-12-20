@@ -95,7 +95,7 @@ impl App {
         ui.horizontal(|ui| {
             for kind in opening::KINDS {
                 if ui
-                    .add(egui::Button::selectable(
+                    .add(crate::widgets::choice(
                         current == kind,
                         opening::kind_name(kind),
                     ))
@@ -139,7 +139,7 @@ impl App {
             ui.label("Offset to its");
             for edge in [OpeningEdge::Start, OpeningEdge::Center, OpeningEdge::End] {
                 if ui
-                    .add(egui::Button::selectable(
+                    .add(crate::widgets::choice(
                         draft.anchor == edge,
                         opening::edge_name(edge),
                     ))

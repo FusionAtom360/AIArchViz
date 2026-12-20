@@ -737,3 +737,11 @@ MegaLights on
 - Status: approved by the owner (Q-153 item 1 (d), "Take recommendations").
 - Decision: docs/mockups/01-plan-inspect.svg draws the Finish block as "Outside" and "Inside". Core has no outside or inside for a wall: its layers run left to right looking from node_a to node_b. The Inspect tab names the two pickers "Left face" (the first layer) and "Right face" (the last), with a tooltip that says which end is which. A wall of one layer has one picker, "Both faces". The layers between are pickers inside the closed "Wall layers" row.
 - Rationale: a rule the owner has not seen could put a material on the wrong side of the wall; the names Left and Right are always true.
+
+## DEC-60: Rail bottom controls, 3D view line in the status slot, every kind laid out as the wall
+- Date: 2026-12-20
+- Task or spike: T-333p to T-333s
+- Spec section: none changed.
+- Status: the owner's own report in chat after T-333o (the last pass on this layout).
+- Decision: (1) The 3D view line moves from the left text of the status bar to the right slot where the plan shows the pointer coordinates, and is shortened to eye, heading and pitch; the hover and measure readout moves to the left text. (2) Plan, 3D, Undo, Redo and ? move to the bottom of the left rail (the top bar keeps ? when no project is open). (3) The Split button has a visible fill when it is not on. (4) Dimensions, openings (doors, windows), equipment, roofs, spaces, slabs, ceilings and operator features get the wall's Inspect layout: a header, rows of label, field and tag that propose on Enter, and Select and Delete. DEC-58 finding 8 (view line in the status bar) is kept; only its place in the bar changes.
+- Not editable, because core has no action for it: an item's elevation, clearances, Fixed and Overlap allowed, and a wall's length. They are shown as read-only rows.
