@@ -66,6 +66,7 @@ fn ask(price_cents: u64) -> Value {
 #[test]
 fn an_agents_purchase_request_waits_for_the_users_approval_in_the_panel() {
     let (ctx, mut app, _) = shop_app("assets-buy");
+    app.panel.tab = crate::statechart::Tab::Project;
     session(&app)
         .set_cap_cents(10_000)
         .unwrap_or_else(|e| panic!("{e}"));
@@ -91,6 +92,7 @@ fn an_agents_purchase_request_waits_for_the_users_approval_in_the_panel() {
 #[test]
 fn declining_a_purchase_spends_nothing() {
     let (ctx, mut app, _) = shop_app("assets-decline");
+    app.panel.tab = crate::statechart::Tab::Project;
     session(&app)
         .set_cap_cents(10_000)
         .unwrap_or_else(|e| panic!("{e}"));
@@ -105,6 +107,7 @@ fn declining_a_purchase_spends_nothing() {
 #[test]
 fn a_domain_an_agent_tried_is_offered_and_approving_it_lets_the_agent_read() {
     let (ctx, mut app, _) = shop_app("assets-domain");
+    app.panel.tab = crate::statechart::Tab::Project;
     session(&app).set_transport(Box::new(Maker));
     let args = json!({"domain": "tormach.com", "page_url": "https://tormach.com/m"});
     assert!(call(&app, "search_assets", args.clone()).is_err());
@@ -124,6 +127,7 @@ fn a_domain_an_agent_tried_is_offered_and_approving_it_lets_the_agent_read() {
 #[test]
 fn a_download_is_rejected_from_the_panel_and_a_blank_form_accepts_nothing() {
     let (ctx, mut app, _) = shop_app("assets-reject");
+    app.panel.tab = crate::statechart::Tab::Project;
     let dir = session(&app).dir().to_path_buf();
     session(&app).set_transport(Box::new(Maker));
     session(&app)
@@ -223,6 +227,7 @@ fn accepting_a_download_runs_the_converter_and_fills_the_library() {
         return;
     };
     let (ctx, mut app, _) = shop_app("assets-accept");
+    app.panel.tab = crate::statechart::Tab::Project;
     let _ = shown(&ctx, &mut app);
     let s = session(&app);
     s.set_transport(Box::new(Step(step)));

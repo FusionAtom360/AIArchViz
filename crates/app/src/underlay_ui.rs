@@ -217,7 +217,9 @@ impl App {
         let mut cancel = false;
         ui.separator();
         egui::CollapsingHeader::new(format!("Underlays ({})", doc.underlays.len()))
-            .default_open(true)
+            // The count changes with the document; the open state does not.
+            .id_salt("underlays")
+            .default_open(false)
             .show(ui, |ui| {
                 for (id, u) in &doc.underlays {
                     for line in underlay::summary(u) {

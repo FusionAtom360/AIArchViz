@@ -235,8 +235,9 @@ fn the_window_opens_maximized() {
 #[test]
 fn project_contents_is_the_last_section_of_the_side_panel_and_collapsed() {
     let (ctx, mut app) = open_shop("bar-contents");
-    // Tall enough for the whole side panel: it is long (a sentence for each
-    // required value of the shop), and scrolls.
+    // The sections that hold no mode are in the Project tab (T-333c).
+    app.panel.tab = crate::statechart::Tab::Project;
+    // Tall enough for the whole side panel, which scrolls.
     let size = vec2(WIDTH, 8000.0);
     let side = |drawn: &[(String, Rect)]| -> Vec<(String, Rect)> {
         drawn
@@ -256,7 +257,7 @@ fn project_contents_is_the_last_section_of_the_side_panel_and_collapsed() {
     for (text, rect) in side(&drawn) {
         assert!(rect.min.y <= header.min.y, "{text} is below the header");
     }
-    assert!(is_drawn(&drawn, "Selection: nothing"));
+    assert!(is_drawn(&drawn, "Versions"));
 
     click_in(&ctx, &mut app, size, "Project contents");
     let drawn = texts_in(&ctx, &mut app, size);

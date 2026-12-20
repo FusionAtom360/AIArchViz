@@ -276,3 +276,70 @@ fn nothing_but_open_and_create_acts_with_no_project() {
         );
     }
 }
+
+/// C1.08: a tab changes only by a click, Details, Select on a Constraints
+/// row, or Send (Enter in the input is Send). Every state against every
+/// event, so no row can change it on the side.
+#[test]
+fn the_tab_changes_only_on_a_listed_event() {
+    let mut events = vec![
+        Event::OpenProject { valid: true },
+        Event::OpenProject { valid: false },
+        Event::CreateProject {
+            name_given: true,
+            folder_given: true,
+        },
+        Event::CloseProject,
+        Event::SwitchView,
+        Event::Details,
+        Event::Esc,
+        Event::DocumentChanged,
+        Event::Discard,
+        Event::Undo,
+        Event::Redo,
+    ];
+    for flag in [false, true] {
+        events.push(Event::Send { empty: flag });
+        events.push(Event::EnterInInput { empty: flag });
+        events.push(Event::SelectOnRow { names_entity: flag });
+        events.push(Event::Propose { accepted: flag });
+        events.push(Event::Confirm {
+            unacknowledged: flag,
+        });
+    }
+    for tab in TABS {
+        events.push(Event::ClickTab(tab));
+    }
+    for tab in TABS {
+        for proposal in [Region::NoProposal, Region::Pending, Region::Stale] {
+            for view in [View::Plan, View::View3d] {
+                let before = Shell {
+                    tab,
+                    proposal,
+                    view,
+                    ..open()
+                };
+                for ev in &events {
+                    let (after, _) = step(before, *ev);
+                    if after.tab == before.tab {
+                        continue;
+                    }
+                    let listed = match ev {
+                        Event::ClickTab(t) => *t == after.tab,
+                        Event::Details => proposal == Region::Pending,
+                        Event::Send { empty: false } | Event::EnterInInput { empty: false } => {
+                            after.tab == Tab::Assistant
+                        }
+                        Event::SelectOnRow { names_entity: true } => {
+                            before.tab == Tab::Constraints && after.tab == Tab::Inspect
+                        }
+                        // Closing the project forgets the tab.
+                        Event::CloseProject => after.tab == Tab::Inspect,
+                        _ => false,
+                    };
+                    assert!(listed, "{ev:?} moved {before:?} to {after:?}");
+                }
+            }
+        }
+    }
+}

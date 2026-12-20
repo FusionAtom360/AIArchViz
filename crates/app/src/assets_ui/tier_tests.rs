@@ -18,6 +18,7 @@ fn names(app: &crate::App) -> Vec<String> {
 #[test]
 fn the_panel_gives_the_assistant_the_asset_tools_one_step_at_a_time() {
     let (ctx, mut app, _) = shop_app("assets-tier");
+    app.panel.tab = crate::statechart::Tab::Project;
     let has = |app: &crate::App, n: &str| names(app).iter().any(|t| t == n);
     assert!(!has(&app, "search_assets") && !has(&app, "request_purchase"));
     // The control is in the panel, which is open only when something

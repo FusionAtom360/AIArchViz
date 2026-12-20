@@ -303,9 +303,12 @@ fn stating_a_walls_thickness_removes_its_rows_and_only_its_own() {
 fn each_rows_select_button_selects_its_entity() {
     let (ctx, mut app) = walls_app("thickness-select");
     assert!(draw_run(&ctx, &mut app, &shed()).is_empty());
+    app.panel.tab = crate::statechart::Tab::Constraints;
     let rows = panel_rows(&ctx, &mut app);
     assert!(!rows.is_empty());
     for (i, row) in rows.iter().enumerate() {
+        // Select shows the entity in Inspect; the next row is in Constraints.
+        app.panel.tab = crate::statechart::Tab::Constraints;
         // A storey has no entity on the plan to select.
         let Some(entity) = row.select else {
             assert!(row.sentence.starts_with("storeys"), "{row:?}");

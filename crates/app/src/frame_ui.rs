@@ -33,10 +33,11 @@ pub(crate) fn side_panel_width(window: f32) -> f32 {
 }
 
 impl App {
-    /// The shell chart's state, read from the app: the project, the view and
-    /// whether a proposal waits. The tab is not wired before T-333c.
+    /// The shell chart's state, read from the app: the project, the view,
+    /// the right panel's tab and whether a proposal waits.
     pub(crate) fn shell_state(&self) -> Shell {
         Shell {
+            tab: self.panel.tab,
             project: if self.session.is_some() {
                 ProjectState::Open
             } else {
@@ -52,7 +53,6 @@ impl App {
             } else {
                 Region::NoProposal
             },
-            ..Shell::new()
         }
     }
 
@@ -77,13 +77,7 @@ impl App {
         }
         self.rail(ui);
         self.walkthrough_panel(ui);
-        let window = ui.ctx().content_rect().width();
-        egui::Panel::right("info")
-            .resizable(true)
-            .default_size(side_panel_width(window))
-            .show(ui, |ui| {
-                egui::ScrollArea::vertical().show(ui, |ui| self.info(ui));
-            });
+        self.right_panel(ui);
         egui::CentralPanel::default().show(ui, |ui| {
             let canvas = ui.available_rect_before_wrap();
             if self.view3d {

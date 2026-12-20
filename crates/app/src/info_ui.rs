@@ -1,4 +1,5 @@
-//! The side panel: the selection and Delete (T-209b).
+//! The selection in words, and what a wall selection offers (T-209b). The
+//! right panel that shows it is panel_ui.rs (T-333c).
 
 use crate::App;
 use crate::Built;
@@ -13,37 +14,12 @@ use archviz_core::Uuid;
 use eframe::egui;
 
 impl App {
-    pub(crate) fn info(&mut self, ui: &mut egui::Ui) {
-        if self.session.is_none() {
-            return;
-        }
-        // A pending proposal's review is first (Q-97 (5)), then the wall
-        // tool's options (Q-97 (6)).
-        let pending = self.pending.is_some();
-        if pending {
-            self.review(ui);
-        }
-        self.agent_panel(ui);
-        self.assets_panel(ui);
-        self.chat_panel(ui);
-        self.wall_tool_panel(ui);
+    /// The first line of the selection: what is selected, and for a
+    /// dimension what its references check to.
+    pub(crate) fn selection_line(&mut self, ui: &mut egui::Ui) {
         let Some(session) = &self.session else {
             return;
         };
-        let version = session.version();
-        let view = match &self.view {
-            Some(view) if view.version == version => view,
-            _ => self.view.insert(session.view()),
-        };
-        ui.heading(session.dir().display().to_string());
-        ui.label(format!(
-            "Version {} (each commit is saved as it is made)",
-            view.version
-        ));
-        ui.label("Commands sent to this folder from the command line run here while it is open.");
-        ui.separator();
-        crate::report::show(&mut self.report, ui);
-        ui.separator();
         let selection = match self.plan.selected_dimension {
             Some(id) => describe_dimension(&self.scene, id),
             None => describe(&self.scene, self.plan.selected),
@@ -60,71 +36,11 @@ impl App {
         {
             ui.label(check);
         }
-        self.wall_state(ui);
-        self.wall_function(ui);
-        self.selection_dimensions(ui);
-        self.wall_thickness_box(ui);
-        self.wall_top_box(ui);
-        self.material_boxes(ui);
-        self.operator_list(ui);
-        self.feature_panel(ui);
-        self.operator_form(ui);
-        // The plan's tools and their forms are not shown in the 3D view.
-        let plan = !self.view3d;
-        if plan {
-            self.split_and_merge(ui);
-            self.rotate_buttons(ui);
-            self.opening_kinds(ui);
-            self.opening_box(ui);
-        }
-        self.opening_fields(ui);
-        self.roof_fields(ui);
-        self.roof_panel(ui);
-        self.room_fields(ui);
-        if plan {
-            self.equipment_panel(ui);
-            self.room_panel(ui);
-        }
-        if self.view3d {
-            let unit = self
-                .session
-                .as_ref()
-                .map_or(archviz_core::ProjectUnit::Inches, |s| {
-                    s.document().project.default_unit
-                });
-            self.viewer.section_fields(ui, unit);
-            self.view_context(ui);
-        }
-        if plan {
-            self.assertion_panel(ui);
-            self.dimension_status(ui);
-            self.dimension_kinds(ui);
-            self.dimension_box(ui);
-            self.fixed_box(ui);
-            self.diagonal_box(ui);
-            self.out_of_square_panel(ui);
-            self.edit_box(ui);
-            self.split_box(ui);
-        }
-        if !pending {
-            self.auto_commit_box(ui);
-            // A proposal made above is drawn first, in the next frame.
-            if self.pending.is_some() {
-                ui.ctx().request_repaint();
-            }
-        }
-        self.storey_panel(ui);
-        self.underlay_panel(ui);
-        self.interview(ui);
-        ui.separator();
-        egui::CollapsingHeader::new("Project contents")
-            .default_open(false)
-            .show(ui, |ui| self.contents(ui));
     }
 
     /// The "Draw walls" section, shown while the wall tool is active: what
     /// the walls drawn next are (Q-97 (6)).
-    fn wall_tool_panel(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn wall_tool_panel(&mut self, ui: &mut egui::Ui) {
         if self.view3d || self.plan.walls.is_none() {
             return;
         }
@@ -147,7 +63,7 @@ impl App {
     }
 
     /// The per-collection counts (Q-94 (3)).
-    fn contents(&self, ui: &mut egui::Ui) {
+    pub(crate) fn contents(&self, ui: &mut egui::Ui) {
         let Some(view) = &self.view else {
             return;
         };

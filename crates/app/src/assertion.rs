@@ -311,6 +311,7 @@ mod tests {
     #[test]
     fn a_36_inch_aisle_is_met_then_unmet_after_a_move_into_it() {
         let (ctx, mut app, doc) = shop_app("assert-aisle");
+        constraints_tab(&ctx, &mut app);
         assert_eq!(aisle(&doc), 63 * IN, "the shop's aisle is 5'-3\"");
         let (left, right) = tables(&doc);
         assert!(listed(&ctx, &mut app).is_empty());
@@ -364,6 +365,7 @@ mod tests {
     #[test]
     fn an_unmet_assertion_cannot_be_confirmed_until_accepted() {
         let (ctx, mut app, doc) = shop_app("assert-blocks");
+        constraints_tab(&ctx, &mut app);
         let (left, right) = tables(&doc);
         add(
             &ctx,
@@ -385,6 +387,7 @@ mod tests {
     #[test]
     fn delete_removes_the_selected_assertion() {
         let (ctx, mut app, doc) = shop_app("assert-delete");
+        constraints_tab(&ctx, &mut app);
         let (left, right) = tables(&doc);
         add(
             &ctx,
@@ -422,6 +425,7 @@ mod tests {
     #[test]
     fn an_item_and_a_wall_may_be_asserted_and_bad_input_is_refused() {
         let (ctx, mut app, doc) = shop_app("assert-wall");
+        constraints_tab(&ctx, &mut app);
         let (left, _) = tables(&doc);
         let wall = wall_id(&doc, "W-001");
         app.plan.selected = Some(Entity::Occurrence(left));

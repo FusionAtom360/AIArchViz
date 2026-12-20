@@ -1,0 +1,151 @@
+//! What each tab of the right panel holds (T-333c). Where each built
+//! section went is docs/mockups/panel-inventory.md; the functions called here
+//! are the built ones, moved and not rewritten.
+
+use crate::App;
+use crate::statechart::Tab;
+use eframe::egui;
+
+impl App {
+    /// The review of a pending proposal and the agent's proposals, above the
+    /// tab in every tab until T-333d moves Confirm and Discard to the
+    /// proposal bar.
+    pub(super) fn pending_block(&mut self, ui: &mut egui::Ui) {
+        if self.pending.is_some() {
+            self.review(ui);
+        }
+        self.agent_panel(ui);
+    }
+
+    pub(super) fn tab_body(&mut self, ui: &mut egui::Ui) {
+        match self.panel.tab {
+            Tab::Inspect => self.inspect_tab(ui),
+            Tab::Constraints => self.constraints_tab(ui),
+            Tab::Assistant => self.assistant_tab(ui),
+            Tab::Project => self.project_tab(ui),
+        }
+    }
+
+    /// The options of the tool that is on, then the selection (01, 02).
+    fn inspect_tab(&mut self, ui: &mut egui::Ui) {
+        if self.session.is_none() {
+            return;
+        }
+        // The plan's tools and their forms are not shown in the 3D view.
+        if !self.view3d {
+            self.wall_tool_panel(ui);
+            self.split_and_merge(ui);
+            self.opening_kinds(ui);
+            self.opening_box(ui);
+            self.equipment_panel(ui);
+            self.room_panel(ui);
+            self.dimension_kinds(ui);
+            self.dimension_box(ui);
+            self.fixed_box(ui);
+            self.diagonal_box(ui);
+            self.edit_box(ui);
+            self.split_box(ui);
+        }
+        self.selection_line(ui);
+        self.wall_state(ui);
+        self.wall_function(ui);
+        self.selection_dimensions(ui);
+        self.wall_thickness_box(ui);
+        self.wall_top_box(ui);
+        self.material_boxes(ui);
+        self.wall_layers(ui);
+        self.operator_list(ui);
+        self.feature_panel(ui);
+        self.operator_form(ui);
+        if !self.view3d {
+            self.rotate_buttons(ui);
+        }
+        self.opening_fields(ui);
+        self.roof_fields(ui);
+        self.roof_panel(ui);
+        self.room_fields(ui);
+        if self.view3d {
+            let unit = self
+                .session
+                .as_ref()
+                .map_or(archviz_core::ProjectUnit::Inches, |s| {
+                    s.document().project.default_unit
+                });
+            ui.separator();
+            self.viewer.section_fields(ui, unit);
+            self.view_context(ui);
+        }
+    }
+
+    /// Conflicts and violations in a line, required parameters, clearances,
+    /// diagonals and the dimension counts (04).
+    fn constraints_tab(&mut self, ui: &mut egui::Ui) {
+        if self.session.is_none() {
+            return;
+        }
+        let (conflicts, violations) = self.violation_counts();
+        ui.label(match (conflicts, violations) {
+            (0, 0) => "No conflicts or violations".to_string(),
+            (c, v) => format!(
+                "{c} conflict{}, {v} violation{}",
+                if c == 1 { "" } else { "s" },
+                if v == 1 { "" } else { "s" }
+            ),
+        });
+        self.dimension_status(ui);
+        ui.separator();
+        self.interview(ui);
+        ui.separator();
+        self.assertion_panel(ui);
+        self.out_of_square_panel(ui);
+    }
+
+    /// The commits made without review, then the conversation.
+    fn assistant_tab(&mut self, ui: &mut egui::Ui) {
+        self.auto_commit_log(ui);
+        self.chat_transcript(ui);
+    }
+
+    /// The sections that hold no mode, each a closed header (statecharts.md
+    /// chart 6).
+    fn project_tab(&mut self, ui: &mut egui::Ui) {
+        if self.session.is_none() {
+            return;
+        }
+        egui::CollapsingHeader::new("Versions")
+            .default_open(false)
+            .show(ui, |ui| {
+                if let (Some(session), Some(view)) = (&self.session, &self.view) {
+                    ui.label(session.dir().display().to_string());
+                    ui.label(format!(
+                        "Version {} (each commit is saved as it is made)",
+                        view.version
+                    ));
+                }
+                ui.label(
+                    "Commands sent to this folder from the command line run here while it \
+                     is open.",
+                );
+            });
+        egui::CollapsingHeader::new("Last change")
+            .default_open(false)
+            .show(ui, |ui| {
+                if self.report.is_some() {
+                    crate::report::show(&mut self.report, ui);
+                } else {
+                    ui.label("Nothing has changed since the project was opened.");
+                }
+            });
+        self.storey_panel(ui);
+        self.underlay_panel(ui);
+        self.assets_panel(ui);
+        egui::CollapsingHeader::new("Settings")
+            .default_open(false)
+            .show(ui, |ui| {
+                self.auto_commit_box(ui);
+            });
+        egui::CollapsingHeader::new("Project contents")
+            .default_open(false)
+            .show(ui, |ui| self.contents(ui));
+    }
+}

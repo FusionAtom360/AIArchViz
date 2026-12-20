@@ -258,7 +258,14 @@ mod tests {
             "{lines:#?}"
         );
         assert_no_id(&lines);
-        // It is drawn in the side panel, and stays through other frames.
+        // It is drawn in the side panel (Project, Last change), and stays
+        // through other frames.
+        open_section(
+            &ctx,
+            &mut app,
+            crate::statechart::Tab::Project,
+            "Last change",
+        );
         let drawn: Vec<String> = texts(&ctx, &mut app).into_iter().map(|(t, _)| t).collect();
         for line in &lines {
             assert!(drawn.contains(line), "{line:?} not drawn");
@@ -273,6 +280,12 @@ mod tests {
         let ctx = context();
         let mut app = App::new();
         let (old, new) = retype_width(&ctx, &mut app, "report-undo");
+        open_section(
+            &ctx,
+            &mut app,
+            crate::statechart::Tab::Project,
+            "Last change",
+        );
         let pointer = Pos2::new(1200.0, 600.0);
         shapes_after(&ctx, &mut app, pointer, vec![ctrl(egui::Key::Z, false)]);
         let _ = texts(&ctx, &mut app);

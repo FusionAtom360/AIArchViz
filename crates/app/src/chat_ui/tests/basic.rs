@@ -3,8 +3,13 @@ use super::*;
 #[test]
 fn the_panel_discloses_what_is_sent_before_anything_can_be_sent() {
     let (ctx, mut app, _) = shop_app("chat-disclosure");
-    assert!(!shown(&ctx, &mut app).iter().any(|t| t == "Send"));
+    // The input is docked in every tab; the disclosure is a closed line in
+    // the Assistant tab that opens to the built text (T-333c).
+    let before = shown(&ctx, &mut app);
+    assert!(before.iter().any(|t| t == "Send"), "{before:?}");
+    assert!(!before.iter().any(|t| t == DISCLOSURE));
     click_on(&ctx, &mut app, "Assistant");
+    click_on(&ctx, &mut app, "Data sent to OpenAI");
     let after = shown(&ctx, &mut app);
     assert!(after.iter().any(|t| t == "Send"), "{after:?}");
     assert!(after.iter().any(|t| t == DISCLOSURE), "{after:?}");

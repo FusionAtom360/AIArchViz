@@ -57,6 +57,7 @@ fn worker() -> TextureConfig {
 /// The shop app with the library approved and "plaster" fetched by an agent.
 fn fetched(tag: &str) -> (eframe::egui::Context, App) {
     let (ctx, mut app, _) = shop_app(tag);
+    app.panel.tab = crate::statechart::Tab::Project;
     app.texture_config = Some(worker());
     let session = app.session.as_ref().unwrap_or_else(|| panic!("open"));
     session.set_transport(Box::new(Library));

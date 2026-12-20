@@ -27,7 +27,7 @@ impl App {
     /// Commits without the user's confirmation, newest last, each with what
     /// it left as Proposed and what moved (DEC-42), and marks those
     /// entities on the plan until the user has seen them.
-    pub(crate) fn auto_commit_log(&mut self, ui: &mut egui::Ui) {
+    pub(crate) fn mark_auto_commits(&mut self) {
         let Some(session) = &self.session else {
             self.plan.auto_marked.clear();
             return;
@@ -38,6 +38,15 @@ impl App {
             .iter()
             .flat_map(|r| r.entities.iter().copied())
             .collect();
+    }
+
+    /// The log of those commits, in the Assistant tab.
+    pub(crate) fn auto_commit_log(&mut self, ui: &mut egui::Ui) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let records = session.auto_commits();
+        let unseen = records.get(self.auto_seen..).unwrap_or(&[]);
         if records.is_empty() {
             return;
         }
@@ -146,7 +155,7 @@ impl App {
     pub(crate) fn agent_panel(&mut self, ui: &mut egui::Ui) {
         self.commit_confirmed_chat_proposals();
         self.auto_commit_chat_proposals();
-        self.auto_commit_log(ui);
+        self.mark_auto_commits();
         let Some(session) = &self.session else {
             return;
         };

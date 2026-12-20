@@ -30,6 +30,25 @@ pub(crate) fn commit_node(ctx: &Context, app: &mut App, feet: i64) -> Vec<String
     echo
 }
 
+/// Shows the Constraints tab with its long Required parameters list
+/// closed, so the sections under it are on screen (T-333c).
+pub(crate) fn constraints_tab(ctx: &Context, app: &mut App) {
+    app.panel.tab = crate::statechart::Tab::Constraints;
+    let drawn = texts(ctx, app);
+    if let Some((title, _)) = drawn
+        .iter()
+        .find(|(t, _)| t.starts_with("Required parameters ("))
+    {
+        click_on(ctx, app, &title.clone());
+    }
+}
+
+/// Shows `tab` and opens its closed header `title` (T-333c).
+pub(crate) fn open_section(ctx: &Context, app: &mut App, tab: crate::statechart::Tab, title: &str) {
+    app.panel.tab = tab;
+    click_on(ctx, app, title);
+}
+
 pub(crate) fn version(app: &App) -> u64 {
     app.session.as_ref().map_or(0, Session::version)
 }

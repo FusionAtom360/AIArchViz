@@ -249,21 +249,20 @@ impl App {
     /// then every part of the proposal (T-250). Confirm is the only way to
     /// commit unless the auto-commit level allows it.
     pub(crate) fn review(&mut self, ui: &mut egui::Ui) {
-        let top = self.auto_commit_box(ui);
         if self.pending.is_none() {
             return;
         }
+        let mut chosen = None;
+        let mut done = None;
+        let shown = egui::Frame::group(ui.style())
+            .stroke(egui::Stroke::new(2.0, crate::plan_view::PROPOSED))
+            .show(ui, |ui| self.review_body(ui, &mut chosen, &mut done));
         if std::mem::take(&mut self.review_unseen) {
-            top.scroll_to_me_animation(
+            shown.response.scroll_to_me_animation(
                 Some(egui::Align::TOP),
                 egui::style::ScrollAnimation::none(),
             );
         }
-        let mut chosen = None;
-        let mut done = None;
-        egui::Frame::group(ui.style())
-            .stroke(egui::Stroke::new(2.0, crate::plan_view::PROPOSED))
-            .show(ui, |ui| self.review_body(ui, &mut chosen, &mut done));
         if let Some(choice) = chosen {
             self.choose(&choice);
             return;

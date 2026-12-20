@@ -157,7 +157,9 @@ fn class_name(class: LicenseClass) -> &'static str {
 }
 
 impl App {
-    pub(crate) fn assets_panel(&mut self, ui: &mut egui::Ui) {
+    /// Takes the answers of the conversions and material jobs that ended.
+    /// Runs every frame, whichever tab is open (T-333c).
+    pub(crate) fn poll_assets(&mut self, ctx: &egui::Context) {
         for (id, result) in self.assets.done.try_iter().collect::<Vec<_>>() {
             self.assets.busy.remove(&id);
             self.message = match result {
@@ -168,7 +170,23 @@ impl App {
                 Err(why) => format!("Not added to the library: {why}"),
             };
         }
-        self.poll_material(ui.ctx());
+        self.poll_material(ctx);
+    }
+
+    /// How many downloads, purchases, domains and materials wait for the
+    /// user; the Project tab's label counts them (DEC-57 open item 3).
+    pub(crate) fn assets_waiting(&self) -> usize {
+        let Some(session) = &self.session else {
+            return 0;
+        };
+        let view = session.assets();
+        view.requested.len()
+            + view.fetches.len()
+            + view.purchases.len()
+            + session.pending_materials().len()
+    }
+
+    pub(crate) fn assets_panel(&mut self, ui: &mut egui::Ui) {
         let Some(session) = &self.session else {
             return;
         };

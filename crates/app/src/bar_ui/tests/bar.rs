@@ -63,16 +63,17 @@ fn the_side_panel_opens_a_quarter_of_the_window_wide() {
         let (ctx, mut app) = open_shop("panel-width");
         let size = vec2(width, 720.0);
         texts_in(&ctx, &mut app, size);
-        // The panel's text starts one inner margin inside its left edge.
+        // The tab row sits in its own nested panel: its text starts two inner
+        // margins and a tab-button padding inside the panel's left edge.
         let drawn = texts_in(&ctx, &mut app, size);
         let left = drawn
             .iter()
-            .find(|(t, _)| t.starts_with("Version "))
+            .find(|(t, _)| t == "Inspect")
             .map(|(_, r)| r.min.x)
             .unwrap_or_else(|| panic!("no panel text: {drawn:?}"));
         let opened = width - left;
         assert!(
-            panel - opened > 0.0 && panel - opened < 16.0,
+            panel - opened > 0.0 && panel - opened < 32.0,
             "at {width} the panel opens {opened} wide, not {panel}"
         );
     }

@@ -76,6 +76,7 @@ fn on_grid(l: Length) -> i64 {
 fn enter_diagonal(ctx: &Context, app: &mut App, extra: i64) -> Uuid {
     let value = on_grid(computed(app)) + extra;
     let [(a, _), (b, _)] = corners(app);
+    app.panel.tab = crate::statechart::Tab::Inspect;
     app.toggle_dimensions();
     click_on(ctx, app, "Diagonal");
     for corner in [a, b] {
@@ -108,6 +109,8 @@ fn enter_diagonal(ctx: &Context, app: &mut App, extra: i64) -> Uuid {
 }
 
 fn warning_texts(ctx: &Context, app: &mut App) -> Vec<String> {
+    // The warnings are in the Constraints tab (T-333c).
+    app.panel.tab = crate::statechart::Tab::Constraints;
     texts(ctx, app)
         .into_iter()
         .map(|(t, _)| t)
@@ -190,6 +193,7 @@ fn the_chosen_true_faces_are_stored_and_named() {
     let [(_, faces), _] = corners(&app);
     let doc = doc_of(&app);
     let name = archviz_core::describe_reference(&doc, &faces[0]);
+    app.panel.tab = crate::statechart::Tab::Constraints;
     click_on(&ctx, &mut app, &format!("True: {name}"));
     click_on(&ctx, &mut app, "Use these faces");
     let (what, _) = app
@@ -275,6 +279,7 @@ fn assert_flags(ctx: &Context, app: &mut App, doc: &Document, flagged: bool) {
         .unwrap_or_else(|e| panic!("{e}"));
     let report = check_out_of_square(doc, &solution, LayerA::default().default_tolerance);
     assert_eq!(!report.tie_ins.is_empty(), flagged, "{:?}", report.tie_ins);
+    app.panel.tab = crate::statechart::Tab::Constraints;
     let shown = texts(ctx, app);
     let plan = plan_texts(ctx, app);
     for t in &report.tie_ins {

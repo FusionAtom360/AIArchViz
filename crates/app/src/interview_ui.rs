@@ -10,11 +10,10 @@ use archviz_core::format_length;
 use eframe::egui;
 
 impl App {
-    /// The Required parameters panel (7.4): one sentence with a Select button
-    /// for each value that still needs the user, then the layer editor of
-    /// each group of walls with the same layers, closed. Underconstrained
-    /// walls are counted and drawn orange.
-    pub(crate) fn interview(&mut self, ui: &mut egui::Ui) {
+    /// Reads the required parameters and the underconstrained walls once per
+    /// version, and hands the walls to the plan, which draws them orange.
+    /// Runs every frame, whichever tab is open (T-333c).
+    pub(crate) fn refresh_checked(&mut self) {
         let Some(session) = &self.session else {
             return;
         };
@@ -28,18 +27,38 @@ impl App {
                 .unwrap_or_default();
             self.checked = Some((version, params, free));
         }
+        if let Some((_, _, free)) = &self.checked {
+            self.plan.free = free.clone();
+        }
+    }
+
+    /// How many rows the Required parameters section lists.
+    pub(crate) fn required_count(&self) -> usize {
+        match (&self.session, &self.checked) {
+            (Some(session), Some((_, params, _))) => {
+                interview::items(&session.document(), params).len()
+            }
+            _ => 0,
+        }
+    }
+
+    /// The Required parameters section (7.4): one sentence with a Select
+    /// button for each value that still needs the user. Underconstrained
+    /// walls are counted and drawn orange. Select shows the entity in the
+    /// Inspect tab (C1.13).
+    pub(crate) fn interview(&mut self, ui: &mut egui::Ui) {
+        let Some(session) = &self.session else {
+            return;
+        };
         let Some((_, params, free)) = &self.checked else {
             return;
         };
-        self.plan.free = free.clone();
         let rows = interview::items(&session.document(), params);
         let free = free.len();
-        let doc = session.document();
-        let unit = doc.project.default_unit;
-        let mut set: Option<(String, Result<Vec<Action>, String>)> = None;
         let mut select = None;
-        ui.separator();
         egui::CollapsingHeader::new(format!("Required parameters ({})", rows.len()))
+            // The count changes with the document; the open state does not.
+            .id_salt("required-parameters")
             .default_open(true)
             .show(ui, |ui| {
                 if free > 0 {
@@ -60,11 +79,31 @@ impl App {
                     });
                 }
             });
-        // The layer editor of every wall group, closed until wanted.
+        if let Some(entity) = select {
+            self.plan.selected = Some(entity);
+            self.plan.selected_dimension = None;
+            self.tab_event(crate::statechart::ShellEvent::SelectOnRow { names_entity: true });
+        }
+    }
+
+    /// The layer editor of the selected wall's group (the walls with the
+    /// same layers), closed until wanted, under the wall in Inspect.
+    pub(crate) fn wall_layers(&mut self, ui: &mut egui::Ui) {
+        let (Some(session), Some(crate::scene::Entity::Wall(wall))) =
+            (&self.session, self.plan.selected)
+        else {
+            return;
+        };
+        let doc = session.document();
+        let unit = doc.project.default_unit;
+        let mut set: Option<(String, Result<Vec<Action>, String>)> = None;
         egui::CollapsingHeader::new("Wall layers")
             .default_open(false)
             .show(ui, |ui| {
-                for group in interview::wall_groups(&doc) {
+                for group in interview::wall_groups(&doc)
+                    .into_iter()
+                    .filter(|g| g.walls.iter().any(|(id, _)| *id == wall))
+                {
                     let names: Vec<&str> = group.walls.iter().map(|(_, l)| l.as_str()).collect();
                     let names = names.join(", ");
                     let first = group.walls.first().map_or("", |w| w.1.as_str());
@@ -105,10 +144,6 @@ impl App {
                     }
                 }
             });
-        if let Some(entity) = select {
-            self.plan.selected = Some(entity);
-            self.plan.selected_dimension = None;
-        }
         match set {
             Some((what, Ok(actions))) => self.propose_actions(&what, actions),
             Some((what, Err(e))) => self.message = format!("{what}: {e}"),

@@ -116,6 +116,7 @@ fn an_agent_commits_without_confirm_only_at_the_users_level() {
     let records = session(&app).auto_commits();
     assert_eq!(records.len(), 1);
     assert_eq!(records[0].actor, "mcp");
+    app.panel.tab = crate::statechart::Tab::Assistant;
     let panel = shown(&ctx, &mut app);
     assert!(
         panel
@@ -145,6 +146,7 @@ fn the_panel_says_how_many_commits_an_undo_reverses() {
         assert_eq!(out["status"], "committed", "{out}");
     }
     assert_eq!(version(&app), v + 3);
+    app.panel.tab = crate::statechart::Tab::Assistant;
     let panel = shown(&ctx, &mut app);
     assert!(
         panel

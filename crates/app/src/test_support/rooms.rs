@@ -169,6 +169,7 @@ pub(crate) fn commit_review(app: &mut App) {
 /// and "Change storey" pressed.
 pub(crate) fn retype_storey(ctx: &Context, app: &mut App, boxes: [&str; 4]) {
     let storey = storey_of(app);
+    app.panel.tab = crate::statechart::Tab::Project;
     if !texts(ctx, app).iter().any(|(t, _)| t == "Change storey") {
         click_on(ctx, app, "Storey settings");
         // The section opens over a few frames; wait for it to finish.

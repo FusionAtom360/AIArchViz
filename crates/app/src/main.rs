@@ -127,6 +127,7 @@ mod names;
 mod opening;
 mod opening_ui;
 mod operator_ui;
+mod panel_ui;
 mod plan_view;
 mod preview;
 mod proposal_state;
@@ -313,6 +314,8 @@ struct App {
     /// What the window frame remembers: the close question, the start
     /// screen's unit (T-333b).
     frame: frame_ui::Frame,
+    /// The right panel's tab and what it measured (T-333c).
+    panel: panel_ui::Panel,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -380,6 +383,7 @@ impl App {
             model_config: None,
             operators: operator_ui::State::default(),
             frame: frame_ui::Frame::default(),
+            panel: panel_ui::Panel::default(),
         }
     }
 
@@ -420,6 +424,7 @@ impl App {
         self.auto_seen = 0;
         self.plan.auto_marked.clear();
         self.chat.clear();
+        self.panel = panel_ui::Panel::default();
     }
 }
 

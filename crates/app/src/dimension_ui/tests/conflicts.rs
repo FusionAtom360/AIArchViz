@@ -147,6 +147,8 @@ fn a_selected_dimension_is_made_reference_and_driving() {
         "nothing selected"
     );
     click_on(&ctx, &mut app, "14'-6 1/2\"");
+    // Make reference and Make driving are in the Constraints tab (T-333c).
+    app.panel.tab = crate::statechart::Tab::Constraints;
     click_on(&ctx, &mut app, "Make reference");
     let (what, _) = app
         .pending

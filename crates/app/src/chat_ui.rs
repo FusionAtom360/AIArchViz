@@ -14,6 +14,7 @@ use archviz_agent::{
 use eframe::egui;
 
 use crate::App;
+use crate::statechart::ShellEvent;
 
 type Connect = Box<dyn Fn() -> Result<Box<dyn AgentBackend>, AgentError>>;
 
@@ -243,42 +244,73 @@ impl Chat {
 }
 
 impl App {
-    /// The "Assistant" section of the side panel.
-    pub(crate) fn chat_panel(&mut self, ui: &mut egui::Ui) {
+    /// The conversation, in the Assistant tab: what is sent to OpenAI as a
+    /// closed line that opens to the built text, then the lines said.
+    pub(crate) fn chat_transcript(&mut self, ui: &mut egui::Ui) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let chat = &self.chat;
+        egui::CollapsingHeader::new("Data sent to OpenAI")
+            .default_open(false)
+            .show(ui, |ui| {
+                ui.label(DISCLOSURE);
+            });
+        for line in &chat.lines {
+            ui.label(line);
+        }
+        if chat.busy() {
+            // The exchange stays open while a commit waits for Confirm.
+            ui.label(if session.waiting().is_empty() {
+                "Thinking..."
+            } else {
+                "Waiting for your Confirm in Agent proposals..."
+            });
+        }
+        if ui.button("Copy transcript").clicked() {
+            ui.ctx().copy_text(chat.transcript());
+        }
+    }
+
+    /// The input docked at the bottom of the right panel, in every tab
+    /// (DEC-57 3). Send, or Enter, with a message switches to Assistant
+    /// (C1.11, C1.12).
+    pub(crate) fn chat_input(&mut self, ui: &mut egui::Ui) {
         self.chat.poll();
         let Some(session) = &self.session else {
             return;
         };
         let chat = &mut self.chat;
-        egui::CollapsingHeader::new("Assistant").show(ui, |ui| {
-            ui.label(DISCLOSURE);
-            for line in &chat.lines {
-                ui.label(line);
-            }
-            let busy = chat.busy();
-            if busy {
-                // The exchange stays open while a commit waits for Confirm.
-                ui.label(if session.waiting().is_empty() {
-                    "Thinking..."
-                } else {
-                    "Waiting for your Confirm in Agent proposals..."
-                });
-                ui.ctx().request_repaint_after(Duration::from_millis(100));
-            }
+        let busy = chat.busy();
+        if busy {
+            ui.ctx().request_repaint_after(Duration::from_millis(100));
+        }
+        let mut sent = None;
+        ui.horizontal(|ui| {
             let typed = ui.add_enabled(
                 !busy,
                 egui::TextEdit::singleline(&mut chat.input)
                     .hint_text("Ask for a change")
-                    .desired_width(f32::INFINITY),
+                    .desired_width((ui.available_width() - 60.0).max(40.0)),
             );
             let entered = typed.lost_focus() && ui.input(|i| i.key_pressed(egui::Key::Enter));
-            if ui.add_enabled(!busy, egui::Button::new("Send")).clicked() || entered {
+            let clicked = ui.add_enabled(!busy, egui::Button::new("Send")).clicked();
+            if clicked || entered {
+                let empty = chat.input.trim().is_empty();
+                sent = Some(if clicked {
+                    ShellEvent::Send { empty }
+                } else {
+                    ShellEvent::EnterInInput { empty }
+                });
                 chat.send(session.tools(), ui.ctx().clone());
-            }
-            if ui.button("Copy transcript").clicked() {
-                ui.ctx().copy_text(chat.transcript());
+                if entered && !empty {
+                    typed.request_focus();
+                }
             }
         });
+        if let Some(event) = sent {
+            self.tab_event(event);
+        }
     }
 }
 

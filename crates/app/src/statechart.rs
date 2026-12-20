@@ -33,5 +33,6 @@ pub(crate) use shell::Event as ShellEvent;
 pub(crate) use shell::ProjectState;
 pub(crate) use shell::Region;
 pub(crate) use shell::Shell;
+pub(crate) use shell::Tab;
 pub(crate) use shell::View;
 pub(crate) use shell::step as shell_step;

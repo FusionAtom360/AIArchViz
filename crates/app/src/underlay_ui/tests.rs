@@ -26,7 +26,12 @@ fn an_underlay_is_calibrated_its_residual_shown_and_no_geometry_changes() {
     let source = dir.with_file_name("Paper plan.png");
     std::fs::write(&source, underlay::tests::png(600, 400)).unwrap_or_else(|e| panic!("{e}"));
     app.underlay_path = source.display().to_string();
-    texts(&ctx, &mut app);
+    open_section(
+        &ctx,
+        &mut app,
+        crate::statechart::Tab::Project,
+        "Underlays (0)",
+    );
     click_on(&ctx, &mut app, "Import image");
     assert!(app.calibration.is_some(), "{}", app.status());
     assert!(app.status().starts_with("Underlay: click the first end"));
@@ -147,6 +152,8 @@ fn an_underlay_is_calibrated_its_residual_shown_and_no_geometry_changes() {
         axis: wall.across,
     };
     app.dimension = Some((pair, "10'".to_string()));
+    // The dimension box is a tool option, in Inspect.
+    app.panel.tab = crate::statechart::Tab::Inspect;
     texts(&ctx, &mut app);
     click_on(&ctx, &mut app, "Transcribed from the underlay");
     assert!(app.transcribed);
