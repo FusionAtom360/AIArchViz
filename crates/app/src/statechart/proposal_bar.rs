@@ -5,6 +5,10 @@
 //!
 //! The chart draws "Queued" as a state; here it is the `queued` count of
 //! Pending, so the next proposal becomes Pending as the first one ends.
+//!
+//! T-333d draws the bar; only the tick of an alternative goes through this
+//! chart, so the rest is allowed to be unused outside tests.
+#![cfg_attr(not(test), allow(dead_code))]
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Violations {

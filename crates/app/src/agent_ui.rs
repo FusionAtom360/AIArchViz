@@ -7,7 +7,6 @@
 //! No business logic here: core and the host decide everything.
 
 use crate::{App, proposal_state};
-use archviz_cli::host::Confirmed;
 use eframe::egui;
 use std::collections::BTreeSet;
 
@@ -151,11 +150,19 @@ impl App {
         }
     }
 
-    /// The panel of agent proposals; nothing is drawn when there are none.
-    pub(crate) fn agent_panel(&mut self, ui: &mut egui::Ui) {
+    /// What runs every frame whichever tab is shown: the commits the user's
+    /// Confirm or the auto-commit level allows, and the marks on the plan.
+    pub(crate) fn agent_housekeeping(&mut self) {
         self.commit_confirmed_chat_proposals();
         self.auto_commit_chat_proposals();
         self.mark_auto_commits();
+    }
+
+    /// The details of the agent's proposals, in the Assistant tab (T-333d):
+    /// the echo (a click picks the one the plan draws), what core lists
+    /// about it and the questions the agent holds. Confirm and Discard are
+    /// in the proposal bar. Nothing is drawn when there are none.
+    pub(crate) fn agent_details(&mut self, ui: &mut egui::Ui) {
         let Some(session) = &self.session else {
             return;
         };
@@ -163,11 +170,6 @@ impl App {
         if proposals.is_empty() {
             return;
         }
-        let mut confirm = None;
-        let mut confirm_all = false;
-        let waiting = session.waiting();
-        let queued = session.queued();
-        let mut discard = None;
         let mut answer = None;
         let mut pick = None;
         let on_plan = self.agent_overlay.shown();
@@ -240,71 +242,8 @@ impl App {
                                 });
                             });
                     }
-                    let refusal = proposal_state::refusal(p);
-                    ui.label(if p.stale {
-                        "stale: the project changed after this was proposed; discard it"
-                    } else if let Some(why) = &refusal {
-                        why
-                    } else if p.export {
-                        "Confirm writes this file."
-                    } else if p.confirmed {
-                        "You confirmed this; the agent can now commit it."
-                    } else if waiting.contains(&p.id) {
-                        "The assistant is waiting for your Confirm."
-                    } else if from_chat(&p.id) {
-                        "Confirm commits this."
-                    } else {
-                        "not confirmed"
-                    });
-                    ui.horizontal(|ui| {
-                        let can = !p.confirmed && !p.stale && !p.blocked;
-                        if ui.add_enabled(can, egui::Button::new("Confirm")).clicked() {
-                            confirm = Some(p.id);
-                        }
-                        if ui.button("Discard").clicked() {
-                            discard = Some(p.id);
-                        }
-                    });
-                }
-                // Proposals queued behind one another are confirmed in order
-                // with one click, stopping at the first that fails (T-324).
-                if queued.len() > 1 {
-                    ui.separator();
-                    if ui
-                        .button(format!("Confirm all ({})", queued.len()))
-                        .on_hover_text("Confirms them in order and stops at the first that fails.")
-                        .clicked()
-                    {
-                        confirm_all = true;
-                    }
                 }
             });
-        if confirm_all {
-            // The assistant commits them itself while its exchange is open.
-            let commit =
-                !self.chat.busy() && queued.iter().all(|id| self.chat.owns(&id.to_string()));
-            let done = session.confirm_all(&queued, commit);
-            if commit {
-                for id in &done.confirmed {
-                    let echo = proposals
-                        .iter()
-                        .find(|p| p.id == *id)
-                        .map(|p| p.echo.join(" "))
-                        .unwrap_or_default();
-                    self.chat.committed(&id.to_string(), &echo);
-                }
-            }
-            let what = if commit { "committed" } else { "confirmed" };
-            self.message = match &done.failed {
-                None => format!("{} proposals {what}.", done.confirmed.len()),
-                Some((_, e)) => format!(
-                    "{} proposals {what}; stopped: {}. {} left pending.",
-                    done.confirmed.len(),
-                    e.message,
-                    done.left.len() + 1
-                ),
-            };
-        }
         if let Some(id) = pick {
             self.agent_overlay.select(id);
         }
@@ -314,49 +253,10 @@ impl App {
                 Err(e) => format!("Question not answered: {e}"),
             };
         }
-        if let Some(id) = confirm {
-            let key = id.to_string();
-            self.message = match session.confirm_proposal(id) {
-                Ok(Confirmed::Exported(done)) => {
-                    if self.chat.owns(&key) {
-                        self.chat.exported(&key, &done.destination);
-                    }
-                    let notice = done.notice.map(|n| format!(" {n}")).unwrap_or_default();
-                    format!("Exported to {}.{notice}", done.destination)
-                }
-                // While the agent's exchange is open it holds the commit:
-                // its commit_proposal is waiting for this Confirm (T-324).
-                Ok(Confirmed::Edit) if self.chat.owns(&key) && !self.chat.busy() => {
-                    match session.commit_proposal(id) {
-                        Ok(()) => {
-                            let echo = proposals
-                                .iter()
-                                .find(|p| p.id == id)
-                                .map(|p| p.echo.join(" "))
-                                .unwrap_or_default();
-                            self.chat.committed(&key, &echo);
-                            "Agent proposal committed.".to_string()
-                        }
-                        Err(e) => format!("Agent proposal not committed: {e}"),
-                    }
-                }
-                Ok(Confirmed::Edit) if self.chat.owns(&key) => {
-                    "Confirmed; the assistant commits it.".to_string()
-                }
-                Ok(Confirmed::Edit) => {
-                    "Agent proposal confirmed; the agent can commit it.".to_string()
-                }
-                Err(e) => format!("Agent proposal not confirmed: {e}"),
-            };
-        }
-        if let Some(id) = discard {
-            self.message = match session.discard_proposal(id) {
-                Ok(()) => "Agent proposal discarded.".to_string(),
-                Err(e) => format!("Agent proposal not discarded: {e}"),
-            };
-        }
     }
 }
 
+mod bar;
+
 #[cfg(test)]
-mod tests;
+pub(crate) mod tests;

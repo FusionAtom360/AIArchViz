@@ -393,6 +393,8 @@ mod tests {
         let (_, moved) = move_wall(&app, &doc, "W-013", 6);
         let _ = frame(&ctx, &mut app);
         let (_, deleted) = delete_wall(&app, &doc, "W-011", 7);
+        // The bar shows one; the list of all is in the Assistant tab.
+        app.panel.tab = crate::statechart::Tab::Assistant;
         let shapes = frame(&ctx, &mut app);
         assert!(!strokes(&shapes, GHOST).is_empty(), "the newest is drawn");
         assert!(!click_on(&ctx, &mut app, &moved));

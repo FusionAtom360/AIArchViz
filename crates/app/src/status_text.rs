@@ -10,7 +10,7 @@ impl App {
             return "Open a project folder, or create one".to_string();
         }
         if let Some((what, _)) = &self.pending {
-            return format!("Review {what} in the panel at the right: Confirm or Discard");
+            return format!("Review {what} in the bar above: Confirm or Discard");
         }
         if let Some((picked, _)) = &self.fixed {
             return format!(

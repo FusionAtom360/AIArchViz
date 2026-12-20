@@ -28,9 +28,9 @@ pub(crate) const PAGES: &[Page] = &[
             "Nothing in the model changes until you press Confirm. What you draw or type is \
              first a proposal, including the first storey and origin datum and a change of \
              default unit.",
-            "The review of a proposal appears at the top of the panel at the right, in a \
-             colored frame. Read the text there, then press Confirm or Discard. Undo takes \
-             a confirmed change back.",
+            "A proposal appears in a colored bar above the line at the bottom. Read the \
+             text there, then press Confirm or Discard; Details opens the rest in the \
+             Assistant tab. Undo takes a confirmed change back.",
             "Esc leaves a tool. Do that before selecting things on the plan: Esc until the \
              line at the bottom begins with Select.",
             "The line at the bottom says what to do next. Scroll to zoom; drag with the \

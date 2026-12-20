@@ -89,6 +89,24 @@ fn an_agents_purchase_request_waits_for_the_users_approval_in_the_panel() {
     assert!(view.purchases.is_empty());
 }
 
+/// T-333d (DEC-57 open item 3): a purchase waiting for the user is a count
+/// on the Project tab and no proposal bar, in any other tab.
+#[test]
+fn a_purchase_waiting_is_a_count_on_the_project_tab_and_no_bar() {
+    let (ctx, mut app, _) = shop_app("assets-count");
+    session(&app)
+        .set_cap_cents(10_000)
+        .unwrap_or_else(|e| panic!("{e}"));
+    let before = shown(&ctx, &mut app);
+    assert!(before.iter().any(|t| t == "Project"), "{before:?}");
+    call(&app, "request_purchase", ask(2_500)).unwrap_or_else(|e| panic!("{e:?}"));
+    let text = shown(&ctx, &mut app);
+    assert!(text.iter().any(|t| t == "Project  1"), "{text:?}");
+    for label in ["Confirm", "Discard", "Details"] {
+        assert!(!text.iter().any(|t| t == label), "{label}: {text:?}");
+    }
+}
+
 #[test]
 fn declining_a_purchase_spends_nothing() {
     let (ctx, mut app, _) = shop_app("assets-decline");

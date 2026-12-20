@@ -49,7 +49,11 @@ impl App {
                 View::Plan
             },
             proposal: if self.pending.is_some() {
-                Region::Pending
+                if self.local_stale() {
+                    Region::Stale
+                } else {
+                    Region::Pending
+                }
             } else {
                 Region::NoProposal
             },
@@ -75,6 +79,7 @@ impl App {
             self.note_text_focus(&ui.ctx().clone());
             return;
         }
+        let had_proposal = self.pending.is_some();
         self.rail(ui);
         self.walkthrough_panel(ui);
         self.right_panel(ui);
@@ -86,8 +91,14 @@ impl App {
                 self.plan(ui);
             }
             self.canvas_overlays(ui.ctx(), canvas);
+            self.proposal_bar(ui.ctx(), canvas);
         });
         self.close_question(ui.ctx());
+        // A proposal made by the canvas or the panel this frame is drawn
+        // in the bar next frame.
+        if had_proposal != self.pending.is_some() {
+            ui.ctx().request_repaint();
+        }
         self.note_text_focus(&ui.ctx().clone());
         // After the views ran, so the pose, selection and hover are this
         // frame's (T-304b).
@@ -97,7 +108,8 @@ impl App {
     /// Fit and Frame selected at the canvas's bottom left, the plan's scale
     /// at its bottom right (DEC-57 2).
     fn canvas_overlays(&mut self, ctx: &egui::Context, canvas: egui::Rect) {
-        let inset = egui::vec2(8.0, -8.0);
+        // Clear of the proposal bar, which sits on the canvas's bottom edge.
+        let inset = egui::vec2(8.0, -8.0 - self.bar.height);
         let mut clicked = None;
         egui::Area::new(egui::Id::unique("canvas-buttons"))
             .order(egui::Order::Foreground)

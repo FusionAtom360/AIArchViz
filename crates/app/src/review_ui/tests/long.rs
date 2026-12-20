@@ -219,19 +219,11 @@ fn framed(
     }
 }
 
-/// Where the first review section's header is drawn, if it is.
-fn first_section(drawn: &[(String, eframe::egui::Rect)]) -> Option<eframe::egui::Rect> {
-    drawn
-        .iter()
-        .filter(|(t, _)| t.starts_with("Proposed values (") || t.starts_with("Changes ("))
-        .map(|(_, r)| *r)
-        .min_by(|a, b| a.min.y.total_cmp(&b.min.y))
-}
-
-/// T-250 Done when: with a long proposal pending at 1280 x 720, Confirm
-/// and Discard are on screen, under the echo and above the first review
-/// section, in a frame of the proposed color, even when the panel had
-/// been scrolled to its bottom.
+/// T-250 Done when (moved by T-333d to the proposal bar): with a long
+/// proposal pending at 1280 x 720, Confirm and Discard are on screen,
+/// under the first line of the echo, in a frame of the proposed color,
+/// even when the panel had been scrolled to its bottom; the long echo
+/// scrolls inside the bar, which stays under a third of the window.
 #[test]
 fn a_long_pending_proposal_shows_confirm_and_discard_without_scrolling() {
     let (ctx, mut app) = open_shop("pending-long");
@@ -258,9 +250,10 @@ fn a_long_pending_proposal_shows_confirm_and_discard_without_scrolling() {
     assert!(screen.contains_rect(discard), "{discard:?}");
     let first = rect_of(&drawn, &echo[0]);
     assert!(first.max.y <= confirm.min.y, "{first:?} {confirm:?}");
-    if let Some(section) = first_section(&drawn) {
-        assert!(confirm.max.y <= section.min.y, "{confirm:?} {section:?}");
-    }
+    assert!(
+        first.min.y >= size.y * (1.0 - 0.34),
+        "the bar takes under a third of the window: {first:?}"
+    );
     assert!(
         shapes
             .iter()
@@ -268,11 +261,16 @@ fn a_long_pending_proposal_shows_confirm_and_discard_without_scrolling() {
         "no frame in the proposed color around Confirm"
     );
 
-    // A short review shows its first section too, below the buttons.
+    // A short review shows the same buttons, and its first section is in
+    // the Assistant tab.
     app.release();
     app.propose_actions("Node", vec![node_at(40)]);
+    app.panel.tab = crate::statechart::Tab::Assistant;
     let drawn = visible(&frames(&ctx, &mut app, size, None));
     let confirm = rect_of(&drawn, "Confirm");
-    let section = first_section(&drawn).unwrap_or_else(|| panic!("no section: {drawn:?}"));
-    assert!(confirm.max.y <= section.min.y, "{confirm:?} {section:?}");
+    assert!(screen.contains_rect(confirm), "{confirm:?}");
+    assert!(
+        drawn.iter().any(|(t, _)| t.starts_with("Changes (")),
+        "no section: {drawn:?}"
+    );
 }

@@ -91,6 +91,8 @@ fn deleting_a_wall_of_the_t203_room_is_reviewed_and_undone_exactly() {
         review.diff
     );
     assert!(review.blocked.is_empty(), "{:?}", review.blocked);
+    // The echo is in the bar, the changes in the Assistant tab (T-333d).
+    app.panel.tab = crate::statechart::Tab::Assistant;
     let drawn = texts(&ctx, &mut app);
     for line in [&echo, &named, &removed_wall, &removed_dimension] {
         assert!(drawn.iter().any(|(t, _)| t == line), "{line} not drawn");

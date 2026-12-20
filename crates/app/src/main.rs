@@ -130,11 +130,13 @@ mod operator_ui;
 mod panel_ui;
 mod plan_view;
 mod preview;
+mod proposal_bar_ui;
 mod proposal_state;
 mod rail_ui;
 mod recent;
 mod report;
 mod review;
+mod review_details_ui;
 mod review_ui;
 mod roof;
 mod roof_ui;
@@ -206,9 +208,8 @@ struct App {
     plan: PlanView,
     /// A proposal in the review panel, and what it is.
     pending: Option<(String, Review)>,
-    /// The pending proposal is new: the side panel scrolls to it once
-    /// (T-250).
-    review_unseen: bool,
+    /// What the proposal bar remembers of it (T-333d).
+    bar: proposal_bar_ui::Memory,
     /// Review settings; auto-commit is off until the user turns it on.
     settings: review::Settings,
     /// How many commits without review the user has marked seen (DEC-42).
@@ -335,7 +336,7 @@ impl App {
             scene: None,
             plan: PlanView::new(),
             pending: None,
-            review_unseen: false,
+            bar: proposal_bar_ui::Memory::default(),
             settings: review::Settings::default(),
             auto_seen: 0,
             dimension: None,

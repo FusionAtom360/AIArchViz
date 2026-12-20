@@ -52,6 +52,8 @@ fn move_wall_east(app: &crate::App, doc: &archviz_core::Document, label: &str) -
 fn a_blocked_proposal_says_why_and_cannot_be_confirmed() {
     let (ctx, mut app, _) = scene_app("agent-blocked", NAMES);
     assert_eq!(blocked_move(&app)["blocked"], true);
+    // The reason is in the bar, the violation in the details (T-333d).
+    app.panel.tab = Tab::Assistant;
     let panel = shown(&ctx, &mut app);
     assert!(
         panel
@@ -89,6 +91,8 @@ fn a_policy_choice_shows_each_alternative_before_confirm() {
         .map(|d| d.iter().filter(|i| i["type"] == "candidate").collect())
         .unwrap_or_default();
     assert!(!candidates.is_empty(), "{out}");
+    // The alternatives are in the details, in the Assistant tab (T-333d).
+    app.panel.tab = Tab::Assistant;
     let panel = shown(&ctx, &mut app);
     for c in candidates {
         let name = c["name"]["untrusted"].as_str().unwrap_or_default();
@@ -122,8 +126,8 @@ fn a_clean_proposal_adds_nothing_to_the_panel() {
         .position(|t| *t == echo[0])
         .unwrap_or_else(|| panic!("{panel:?}"));
     assert_eq!(
-        panel[start + 1..start + 4],
-        ["not confirmed", "Confirm", "Discard"],
+        panel[start + 1..start + 5],
+        ["Confirm", "Discard", "Details", "not confirmed"],
         "{panel:?}"
     );
     let session = app.session.as_ref().unwrap_or_else(|| panic!("open"));
@@ -154,6 +158,8 @@ fn a_held_proposal_asks_and_the_pick_releases_it() {
     );
     assert_eq!(out["held"], true, "{out}");
 
+    // The question and its answers are in the Assistant tab (T-333d).
+    app.panel.tab = Tab::Assistant;
     let panel = shown(&ctx, &mut app);
     for want in [
         "Which one did you mean?",
@@ -166,7 +172,7 @@ fn a_held_proposal_asks_and_the_pick_releases_it() {
     assert!(
         panel
             .iter()
-            .any(|t| t == "Cannot commit: answer the question above first."),
+            .any(|t| t == "Cannot commit: answer the question in the Assistant tab first."),
         "{panel:?}"
     );
     click_on(&ctx, &mut app, "Confirm");
@@ -189,6 +195,11 @@ fn a_held_proposal_asks_and_the_pick_releases_it() {
 fn only_the_panels_confirm_button_confirms_a_proposal() {
     let files = [
         ("agent_ui.rs", include_str!("../../agent_ui.rs")),
+        ("agent_ui/bar.rs", include_str!("../../agent_ui/bar.rs")),
+        (
+            "proposal_bar_ui.rs",
+            include_str!("../../proposal_bar_ui.rs"),
+        ),
         ("bar_ui.rs", include_str!("../../bar_ui.rs")),
         ("info_ui.rs", include_str!("../../info_ui.rs")),
         ("main.rs", include_str!("../../main.rs")),
@@ -207,9 +218,13 @@ fn only_the_panels_confirm_button_confirms_a_proposal() {
     }
     let outside: Vec<_> = calls
         .iter()
-        .filter(|(n, l)| !(*n == "session.rs" || *n == "agent_ui.rs") && !l.contains("review"))
+        .filter(|(n, l)| !(*n == "session.rs" || *n == "agent_ui/bar.rs") && !l.contains("review"))
         .collect();
     assert!(outside.is_empty(), "{outside:?}");
-    let in_ui = calls.iter().filter(|(n, _)| *n == "agent_ui.rs").count();
+    // Only the proposal bar's code reaches it (T-333d).
+    let in_ui = calls
+        .iter()
+        .filter(|(n, _)| *n == "agent_ui/bar.rs")
+        .count();
     assert_eq!(in_ui, 1, "{calls:?}");
 }

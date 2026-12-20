@@ -1,4 +1,5 @@
 use crate::scene::Entity;
+use crate::statechart::Tab;
 use crate::test_support::context;
 use crate::test_support::*;
 use archviz_cli::host::Attached;
@@ -20,7 +21,13 @@ fn call(app: &crate::App, tool: &str, args: Value) -> Result<Value, archviz_cli:
         .call(tool, &args)
 }
 
-fn propose(app: &crate::App, n: u32) -> (String, Vec<String>) {
+/// A second proposal, queued after `first`.
+pub(crate) fn propose_after(app: &crate::App, n: u32, first: &str) {
+    let queued = json!({"commands": [node(n)], "after": first});
+    call(app, "propose_edit", queued).unwrap_or_else(|e| panic!("{e:?}"));
+}
+
+pub(crate) fn propose(app: &crate::App, n: u32) -> (String, Vec<String>) {
     let p = call(app, "propose_edit", json!({"commands": [node(n)]}))
         .unwrap_or_else(|e| panic!("{e:?}"));
     let id = p["proposal_id"].as_str().unwrap_or_default().to_string();

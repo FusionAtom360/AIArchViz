@@ -6,9 +6,8 @@
 //! Details, Select on a Constraints row, or Send. The sections each tab
 //! holds are in panel_ui/tabs.rs.
 //!
-//! Until T-333d builds the proposal bar, a pending proposal's review and
-//! the agent's proposals are drawn above the tab, in every tab, so Confirm
-//! and Discard stay reachable without a tab switch.
+//! A pending proposal is in the proposal bar above the status line
+//! (proposal_bar_ui.rs); its details are in the Assistant tab.
 
 mod tabs;
 
@@ -127,16 +126,7 @@ impl App {
                     .resizable(false)
                     .show_separator_line(true)
                     .show(ui, |ui| self.tab_row(ui));
-                let shown = egui::ScrollArea::vertical().show(ui, |ui| {
-                    let pending = self.pending.is_some();
-                    self.pending_block(ui);
-                    self.tab_body(ui);
-                    // A proposal made by a form above is drawn first in the
-                    // next frame.
-                    if !pending && self.pending.is_some() {
-                        ui.ctx().request_repaint();
-                    }
-                });
+                let shown = egui::ScrollArea::vertical().show(ui, |ui| self.tab_body(ui));
                 self.panel.scrolled = Some((shown.content_size.y, shown.inner_rect.height()));
             });
     }

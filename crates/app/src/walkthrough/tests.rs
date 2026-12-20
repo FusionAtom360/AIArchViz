@@ -29,7 +29,7 @@ fn it_says_what_gate_g5_found_unclear() {
         "Nothing in the model changes until you press Confirm",
         "storey and origin datum",
         "default unit",
-        "at the top of the panel at the right",
+        "in a colored bar above the line at the bottom",
         "Esc leaves a tool",
         "orange",
         "tie them to each other and to the origin datum",

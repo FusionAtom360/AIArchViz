@@ -79,10 +79,10 @@ fn the_side_panel_opens_a_quarter_of_the_window_wide() {
     }
 }
 
-/// T-236 done when: with a proposal pending and a wall selected, the
-/// review's echo is drawn above the selection text.
+/// T-236 done when (moved by T-333d): with a proposal pending and a wall
+/// selected, the review's echo is drawn in the bar above the status line.
 #[test]
-fn a_pending_review_is_drawn_above_the_selection() {
+fn a_pending_review_is_drawn_in_the_bar_above_the_status_line() {
     let (ctx, mut app) = open_shop("panel-review");
     let wall = app
         .session
@@ -106,14 +106,16 @@ fn a_pending_review_is_drawn_above_the_selection() {
         .unwrap_or_else(|| panic!("pending: {}", app.message));
     let drawn = texts_in(&ctx, &mut app, vec2(1600.0, 900.0));
     let echo_at = rect_of(&drawn, &echo);
-    let selection = drawn
+    // The status line says where to read it; the echo is above that line.
+    let status = drawn
         .iter()
-        .find(|(t, _)| t.starts_with("Selection:"))
+        .find(|(t, _)| t.starts_with("Review "))
         .map(|(_, r)| *r)
-        .unwrap_or_else(|| panic!("no selection text: {drawn:?}"));
+        .unwrap_or_else(|| panic!("no status text: {drawn:?}"));
+    assert!(echo_at.max.y <= status.min.y, "{echo_at:?} {status:?}");
     assert!(
-        echo_at.max.y <= selection.min.y,
-        "{echo_at:?} {selection:?}"
+        echo_at.min.y > 450.0,
+        "{echo_at:?}: the bar is at the bottom"
     );
 }
 

@@ -10,7 +10,9 @@
 //! the plan tool (chart 2: the rail and the tool keys) to the screen. The
 //! 3D chart stays unwired: its row C3.04 arms Measure only from off, while
 //! the built key M also turns it off, and T-333b keeps the keys as built.
-//! The proposal bar and constraints charts wait for T-333c and T-333d.
+//! T-333d wires the proposal bar (chart 4) for the tick of an alternative;
+//! its other rows are carried out by the shell's and the host's own checks.
+//! The constraints chart stays unwired.
 
 #[cfg(test)]
 mod constraints;
@@ -19,7 +21,6 @@ mod controls3d;
 #[cfg(test)]
 mod model_tests;
 mod plan_tool;
-#[cfg(test)]
 mod proposal_bar;
 mod shell;
 
@@ -28,6 +29,10 @@ pub(crate) use plan_tool::Mode as PlanMode;
 pub(crate) use plan_tool::Plan;
 pub(crate) use plan_tool::Tool;
 pub(crate) use plan_tool::step as plan_step;
+pub(crate) use proposal_bar::Bar as BarState;
+pub(crate) use proposal_bar::Event as BarEvent;
+pub(crate) use proposal_bar::Violations;
+pub(crate) use proposal_bar::step as bar_step;
 pub(crate) use shell::Action as ShellAction;
 pub(crate) use shell::Event as ShellEvent;
 pub(crate) use shell::ProjectState;

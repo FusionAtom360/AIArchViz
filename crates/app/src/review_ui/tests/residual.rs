@@ -131,6 +131,8 @@ fn a_demoting_proposal_shows_the_residual_and_waits() {
         let before = version(&app);
         app.propose_actions("Check", vec![check.clone()]);
         assert_eq!(version(&app), before, "{}", app.message);
+        // The details are in the Assistant tab, "Asks because" in the bar.
+        app.panel.tab = crate::statechart::Tab::Assistant;
         let drawn = texts(&ctx, &mut app);
         let has = |t: &str| drawn.iter().any(|(d, _)| d.ends_with(t));
         assert!(has("Made reference (1)"), "{drawn:?}");

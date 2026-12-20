@@ -269,9 +269,8 @@ fn discard_leaves_the_drawn_shapes_as_they_were() {
         on_canvas(&before),
         "the proposal changes the plan"
     );
-    // The review is taller than the test window, so its Discard is out
-    // of view; drop it as Discard does.
-    app.release();
+    // Discard, as its button does.
+    app.discard_pending();
     let _ = frame(&ctx, &mut app);
     assert!(app.plan.proposal.is_none());
     let after = frame(&ctx, &mut app);

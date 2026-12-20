@@ -112,7 +112,8 @@ fn editing_an_existing_wall_flags_the_proposal_and_shows_the_original_value() {
         existing,
         ["wall W-003", "  /function: existing -> demolished"]
     );
-    // The panel draws the section and the original value.
+    // The Assistant tab draws the section and the original value.
+    app.panel.tab = crate::statechart::Tab::Assistant;
     let drawn = texts(&ctx, &mut app);
     for t in [
         "Existing elements changed (2)",

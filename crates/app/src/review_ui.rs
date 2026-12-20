@@ -1,7 +1,6 @@
 //! The review panel: proposing, choices, confirm and discard (T-204, T-213b).
 
 use crate::App;
-use crate::WARN;
 use crate::review::Choice;
 use crate::review::Review;
 use crate::session::Pending;
@@ -50,9 +49,6 @@ fn level_help(level: AutoCommit) -> &'static str {
     }
 }
 
-/// The most of the window's height the echo takes before it scrolls.
-const ECHO_SHARE: f32 = 0.35;
-
 impl App {
     /// Puts `pending` in the review panel and highlights its conflicts. With
     /// the auto-commit level allowing it, a proposal commits at once.
@@ -92,8 +88,8 @@ impl App {
         }
         self.plan.conflicting = review.conflicts.walls.clone();
         self.plan.conflicting_dimensions = review.conflicts.constraints.clone();
+        self.bar = crate::proposal_bar_ui::Memory::at(session.version());
         self.pending = Some((what.to_string(), review));
-        self.review_unseen = true;
     }
 
     /// Whether a proposal is waiting for Confirm or Discard, so `what`
@@ -127,6 +123,9 @@ impl App {
                 self.plan.conflicting = review.conflicts.walls.clone();
                 self.plan.conflicting_dimensions = review.conflicts.constraints.clone();
                 self.pending = Some((what.clone(), review));
+                if matches!(choice, Choice::Absorb { .. }) {
+                    self.bar.tick_alternative();
+                }
             }
             Err(e) => self.message = format!("{what}: that choice cannot be made: {e}"),
         }
@@ -135,6 +134,7 @@ impl App {
     /// Drops the proposal under review and its highlights.
     pub(crate) fn release(&mut self) {
         self.pending = None;
+        self.bar = crate::proposal_bar_ui::Memory::default();
         self.plan.conflicting.clear();
         self.plan.conflicting_dimensions.clear();
     }
@@ -244,192 +244,30 @@ impl App {
         }
     }
 
-    /// The review panel (8.3, 9.4): in a frame of the plan's proposed color,
-    /// the echo the user confirms, Confirm and Discard directly under it,
-    /// then every part of the proposal (T-250). Confirm is the only way to
-    /// commit unless the auto-commit level allows it.
-    pub(crate) fn review(&mut self, ui: &mut egui::Ui) {
-        if self.pending.is_none() {
-            return;
-        }
-        let mut chosen = None;
-        let mut done = None;
-        let shown = egui::Frame::group(ui.style())
-            .stroke(egui::Stroke::new(2.0, crate::plan_view::PROPOSED))
-            .show(ui, |ui| self.review_body(ui, &mut chosen, &mut done));
-        if std::mem::take(&mut self.review_unseen) {
-            shown.response.scroll_to_me_animation(
-                Some(egui::Align::TOP),
-                egui::style::ScrollAnimation::none(),
-            );
-        }
-        if let Some(choice) = chosen {
-            self.choose(&choice);
-            return;
-        }
-        let Some(confirm) = done else {
-            return;
-        };
+    /// Confirm on the proposal bar: commits the proposal under review.
+    /// Confirm is the only way to commit unless the auto-commit level
+    /// allows it.
+    pub(crate) fn confirm_pending(&mut self) {
         let Some((what, review)) = self.pending.take() else {
             return;
         };
-        self.message = match (&self.session, confirm) {
-            (Some(session), true) => match session.commit(&review.confirm()) {
+        self.message = match &self.session {
+            Some(session) => match session.commit(&review.confirm()) {
                 Ok(version) => format!("{what}: committed as version {version}."),
                 Err(e) => format!("{what}: not committed: {e}"),
             },
-            _ => format!("{what}: discarded."),
+            None => format!("{what}: discarded."),
         };
         self.release();
     }
 
-    /// What is inside the review's frame: `chosen` and `done` (true for
-    /// Confirm) are what the user clicked.
-    fn review_body(&self, ui: &mut egui::Ui, chosen: &mut Option<Choice>, done: &mut Option<bool>) {
-        let Some((what, review)) = &self.pending else {
+    /// Discard on the proposal bar.
+    pub(crate) fn discard_pending(&mut self) {
+        let Some((what, _)) = self.pending.take() else {
             return;
         };
-        ui.set_width(ui.available_width());
-        ui.strong(format!("Review: {what} (proposed, not yet committed)"));
-        ui.label("You confirm this text:");
-        // A long echo scrolls on its own, so the buttons stay on screen.
-        egui::ScrollArea::vertical()
-            .id_salt("review-echo")
-            .max_height(ui.ctx().content_rect().height() * ECHO_SHARE)
-            .show(ui, |ui| {
-                for line in &review.echo {
-                    ui.label(egui::RichText::new(line).strong());
-                }
-            });
-        let blocked = !review.blocked.is_empty();
-        ui.horizontal(|ui| {
-            if ui
-                .add_enabled(!blocked, egui::Button::new("Confirm"))
-                .clicked()
-            {
-                *done = Some(true);
-            }
-            if ui.button("Discard").clicked() {
-                *done = Some(false);
-            }
-        });
-        if blocked {
-            ui.colored_label(
-                WARN,
-                format!("Cannot be committed: {}.", review.blocked.join("; ")),
-            );
-        }
-        let asks = review.asks();
-        if self.settings.auto_commit != AutoCommit::Off && !asks.is_empty() {
-            ui.label(format!("Asks because: {}", asks.join(", ")));
-        }
-        // How the plan shows it (T-245).
-        match &self.previewed {
-            Some((_, _, Some(why))) => {
-                ui.label(format!("The plan cannot show this proposal: {why}."));
-            }
-            Some((_, _, None)) => {
-                ui.horizontal_wrapped(|ui| {
-                    ui.label("On the plan:");
-                    ui.colored_label(crate::plan_view::PROPOSED, "proposed");
-                    ui.colored_label(crate::plan_view::GHOST, "removed (dashed)");
-                    ui.colored_label(crate::plan_view::faded(), "old position (faded)");
-                });
-            }
-            None => {}
-        }
-        let section = |ui: &mut egui::Ui, title: &str, lines: &[String], warn: bool| {
-            if lines.is_empty() {
-                return;
-            }
-            egui::CollapsingHeader::new(format!("{title} ({})", lines.len()))
-                .default_open(true)
-                .show(ui, |ui| {
-                    for line in lines {
-                        if warn {
-                            ui.colored_label(WARN, line);
-                        } else {
-                            ui.label(line);
-                        }
-                    }
-                });
-        };
-        section(ui, "Conflicts", &review.conflicts.lines, true);
-        section(ui, "Made reference", &review.demoted, true);
-        for s in &review.settle {
-            if ui
-                .button(format!("Make reference: {}", s.name))
-                .on_hover_text(
-                    "Keep this dimension as a reference: it shows the measured value \
-                     and no longer drives (7.5).",
-                )
-                .clicked()
-            {
-                *chosen = Some(Choice::MakeReference {
-                    constraint: s.constraint,
-                });
-            }
-        }
-        if !review.marks.is_empty() {
-            egui::CollapsingHeader::new(format!("Violations ({})", review.marks.len()))
-                .default_open(true)
-                .show(ui, |ui| {
-                    for m in &review.marks {
-                        ui.horizontal(|ui| {
-                            let mut on = m.accepted;
-                            if ui
-                                .add_enabled(!m.locked, egui::Checkbox::new(&mut on, "Accept"))
-                                .on_hover_text(
-                                    "Accept this violation: the proposal then also records \
-                                     that you accepted it.",
-                                )
-                                .changed()
-                            {
-                                *chosen = Some(Choice::Accept {
-                                    key: m.key.clone(),
-                                    on,
-                                });
-                            }
-                            ui.colored_label(WARN, &m.line);
-                        });
-                    }
-                });
-        }
-        section(ui, "Ambiguities", &review.other_ambiguities, true);
-        if !review.candidates.is_empty() {
-            egui::CollapsingHeader::new("Which dimension does this move change?")
-                .default_open(true)
-                .show(ui, |ui| {
-                    for c in &review.candidates {
-                        if ui.radio(c.chosen, &c.label).clicked() && !c.chosen {
-                            *chosen = Some(Choice::Pick { edit: c.choice });
-                        }
-                    }
-                });
-        }
-        section(ui, "Moves as a consequence", &review.consequences, false);
-        if !review.policies.is_empty() {
-            egui::CollapsingHeader::new(format!("Alternatives ({})", review.policies.len()))
-                .default_open(true)
-                .show(ui, |ui| {
-                    ui.label("Tick one to change it instead, so what lies beyond it holds still.");
-                    for p in &review.policies {
-                        let mut on = p.chosen;
-                        if ui.checkbox(&mut on, &p.label).changed() {
-                            *chosen = Some(Choice::Absorb {
-                                choice: p.choice,
-                                on,
-                            });
-                        }
-                    }
-                });
-        }
-        section(ui, "Proposed values", &review.proposed, false);
-        section(ui, "Existing elements changed", &review.existing, false);
-        section(ui, "Changes", &review.diff, false);
-        if review.provisional {
-            ui.label("The result rests on Proposed values.");
-        }
+        self.message = format!("{what}: discarded.");
+        self.release();
     }
 }
 

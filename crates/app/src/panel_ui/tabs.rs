@@ -7,16 +7,6 @@ use crate::statechart::Tab;
 use eframe::egui;
 
 impl App {
-    /// The review of a pending proposal and the agent's proposals, above the
-    /// tab in every tab until T-333d moves Confirm and Discard to the
-    /// proposal bar.
-    pub(super) fn pending_block(&mut self, ui: &mut egui::Ui) {
-        if self.pending.is_some() {
-            self.review(ui);
-        }
-        self.agent_panel(ui);
-    }
-
     pub(super) fn tab_body(&mut self, ui: &mut egui::Ui) {
         match self.panel.tab {
             Tab::Inspect => self.inspect_tab(ui),
@@ -100,8 +90,11 @@ impl App {
         self.out_of_square_panel(ui);
     }
 
-    /// The commits made without review, then the conversation.
+    /// The details of the proposals the bar shows, the commits made without
+    /// review, then the conversation (T-333d, 03).
     fn assistant_tab(&mut self, ui: &mut egui::Ui) {
+        self.review_details(ui);
+        self.agent_details(ui);
         self.auto_commit_log(ui);
         self.chat_transcript(ui);
     }

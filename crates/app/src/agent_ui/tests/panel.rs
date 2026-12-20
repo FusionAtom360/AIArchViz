@@ -7,6 +7,9 @@ fn an_agent_proposal_appears_in_the_panel_with_its_echo() {
     assert!(!before.iter().any(|t| t == "Discard"), "{before:?}");
     let (_, echo) = propose(&app, 1);
     assert!(!echo.is_empty());
+    // The note that Confirm does not commit is in the details, in the
+    // Assistant tab; the echo and the buttons are in the bar (T-333d).
+    app.panel.tab = Tab::Assistant;
     let after = shown(&ctx, &mut app);
     for line in &echo {
         assert!(after.contains(line), "echo {line:?} not in {after:?}");

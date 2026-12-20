@@ -105,7 +105,7 @@ fn every_message_is_in_the_status_line_after_the_instruction_and_before_the_coor
         &ctx,
         &mut app,
         "Message 7 (review).",
-        "Review Node in the panel",
+        "Review Node in the bar above",
     );
 }
 

@@ -41,7 +41,7 @@ pub(crate) fn refusal(p: &PendingProposal) -> Option<String> {
     }
     if why.is_empty() && !p.holds.is_empty() {
         return Some(if p.holds.iter().any(|q| q.open) {
-            "Cannot commit: answer the question above first.".to_string()
+            "Cannot commit: answer the question in the Assistant tab first.".to_string()
         } else {
             "Cannot commit: it was proposed before your answer. Discard it and ask again."
                 .to_string()
