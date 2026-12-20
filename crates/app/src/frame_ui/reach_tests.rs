@@ -3,6 +3,7 @@ use crate::App;
 use crate::bar_ui::tests::click_in;
 use crate::bar_ui::tests::open_shop;
 use crate::bar_ui::tests::texts_in;
+use crate::start_ui::FORM_BOX_WIDTH;
 use crate::test_support::*;
 use crate::top_bar_ui::BUILDING_BOX;
 use crate::top_bar_ui::FOLDER_BOX;
@@ -145,11 +146,17 @@ fn the_text_boxes_are_a_usable_width() {
     let ctx = context();
     let mut app = App::new();
     texts_in(&ctx, &mut app, SIZE);
-    for id in [FOLDER_BOX, NAME_BOX, BUILDING_BOX] {
+    // T-333g: the New panel's two boxes are the 240 px of docs/mockups/05,
+    // the folder box keeps the owner's width.
+    for (id, width) in [
+        (FOLDER_BOX, TOP_TEXT_WIDTH),
+        (NAME_BOX, FORM_BOX_WIDTH),
+        (BUILDING_BOX, FORM_BOX_WIDTH),
+    ] {
         let r = ctx
             .read_response(egui::Id::unique(id))
             .unwrap_or_else(|| panic!("{id} not drawn"));
-        assert_eq!(r.rect.width(), TOP_TEXT_WIDTH, "{id}");
+        assert_eq!(r.rect.width(), width, "{id}");
     }
     let (ctx, mut app) = open_shop("frame-box-width");
     click_in(&ctx, &mut app, SIZE, "Open…");

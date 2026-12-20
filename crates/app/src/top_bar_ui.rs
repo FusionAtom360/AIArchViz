@@ -241,14 +241,27 @@ impl App {
 /// A text box `TOP_TEXT_WIDTH` wide with a fixed id, so a test or a key can
 /// find it.
 pub(crate) fn top_text(ui: &mut egui::Ui, id: &str, text: &mut String) {
+    top_text_sized(ui, id, text, "", TOP_TEXT_WIDTH);
+}
+
+/// `top_text` with a hint shown while empty and a chosen width, for a
+/// column narrower than the menus.
+pub(crate) fn top_text_sized(
+    ui: &mut egui::Ui,
+    id: &str,
+    text: &mut String,
+    hint: &str,
+    width: f32,
+) {
     let height = ui.spacing().interact_size.y;
     // In a row, so a column's justified layout does not stretch the box.
     ui.horizontal(|ui| {
         ui.add_sized(
-            [TOP_TEXT_WIDTH, height],
+            [width, height],
             egui::TextEdit::singleline(text)
                 .id(egui::Id::unique(id))
-                .desired_width(TOP_TEXT_WIDTH),
+                .hint_text(hint)
+                .desired_width(width),
         )
     });
 }

@@ -210,4 +210,6 @@ impl App {
 #[cfg(test)]
 mod reach_tests;
 #[cfg(test)]
+mod start_tests;
+#[cfg(test)]
 mod tests;
