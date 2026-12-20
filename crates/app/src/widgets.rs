@@ -85,3 +85,19 @@ pub(crate) fn direction_label(d: archviz_core::Direction) -> &'static str {
         archviz_core::Direction::NegY => "-Y",
     }
 }
+
+/// A section caption as 01-plan-inspect.svg draws it: small grey text with a
+/// rule to the end of the row (T-333i).
+pub(crate) fn section(ui: &mut egui::Ui, text: &str) {
+    ui.add_space(4.0);
+    ui.horizontal(|ui| {
+        ui.label(egui::RichText::new(text).small().weak());
+        let y = ui.min_rect().center().y;
+        let from = egui::pos2(ui.cursor().min.x + 4.0, y);
+        let to = egui::pos2(ui.max_rect().max.x, y);
+        if to.x > from.x {
+            let stroke = ui.visuals().widgets.noninteractive.bg_stroke;
+            ui.painter().line_segment([from, to], stroke);
+        }
+    });
+}

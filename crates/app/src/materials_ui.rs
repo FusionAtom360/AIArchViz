@@ -174,8 +174,11 @@ fn picker(
     ui.horizontal(|ui| {
         ui.label(label);
         let selected = current.map_or_else(|| "None".to_string(), |id| name_of(list, id));
-        egui::ComboBox::from_id_salt(("material", label))
+        // A long name is cut, with the whole name in the tooltip (T-333i).
+        let full = selected.clone();
+        let combo = egui::ComboBox::from_id_salt(("material", label))
             .selected_text(selected)
+            .truncate()
             .show_ui(ui, |ui| {
                 let mut chosen = None;
                 if can_clear && ui.selectable_label(current.is_none(), "None").clicked() {
@@ -201,6 +204,7 @@ fn picker(
                     *ask = Some(Ask::Import(target));
                 }
             });
+        combo.response.on_hover_text(full);
     });
 }
 
@@ -337,8 +341,7 @@ impl App {
         }
         let list = materials(&doc);
         let mut ask = None;
-        ui.separator();
-        ui.strong("Materials");
+        crate::widgets::section(ui, "Materials");
         match entity {
             Entity::Wall(wall) => {
                 let layers = doc

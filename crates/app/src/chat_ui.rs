@@ -115,6 +115,12 @@ impl Chat {
         said.join("\n")
     }
 
+    /// A line of the conversation, for tests.
+    #[cfg(test)]
+    pub(crate) fn say(&mut self, text: &str) {
+        self.lines.push(text.to_string());
+    }
+
     /// A line that reports a failure: shown, not part of the transcript.
     fn problem(&mut self, text: String) {
         self.problems.insert(self.lines.len());

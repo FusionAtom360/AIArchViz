@@ -180,8 +180,7 @@ impl App {
         let Some(kind) = target_kind(&doc, id) else {
             return;
         };
-        ui.separator();
-        ui.strong("Operators");
+        crate::widgets::section(ui, "Operators");
         let (mut start, mut select) = (None, None);
         for schema in operator_schemas().into_iter().filter(|s| s.targets == kind) {
             let existing = doc

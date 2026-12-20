@@ -235,8 +235,7 @@ impl App {
         if sizes.is_empty() && rows.is_empty() && self.view3d {
             return;
         }
-        ui.separator();
-        ui.strong("Dimensions");
+        crate::widgets::section(ui, "Dimensions");
         for line in sizes {
             ui.label(line);
         }
