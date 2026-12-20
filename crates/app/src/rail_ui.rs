@@ -264,6 +264,8 @@ impl App {
 
     fn rail_groups(&mut self, ui: &mut egui::Ui, groups: &[(&str, &[Row])], select: Option<&Row>) {
         let width = ui.available_width();
+        // Clear of the top bar (DEC-58 5).
+        ui.add_space(TOP_GAP);
         if let Some(row) = select {
             let on = self.current_tool() == Tool::Select;
             if rail_button(ui, row, on, width) {
@@ -285,6 +287,9 @@ impl App {
         }
     }
 }
+
+/// The space above the rail's first tool (T-333m).
+const TOP_GAP: f32 = 8.0;
 
 /// One rail row: the label with its key at the right. True when clicked.
 fn rail_button(ui: &mut egui::Ui, row: &Row, on: bool, width: f32) -> bool {

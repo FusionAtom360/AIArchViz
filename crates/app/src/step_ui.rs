@@ -72,14 +72,19 @@ impl App {
 
     /// The Undo and Redo buttons, each disabled with its reason.
     pub(crate) fn step_buttons(&mut self, ui: &mut egui::Ui) {
-        for (step, label, hint) in [
+        let mut buttons = [
             (Step::Undo, "Undo", "Undo the last commit at once (Ctrl+Z)."),
             (
                 Step::Redo,
                 "Redo",
                 "Redo the last undone commit at once (Ctrl+Y or Ctrl+Shift+Z).",
             ),
-        ] {
+        ];
+        // Drawn in order whichever way the row runs.
+        if ui.layout().prefer_right_to_left() {
+            buttons.reverse();
+        }
+        for (step, label, hint) in buttons {
             let blocked = self.step_blocked(step);
             let count = self.session.as_ref().map_or(0, |s| s.step_len(step));
             let hint = if count > 1 {

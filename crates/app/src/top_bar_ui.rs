@@ -22,6 +22,13 @@ use std::path::PathBuf;
 /// the owner asked for about a third of it (2026-11-28).
 pub(crate) const TOP_TEXT_WIDTH: f32 = 380.0;
 
+/// Gaps in the top bar's right group, as docs/mockups/01 draws them: 6 px
+/// between ?, Redo and Undo, 22 px between Undo and 3D, 2 px between 3D and
+/// Plan.
+const GROUP_TIGHT: f32 = 6.0;
+const GROUP_WIDE: f32 = 22.0;
+const VIEW_TIGHT: f32 = 2.0;
+
 /// The ids of the text boxes: the project folder, the new project's name and
 /// building, and the path a copy is saved to.
 pub(crate) const FOLDER_BOX: &str = "project-folder";
@@ -127,20 +134,25 @@ impl App {
                 self.open_menu(ui);
                 self.save_copy_menu(ui);
                 self.export_menu(ui);
-                ui.separator();
-                self.view_switch(ui);
-                ui.separator();
-                self.step_buttons(ui);
             } else {
                 ui.strong("No project open");
             }
+            // One group at the right end, added from the right: ?, Undo and
+            // Redo, a wider gap, then Plan and 3D (docs/mockups/01 to 04).
             ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                ui.spacing_mut().item_spacing.x = GROUP_TIGHT;
                 if ui
                     .add(egui::Button::selectable(self.walkthrough.open, "?"))
                     .on_hover_text("Step by step: how ArchViz works, with a small shed")
                     .clicked()
                 {
                     self.toggle_walkthrough();
+                }
+                if self.session.is_some() {
+                    self.step_buttons(ui);
+                    ui.spacing_mut().item_spacing.x = VIEW_TIGHT;
+                    ui.add_space(GROUP_WIDE - GROUP_TIGHT - VIEW_TIGHT);
+                    self.view_switch(ui);
                 }
             });
         });
@@ -222,10 +234,15 @@ impl App {
 
     /// The Plan and 3D switch.
     fn view_switch(&mut self, ui: &mut egui::Ui) {
-        for (label, to_3d, tip) in [
+        let mut buttons = [
             ("Plan", false, "Show the plan"),
             ("3D", true, "Show the 3D view"),
-        ] {
+        ];
+        // Drawn in order whichever way the row runs.
+        if ui.layout().prefer_right_to_left() {
+            buttons.reverse();
+        }
+        for (label, to_3d, tip) in buttons {
             if ui
                 .add(egui::Button::selectable(self.view3d == to_3d, label))
                 .on_hover_text(hover(tip, Command::ToggleView))
