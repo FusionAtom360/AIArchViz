@@ -2076,4 +2076,24 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - 2. "Wall, storey 1, new": `Storey` has a `name` and no number. I would write the storey's name ("Wall, <name>, new"), which is "storey 1" when the storey is named that.
   (a) Use the storey's name. Recommended.
   (b) Number the storeys by elevation, 1 for the lowest.
+- Answer: 1 (a), no id column (owner, 2026-12-20, "No id column"). 2 not answered; I take the recommended (a), the storey's name.
+
+## Q-153: T-333o (f) names Outside and Inside, and a wall has only a left and a right face (T-333o, status: open)
+
+- Context: I read the same files as for Q-152 again, plus crates/app/src/materials_ui.rs and `Layer`, `LayerSet`, `WallSide` in core. Q-152 is answered (no id column). I wrote no code.
+  - 01-plan-inspect.svg draws Finish as "Outside" and "Inside" pickers. Core has no outside or inside. `LayerSet.layers` is "ordered left to right", looking from node_a to node_b, and `WallSide` is Left or Right (spec 6.1). Which end of the list is Outside is not stated anywhere in the spec, DECISIONS or the mockup notes.
+  - A wrong guess puts the siding on the room side in the 3D view, so I will not guess.
+  - The built panel has one picker per layer, "Layer 1", "Layer 2 (core)", and so on. Two pickers cannot reach a core layer or a fourth layer, and the task says every function stays reachable.
+- 1. What are the two Finish pickers?
+  (a) Outside is the face on the side of the wall with no room (Space) against it, and Inside the side with one. When both or neither side has a room, the pickers are named "Left face" and "Right face". The side is worked out from the space outlines and is exact (integers).
+  (b) Inside is the first layer (the left face) and Outside the last. A fixed rule, shown in the tooltip.
+  (c) Outside is the first layer and Inside the last.
+  (d) Name them "Left face" and "Right face" always, with a tooltip "Left looking from W-003's first end to its second". This differs from the mockup and needs a DECISIONS entry from you.
+  - Recommendation: (d). It is always right, it needs no rule the owner has not seen, and the plan shows the wall's direction. (a) is the better words if you want to pay for the room test.
+- 2. Where do the pickers for the other layers go (the core and any extra finish)?
+  (a) Inside the closed "Wall layers" row, one picker per layer beside its thickness, as the built panel has them. Recommended.
+  (b) All layers as pickers under Finish, which is longer than the mockup.
+- 3. "Length with its driving dimension": a wall's length is derived from its two end nodes. I would tag it "Driving" when a driving Distance constraint between those two nodes exists, and "Derived" otherwise. The mockup's "D-004" part is dropped (Q-152).
+  (a) Yes. Recommended.
+  (b) Tag it "Driving" when any driving Distance names the wall's two faces or ends at that length.
 - Answer:
