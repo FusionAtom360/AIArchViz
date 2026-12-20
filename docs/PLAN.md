@@ -783,7 +783,7 @@ T-239 to T-244 make `cargo xtask check` faster. Measured on 2026-12-01 with a wa
 
 ## 8. Phase 3: Agent
 
-Phase 3 builds the tool surface first, proves it through an existing harness over MCP, and only then adds the built-in agent. Exit: T-301 to T-308 done and the S-5 thresholds met, or pivot trigger 3 applied. T-380 to T-390 close the findings of docs/REVIEW-3.md and must be done before the phase-3 tag (section 11). T-332b (done, owner to read docs/USABILITY-2.md) and T-334 to T-338 (drafted from docs/USABILITY-1.md and USABILITY-2.md, awaiting the owner's approval) follow T-332. T-320 to T-333 act on the owner feedback in docs/FEEDBACK-3.md and Q-124; T-320 to T-332 are also done before the tag, and T-333 is an owner gate that does not block it, and neither do its implementation tasks T-333a to T-333f.
+Phase 3 builds the tool surface first, proves it through an existing harness over MCP, and only then adds the built-in agent. Exit: T-301 to T-308 done and the S-5 thresholds met, or pivot trigger 3 applied. T-380 to T-390 close the findings of docs/REVIEW-3.md and must be done before the phase-3 tag (section 11). T-332b (done, owner to read docs/USABILITY-2.md) and T-334 to T-338 (drafted from docs/USABILITY-1.md and USABILITY-2.md, awaiting the owner's approval) follow T-332. T-320 to T-333 act on the owner feedback in docs/FEEDBACK-3.md and Q-124; T-320 to T-332 are also done before the tag, and T-333 is an owner gate that does not block it, and neither do its implementation tasks T-333a to T-333f and the review tasks T-333g to T-333m (DEC-58).
 
 **T-301 Query tools.** Spec 9.1, 9.8. Depends on T-117.
 
@@ -1033,6 +1033,41 @@ Phase 3 builds the tool surface first, proves it through an existing harness ove
 
 - Build: (a) one Import dialog for a model file, a texture folder and the review of an assistant download (source read-only), with the fields of the built forms, errors under the field that failed, Esc as Cancel, and Cancel disabled while a conversion runs; (b) the Library window (Waiting for you, Models, Materials, Rules, the library list) opened from Project, Assets and spending, which shows the count of what waits; (c) the import statechart of import-flow.md as a state type with a test per row of its table; (d) an import ends in a proposal in the proposal bar, and the echo text for it comes from core: if the built echo text lacks the fidelity, license class and whether the files go into a package, add them in core first, with a test. An import stays refused while a proposal is Pending, and a finished conversion waits for it.
 - Done when: the tests above, written first; every function of the built assets, material and import panels is reachable (listed against panel-inventory.md); a core test for the echo text of an asset import; I looked at each of the four mockup states in the running window and say so.
+
+**T-333g Start screen layout.** DEC-58 finding 1; docs/mockups/05-start.svg. Depends on T-333e.
+
+- Build: the start screen content as one centered column of limited width with padding, the two panels side by side with a divider, the recent list as name left and path right (a missing folder dimmed with its reason), and the line under Create project.
+- Done when: a layout test (content centered in windows of 800 and 2000 px wide, never touching the window edge); I looked at it in the running window beside 05-start.svg and say so.
+
+**T-333h Operator form and baseboard Delete.** DEC-58 findings 2 and 3. Depends on T-333e.
+
+- Build: (a) an open operator form (Add baseboard and the others) closes when the selection changes, so it never targets a wall that is not selected; the form names its target; a proposal already made is not touched; (b) Delete on a selected baseboard (an operator instance, `Entity::Feature`) proposes removing it, or says in the status line why it cannot; find the cause first and quote it.
+- Done when: tests written first: select wall A, open Add baseboard, select wall B, and the form is closed, and Propose from a reopened form targets B; select a baseboard, press Delete, and a proposal that removes it appears in the bar (or a refusal with its reason is shown).
+
+**T-333i Right panel width and alignment.** DEC-58 findings 11 and 13; docs/mockups/01-plan-inspect.svg, panel-inventory.md. Depends on T-333e.
+
+- Build: (a) the right panel keeps its width unless the owner drags it; long text wraps or is cut with a tooltip and never widens it; (b) list each difference between the built Inspect, Constraints, Assistant and Project tabs and the mockups, fix them, and record the list in the PROGRESS line.
+- Done when: a test that renders each tab with a 200 character name and a long path and checks the panel width is unchanged; the difference list is written; I looked at each tab in the running window beside the mockup and say so.
+
+**T-333j Constraints tab.** DEC-58 findings 4 and 12; spec 7.5, 7.7. Depends on T-333e.
+
+- Build: the tab label is "Constraints" with no count; the tab lists each conflict and each violation (rule, element, a plain sentence), and selecting a row selects the element.
+- Done when: tests written first: with 2 violations the tab lists both with their text, the label has no number, and a row click selects its element.
+
+**T-333k Assistant tab behavior.** DEC-58 findings 7 and 9. Depends on T-333e.
+
+- Build: proposal details opening or growing does not move the content below them (they scroll inside a fixed area); the transcript stays at the bottom as messages arrive unless the owner has scrolled up; a Clear chat button empties the transcript and starts a new agent conversation, and changes no project data or pending proposal.
+- Done when: tests written first for each of the three; I reproduce finding 7 in the running window first and say whether it is fixed.
+
+**T-333l 3D view status and Section slider.** DEC-58 findings 6 and 8. Depends on T-333e.
+
+- Build: the view line (eye, heading, pitch, in feet-inches) shown in the status bar in the 3D view; the "view context" pane removed from the Inspect tab; the Section height gets a slider beside the typed value, both set the same value and the slider's range comes from core.
+- Done when: tests written first; the status bar text equals the old Inspect line; the slider and the typed value agree; I looked at the running window and say so.
+
+**T-333m Top bar and left toolbar spacing.** DEC-58 findings 5 and 10; docs/mockups/01 to 05. Depends on T-333e.
+
+- Build: the top bar contents aligned as in the mockups; space above the first tool of the left toolbar.
+- Done when: layout tests for the positions; I looked at the running window beside the mockup and say so.
 
 ## 9. Phase 4: Unreal
 

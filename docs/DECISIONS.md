@@ -706,3 +706,25 @@ MegaLights on
 - Approved 2026-12-19: the owner approved all four New rules (one active tool, Undo and Redo disabled while a proposal is Pending, confirm on closing with a proposal Pending, the "Changed" label) and the direction. Open items 2 and 3 were not answered: they are built as drawn (the Constraints tab label counts conflicts and violations when there are any; a waiting download, purchase or material shows a count on the Project tab and has no bar) and are looked at again at T-333e. Implementation tasks T-333a to T-333e are in docs/PLAN.md.
 - Addendum 2026-12-19 (owner asked for the import mockups): docs/mockups/06 to 09 and import-flow.md draw one Import dialog for model files, texture folders and assistant downloads, and a Library window for what waits for the user. Proposed, not yet approved. A task T-333f (Import dialog and Library window, after T-333d, with the statechart of import-flow.md as tests) is drafted here and not written into docs/PLAN.md until the owner approves; four open questions are in import-flow.md.
 - Approved 2026-12-19 ("Approve as drawn"): the import direction of the addendum above (one Import dialog, a Library window, the result as a proposal in the bar). Its four open questions are settled as follows: (1) Cancel is disabled while a conversion runs, and the dialog says why (07 redrawn; stopping the converter is a later task); (2) the proposal text comes from core, and T-333f adds the fidelity, license class and packaging to the echo text first if it lacks them; (3) the dialog does not add a hint after a purchase, as drawn; (4) an import stays refused while a proposal is Pending, as drawn. T-333f is written into docs/PLAN.md.
+
+## DEC-58: Owner review of the new layout (gate T-333e)
+- Date: 2026-12-19
+- Task or spike: T-333e
+- Spec section: none changed.
+- Status: the findings below are the owner's own, reported in chat after using the app on the Shop project; each becomes a task in docs/PLAN.md. The owner's first report of Issue 3 (Propose doing nothing on some walls) was withdrawn after a retry and is not recorded; Issue 3 below is the owner's second report of it (the stale operator form), and Issue 2 still happens.
+- Findings, numbered as the owner reported them:
+  1. The start screen's margins do not match docs/mockups/05-start.svg: the content should be centered with padding (a column of limited width, the divider between the panels, the recent rows as name and path, and the line under Create project). Task T-333g.
+  2. Pressing Delete on a selected baseboard does not remove it (the owner confirmed it still happens). Task T-333h.
+  3. Click a wall, choose Add baseboard, click another wall: the operator form of the first wall stays open and still targets it. Task T-333h.
+  4. Remove the number next to "Constraints" in the tab label. This replaces open item 2 of DEC-57 (the label counted conflicts and violations). Task T-333j.
+  5. Add space above the top of the left toolbar. Task T-333m.
+  6. The Section operation in the 3D view is a typed value only; make it a slider as well. Task T-333l.
+  7. When the agent makes changes, the proposal details expand and push everything below them down; the chat does not scroll to the newest message. Task T-333k.
+  8. In the 3D view the Inspect panel shows the view line and a raw "view context" JSON. Put the view line ("View: eye (...), heading, pitch") in the bottom status bar where the plan view shows its status, and remove the view context pane. Task T-333l.
+  9. Add a Clear chat button. Task T-333k.
+  10. Align the top bar's contents as drawn in the mockup window. Task T-333m.
+  11. Many things in the right panel do not align with the mockups (the owner's screenshot is of a wall's Inspect tab). Task T-333i.
+  12. The Constraints tab shows only "0 conflicts, 2 violations" and not the violations themselves. Task T-333j.
+  13. Text that grows in some places widens the right panel. The panel width changes only when the owner drags it. Task T-333i.
+  14. Question, answered without a task: a space is renamed in the Inspect tab by selecting the space and editing its name box (SetSpace, built in room.rs); no change asked.
+- Assumption to confirm (task T-333k): Clear chat empties the transcript and starts a new agent conversation with no earlier context; it changes no project data and does not discard a pending proposal.
