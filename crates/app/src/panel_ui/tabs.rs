@@ -67,21 +67,13 @@ impl App {
         }
     }
 
-    /// Conflicts and violations in a line, required parameters, clearances,
+    /// Each conflict and violation, required parameters, clearances,
     /// diagonals and the dimension counts (04).
     fn constraints_tab(&mut self, ui: &mut egui::Ui) {
         if self.session.is_none() {
             return;
         }
-        let (conflicts, violations) = self.violation_counts();
-        ui.label(match (conflicts, violations) {
-            (0, 0) => "No conflicts or violations".to_string(),
-            (c, v) => format!(
-                "{c} conflict{}, {v} violation{}",
-                if c == 1 { "" } else { "s" },
-                if v == 1 { "" } else { "s" }
-            ),
-        });
+        self.problem_list(ui);
         self.dimension_status(ui);
         ui.separator();
         self.interview(ui);

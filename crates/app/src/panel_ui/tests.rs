@@ -1,4 +1,3 @@
-use super::constraints_label;
 use crate::App;
 use crate::bar_ui::tests::click_in;
 use crate::bar_ui::tests::open_shop;
@@ -33,7 +32,7 @@ fn select_a_wall(ctx: &egui::Context, app: &mut App) {
 }
 
 /// A press and release at `at` in a window of `SIZE`.
-fn click_pos(ctx: &egui::Context, app: &mut App, at: egui::Pos2) {
+pub(super) fn click_pos(ctx: &egui::Context, app: &mut App, at: egui::Pos2) {
     for pressed in [true, false] {
         let mut raw = input(at);
         raw.screen_rect = Some(Rect::from_min_size(egui::Pos2::ZERO, SIZE));
@@ -68,8 +67,7 @@ fn required_count(app: &App) -> usize {
 fn the_right_panel_has_four_tabs_in_order() {
     let (ctx, mut app) = open_shop("panel-tabs");
     let drawn = texts_in(&ctx, &mut app, SIZE);
-    let constraints = format!("Constraints  {}", required_count(&app));
-    let order = ["Inspect", constraints.as_str(), "Assistant", "Project"];
+    let order = ["Inspect", "Constraints", "Assistant", "Project"];
     let first = rect_of(&drawn, order[0]);
     let mut right_of = f32::MIN;
     for label in order {
@@ -81,16 +79,6 @@ fn the_right_panel_has_four_tabs_in_order() {
     // The panel is the right quarter of the window, never under 300 px.
     assert!(first.min.x >= SIZE.x - SIZE.x / 4.0 - 1.0, "{first:?}");
     assert_eq!(app.panel.tab, Tab::Inspect);
-}
-
-/// The label counts conflicts and violations when there are any, required
-/// parameters otherwise (DEC-57 open item 2).
-#[test]
-fn the_constraints_label_counts_conflicts_and_violations_first() {
-    assert_eq!(constraints_label(92, 0, 0), "Constraints  92");
-    assert_eq!(constraints_label(92, 1, 2), "Constraints  3");
-    assert_eq!(constraints_label(0, 0, 0), "Constraints");
-    assert_eq!(constraints_label(5, 0, 1), "Constraints  1");
 }
 
 /// A click shows the tab's sections and no other tab's.
@@ -107,8 +95,7 @@ fn a_click_on_a_tab_shows_its_sections_only() {
     let drawn = texts_in(&ctx, &mut app, SIZE);
     assert!(has(&drawn, "Versions"), "{drawn:?}");
     assert!(!has_prefix(&drawn, "Selection: wall"));
-    let constraints = format!("Constraints  {}", required_count(&app));
-    click_in(&ctx, &mut app, SIZE, &constraints);
+    click_in(&ctx, &mut app, SIZE, "Constraints");
     assert_eq!(app.panel.tab, Tab::Constraints);
     let drawn = texts_in(&ctx, &mut app, SIZE);
     assert!(has_prefix(&drawn, "Required parameters ("), "{drawn:?}");

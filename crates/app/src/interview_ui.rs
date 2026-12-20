@@ -32,16 +32,6 @@ impl App {
         }
     }
 
-    /// How many rows the Required parameters section lists.
-    pub(crate) fn required_count(&self) -> usize {
-        match (&self.session, &self.checked) {
-            (Some(session), Some((_, params, _))) => {
-                interview::items(&session.document(), params).len()
-            }
-            _ => 0,
-        }
-    }
-
     /// The Required parameters section (7.4): one sentence with a Select
     /// button for each value that still needs the user. Underconstrained
     /// walls are counted and drawn orange. Select shows the entity in the

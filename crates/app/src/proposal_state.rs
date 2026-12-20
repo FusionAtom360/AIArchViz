@@ -88,47 +88,7 @@ pub(crate) fn lines(p: &PendingProposal, doc: impl FnOnce() -> Document) -> Vec<
     let mut also = Vec::new();
     for item in p.details.iter() {
         match item {
-            DetailItem::Problem(ViolationItem::Violation {
-                kind,
-                entities,
-                entities_omitted,
-                problems,
-                acknowledged,
-            }) => {
-                let mut line = format!("Violation: {}", words(kind));
-                let who: Vec<String> = entities.iter().map(entity).collect();
-                if !who.is_empty() {
-                    line = format!("{line}: {}", who.join(", "));
-                }
-                if *entities_omitted > 0 {
-                    line = format!("{line} and {entities_omitted} more");
-                }
-                let what: Vec<String> = problems.iter().map(problem).collect();
-                if !what.is_empty() {
-                    line = format!("{line} ({})", what.join("; "));
-                }
-                if *acknowledged {
-                    line.push_str(" (acknowledged)");
-                }
-                out.push(line);
-            }
-            DetailItem::Problem(ViolationItem::Conflict {
-                constraint: first,
-                with,
-                with_omitted,
-                residual,
-            }) => {
-                let mut named = vec![constraint(*first)];
-                named.extend(with.iter().map(|id| constraint(*id)));
-                let mut line = format!("Conflict: {}", named.join("; "));
-                if *with_omitted > 0 {
-                    line = format!("{line} and {with_omitted} more");
-                }
-                if let Some(residual) = residual {
-                    line = format!("{line} (off by {residual})");
-                }
-                out.push(line);
-            }
+            DetailItem::Problem(item) => out.push(problem_line(item, &constraint)),
             DetailItem::Note(Note::Candidate {
                 ambiguity,
                 name,
@@ -198,6 +158,54 @@ pub(crate) fn lines(p: &PendingProposal, doc: impl FnOnce() -> Document) -> Vec<
         out.push(format!("Also changes: {}", also.join(", ")));
     }
     out
+}
+
+/// One violation or conflict as a line; `constraint` names a constraint of a
+/// conflict.
+pub(crate) fn problem_line(item: &ViolationItem, constraint: &dyn Fn(Uuid) -> String) -> String {
+    match item {
+        ViolationItem::Violation {
+            kind,
+            entities,
+            entities_omitted,
+            problems,
+            acknowledged,
+        } => {
+            let mut line = format!("Violation: {}", words(kind));
+            let who: Vec<String> = entities.iter().map(entity).collect();
+            if !who.is_empty() {
+                line = format!("{line}: {}", who.join(", "));
+            }
+            if *entities_omitted > 0 {
+                line = format!("{line} and {entities_omitted} more");
+            }
+            let what: Vec<String> = problems.iter().map(problem).collect();
+            if !what.is_empty() {
+                line = format!("{line} ({})", what.join("; "));
+            }
+            if *acknowledged {
+                line.push_str(" (acknowledged)");
+            }
+            line
+        }
+        ViolationItem::Conflict {
+            constraint: first,
+            with,
+            with_omitted,
+            residual,
+        } => {
+            let mut named = vec![constraint(*first)];
+            named.extend(with.iter().map(|id| constraint(*id)));
+            let mut line = format!("Conflict: {}", named.join("; "));
+            if *with_omitted > 0 {
+                line = format!("{line} and {with_omitted} more");
+            }
+            if let Some(residual) = residual {
+                line = format!("{line} (off by {residual})");
+            }
+            line
+        }
+    }
 }
 
 /// What an ambiguity of this kind asks.

@@ -9,6 +9,7 @@
 //! A pending proposal is in the proposal bar above the status line
 //! (proposal_bar_ui.rs); its details are in the Assistant tab.
 
+mod problems;
 mod tabs;
 
 use crate::App;
@@ -30,7 +31,7 @@ pub(crate) struct Panel {
     pub width: f32,
     /// The conflicts and violations of the committed document, and the
     /// version they were read at.
-    violations: Option<(u64, usize, usize)>,
+    problems: Option<(u64, Vec<problems::Row>)>,
 }
 
 impl Default for Panel {
@@ -39,42 +40,9 @@ impl Default for Panel {
             tab: Tab::Inspect,
             scrolled: None,
             width: 0.0,
-            violations: None,
+            problems: None,
         }
     }
-}
-
-/// The Constraints tab's label: the conflicts and violations when there are
-/// any, the required parameters otherwise, nothing when none (DEC-57 open
-/// item 2).
-pub(crate) fn constraints_label(required: usize, conflicts: usize, violations: usize) -> String {
-    let n = if conflicts + violations > 0 {
-        conflicts + violations
-    } else {
-        required
-    };
-    count_label("Constraints", n)
-}
-
-/// The conflicts and the violations core lists for the document, all pages;
-/// none when core cannot list them (the document is shown as it is).
-fn count_violations(doc: &archviz_core::Document) -> (usize, usize) {
-    use archviz_core::query::ViolationItem;
-    let (mut conflicts, mut violations) = (0, 0);
-    let mut cursor = None;
-    while let Ok(page) = archviz_core::query::list_violations(doc, cursor) {
-        for item in &page.items {
-            match item {
-                ViolationItem::Conflict { .. } => conflicts += 1,
-                ViolationItem::Violation { .. } => violations += 1,
-            }
-        }
-        match page.next {
-            Some(next) if !page.items.is_empty() => cursor = Some(next),
-            _ => break,
-        }
-    }
-    (conflicts, violations)
 }
 
 /// A tab's name and, when there is something, how many.
@@ -93,23 +61,6 @@ impl App {
         let (next, action) = shell_step(self.shell_state(), event);
         self.panel.tab = next.tab;
         action
-    }
-
-    /// The conflicts and violations of the committed document, read once per
-    /// version.
-    fn violation_counts(&mut self) -> (usize, usize) {
-        let Some(session) = &self.session else {
-            return (0, 0);
-        };
-        let version = session.version();
-        if let Some((v, c, n)) = self.panel.violations
-            && v == version
-        {
-            return (c, n);
-        }
-        let (conflicts, violations) = count_violations(&session.document());
-        self.panel.violations = Some((version, conflicts, violations));
-        (conflicts, violations)
     }
 
     /// The panel: the tab row, the input docked under it, and the tab.
@@ -174,16 +125,12 @@ impl App {
 
     /// The four tabs, each a click (C1.08).
     fn tab_row(&mut self, ui: &mut egui::Ui) {
-        let (conflicts, violations) = self.violation_counts();
-        let required = self.required_count();
         let waiting = self.session.as_ref().map_or(0, |s| s.proposals().len());
         let assets = self.assets_waiting();
         let labels = [
             (Tab::Inspect, "Inspect".to_string()),
-            (
-                Tab::Constraints,
-                constraints_label(required, conflicts, violations),
-            ),
+            // No count: the tab lists what there is (DEC-58 4).
+            (Tab::Constraints, "Constraints".to_string()),
             (Tab::Assistant, count_label("Assistant", waiting)),
             (Tab::Project, count_label("Project", assets)),
         ];
@@ -201,6 +148,8 @@ impl App {
     }
 }
 
+#[cfg(test)]
+mod problems_tests;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
