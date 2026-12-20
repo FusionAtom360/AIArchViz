@@ -1,6 +1,6 @@
 # The walkthrough (mockups 10 to 13; addendum to T-333)
 
-Draft for the owner's review, 2026-12-19. Nothing here is approved yet, and DEC-57 and docs/PLAN.md are not changed. Same rules as statecharts.md: "as built" cites the module, "New" needs approval. Source of the built flow: `crates/app/src/walkthrough.rs` and its tests (T-208, Q-101 (5), spec 3.1).
+Approved by the owner 2026-12-19 ("Approve as drawn"; DEC-57 walkthrough addendum; implementation is T-333n). The three open questions below are settled as recommended. Same rules as statecharts.md: "as built" cites the module, "New" needs approval. Source of the built flow: `crates/app/src/walkthrough.rs` and its tests (T-208, Q-101 (5), spec 3.1).
 
 ## What the built app does
 
@@ -83,12 +83,12 @@ stateDiagram-v2
 | W.13 | any | a proposal, a commit, an undo, any model change | none | no change | as built: the walkthrough reads nothing from the model |
 | W.14 | Open | resize the panel | none | width kept for the session | as built. New default 260, never under 200 |
 
-## Open questions for the owner
+## Open questions (settled as recommended)
 
 1. **Default unit after the project exists.** Page 2 says it is in the menu of the project's name in the top bar. The T-333 mockups put the project's name as plain text and draw no menu. Where should the unit live? Recommendation: the Project tab, as a row in its project section, and page 2 says "in the Project tab". The built place is not named by any approved mockup, so this is a gap in 01 to 05, not only in the walkthrough.
 2. **The shed figure.** It is the one thing here that is not in the built app, and it is a drawing, not a feature: constants, no model access. Recommendation: keep it. If you would rather have no figure, the panel loses 150 px of height and nothing else changes.
 3. **Wording.** The three text changes in the table above are the only ones. If you want the page words to stay exactly as built, the two wrong names on page 12 stay wrong.
 
-## If approved
+## Task
 
-One task, depending on T-333c (the right-panel tabs, where Required parameters lands), after T-333d: restructure `Page` into title, goal, steps, notes and highlight; the footer, strip, Steps list and figure; the text changes; the tests in `walkthrough/tests.rs` updated to the new data (the shed-building test keeps driving the app from the pages' words). A DEC-57 addendum records the approval.
+T-333n, depending on T-333c (the right-panel tabs, where Required parameters lands), after T-333d: restructure `Page` into title, goal, steps, notes and highlight; the footer, strip, Steps list and figure; the text changes; the tests in `walkthrough/tests.rs` updated to the new data (the shed-building test keeps driving the app from the pages' words). A DEC-57 addendum records the approval.

@@ -33,7 +33,7 @@ Same look (egui dark theme, the app's own plan colors, plain widgets, no icons, 
 | 04-constraints.svg | Constraints tab |
 | 05-start.svg | No project open |
 | 06 to 09 (import) | Material and asset import: Import dialog, downloaded material review, Library window, result; see import-flow.md |
-| 10 to 13 (walkthrough) | The first-run walkthrough: first run, a step, the Steps list, the last page; see walkthrough-flow.md (draft, not yet approved) |
+| 10 to 13 (walkthrough) | The first-run walkthrough: first run, a step, the Steps list, the last page; see walkthrough-flow.md (approved; task T-333n) |
 | import-flow.md | The import statechart, the built paths, open questions |
 | statecharts.md | Statecharts and event tables for the shell, plan tools, 3D controls, proposals, tabs |
 | panel-inventory.md | Every existing panel and dialog and where it goes |

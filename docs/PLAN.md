@@ -1069,6 +1069,11 @@ Phase 3 builds the tool surface first, proves it through an existing harness ove
 - Build: the top bar contents aligned as in the mockups; space above the first tool of the left toolbar.
 - Done when: layout tests for the positions; I looked at the running window beside the mockup and say so.
 
+**T-333n Walkthrough redesign.** DEC-57 walkthrough addendum; docs/mockups/10 to 13 and walkthrough-flow.md; spec 3.1. Depends on T-333c (the Project and Constraints tabs).
+
+- Build: (a) `Page` becomes title, goal, numbered actions, notes and the part of the shed to highlight; the 12 pages keep the built words except the changes in walkthrough-flow.md (titles without numbers; page 2 names the Project tab for Default unit; page 12 names the Constraints tab and the ? at the top); (b) the panel: default width 260, resizable, never under 200; header with Steps and Close, a 12-segment progress strip that jumps on a click, "Step n of 12", the shed figure drawn from constants (no model access), a scroll area, and a docked footer with Back and Next, Done on the last page; (c) the Steps list popup, closed by a pick, Esc or a click outside; (d) a Default unit row in the Project tab if none exists (T-333c decides where it is built; this task only adds it if missing); (e) a state type for rows W.01 to W.14 of walkthrough-flow.md.
+- Done when: tests written first, one per row W.01 to W.14; the pages' text tests and the shed-building test (`following_the_pages_builds_the_shed`) updated to the new page data and still passing; a test that the figure's length strings equal those in the page text; a test that the panel never reads the model; I looked at mockups 10 to 13 in the running window and say so.
+
 ## 9. Phase 4: Unreal
 
 Phase 4 proves runtime ingest first, then builds the loader, interaction and installer on whichever path passes. Exit: T-401 to T-408 done, S-2 and S-3 passed in UE, and gates G-8 and G-11 passed. Unreal C++ must build with Visual Studio 2022 and UE 5.8; Claude Code cannot judge visual results, so every visual check ends at a human gate.

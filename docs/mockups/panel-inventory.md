@@ -10,7 +10,7 @@ Source: `info()` in crates/app/src/info_ui.rs, `layout()` in main.rs, bar_ui.rs,
 | New project name, default unit, building name, Create in project folder | Start screen | 05-start.svg, only with no project open |
 | Save copy, Export | Top bar | Save copy…, Export… (popups) |
 | Walkthrough button | Help | Top bar `?` |
-| Walkthrough panel (left) | Panel | Still `Panel::left` between the rail and the canvas, 260 wide; new frame, shed figure, Steps list, Done: 10-walkthrough-first-run.svg to 13, walkthrough-flow.md (draft) |
+| Walkthrough panel (left) | Panel | Still `Panel::left` between the rail and the canvas, 260 wide; new frame, shed figure, Steps list, Done: 10-walkthrough-first-run.svg to 13, walkthrough-flow.md (approved) |
 | Bottom bar: 3D view, Fit, Frame selected, Undo, Redo | Bar | Plan/3D switch and Undo, Redo in the top bar; Fit and Frame selected as a canvas overlay |
 | Bottom bar: Draw walls, Dimension, Opening, Equipment, Room, Measure, Phases, Split | Bar | Left rail (Select, Draw group, Annotate group, Show group) |
 | Bottom bar in 3D: Orbit, Walk, Measure, Section and its axis, at, Keep below | Bar | Left rail (Camera, Inspect groups); section fields in Inspect |
