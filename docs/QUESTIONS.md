@@ -2042,3 +2042,22 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) Add a test that every SVG parses and every state in each chart appears in the event table (this needs a new dependency or a hand-written check).
 - 6. Looking at the current app: I will open the running app and use docs/user-guide screenshots to keep the current style (colors, type, spacing). Say if there is a layout complaint you want fixed first, beyond "needs cleaning up" (for example the panel I should look at, or what feels crowded).
 - Answer: 1 (a), 2 (a), 3 (a), 4 (a), 5 (a), as recommended (owner, 2026-12-19, "Yes to all, as recommended"). 6: the right panel is the most crowded.
+
+## Q-151: T-333l says the Section slider's range "comes from core", and core has no such range (T-333l, status: open)
+
+- Context: I read CLAUDE.md, the T-333l entry in docs/PLAN.md, DEC-58 findings 6 and 8, and the code (crates/app/src/viewer.rs, view_ui.rs, status_text.rs, panel_ui/tabs.rs; crates/core). T-333e is in docs/PROGRESS.md. I wrote no code.
+  - Finding 8 is clear: `App::view_context` (view_ui.rs:70) builds the "View: eye (...), heading, pitch" line and the "View context" JSON pane, and tabs.rs:69 calls it from the Inspect tab. The line moves to `App::instruction` in 3D (status_text.rs:52) and the JSON pane goes.
+  - Finding 6 is not. The Section is `Viewer::section_text` (a typed offset, default "4'"), `section_axis` and `keep_below`; it is app-only state. Nothing in crates/core gives a range for it. The only related core items are `COORDINATE_LIMIT` (1e15 nm, useless as a slider range) and `items::height_range` (one item's height). The extent of the model that the 3D view draws is `Model::bounds` in crates/app/src/model3d.rs, built from `archviz_export::solids`; the export crate depends on core, so core cannot call it.
+  - So "the slider's range comes from core" needs a function that does not exist, and the plan does not say what it returns. A task test ("the slider and the typed value agree") also needs a rule for what a drag can set.
+- 1. Where does the range come from?
+  (a) A new pure function in core, `section_range(&Document, axis) -> Option<(Length, Length)>`: the box of the document's wall footprints, slab outlines and roof outlines on X and Y, and on Z from the lowest slab or wall base to the highest wall top or roof peak, computed with exact integers, with tests and a proptest (lo <= hi, every wall corner inside). Models and coverings that stick out of that box are not covered; the typed value still reaches them.
+  (b) The range is the bounds of the model the viewer draws (`Model::bounds`), computed in the app. Exact and the same box the camera fits to, but it is not "from core": it needs the owner to approve a deviation from the task text in docs/DECISIONS.md.
+  (c) Core gets only a small function that pads a box it is given (for example by one foot each side) and the app passes `Model::bounds`. The range logic is in core and testable, the geometry stays where it is built.
+  - Recommendation: (c). It meets "range comes from core" without core re-deriving the geometry the export crate already builds exactly, so the slider can never disagree with what is drawn (precision first).
+- 2. What values can a drag set?
+  (a) Multiples of 1/16 in, so the slider always sets an on-grid value that the typed field shows exactly, and typing an off-grid value (for example 1/32") moves the slider to the nearest step but keeps the typed text.
+  (b) Any nanometer, shown with a leading ~ when off the 1/16 in grid.
+  - Recommendation: (a).
+- 3. When the typed text does not parse, the slider keeps its last good position and the warning stays under the field, as built. Say if you want it disabled instead.
+  - Recommendation: keep it enabled.
+- Answer: (owner to answer)
