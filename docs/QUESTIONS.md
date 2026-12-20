@@ -2061,3 +2061,19 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - 3. When the typed text does not parse, the slider keeps its last good position and the warning stays under the field, as built. Say if you want it disabled instead.
   - Recommendation: keep it enabled.
 - Answer: 1 (c), 2 (a), 3 keep it enabled, as recommended (owner, 2026-12-19, "Take the recommendations").
+
+## Q-152: T-333o (d) and (e) show rows with an id (D-004, O-002), and dimensions and openings have no id to show (T-333o, status: open)
+
+- Context: I read CLAUDE.md, the T-333o entry in docs/PLAN.md, 01-plan-inspect.svg, panel-inventory.md, spec 5.5, and the code (crates/app/src/info_ui.rs, selection_dims.rs, wall_ui.rs, materials_ui.rs, operator_ui.rs, interview_ui.rs, panel_ui/tabs.rs; crates/core/src/document). T-333i is in docs/PROGRESS.md. I wrote no code and no tests.
+  - Items (a), (b), (c), (f), (g) and (h) can be met as written. (h) calls the same `App::delete` the Delete key calls, and `remove_feature` for a feature.
+  - (d) asks for dimension rows with an id and (e) for opening rows with an id. The mockup shows "D-004", "D-009" and "O-002". Only walls (`Wall.label`) and furnishings (`furnishings.rs:246`) carry a `Label` in core. `Constraint` and `Opening` have none, so today a dimension or opening is known only by its uuid.
+  - Spec 5.5: labels are unique per project and never reused. A number I made up in the app (the row's position in a sorted list) would change when another dimension is removed, so "D-004" would name a different dimension tomorrow. That breaks precision and predictability, and the agent could not use it to refer to the dimension.
+- 1. What do the (d) and (e) rows show for the id?
+  (a) No id. Each row is its text, its status and Select: "Length 26'-0"", Driving, Select; "Window, 5'-10" wide", Select. The mockup's id column is left out, and I note that in the PROGRESS line. Needs no change to core or the document. Dimensions are already told apart by their text on the plan.
+  (b) A new task before T-333o gives `Constraint` and `Opening` a stored `Label` (D-nnn, O-nnn): a schema change with a migration that labels existing projects in a fixed order, a new entry in docs/SPEC.md (so you edit it, I may not), and the plan drawing D-nnn beside its dimension as the mockup does. T-333o then shows the ids. Larger, and it touches the Scene Package and the agent tools.
+  (c) Show a number derived from the row's position, "D-1", "D-2", marked as only for this panel. It is not a label in the spec 5.5 sense.
+  - Recommendation: (a) for T-333o now. If you want the ids, (b) is a separate task and T-333o's rows gain an id column once it is done.
+- 2. "Wall, storey 1, new": `Storey` has a `name` and no number. I would write the storey's name ("Wall, <name>, new"), which is "storey 1" when the storey is named that.
+  (a) Use the storey's name. Recommended.
+  (b) Number the storeys by elevation, 1 for the lowest.
+- Answer:
