@@ -72,6 +72,10 @@ fn fetched(tag: &str) -> (eframe::egui::Context, App) {
         .unwrap_or_else(|e| panic!("{e:?}"))
         .call("fetch_material", &args)
         .unwrap_or_else(|e| panic!("{e:?}"));
+    // Review it in the Import dialog, opened from the Library window.
+    let _ = texts(&ctx, &mut app);
+    click_on(&ctx, &mut app, "Open library…");
+    click_on(&ctx, &mut app, "Review…");
     (ctx, app)
 }
 

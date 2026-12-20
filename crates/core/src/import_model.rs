@@ -185,7 +185,7 @@ mod tests {
         };
         assert_eq!(
             echo(import(model()))?,
-            r#"Import model "Bench", 4'-0" wide, 2'-0" deep, 3'-0" high, license "CC0 1.0"; its file goes into exports"#
+            r#"Import model "Bench", 4'-0" wide, 2'-0" deep, 3'-0" high, fidelity Library, license "CC0 1.0" (public domain or CC0); its file goes into exports"#
         );
         let mut held = model();
         held.may_package = None;

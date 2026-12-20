@@ -162,10 +162,12 @@ impl<'a> Names<'a> {
                 let carried = a.asset.may_package == Some(true)
                     && package_form(Some(&a.asset)) == PackageForm::Model;
                 format!(
-                    "Import material {:?} with its textures, tile size {}, license {:?}; {}",
+                    "Import material {:?} with its textures, fidelity {}, tile size {}, license {:?} ({}); {}",
                     a.name,
+                    fidelity_word(a.asset.fidelity),
                     tile(&a.tile_size),
                     a.asset.license,
+                    class_words(a.asset.license_class),
                     if carried {
                         "its texture files go into exports"
                     } else {
@@ -178,12 +180,14 @@ impl<'a> Names<'a> {
                     && package_form(Some(&a.asset)) == PackageForm::Model;
                 let d = &a.declared_dimensions;
                 format!(
-                    "Import model {:?}, {} wide, {} deep, {} high, license {:?}; {}",
+                    "Import model {:?}, {} wide, {} deep, {} high, fidelity {}, license {:?} ({}); {}",
                     a.name,
                     len(d.width),
                     len(d.depth),
                     len(d.height),
+                    fidelity_word(a.asset.fidelity),
                     a.asset.license,
+                    class_words(a.asset.license_class),
                     if carried {
                         "its file goes into exports"
                     } else {
@@ -254,5 +258,28 @@ impl<'a> Names<'a> {
                 len(a.declared_dimensions.height)
             ),
         }
+    }
+}
+
+/// The fidelity tier of an imported asset in the echo (10.1).
+fn fidelity_word(fidelity: crate::document::Fidelity) -> &'static str {
+    use crate::document::Fidelity;
+    match fidelity {
+        Fidelity::Exact => "Exact",
+        Fidelity::Library => "Library",
+        Fidelity::Generated => "Generated",
+        Fidelity::Proxy => "Proxy",
+    }
+}
+
+/// The license class of an imported asset in the echo (10.4).
+fn class_words(class: crate::document::LicenseClass) -> &'static str {
+    use crate::document::LicenseClass;
+    match class {
+        LicenseClass::PublicDomainCc0 => "public domain or CC0",
+        LicenseClass::Attribution => "attribution",
+        LicenseClass::Commercial => "commercial",
+        LicenseClass::Restricted => "restricted",
+        LicenseClass::Unknown => "unknown",
     }
 }

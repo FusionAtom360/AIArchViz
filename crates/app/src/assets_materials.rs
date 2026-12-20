@@ -1,8 +1,9 @@
-//! Downloaded materials in the assets panel (T-514; spec 10.2 to 10.4): each
-//! shows its source and published or Proposed tile size. "Convert and add
-//! material" runs the T-511 import on a worker thread and puts the material
-//! under review; only the user's commit adds it. A size the library does not
-//! publish is taken only with the user's tick.
+//! Downloaded materials (T-514, T-333f; spec 10.2 to 10.4): each shows its
+//! source and published or Proposed tile size in the Import dialog, opened
+//! for review from the Library window. "Convert and add material" runs the
+//! T-511 import on a worker thread and puts the material under review; only
+//! the user's commit adds it. A size the library does not publish is taken
+//! only with the user's tick.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -19,6 +20,9 @@ use archviz_core::{
 use eframe::egui;
 
 use crate::App;
+use crate::import_ui::{Field, FieldError, section, text_row};
+use crate::session::Session;
+use crate::statechart::ImportAction;
 
 const WHAT: &str = "Add downloaded material";
 
@@ -46,20 +50,23 @@ impl Form {
         }
     }
 
-    fn review(&self, m: &PendingMaterial, unit: ProjectUnit) -> Result<MaterialReview, String> {
+    fn review(&self, m: &PendingMaterial, unit: ProjectUnit) -> Result<MaterialReview, FieldError> {
         let typed = !(self.width.trim().is_empty() && self.height.trim().is_empty());
         if m.published.is_none() && !self.confirmed {
-            return Err("tick the box to confirm the tile size, after correcting it".to_string());
+            return Err(FieldError::new(
+                Field::Confirm,
+                "tick the box to confirm the tile size, after correcting it",
+            ));
         }
-        let size = |label: &str, text: &str| {
+        let size = |field: Field, label: &str, text: &str| {
             parse_length(text, InputContext::User, unit)
                 .map(|p| p.length)
-                .map_err(|e| format!("{label} of the tile size: {e}"))
+                .map_err(|e| FieldError::new(field, format!("{label} of the tile size: {e}")))
         };
         let tile_size = if typed {
             Some(TileSize {
-                width: size("width", &self.width)?,
-                height: size("height", &self.height)?,
+                width: size(Field::Width, "width", &self.width)?,
+                height: size(Field::Height, "height", &self.height)?,
                 authority: Authority::UserStatedExact,
             })
         } else {
@@ -72,11 +79,16 @@ impl Form {
     }
 }
 
+/// The answer of the worker: None when it stopped without one.
+type Answer = Option<Result<Prepared, CliError>>;
+
 /// A conversion running in the background.
 struct Job {
     id: u32,
     project: PathBuf,
     done: Receiver<Result<Prepared, CliError>>,
+    /// The answer, once it came and while it waits for the proposal.
+    ready: Option<Answer>,
 }
 
 #[derive(Default)]
@@ -90,28 +102,33 @@ impl MaterialsReview {
     pub(crate) fn is_idle(&self) -> bool {
         self.job.is_none()
     }
-}
 
-pub(super) enum Act {
-    Add(u32, Result<MaterialReview, String>),
-    Reject(u32),
-}
+    pub(super) fn drop_job(&mut self) {
+        self.job = None;
+    }
 
-pub(super) fn rows(
-    ui: &mut egui::Ui,
-    waiting: &[PendingMaterial],
-    state: &mut MaterialsReview,
-    unit: ProjectUnit,
-    acts: &mut Vec<Act>,
-) {
-    let idle = state.is_idle();
-    for m in waiting {
-        ui.separator();
-        let form = state
+    pub(super) fn forget(&mut self, id: u32) {
+        self.forms.remove(&id);
+    }
+
+    /// The fields of the dialog for a downloaded material: its source and
+    /// published or Proposed size read-only, then Name and Size. False if it
+    /// is no longer waiting.
+    pub(crate) fn body(
+        &mut self,
+        ui: &mut egui::Ui,
+        session: Option<&Session>,
+        id: u32,
+        error: Option<&FieldError>,
+    ) -> bool {
+        let Some(m) = session.and_then(|s| s.pending_materials().into_iter().find(|m| m.id == id))
+        else {
+            return false;
+        };
+        let form = self
             .forms
-            .entry(m.id)
-            .or_insert_with(|| Form::for_material(m));
-        ui.strong("Material waiting for your review");
+            .entry(id)
+            .or_insert_with(|| Form::for_material(&m));
         ui.label(format!("From: {}", m.source_url));
         ui.label(format!("{CREDIT}. License: CC0 1.0."));
         ui.label(format!("{} bytes: {}", m.bytes, m.maps.join(", ")));
@@ -127,61 +144,59 @@ pub(super) fn rows(
                 format_length(m.proposed.height)
             )),
         };
-        ui.add_enabled_ui(idle, |ui| {
-            for (label, value) in [
-                ("Name", &mut form.name),
-                ("Width of one repeat", &mut form.width),
-                ("Height of one repeat", &mut form.height),
-            ] {
-                ui.horizontal(|ui| {
-                    ui.label(label);
-                    ui.text_edit_singleline(value);
+        section(ui, "File", |ui| {
+            text_row(ui, error, Field::Name, "Name", &mut form.name);
+        });
+        section(ui, "Size", |ui| {
+            text_row(
+                ui,
+                error,
+                Field::Width,
+                "Width of one repeat",
+                &mut form.width,
+            );
+            text_row(
+                ui,
+                error,
+                Field::Height,
+                "Height of one repeat",
+                &mut form.height,
+            );
+            if m.published.is_none() {
+                crate::import_ui::row(ui, error, Field::Confirm, "", |ui| {
+                    ui.checkbox(&mut form.confirmed, "I confirm this tile size");
                 });
             }
-            if m.published.is_none() {
-                ui.checkbox(&mut form.confirmed, "I confirm this tile size");
-            }
-            ui.horizontal(|ui| {
-                if ui.button("Convert and add material").clicked() {
-                    acts.push(Act::Add(m.id, form.review(m, unit)));
-                }
-                if ui.button("Reject material").clicked() {
-                    acts.push(Act::Reject(m.id));
-                }
-            });
         });
-        if !idle {
-            ui.label("Converting in the sandbox...");
-        }
+        true
     }
 }
 
 impl App {
-    pub(super) fn material_acts(&mut self, ctx: &egui::Context, acts: Vec<Act>) {
-        for act in acts {
-            match act {
-                Act::Add(id, Ok(review)) => self.start_material(ctx, id, &review),
-                Act::Add(_, Err(why)) => self.message = format!("{WHAT}: {why}"),
-                Act::Reject(id) => {
-                    let Some(session) = &self.session else {
-                        return;
-                    };
-                    self.message = match session.reject_material(id) {
-                        Ok(()) => {
-                            self.assets.materials.forms.remove(&id);
-                            "Download deleted.".to_string()
-                        }
-                        Err(e) => format!("Not rejected: {e}"),
-                    };
-                }
-            }
+    /// "Convert and add material": starts the conversion if the chart
+    /// allows.
+    pub(crate) fn add_material(&mut self, ctx: &egui::Context, id: u32) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let unit = session.document().project.default_unit;
+        let Some(m) = session.pending_materials().into_iter().find(|m| m.id == id) else {
+            return;
+        };
+        let Some(form) = self.assets.materials.forms.get(&id) else {
+            return;
+        };
+        let parsed = form.review(&m, unit);
+        if self.import_event(WHAT, &parsed) != ImportAction::StartConversion {
+            return;
         }
+        let Ok(review) = parsed else {
+            return;
+        };
+        self.start_material(ctx, id, &review);
     }
 
     fn start_material(&mut self, ctx: &egui::Context, id: u32, review: &MaterialReview) {
-        if self.refused_by_pending(WHAT) || !self.assets.materials.is_idle() {
-            return;
-        }
         let Some(session) = &self.session else {
             return;
         };
@@ -189,6 +204,7 @@ impl App {
             Ok(job) => job,
             Err(why) => {
                 self.message = format!("{WHAT}: {why}");
+                self.import_failed_with(&why.to_string());
                 return;
             }
         };
@@ -202,6 +218,7 @@ impl App {
             id,
             project: project.clone(),
             done,
+            ready: None,
         });
         self.message = format!("{WHAT}: converting…");
         let ctx = ctx.clone();
@@ -212,38 +229,45 @@ impl App {
         });
     }
 
-    /// Proposes a finished conversion. It waits while another proposal is
-    /// under review, and is dropped if another project is open by then.
+    /// Takes the answer of the conversion. A good one is proposed when the
+    /// chart says so: it waits while another proposal is under review, and is
+    /// dropped if another project is open by then.
     pub(super) fn poll_material(&mut self, ctx: &egui::Context) {
-        if self.pending.is_some() {
+        let Some(job) = &mut self.assets.materials.job else {
+            return;
+        };
+        if job.ready.is_none() {
+            job.ready = Some(match job.done.try_recv() {
+                Ok(result) => Some(result),
+                Err(TryRecvError::Empty) => {
+                    ctx.request_repaint_after(Duration::from_millis(200));
+                    return;
+                }
+                Err(TryRecvError::Disconnected) => None,
+            });
+        }
+        let ok = matches!(job.ready, Some(Some(Ok(_))));
+        let action = self.conversion_ended(ok);
+        if !matches!(action, ImportAction::Propose | ImportAction::ShowReason) {
             return;
         }
-        let Some(job) = &self.assets.materials.job else {
-            return;
-        };
-        let result = match job.done.try_recv() {
-            Ok(result) => Some(result),
-            Err(TryRecvError::Empty) => {
-                ctx.request_repaint_after(Duration::from_millis(200));
-                return;
-            }
-            Err(TryRecvError::Disconnected) => None,
-        };
         let Some(job) = self.assets.materials.job.take() else {
             return;
         };
         let Some(session) = self.session.as_ref().filter(|s| s.dir() == job.project) else {
             self.message = format!("{WHAT}: dropped, its project is no longer open.");
+            self.close_import_dialog();
             return;
         };
-        let Some(result) = result else {
+        let Some(Some(result)) = job.ready else {
             self.message = format!("{WHAT}: the converter stopped");
+            self.import_failed_with("the converter stopped");
             return;
         };
         match session.finish_material(job.id, result) {
             Ok(prepared) => {
                 let (id, idempotency_key) = session.ids();
-                self.assets.materials.forms.remove(&job.id);
+                self.close_import_dialog();
                 self.message.clear();
                 let command = Command {
                     id,
@@ -252,7 +276,10 @@ impl App {
                 };
                 self.propose(WHAT, vec![command]);
             }
-            Err(why) => self.message = format!("{WHAT}: {why}"),
+            Err(why) => {
+                self.message = format!("{WHAT}: {why}");
+                self.import_failed_with(&why.to_string());
+            }
         }
     }
 }

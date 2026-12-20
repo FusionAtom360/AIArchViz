@@ -451,7 +451,7 @@ pub(super) fn table_c(walls: [Uuid; 3], window: Uuid) -> Vec<(Action, &'static s
                 asset: texture_set(),
                 base_color: [200, 180, 150],
             })),
-            r#"Import material "Ash" with its textures, tile size 2'-0", license "CC0 1.0"; its texture files go into exports"#,
+            r#"Import material "Ash" with its textures, fidelity Library, tile size 2'-0", license "CC0 1.0" (public domain or CC0); its texture files go into exports"#,
         ),
         (
             Action::ImportModel(Box::new(ImportModel {
@@ -465,7 +465,7 @@ pub(super) fn table_c(walls: [Uuid; 3], window: Uuid) -> Vec<(Action, &'static s
                 source: "maker".into(),
                 asset: model_asset(),
             })),
-            r#"Import model "Bench", 4'-0" wide, 2'-0" deep, 3'-0" high, license "CC0 1.0"; its file goes into exports"#,
+            r#"Import model "Bench", 4'-0" wide, 2'-0" deep, 3'-0" high, fidelity Library, license "CC0 1.0" (public domain or CC0); its file goes into exports"#,
         ),
     ]
 }

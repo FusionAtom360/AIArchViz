@@ -241,7 +241,9 @@ impl App {
                 )
             })
         });
+        // The Import dialog takes Esc as its Cancel (import-flow.md).
         if !pressed
+            || self.import_open()
             || self.text_focused
             || ctx.egui_wants_keyboard_input()
             || egui::Popup::is_any_open(ctx)

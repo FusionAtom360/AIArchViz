@@ -71,6 +71,8 @@ fn an_agents_purchase_request_waits_for_the_users_approval_in_the_panel() {
         .set_cap_cents(10_000)
         .unwrap_or_else(|e| panic!("{e}"));
     call(&app, "request_purchase", ask(2_500)).unwrap_or_else(|e| panic!("{e:?}"));
+    shown(&ctx, &mut app);
+    click_on(&ctx, &mut app, "Open library…");
     let text = shown(&ctx, &mut app);
     for part in ["$25.00", "Example Models", "Commercial, single user"] {
         assert!(text.iter().any(|t| t.contains(part)), "{part}: {text:?}");
@@ -116,6 +118,7 @@ fn declining_a_purchase_spends_nothing() {
         .unwrap_or_else(|e| panic!("{e}"));
     call(&app, "request_purchase", ask(2_500)).unwrap_or_else(|e| panic!("{e:?}"));
     shown(&ctx, &mut app);
+    click_on(&ctx, &mut app, "Open library…");
     click_on(&ctx, &mut app, "Decline purchase");
     let view = session(&app).assets();
     assert_eq!(view.spent_cents, 0);
@@ -129,6 +132,8 @@ fn a_domain_an_agent_tried_is_offered_and_approving_it_lets_the_agent_read() {
     session(&app).set_transport(Box::new(Maker));
     let args = json!({"domain": "tormach.com", "page_url": "https://tormach.com/m"});
     assert!(call(&app, "search_assets", args.clone()).is_err());
+    shown(&ctx, &mut app);
+    click_on(&ctx, &mut app, "Open library…");
     let text = shown(&ctx, &mut app);
     assert!(
         text.iter().any(|t| t == "Approve domain tormach.com"),
@@ -158,6 +163,9 @@ fn a_download_is_rejected_from_the_panel_and_a_blank_form_accepts_nothing() {
     )
     .unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(out["status"], "pending_confirmation");
+    shown(&ctx, &mut app);
+    click_on(&ctx, &mut app, "Open library…");
+    click_on(&ctx, &mut app, "Review…");
     let text = shown(&ctx, &mut app);
     assert!(
         text.iter().any(|t| t == "Accept into the library"),

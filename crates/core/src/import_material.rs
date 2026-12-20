@@ -188,7 +188,7 @@ mod tests {
         };
         assert_eq!(
             echo(import(set()))?,
-            r#"Import material "Oak" with its textures, tile size 1'-0" by 2'-0", license "CC0 1.0"; its texture files go into exports"#
+            r#"Import material "Oak" with its textures, fidelity Library, tile size 1'-0" by 2'-0", license "CC0 1.0" (public domain or CC0); its texture files go into exports"#
         );
         let mut held = set();
         held.may_package = None;

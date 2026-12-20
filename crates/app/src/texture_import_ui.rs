@@ -1,13 +1,17 @@
-//! "Import texture folder…" in a material picker (spec 10.3, 10.4; Q-142,
-//! T-513b): the folder is converted in the background into the project
-//! library, and the material and its use are proposed together for review.
+//! "Import texture folder…" in a material picker or the Library (spec 10.3,
+//! 10.4; Q-142, T-513b, T-333f): the folder is converted in the background
+//! into the project library, and the material and its use are proposed
+//! together for review. The fields are the body of the Import dialog
+//! (`import_ui`); the chart decides what an Import click does.
 
 use std::path::{Path, PathBuf};
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
 use crate::App;
+use crate::import_ui::{Field, FieldError, choice_row, row, section, text_row};
 use crate::materials_ui::{Target, assign};
+use crate::statechart::ImportAction;
 use archviz_cli::materials::{NormalMap, Prepared, TextureFolder, prepare_material};
 use archviz_converters::TextureConfig;
 use archviz_core::{
@@ -33,6 +37,11 @@ const LICENSES: [(LicenseClass, &str); 5] = [
     (LicenseClass::Unknown, "Unknown"),
 ];
 
+const NORMALS: [(NormalMap, &str); 2] = [
+    (NormalMap::Opengl, "OpenGL (green up)"),
+    (NormalMap::Directx, "DirectX (green down)"),
+];
+
 /// What the user is typing.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct Form {
@@ -51,8 +60,6 @@ pub(crate) struct Form {
     pub(crate) may_package: bool,
     pub(crate) source_note: String,
     pub(crate) normal_map: NormalMap,
-    /// Why the last try did not import.
-    error: Option<String>,
 }
 
 impl Form {
@@ -70,17 +77,19 @@ impl Form {
             may_package: false,
             source_note: String::new(),
             normal_map: NormalMap::Opengl,
-            error: None,
         }
     }
 
     /// The typed fields as the importer takes them; an error names the first
     /// field at fault.
-    fn folder_and_request(&self, unit: ProjectUnit) -> Result<(PathBuf, TextureFolder), String> {
-        let text = |label: &str, value: &str| -> Result<String, String> {
+    fn folder_and_request(
+        &self,
+        unit: ProjectUnit,
+    ) -> Result<(PathBuf, TextureFolder), FieldError> {
+        let text = |field: Field, label: &str, value: &str| -> Result<String, FieldError> {
             let value = value.trim();
             if value.is_empty() {
-                return Err(format!("{label}: fill this in"));
+                return Err(FieldError::new(field, format!("{label}: fill this in")));
             }
             Ok(value.to_string())
         };
@@ -90,33 +99,42 @@ impl Form {
             Authority::UserStatedExact => InputContext::User,
             _ => InputContext::AssetSpec,
         };
-        let size = |label: &str, value: &str| -> Result<Length, String> {
+        let size = |field: Field, label: &str, value: &str| -> Result<Length, FieldError> {
             let v = parse_length(value, context, unit)
-                .map_err(|e| format!("{label}: {e}"))?
+                .map_err(|e| FieldError::new(field, format!("{label}: {e}")))?
                 .length;
             if v.nanometers() <= 0 {
-                return Err(format!("{label}: must be more than 0"));
+                return Err(FieldError::new(
+                    field,
+                    format!("{label}: must be more than 0"),
+                ));
             }
             Ok(v)
         };
-        let folder = PathBuf::from(text("folder", &self.folder)?);
+        let folder = PathBuf::from(text(Field::Folder, "folder", &self.folder)?);
+        let name = text(Field::Name, "name", &self.name)?;
+        let tile_size = TileSize {
+            width: size(Field::Width, "width of one repeat", &self.width)?,
+            height: size(Field::Height, "height of one repeat", &self.height)?,
+            authority: self.size_from,
+        };
+        let license = text(Field::License, "license", &self.license)?;
         let note = self.override_note.trim();
         let unknown = self.license_class == LicenseClass::Unknown;
         if unknown && note.is_empty() {
-            return Err("license: say its class, or why an unknown one may be used".to_string());
+            return Err(FieldError::new(
+                Field::Why,
+                "license: say its class, or why an unknown one may be used",
+            ));
         }
         let given = TextureFolder {
-            name: text("name", &self.name)?,
-            tile_size: TileSize {
-                width: size("width of one repeat", &self.width)?,
-                height: size("height of one repeat", &self.height)?,
-                authority: self.size_from,
-            },
+            name,
+            tile_size,
             license_class: self.license_class,
-            license: text("license", &self.license)?,
+            license,
             license_override_note: unknown.then(|| note.to_string()),
             may_package: self.may_package.then_some(true),
-            source_note: text("where it is from", &self.source_note)?,
+            source_note: text(Field::SourceNote, "where it is from", &self.source_note)?,
             normal_map: self.normal_map,
         };
         Ok((folder, given))
@@ -130,109 +148,79 @@ pub(crate) struct Job {
     project: PathBuf,
     target: Target,
     done: Receiver<Result<Prepared, String>>,
+    /// The answer, once it came and while it waits for the proposal.
+    ready: Option<Result<Prepared, String>>,
 }
 
-/// The form; true when "Import and use" is clicked. It stays open while the
-/// maps convert and after a failure, and says why.
-pub(crate) fn form(ui: &mut egui::Ui, f: &mut Form, converting: bool, cancel: &mut bool) -> bool {
-    let mut import = false;
-    ui.group(|ui| {
-        ui.strong(WHAT);
-        ui.horizontal(|ui| {
-            ui.label("Folder");
-            ui.text_edit_singleline(&mut f.folder);
+/// The fields of the Import dialog for a texture folder: Folder, Size,
+/// License.
+pub(crate) fn body(ui: &mut egui::Ui, f: &mut Form, error: Option<&FieldError>) {
+    section(ui, "Folder", |ui| {
+        row(ui, error, Field::Folder, "Folder", |ui| {
+            ui.add(egui::TextEdit::singleline(&mut f.folder).desired_width(300.0));
             if ui.button("Browse…").clicked()
                 && let Some(dir) = rfd::FileDialog::new().pick_folder()
             {
                 f.folder = dir.display().to_string();
             }
         });
-        for (label, value) in [
-            ("Name", &mut f.name),
-            ("Width of one repeat", &mut f.width),
-            ("Height of one repeat", &mut f.height),
-        ] {
-            ui.horizontal(|ui| {
-                ui.label(label);
-                ui.text_edit_singleline(value);
-            });
-        }
-        choice(ui, "Size is", &mut f.size_from, &SIZE_FROM);
-        choice(ui, "License class", &mut f.license_class, &LICENSES);
-        ui.horizontal(|ui| {
-            ui.label("License");
-            ui.text_edit_singleline(&mut f.license);
-        });
+        text_row(ui, error, Field::Name, "Name", &mut f.name);
+    });
+    section(ui, "Size", |ui| {
+        text_row(ui, error, Field::Width, "Width of one repeat", &mut f.width);
+        text_row(
+            ui,
+            error,
+            Field::Height,
+            "Height of one repeat",
+            &mut f.height,
+        );
+        choice_row(ui, "Size is", &mut f.size_from, &SIZE_FROM);
+    });
+    section(ui, "License", |ui| {
+        choice_row(ui, "License class", &mut f.license_class, &LICENSES);
+        text_row(ui, error, Field::License, "License", &mut f.license);
         if f.license_class == LicenseClass::Unknown {
-            ui.horizontal(|ui| {
-                ui.label("Why use it anyway");
-                ui.text_edit_singleline(&mut f.override_note);
-            });
+            text_row(
+                ui,
+                error,
+                Field::Why,
+                "Why use it anyway",
+                &mut f.override_note,
+            );
         }
+        ui.label("");
         ui.checkbox(
             &mut f.may_package,
             "The license lets its files go into a package I deliver",
         );
-        ui.horizontal(|ui| {
-            ui.label("Where it is from");
-            ui.text_edit_singleline(&mut f.source_note);
-        });
-        let normals = [
-            (NormalMap::Opengl, "OpenGL (green up)"),
-            (NormalMap::Directx, "DirectX (green down)"),
-        ];
-        choice(ui, "Normal map", &mut f.normal_map, &normals);
-        if converting {
-            ui.label("Converting…");
-        } else if let Some(why) = &f.error {
-            ui.colored_label(ui.visuals().error_fg_color, format!("Not imported: {why}"));
-        }
-        ui.horizontal(|ui| {
-            let button = egui::Button::new("Import and use");
-            import = ui.add_enabled(!converting, button).clicked();
-            *cancel = ui.button("Cancel").clicked();
-        });
-    });
-    import
-}
-
-fn choice<T: Copy + PartialEq>(ui: &mut egui::Ui, label: &str, value: &mut T, all: &[(T, &str)]) {
-    ui.horizontal(|ui| {
-        ui.label(label);
-        let shown = all.iter().find(|(v, _)| v == value).map_or("", |(_, n)| *n);
-        egui::ComboBox::from_id_salt(("texture-import", label))
-            .selected_text(shown)
-            .show_ui(ui, |ui| {
-                for (v, name) in all {
-                    ui.selectable_value(value, *v, *name);
-                }
-            });
+        ui.end_row();
+        text_row(
+            ui,
+            error,
+            Field::SourceNote,
+            "Where it is from",
+            &mut f.source_note,
+        );
+        choice_row(ui, "Normal map", &mut f.normal_map, &NORMALS);
     });
 }
 
 impl App {
-    /// Starts converting the folder of the open form.
+    /// Starts converting the folder of the open form, if the chart allows.
     pub(crate) fn start_texture_import(&mut self, ctx: &egui::Context) {
-        if self.refused_by_pending(WHAT) {
-            return;
-        }
-        if self.texture_job.is_some() {
-            self.message = format!("{WHAT}: one is still converting.");
-            return;
-        }
-        let (Some(session), Some(f)) = (&self.session, &mut self.materials.import) else {
+        let (Some(session), Some(f)) = (&self.session, &self.materials.import) else {
             return;
         };
-        f.error = None;
         let target = f.target;
         let unit = session.document().project.default_unit;
         let project = session.dir().to_path_buf();
-        let (folder, given) = match f.folder_and_request(unit) {
-            Ok(found) => found,
-            Err(e) => {
-                self.import_failed(target, &e);
-                return;
-            }
+        let parsed = f.folder_and_request(unit);
+        if self.import_event(WHAT, &parsed) != ImportAction::StartConversion {
+            return;
+        }
+        let Ok((folder, given)) = parsed else {
+            return;
         };
         let config = self
             .texture_config
@@ -243,6 +231,7 @@ impl App {
             project: project.clone(),
             target,
             done,
+            ready: None,
         });
         self.message = format!("{WHAT}: converting…");
         let ctx = ctx.clone();
@@ -255,79 +244,86 @@ impl App {
         });
     }
 
-    /// Proposes a finished import. It waits while another proposal is under
-    /// review, and is dropped if another project is open by then.
+    /// Takes the answer of the conversion. A good one is proposed when the
+    /// chart says so: it waits while another proposal is under review, and is
+    /// dropped if another project is open by then.
     pub(crate) fn poll_texture_import(&mut self, ctx: &egui::Context) {
-        let Some(job) = &self.texture_job else {
+        let Some(job) = &mut self.texture_job else {
             return;
         };
-        if self.pending.is_some() {
+        if job.ready.is_none() {
+            job.ready = Some(match job.done.try_recv() {
+                Ok(result) => result,
+                Err(TryRecvError::Empty) => {
+                    ctx.request_repaint_after(Duration::from_millis(200));
+                    return;
+                }
+                Err(TryRecvError::Disconnected) => Err("the converter stopped".to_string()),
+            });
+        }
+        let ok = job.ready.as_ref().is_some_and(Result::is_ok);
+        let action = self.conversion_ended(ok);
+        if !matches!(action, ImportAction::Propose | ImportAction::ShowReason) {
             return;
         }
-        let result = match job.done.try_recv() {
-            Ok(result) => result,
-            Err(TryRecvError::Empty) => {
-                ctx.request_repaint_after(Duration::from_millis(200));
-                return;
-            }
-            Err(TryRecvError::Disconnected) => Err("the converter stopped".to_string()),
-        };
         let Some(job) = self.texture_job.take() else {
             return;
         };
-        match result {
-            Ok(prepared) => self.propose_import(&job.project, job.target, prepared),
-            Err(e) => {
+        match job.ready {
+            Some(Ok(prepared)) => self.propose_import(&job.project, job.target, prepared),
+            Some(Err(e)) => {
                 let why = e.strip_prefix("nothing was imported: ").unwrap_or(&e);
-                self.import_failed(job.target, why);
+                self.import_failed(why);
             }
+            None => {}
         }
     }
 
-    /// Says why on the status line and in the form, if it is still open.
-    fn import_failed(&mut self, target: Target, why: &str) {
+    /// Says why on the status line and in the dialog, if it is still open.
+    fn import_failed(&mut self, why: &str) {
         self.message = format!("{WHAT}: {why}");
-        if let Some(f) = &mut self.materials.import
-            && f.target == target
-        {
-            f.error = Some(why.to_string());
+        if self.materials.import.is_some() {
+            self.import_failed_with(why);
         }
     }
 
     fn propose_import(&mut self, project: &Path, target: Target, prepared: Prepared) {
         let Some(session) = self.session.as_ref().filter(|s| s.dir() == project) else {
             self.message = format!("{WHAT}: dropped, its project is no longer open.");
+            self.close_import_dialog();
             return;
         };
         let doc = session.document();
         let (import_id, import_key) = session.ids();
         // The id ImportMaterial gives its material.
         let material = Uuid::derive(import_key, "command", "0");
-        let Some(action) = assign(&doc, target, Some(material)) else {
-            self.import_failed(target, "what it was for is gone");
-            return;
-        };
-        let (use_id, use_key) = session.ids();
         let import = Command {
             id: import_id,
             idempotency_key: import_key,
             action: Action::ImportMaterial(Box::new(prepared.command)),
         };
-        let apply = Command {
-            id: use_id,
-            idempotency_key: use_key,
-            action,
-        };
+        let mut commands = vec![import];
+        // A material imported from the Library is added and used nowhere.
+        if target != Target::Library {
+            let Some(action) = assign(&doc, target, Some(material)) else {
+                self.import_failed("what it was for is gone");
+                return;
+            };
+            let (use_id, use_key) = session.ids();
+            commands.push(Command {
+                id: use_id,
+                idempotency_key: use_key,
+                action,
+            });
+        }
         self.message.clear();
-        self.propose(WHAT, vec![import, apply]);
+        self.propose(WHAT, commands);
         if self.pending.is_none() {
             let why = self.message.clone();
             let why = why.strip_prefix(&format!("{WHAT}: ")).unwrap_or(&why);
-            self.import_failed(target, why);
+            self.import_failed(why);
         } else {
-            if self.materials.import.as_ref().map(|f| f.target) == Some(target) {
-                self.materials.import = None;
-            }
+            self.close_import_dialog();
             let notes: Vec<String> = prepared
                 .seam_warnings
                 .into_iter()

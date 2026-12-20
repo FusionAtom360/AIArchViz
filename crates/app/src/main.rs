@@ -115,10 +115,12 @@ mod fonts;
 mod frame_ui;
 mod gpu;
 mod grab;
+mod import_ui;
 mod info_ui;
 mod interview;
 mod interview_ui;
 mod join;
+mod library_ui;
 mod materials_ui;
 mod measure;
 mod model3d;
@@ -317,6 +319,8 @@ struct App {
     frame: frame_ui::Frame,
     /// The right panel's tab and what it measured (T-333c).
     panel: panel_ui::Panel,
+    /// The Import dialog's state and the Library window (T-333f).
+    import_ui: import_ui::ImportUi,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -385,11 +389,13 @@ impl App {
             operators: operator_ui::State::default(),
             frame: frame_ui::Frame::default(),
             panel: panel_ui::Panel::default(),
+            import_ui: import_ui::ImportUi::default(),
         }
     }
 
     /// Forgets everything shown of the previous project.
     fn reset(&mut self) {
+        self.drop_imports();
         self.view = None;
         self.scene = None;
         self.plan = PlanView::new();

@@ -57,10 +57,22 @@ impl NewMaterial {
 /// A place a picked material goes.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Target {
-    Layer { wall: Uuid, index: usize },
-    Floor { space: Uuid },
-    Ceiling { space: Uuid },
-    Roof { roof: Uuid },
+    Layer {
+        wall: Uuid,
+        index: usize,
+    },
+    Floor {
+        space: Uuid,
+    },
+    Ceiling {
+        space: Uuid,
+    },
+    Roof {
+        roof: Uuid,
+    },
+    /// Nowhere: a material imported from the Library window is added to
+    /// the library and used by nothing yet (T-333f).
+    Library,
 }
 
 /// The roof slot the app sets (DEC-50).
@@ -143,6 +155,7 @@ pub(crate) fn assign(doc: &Document, target: Target, material: Option<Uuid>) -> 
                 material_slots: Some(slots),
             }))
         }
+        Target::Library => None,
     }
 }
 
@@ -382,26 +395,11 @@ impl App {
             Some(Ask::Propose(what, action)) => self.propose_actions(&what, vec![*action]),
             Some(Ask::New(target)) => {
                 self.materials.new = Some(NewMaterial::for_target(target));
-                self.materials.import = None;
             }
             Some(Ask::Import(target)) => {
-                self.materials.import = Some(texture_import_ui::Form::for_target(target));
-                self.materials.new = None;
+                self.open_import(crate::import_ui::Kind::Folder(target));
             }
             None => {}
-        }
-        let (mut import, mut dropped) = (false, false);
-        let converting = self.texture_job.is_some();
-        if let Some(f) = &mut self.materials.import {
-            import = texture_import_ui::form(ui, f, converting, &mut dropped);
-        }
-        if dropped {
-            self.materials.import = None;
-            // What is still converting is not proposed.
-            self.texture_job = None;
-        }
-        if import {
-            self.start_texture_import(ui.ctx());
         }
         if cancel {
             self.materials.new = None;

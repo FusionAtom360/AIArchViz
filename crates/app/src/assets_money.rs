@@ -31,6 +31,6 @@ pub(crate) fn parse_dollars(text: &str) -> Option<u64> {
     whole.checked_mul(100)?.checked_add(cents)
 }
 
-pub(super) fn dollars(cents: u64) -> String {
+pub(crate) fn dollars(cents: u64) -> String {
     format!("${}.{:02}", cents / 100, cents % 100)
 }

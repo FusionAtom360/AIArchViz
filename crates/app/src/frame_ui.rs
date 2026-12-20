@@ -93,6 +93,8 @@ impl App {
             self.canvas_overlays(ui.ctx(), canvas);
             self.proposal_bar(ui.ctx(), canvas);
         });
+        self.library_window(ui.ctx());
+        self.import_dialog(ui.ctx());
         self.close_question(ui.ctx());
         // A proposal made by the canvas or the panel this frame is drawn
         // in the bar next frame.

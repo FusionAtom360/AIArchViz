@@ -342,6 +342,7 @@ fn ceiling_outline() -> Boundary {
     }
 }
 
+mod asset_import;
 mod table_a;
 mod table_b;
 

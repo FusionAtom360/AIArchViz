@@ -12,18 +12,25 @@
 //! the built key M also turns it off, and T-333b keeps the keys as built.
 //! T-333d wires the proposal bar (chart 4) for the tick of an alternative;
 //! its other rows are carried out by the shell's and the host's own checks.
-//! The constraints chart stays unwired.
+//! The constraints chart stays unwired. T-333f wires the import chart
+//! (import-flow.md) to the Import dialog.
 
 #[cfg(test)]
 mod constraints;
 #[cfg(test)]
 mod controls3d;
+mod import;
 #[cfg(test)]
 mod model_tests;
 mod plan_tool;
 mod proposal_bar;
 mod shell;
 
+pub(crate) use import::Action as ImportAction;
+pub(crate) use import::Event as ImportEvent;
+pub(crate) use import::Fields as ImportFields;
+pub(crate) use import::State as ImportState;
+pub(crate) use import::step as import_step;
 pub(crate) use plan_tool::Event as PlanEvent;
 pub(crate) use plan_tool::Mode as PlanMode;
 pub(crate) use plan_tool::Plan;
