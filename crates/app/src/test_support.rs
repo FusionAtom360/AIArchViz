@@ -432,7 +432,9 @@ impl archviz_cli::Host for Unused {
 
 mod documents;
 mod rooms;
+mod wall_fields;
 mod walls;
 pub(crate) use documents::*;
 pub(crate) use rooms::*;
+pub(crate) use wall_fields::*;
 pub(crate) use walls::*;

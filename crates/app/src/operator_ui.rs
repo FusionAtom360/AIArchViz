@@ -176,11 +176,25 @@ impl App {
         let (Entity::Wall(id) | Entity::Slab(id) | Entity::Space(id)) = selected else {
             return;
         };
+        if target_kind(&session.document(), id).is_none() {
+            return;
+        }
+        crate::widgets::section(ui, "Operators");
+        self.operator_buttons(ui);
+    }
+
+    /// The Add and Select buttons of `operator_list`, without its caption.
+    pub(crate) fn operator_buttons(&mut self, ui: &mut egui::Ui) {
+        let (Some(session), Some(selected)) = (&self.session, self.plan.selected) else {
+            return;
+        };
+        let (Entity::Wall(id) | Entity::Slab(id) | Entity::Space(id)) = selected else {
+            return;
+        };
         let doc = session.document();
         let Some(kind) = target_kind(&doc, id) else {
             return;
         };
-        crate::widgets::section(ui, "Operators");
         let (mut start, mut select) = (None, None);
         for schema in operator_schemas().into_iter().filter(|s| s.targets == kind) {
             let existing = doc

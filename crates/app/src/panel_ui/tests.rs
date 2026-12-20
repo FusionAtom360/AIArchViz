@@ -87,14 +87,14 @@ fn a_click_on_a_tab_shows_its_sections_only() {
     let (ctx, mut app) = open_shop("panel-click");
     select_a_wall(&ctx, &mut app);
     let drawn = texts_in(&ctx, &mut app, SIZE);
-    assert!(has_prefix(&drawn, "Selection: wall"), "{drawn:?}");
+    assert!(has(&drawn, "Geometry"), "{drawn:?}");
     assert!(!has_prefix(&drawn, "Required parameters"));
     assert!(!has(&drawn, "Versions"));
     click_in(&ctx, &mut app, SIZE, "Project");
     assert_eq!(app.panel.tab, Tab::Project);
     let drawn = texts_in(&ctx, &mut app, SIZE);
     assert!(has(&drawn, "Versions"), "{drawn:?}");
-    assert!(!has_prefix(&drawn, "Selection: wall"));
+    assert!(!has(&drawn, "Geometry"));
     click_in(&ctx, &mut app, SIZE, "Constraints");
     assert_eq!(app.panel.tab, Tab::Constraints);
     let drawn = texts_in(&ctx, &mut app, SIZE);
@@ -150,9 +150,9 @@ fn inspect_shows_the_tool_options_above_the_selection() {
     let options = rect_of(&drawn, "Draw walls");
     let selection = drawn
         .iter()
-        .find(|(t, _)| t.starts_with("Selection: "))
+        .find(|(t, _)| t.starts_with("Wall, "))
         .map(|(_, r)| *r)
-        .unwrap_or_else(|| panic!("no selection line: {drawn:?}"));
+        .unwrap_or_else(|| panic!("no selection header: {drawn:?}"));
     assert!(options.max.y < selection.min.y, "{options:?} {selection:?}");
     // Not in the other tabs.
     app.panel.tab = Tab::Project;
@@ -180,11 +180,11 @@ fn the_constraints_tab_holds_its_sections() {
         "Required parameters come first"
     );
     // Wall layers stays under the wall in Inspect.
-    assert!(!has(&drawn, "Wall layers"), "{drawn:?}");
+    assert!(!has_prefix(&drawn, "Wall layers"), "{drawn:?}");
     select_a_wall(&ctx, &mut app);
     app.panel.tab = Tab::Inspect;
     let drawn = texts_in(&ctx, &mut app, SIZE);
-    assert!(has(&drawn, "Wall layers"), "{drawn:?}");
+    assert!(has_prefix(&drawn, "Wall layers ("), "{drawn:?}");
 }
 
 /// The docked input is at the bottom of the panel in every tab, and Send

@@ -67,6 +67,7 @@ fn a_user_adds_a_baseboard_sees_it_and_removes_it_again() {
     // Nothing is offered until a wall is selected; then the wall operators.
     assert!(offered(&ctx, &mut app).is_empty());
     app.plan.selected = Some(Entity::Wall(wall.id));
+    open_operators(&ctx, &mut app);
     assert_eq!(
         offered(&ctx, &mut app),
         ["Add baseboard", "Add wall finish"]
@@ -147,6 +148,7 @@ fn editing_a_features_parameters_regenerates_its_children_with_the_same_ids() {
     let (ctx, mut app, _) = opened("operator-edit");
     let wall = wall_shape(&app, "W-008");
     app.plan.selected = Some(Entity::Wall(wall.id));
+    open_operators(&ctx, &mut app);
     click_on(&ctx, &mut app, "Add baseboard");
     proposed(&ctx, &mut app, "Propose");
     confirm_offscreen(&mut app);

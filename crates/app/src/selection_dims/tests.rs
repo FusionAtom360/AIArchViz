@@ -50,14 +50,27 @@ fn selecting_a_wall_of_the_t203_room_lists_exactly_the_constraints_naming_it() {
         left_out_any |= ids.len() < doc.constraints.len();
         let drawn = texts(&ctx, &mut app);
         for row in &found {
-            let text = row.text();
+            // T-333o: a row is its text, its status and Select.
+            let text = format!("{} {}", row.label, row.value);
             assert!(drawn.iter().any(|(t, _)| *t == text), "{text} not drawn");
-            assert!(text.contains("Driving"), "{text}");
-            assert!(text.contains("UserStated"), "{text}");
+            assert!(row.text().contains("UserStated"), "{text}");
         }
+        let caption = format!("Dimensions on this wall ({})", found.len());
+        let top = drawn
+            .iter()
+            .find(|(t, _)| *t == caption)
+            .map(|(_, r)| r.max.y)
+            .unwrap_or_else(|| panic!("{caption} not drawn"));
+        let bottom = drawn
+            .iter()
+            .find(|(t, _)| t.starts_with("Openings ("))
+            .map(|(_, r)| r.min.y)
+            .unwrap_or_else(|| panic!("no Openings caption"));
         let shown = drawn
             .iter()
-            .filter(|(t, _)| t.contains(" (Driving, ") || t.contains(" (Reference, "))
+            .filter(|(t, r)| {
+                (t == "Driving" || t == "Reference") && r.min.y > top && r.max.y < bottom
+            })
             .count();
         assert_eq!(shown, found.len(), "{}: only its own rows", wall.label);
         // Its own sizes: length from its ends, then thickness and top.
@@ -65,18 +78,10 @@ fn selecting_a_wall_of_the_t203_room_lists_exactly_the_constraints_naming_it() {
         let length = format_length(archviz_core::Length::from_nanometers(
             (a.0 - b.0).abs() + (a.1 - b.1).abs(),
         ));
-        let length = format!("Length: {length} (derived)");
-        assert!(drawn.iter().any(|(t, _)| *t == length), "{length}");
-        assert!(
-            drawn
-                .iter()
-                .any(|(t, _)| t.starts_with("Thickness: 0'-6\"")),
-            "{drawn:?}"
-        );
-        assert!(
-            drawn.iter().any(|(t, _)| t.starts_with("Top: ")),
-            "{drawn:?}"
-        );
+        let has = |text: &str| drawn.iter().any(|(t, _)| t == text);
+        assert!(has("Length") && has(&length), "{length}");
+        assert!(has("Thickness") && has("0'-6\""), "{drawn:?}");
+        assert!(has("Top"), "{drawn:?}");
     }
     assert!(listed_any, "some wall is named by a dimension");
     assert!(left_out_any, "a wall is not named by every dimension");
@@ -185,7 +190,20 @@ fn clicking_a_row_selects_that_dimension_on_the_plan() {
         .into_iter()
         .find(|r| r.id == width)
         .unwrap_or_else(|| panic!("listed"));
-    click_on(&ctx, &mut app, &row.text());
+    // The row's Select, on the row's own line.
+    let drawn = texts(&ctx, &mut app);
+    let text = format!("{} {}", row.label, row.value);
+    let line = drawn
+        .iter()
+        .find(|(t, _)| *t == text)
+        .map(|(_, r)| r.center().y)
+        .unwrap_or_else(|| panic!("{text} not drawn"));
+    let select = drawn
+        .iter()
+        .find(|(t, r)| t == "Select" && (r.center().y - line).abs() < 5.0)
+        .map(|(_, r)| r.center())
+        .unwrap_or_else(|| panic!("no Select on the row"));
+    click_at(&ctx, &mut app, select);
     assert_eq!(app.plan.selected_dimension, Some(width));
     assert_eq!(app.plan.selected, None);
     let drawn = texts(&ctx, &mut app);

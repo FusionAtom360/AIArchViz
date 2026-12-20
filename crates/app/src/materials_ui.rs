@@ -169,10 +169,26 @@ fn picker(
     current: Option<Uuid>,
     ask: &mut Option<Ask>,
 ) {
+    picker_hinted(ui, doc, list, (label, ""), target, current, ask);
+}
+
+/// `picker` with a tooltip on its label.
+fn picker_hinted(
+    ui: &mut egui::Ui,
+    doc: &Document,
+    list: &[(Uuid, String)],
+    (label, hint): (&str, &str),
+    target: Target,
+    current: Option<Uuid>,
+    ask: &mut Option<Ask>,
+) {
     // A wall layer always has a material.
     let can_clear = !matches!(target, Target::Layer { .. });
     ui.horizontal(|ui| {
-        ui.label(label);
+        let caption = ui.label(label);
+        if !hint.is_empty() {
+            caption.on_hover_text(hint);
+        }
         let selected = current.map_or_else(|| "None".to_string(), |id| name_of(list, id));
         // A long name is cut, with the whole name in the tooltip (T-333i).
         let full = selected.clone();
@@ -327,7 +343,7 @@ impl App {
         };
         if matches!(
             entity,
-            Entity::Opening(_) | Entity::Occurrence(_) | Entity::Feature(_)
+            Entity::Wall(_) | Entity::Opening(_) | Entity::Occurrence(_) | Entity::Feature(_)
         ) {
             return;
         }
@@ -343,21 +359,6 @@ impl App {
         let mut ask = None;
         crate::widgets::section(ui, "Materials");
         match entity {
-            Entity::Wall(wall) => {
-                let layers = doc
-                    .walls
-                    .get(&wall)
-                    .and_then(|w| doc.layer_sets.get(&w.layer_set))
-                    .map(|s| s.layers.as_slice())
-                    .unwrap_or_default();
-                for (index, layer) in layers.iter().enumerate() {
-                    let core = if layer.core { " (core)" } else { "" };
-                    let label = format!("Layer {}{core}", index + 1);
-                    let target = Target::Layer { wall, index };
-                    let now = Some(layer.material);
-                    picker(ui, &doc, &list, &label, target, now, &mut ask);
-                }
-            }
             Entity::Space(space) => {
                 if let Some(finishes) = doc.spaces.get(&space).map(|s| &s.finishes) {
                     for (label, target, now) in [
@@ -385,15 +386,41 @@ impl App {
             Entity::Ceiling(_) => {
                 ui.label("The ceiling finish is set on the room.");
             }
-            Entity::Opening(_) | Entity::Occurrence(_) | Entity::Feature(_) => {}
+            Entity::Wall(_) | Entity::Opening(_) | Entity::Occurrence(_) | Entity::Feature(_) => {}
         }
-        if !matches!(entity, Entity::Space(_)) {
-            variants(ui, &doc, &list, id, &mut self.materials.offered, &mut ask);
+        let with_variants = !matches!(entity, Entity::Space(_));
+        self.material_tail(ui, &doc, id, &list, ask, with_variants);
+    }
+
+    /// What follows the pickers of an element: its variant selector (if
+    /// `with_variants`), the new material form, and what the pickers asked.
+    fn material_tail(
+        &mut self,
+        ui: &mut egui::Ui,
+        doc: &Document,
+        id: Uuid,
+        list: &[(Uuid, String)],
+        mut ask: Option<Ask>,
+        with_variants: bool,
+    ) {
+        if with_variants {
+            variants(ui, doc, list, id, &mut self.materials.offered, &mut ask);
         }
         let (mut create, mut cancel) = (false, false);
         if let Some(new) = &mut self.materials.new {
             create = form(ui, new, &mut cancel);
         }
+        self.answer(ask);
+        if cancel {
+            self.materials.new = None;
+        }
+        if create {
+            self.create_material_and_use(doc);
+        }
+    }
+
+    /// Does what a picker asked: propose, or open a form.
+    fn answer(&mut self, ask: Option<Ask>) {
         match ask {
             Some(Ask::Propose(what, action)) => self.propose_actions(&what, vec![*action]),
             Some(Ask::New(target)) => {
@@ -403,12 +430,6 @@ impl App {
                 self.open_import(crate::import_ui::Kind::Folder(target));
             }
             None => {}
-        }
-        if cancel {
-            self.materials.new = None;
-        }
-        if create {
-            self.create_material_and_use(&doc);
         }
     }
 
@@ -459,6 +480,8 @@ impl App {
         }
     }
 }
+
+mod wall;
 
 #[cfg(test)]
 mod tests;

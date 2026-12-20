@@ -30,7 +30,7 @@ fn the_form_closes_when_the_selection_changes_and_a_reopened_one_targets_the_new
     let (ctx, mut app) = opened("form-follows-selection");
     let (a, b) = (wall_shape(&app, "W-008"), wall_shape(&app, "W-007"));
     app.plan.selected = Some(Entity::Wall(a.id));
-    texts(&ctx, &mut app);
+    open_operators(&ctx, &mut app);
     assert!(!click_on(&ctx, &mut app, "Add baseboard"));
     let open = drawn(&ctx, &mut app);
     assert!(open.iter().any(|t| t == "Baseboard on W-008"), "{open:?}");
@@ -62,7 +62,7 @@ fn closing_the_form_leaves_a_proposal_already_made() {
     let (ctx, mut app) = opened("form-leaves-proposal");
     let (a, b) = (wall_shape(&app, "W-008"), wall_shape(&app, "W-007"));
     app.plan.selected = Some(Entity::Wall(a.id));
-    texts(&ctx, &mut app);
+    open_operators(&ctx, &mut app);
     assert!(!click_on(&ctx, &mut app, "Add baseboard"));
     texts(&ctx, &mut app);
     assert!(!click_on(&ctx, &mut app, "Propose"));
@@ -82,7 +82,7 @@ fn delete_on_a_selected_baseboard_proposes_removing_it() {
     let (ctx, mut app) = opened("delete-baseboard");
     let wall = wall_shape(&app, "W-008");
     app.plan.selected = Some(Entity::Wall(wall.id));
-    texts(&ctx, &mut app);
+    open_operators(&ctx, &mut app);
     assert!(!click_on(&ctx, &mut app, "Add baseboard"));
     texts(&ctx, &mut app);
     assert!(!click_on(&ctx, &mut app, "Propose"));

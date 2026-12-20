@@ -7,9 +7,7 @@ use crate::deletion;
 use crate::dimension_ui::describe_dimension;
 use crate::scene::Entity;
 use crate::wall_ui::propose_all_locally;
-use archviz_core::Action;
 use archviz_core::Function;
-use archviz_core::SetWallFunction;
 use archviz_core::Uuid;
 use eframe::egui;
 
@@ -93,50 +91,6 @@ impl App {
             ui.label(
                 "State: underconstrained (thin orange halo): a free end or face no \
                  dimension fixes; dimension it",
-            );
-        }
-    }
-
-    /// For a selected wall: its function and buttons that propose changing
-    /// it (SetWallFunction, DEC-15), each through the review panel.
-    pub(crate) fn wall_function(&mut self, ui: &mut egui::Ui) {
-        let Some(Entity::Wall(id)) = self.plan.selected else {
-            return;
-        };
-        let Some((_, Ok(scene))) = &self.scene else {
-            return;
-        };
-        let Some(wall) = scene.walls.iter().find(|w| w.id == id) else {
-            return;
-        };
-        let (label, now) = (wall.label.clone(), wall.function);
-        ui.label(format!("Function: {}", function_name(now)));
-        let mut chosen = None;
-        ui.horizontal(|ui| {
-            for (function, text) in [
-                (Function::Existing, "Mark existing"),
-                (Function::New, "Mark new"),
-                (Function::Demolished, "Demolish"),
-            ] {
-                if ui
-                    .add_enabled(function != now, egui::Button::new(text))
-                    .clicked()
-                {
-                    chosen = Some(function);
-                }
-            }
-        });
-        if let Some(function) = chosen {
-            let what = match function {
-                Function::Demolished => format!("Demolish {label}"),
-                f => format!("Mark {label} {}", function_name(f)),
-            };
-            self.propose_actions(
-                &what,
-                vec![Action::SetWallFunction(SetWallFunction {
-                    wall: id,
-                    function,
-                })],
             );
         }
     }

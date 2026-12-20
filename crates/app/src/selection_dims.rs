@@ -231,7 +231,6 @@ impl App {
         } else {
             rows(&doc, scene, entity)
         };
-        let on_plan: Vec<Uuid> = scene.dimensions.iter().map(|d| d.constraint).collect();
         if sizes.is_empty() && rows.is_empty() && self.view3d {
             return;
         }
@@ -261,15 +260,24 @@ impl App {
             }
         }
         if let Some(id) = select {
-            if on_plan.contains(&id) {
-                self.plan.selected_dimension = Some(id);
-                self.plan.selected = None;
-            } else {
-                self.message = "Select: that dimension is not drawn on the plan".to_string();
-            }
+            self.select_dimension_row(id);
         }
         if let Some(id) = retype {
             self.edit_dimension(id);
+        }
+    }
+
+    /// Selects the dimension `id` on the plan, or says it is not drawn there.
+    pub(crate) fn select_dimension_row(&mut self, id: Uuid) {
+        let on_plan = match &self.scene {
+            Some((_, Ok(scene))) => scene.dimensions.iter().any(|d| d.constraint == id),
+            _ => false,
+        };
+        if on_plan {
+            self.plan.selected_dimension = Some(id);
+            self.plan.selected = None;
+        } else {
+            self.message = "Select: that dimension is not drawn on the plan".to_string();
         }
     }
 }

@@ -214,9 +214,7 @@ fn a_selected_wall_can_take_each_top() {
     assert_eq!(doc_of(&app).walls[&wall].top, WallTop::Roof { roof });
     assert_eq!(others(&app), rest, "no other wall changed");
 
-    app.typed
-        .insert(format!("{wall}/top-height"), "8'".to_string());
-    click_on(&ctx, &mut app, "Set height");
+    crate::test_support::enter_in_wall_field(&ctx, &mut app, wall, "top-height", "8'");
     confirm_offscreen(&mut app);
     assert_eq!(
         doc_of(&app).walls[&wall].top,

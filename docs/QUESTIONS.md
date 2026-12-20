@@ -2096,4 +2096,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - 3. "Length with its driving dimension": a wall's length is derived from its two end nodes. I would tag it "Driving" when a driving Distance constraint between those two nodes exists, and "Derived" otherwise. The mockup's "D-004" part is dropped (Q-152).
   (a) Yes. Recommended.
   (b) Tag it "Driving" when any driving Distance names the wall's two faces or ends at that length.
-- Answer:
+- Answer: 1 (d), 2 (a), 3 (a), as recommended (owner, 2026-12-20, "Take recommendations"). The deviation from the mockup in 1 is recorded as DEC-59.

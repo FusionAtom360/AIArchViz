@@ -103,9 +103,11 @@ fn editing_an_existing_wall_flags_the_proposal_and_shows_the_original_value() {
     assert!(
         texts(&ctx, &mut app)
             .iter()
-            .any(|(t, _)| t == "Function: existing")
+            .any(|(t, _)| t.starts_with("Wall, ") && t.ends_with(", existing"))
     );
-    click_on(&ctx, &mut app, "Demolish");
+    // The function drop-down: open it, choose Demolished.
+    click_on(&ctx, &mut app, "Existing");
+    click_last(&ctx, &mut app, "Demolished");
     let (echo, existing, _) = under_review(&app);
     assert_eq!(echo, ["Mark W-003 demolished (was existing)"]);
     assert_eq!(

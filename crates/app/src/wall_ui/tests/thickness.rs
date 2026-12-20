@@ -261,9 +261,8 @@ fn stating_a_walls_thickness_removes_its_rows_and_only_its_own() {
 
     let first = wall_id(&before, "W-001");
     app.plan.selected = Some(Entity::Wall(first));
-    app.typed
-        .insert(format!("{first}/thickness"), "6\"".to_string());
-    assert!(click_on(&ctx, &mut app, "Set thickness") || app.pending.is_some());
+    crate::test_support::enter_in_wall_field(&ctx, &mut app, first, "thickness", "6\"");
+    assert!(app.pending.is_some(), "{}", app.message);
     confirm_offscreen(&mut app);
 
     let after = document(&app);

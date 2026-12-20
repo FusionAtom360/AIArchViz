@@ -729,3 +729,11 @@ MegaLights on
   13. Text that grows in some places widens the right panel. The panel width changes only when the owner drags it. Task T-333i.
   14. Question, answered without a task: a space is renamed in the Inspect tab by selecting the space and editing its name box (SetSpace, built in room.rs); no change asked.
 - Assumption to confirm (task T-333k): Clear chat empties the transcript and starts a new agent conversation with no earlier context; it changes no project data and does not discard a pending proposal.
+
+## DEC-59: The wall's Finish pickers are named Left face and Right face
+- Date: 2026-12-20
+- Task or spike: T-333o (Q-153)
+- Spec section: none changed (6.1 defines Left and Right).
+- Status: approved by the owner (Q-153 item 1 (d), "Take recommendations").
+- Decision: docs/mockups/01-plan-inspect.svg draws the Finish block as "Outside" and "Inside". Core has no outside or inside for a wall: its layers run left to right looking from node_a to node_b. The Inspect tab names the two pickers "Left face" (the first layer) and "Right face" (the last), with a tooltip that says which end is which. A wall of one layer has one picker, "Both faces". The layers between are pickers inside the closed "Wall layers" row.
+- Rationale: a rule the owner has not seen could put a material on the wrong side of the wall; the names Left and Right are always true.

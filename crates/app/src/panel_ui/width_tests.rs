@@ -158,7 +158,7 @@ fn tab_content_is_inset_and_sections_are_captioned() {
     }
     app.panel.tab = Tab::Inspect;
     let drawn = texts_in(&ctx, &mut app, SIZE);
-    for caption in ["Dimensions", "Materials", "Operators"] {
+    for caption in ["Geometry", "Finish", "Layers, operators"] {
         assert!(
             drawn.iter().any(|(t, _)| t == caption),
             "{caption}: {drawn:?}"

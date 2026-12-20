@@ -12,11 +12,9 @@ use archviz_core::Function;
 use archviz_core::Length;
 use archviz_core::MergeWalls;
 use archviz_core::RotateOccurrence;
-use archviz_core::SetWallTop;
 use archviz_core::SplitWall;
 use archviz_core::Turns;
 use archviz_core::Uuid;
-use archviz_core::WallTop;
 use archviz_core::format_length;
 use eframe::egui;
 
@@ -170,117 +168,9 @@ impl App {
         }
     }
 
-    /// For a selected wall: its total thickness and a box to set it, a
-    /// SetWallLayers for this wall alone (a layer set it shares is copied),
-    /// through the review panel (T-227).
-    pub(crate) fn wall_thickness_box(&mut self, ui: &mut egui::Ui) {
-        let (Some(session), Some(Entity::Wall(id))) = (&self.session, self.plan.selected) else {
-            return;
-        };
-        let doc = session.document();
-        let Some((wall, set)) = doc
-            .walls
-            .get(&id)
-            .and_then(|w| Some((w, doc.layer_sets.get(&w.layer_set)?)))
-        else {
-            return;
-        };
-        let label = wall.label.to_string();
-        let mark = if interview::proposed(&set.layers) {
-            " (finishes or core Proposed)"
-        } else {
-            ""
-        };
-        let total = interview::total(&set.layers)
-            .map(format_length)
-            .unwrap_or_default();
-        ui.separator();
-        ui.strong(format!("Thickness: {total}{mark}"));
-        let unit = doc.project.default_unit;
-        let text = self.typed.entry(format!("{id}/thickness")).or_default();
-        let Some(total) = length_input(ui, text, unit, "Set thickness") else {
-            return;
-        };
-        let group = interview::WallGroup {
-            walls: vec![(id, label.clone())],
-            layers: set.layers.clone(),
-        };
-        let result = interview::with_total(&group.layers, total)
-            .and_then(|layers| interview::set_layers(&group, &layers));
-        match result {
-            Ok(actions) => self.propose_actions(&format!("Thickness of {label}"), actions),
-            Err(e) => self.message = format!("Thickness of {label}: {e}"),
-        }
-    }
-
-    /// For a selected wall: where its top is, and buttons that propose the
-    /// storey height, a typed height or the underside of a roof (SetWallTop,
-    /// DEC-22), each through the review panel (T-229). The current top is
-    /// shown with the wall's sizes.
-    pub(crate) fn wall_top_box(&mut self, ui: &mut egui::Ui) {
-        let (Some(session), Some(Entity::Wall(id))) = (&self.session, self.plan.selected) else {
-            return;
-        };
-        let doc = session.document();
-        let Some(wall) = doc.walls.get(&id) else {
-            return;
-        };
-        let label = wall.label.to_string();
-        let now = wall.top.clone();
-        let roofs: Vec<Uuid> = doc
-            .roofs
-            .iter()
-            .filter(|(_, r)| r.storey == wall.storey)
-            .map(|(id, _)| *id)
-            .collect();
-        let unit = doc.project.default_unit;
-        let mut chosen: Option<(String, WallTop)> = None;
-        ui.separator();
-        ui.strong("Top");
-        ui.horizontal_wrapped(|ui| {
-            if ui
-                .add_enabled(
-                    now != WallTop::Storey,
-                    egui::Button::new("Top: storey height"),
-                )
-                .clicked()
-            {
-                chosen = Some(("the storey height".to_string(), WallTop::Storey));
-            }
-            for (n, roof) in roofs.iter().enumerate() {
-                let text = if roofs.len() == 1 {
-                    "Top: follows roof".to_string()
-                } else {
-                    format!("Top: follows roof {}", n + 1)
-                };
-                let current = now == WallTop::Roof { roof: *roof };
-                if ui.add_enabled(!current, egui::Button::new(text)).clicked() {
-                    chosen = Some(("the roof".to_string(), WallTop::Roof { roof: *roof }));
-                }
-            }
-        });
-        let text = self.typed.entry(format!("{id}/top-height")).or_default();
-        if let Some(height) = length_input(ui, text, unit, "Set height") {
-            chosen = Some((
-                format!("a height of {}", format_length(height)),
-                WallTop::Height {
-                    height: archviz_core::Sourced {
-                        value: height,
-                        source: archviz_core::Source::UserStated,
-                    },
-                },
-            ));
-        }
-        if let Some((what, top)) = chosen {
-            self.propose_actions(
-                &format!("Top of {label}: {what}"),
-                vec![Action::SetWallTop(SetWallTop { wall: id, top })],
-            );
-        }
-    }
-
-    /// For a selected wall: Split, and "Merge with W-xxx" for each wall
-    /// core would merge it with (T-210b).
+    /// For a selected wall: Split, Delete, and "Merge with W-xxx" for each
+    /// wall core would merge it with (T-210b, T-333o). Delete proposes what
+    /// the Delete key does.
     pub(crate) fn split_and_merge(&mut self, ui: &mut egui::Ui) {
         let Some(Entity::Wall(id)) = self.plan.selected else {
             return;
@@ -288,7 +178,7 @@ impl App {
         let merges = self.merge_candidates(id);
         let mut merge = None;
         let splitting = self.plan.split == Some(id);
-        let mut split = false;
+        let (mut split, mut delete) = (false, false);
         ui.horizontal_wrapped(|ui| {
             split = ui
                 .add(egui::Button::selectable(splitting, "Split"))
@@ -297,12 +187,20 @@ impl App {
                     crate::shortcuts::Command::Split,
                 ))
                 .clicked();
+            delete = ui
+                .button("Delete")
+                .on_hover_text("Propose removing this wall and what depends on it")
+                .clicked();
             for (other, label) in &merges {
                 if ui.button(format!("Merge with {label}")).clicked() {
                     merge = Some(*other);
                 }
             }
         });
+        if delete {
+            self.delete(id);
+            return;
+        }
         if split {
             self.toggle_split(id);
         }

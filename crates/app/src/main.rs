@@ -169,6 +169,7 @@ mod view_ui;
 mod viewer;
 mod viewport;
 mod walkthrough;
+mod wall_inspect;
 mod wall_ui;
 mod widgets;
 

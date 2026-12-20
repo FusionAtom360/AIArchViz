@@ -147,13 +147,12 @@ fn the_opening_form_and_thickness_box_keep_their_text_while_a_proposal_waits() {
     let wall = wall_id(&doc, "W-003");
     app.plan.selected = Some(Entity::Wall(wall));
     let text = format!("{wall}/thickness");
-    app.typed.insert(text.clone(), "8\"".to_string());
     let before = waiting(&mut app);
-    click_on(&ctx, &mut app, "Set thickness");
+    crate::test_support::enter_in_wall_field(&ctx, &mut app, wall, "thickness", "8\"");
     refused(&app, &before);
     assert_eq!(app.typed.get(&text).map(String::as_str), Some("8\""));
     app.release();
-    click_on(&ctx, &mut app, "Set thickness");
+    crate::test_support::enter_in_wall_field(&ctx, &mut app, wall, "thickness", "8\"");
     assert_eq!(held(&app).0, "Thickness of W-003", "{}", app.message);
 }
 

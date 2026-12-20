@@ -89,10 +89,8 @@ fn with_auto_commit_on_each_common_edit_commits_or_says_why_it_asks() {
     let (ctx, mut app) = plain_room("auto-thickness");
     let wall = wall_id(&document(&app), "W-001");
     app.plan.selected = Some(Entity::Wall(wall));
-    app.typed
-        .insert(format!("{wall}/thickness"), "8\"".to_string());
     let r = with_the_box_on(&ctx, &mut app, |ctx, app| {
-        click_on(ctx, app, "Set thickness");
+        crate::test_support::enter_in_wall_field(ctx, app, wall, "thickness", "8\"");
     });
     got.push(("set a wall's thickness", r));
 

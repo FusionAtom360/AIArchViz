@@ -87,9 +87,16 @@ impl App {
         let doc = session.document();
         let unit = doc.project.default_unit;
         let mut set: Option<(String, Result<Vec<Action>, String>)> = None;
-        egui::CollapsingHeader::new("Wall layers")
+        let count = doc
+            .walls
+            .get(&wall)
+            .and_then(|w| doc.layer_sets.get(&w.layer_set))
+            .map_or(0, |s| s.layers.len());
+        egui::CollapsingHeader::new(format!("Wall layers ({count})"))
+            .id_salt("wall-layers")
             .default_open(false)
             .show(ui, |ui| {
+                self.wall_inner_layers(ui, wall);
                 for group in interview::wall_groups(&doc)
                     .into_iter()
                     .filter(|g| g.walls.iter().any(|(id, _)| *id == wall))

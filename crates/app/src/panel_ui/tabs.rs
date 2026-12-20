@@ -3,6 +3,7 @@
 //! are the built ones, moved and not rewritten.
 
 use crate::App;
+use crate::scene::Entity;
 use crate::statechart::Tab;
 use eframe::egui;
 
@@ -27,7 +28,6 @@ impl App {
         // The plan's tools and their forms are not shown in the 3D view.
         if !self.view3d {
             self.wall_tool_panel(ui);
-            self.split_and_merge(ui);
             self.opening_kinds(ui);
             self.opening_box(ui);
             self.equipment_panel(ui);
@@ -39,15 +39,12 @@ impl App {
             self.edit_box(ui);
             self.split_box(ui);
         }
-        self.selection_line(ui);
-        self.wall_state(ui);
-        self.wall_function(ui);
-        self.selection_dimensions(ui);
-        self.wall_thickness_box(ui);
-        self.wall_top_box(ui);
-        self.material_boxes(ui);
-        self.wall_layers(ui);
-        self.operator_list(ui);
+        // A wall is laid out as 01-plan-inspect.svg draws it (T-333o); the
+        // other kinds keep their built forms.
+        match (self.plan.selected, self.plan.selected_dimension) {
+            (Some(Entity::Wall(id)), None) => self.wall_inspect(ui, id),
+            _ => self.other_selection(ui),
+        }
         self.feature_panel(ui);
         self.operator_form(ui);
         if !self.view3d {
@@ -67,6 +64,15 @@ impl App {
             ui.separator();
             self.viewer.section_fields(ui, unit);
         }
+    }
+
+    /// The built form of a selection that is not a wall: the selection line,
+    /// its dimensions, materials and operators.
+    fn other_selection(&mut self, ui: &mut egui::Ui) {
+        self.selection_line(ui);
+        self.selection_dimensions(ui);
+        self.material_boxes(ui);
+        self.operator_list(ui);
     }
 
     /// Each conflict and violation, required parameters, clearances,
