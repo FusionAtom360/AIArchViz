@@ -205,7 +205,7 @@ mod tests {
         let _ = texts(ctx, app);
         assert!(app.report.is_none(), "opening a project reports nothing");
         click_on(ctx, app, "14'-6 1/2\"");
-        click_on(ctx, app, "14'-6 1/2\"");
+        click_leftmost(ctx, app, "14'-6 1/2\"");
         if let Some((_, text)) = &mut app.editing {
             *text = "15'".to_string();
         }

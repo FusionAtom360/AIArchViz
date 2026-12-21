@@ -1,11 +1,12 @@
 //! The Dimension tool and the selected dimension (T-203, T-204d, T-214).
 
 use crate::App;
-use crate::Built;
 use crate::dimension;
 use crate::widgets::length_input;
 use crate::widgets::length_input_with;
+use archviz_core::Action;
 use archviz_core::Axis;
+use archviz_core::RemoveConstraint;
 use archviz_core::Uuid;
 use archviz_core::format_length;
 use eframe::egui;
@@ -117,6 +118,22 @@ impl App {
             }
             None => {
                 self.message = "Retype: only a distance or fixed dimension has a value".to_string();
+            }
+        }
+    }
+
+    /// Proposes removing the dimension `constraint` and holds it for review
+    /// (the Delete key, and Delete in the Inspect tab, T-204d, T-333s).
+    pub(crate) fn remove_dimension(&mut self, constraint: Uuid) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let action = Action::RemoveConstraint(RemoveConstraint { constraint });
+        match session.propose(action) {
+            Ok(pending) => self.hold("Remove dimension", pending),
+            Err(e) => {
+                let why = crate::deletion::readable(&session.document(), &e);
+                self.message = format!("Remove dimension: {why}");
             }
         }
     }
@@ -282,25 +299,6 @@ impl App {
             }
         }
     }
-}
-
-/// A selected dimension in words: the constraint and its value.
-pub(crate) fn describe_dimension(scene: &Built, id: Uuid) -> String {
-    let Some((_, Ok(s))) = scene else {
-        return "nothing".to_string();
-    };
-    s.dimensions
-        .iter()
-        .find(|d| d.constraint == id)
-        .map_or_else(
-            || "nothing".to_string(),
-            |d| {
-                format!(
-                    "dimension {} = {} (double-click retypes it, Delete removes it)",
-                    d.name, d.text
-                )
-            },
-        )
 }
 
 #[cfg(test)]

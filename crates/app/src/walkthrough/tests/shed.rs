@@ -300,7 +300,8 @@ fn following_the_pages_builds_the_shed() {
         let _ = texts(&s.ctx, &mut s.app);
     }
     s.click("6'-0\"");
-    s.click("6'-0\"");
+    // The panel's Value field shows the same text: the plan's is the leftmost.
+    click_leftmost(&s.ctx, &mut s.app, "6'-0\"");
     let Some((_, text)) = &mut s.app.editing else {
         panic!("{}", s.app.message);
     };

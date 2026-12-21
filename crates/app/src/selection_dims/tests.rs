@@ -150,7 +150,7 @@ fn retyping_a_row_gives_the_same_proposal_as_double_clicking_the_dimension() {
     let ctx = context();
     app.plan.selected = None;
     click_on(&ctx, &mut app, "14'-6 1/2\"");
-    click_on(&ctx, &mut app, "14'-6 1/2\"");
+    click_leftmost(&ctx, &mut app, "14'-6 1/2\"");
     assert_eq!(
         app.editing.as_ref().map(|(id, _)| *id),
         Some(width),
@@ -207,34 +207,6 @@ fn clicking_a_row_selects_that_dimension_on_the_plan() {
     assert_eq!(app.plan.selected_dimension, Some(width));
     assert_eq!(app.plan.selected, None);
     let drawn = texts(&ctx, &mut app);
-    assert!(
-        drawn
-            .iter()
-            .any(|(t, _)| t.starts_with("Selection: dimension")),
-        "{drawn:?}"
-    );
-}
-
-/// A wall's own sizes: length from its ends, thickness with its source,
-/// and where its top comes from.
-#[test]
-fn a_wall_lists_its_length_thickness_and_top() {
-    let (_, doc, scene) = room("selection-dims-sizes");
-    let east = scene
-        .walls
-        .iter()
-        .find(|w| w.label == "W-002")
-        .unwrap_or_else(|| panic!("W-002"));
-    let lines = super::wall_sizes(&doc, &scene, east.id);
-    let [a, b] = east.ends;
-    let length = format_length(archviz_core::Length::from_nanometers(
-        (a.0 - b.0).abs() + (a.1 - b.1).abs(),
-    ));
-    assert_eq!(lines[0], format!("Length: {length} (derived)"));
-    assert!(lines[1].starts_with("Thickness: 0'-6\" ("), "{lines:?}");
-    assert!(
-        lines[2].starts_with("Top: the storey's floor-to-floor height, 10'-0\""),
-        "{lines:?}"
-    );
-    assert_eq!(lines.len(), 3);
+    // T-333s: the selected dimension is laid out as the wall is.
+    assert!(drawn.iter().any(|(t, _)| t == "Dimension"), "{drawn:?}");
 }

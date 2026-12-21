@@ -77,7 +77,8 @@ fn double_clicking_a_dimension_opens_its_value_and_proposes_the_retype() {
     click_on(&ctx, &mut app, "14'-6 1/2\"");
     assert_eq!(app.plan.selected_dimension, Some(width));
     assert!(app.editing.is_none(), "one click only selects");
-    click_on(&ctx, &mut app, "14'-6 1/2\"");
+    // The panel's Value field shows the same text: the plan's is the leftmost.
+    click_leftmost(&ctx, &mut app, "14'-6 1/2\"");
     assert_eq!(
         app.editing,
         Some((width, "14'-6 1/2\"".to_string())),

@@ -102,6 +102,7 @@ mod chat_ui;
 mod deletion;
 mod diagonal;
 mod dimension;
+mod dimension_inspect;
 mod dimension_layout;
 mod dimension_ui;
 mod draft_preview;

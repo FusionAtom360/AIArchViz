@@ -5,8 +5,6 @@ use crate::plan_view::Event;
 use crate::scene::Entity;
 use crate::scene::Scene;
 use crate::viewer;
-use archviz_core::Action;
-use archviz_core::RemoveConstraint;
 use archviz_core::ViewContext;
 use archviz_core::ViewFrame;
 use archviz_core::format_length;
@@ -214,16 +212,7 @@ impl App {
                 Err(e) => self.message = format!("Move: {e}"),
             },
             Event::Run(run) => self.propose_run(&run),
-            Event::Remove(constraint) => {
-                let action = Action::RemoveConstraint(RemoveConstraint { constraint });
-                match session.propose(action) {
-                    Ok(pending) => self.hold("Remove dimension", pending),
-                    Err(e) => {
-                        let why = crate::deletion::readable(&session.document(), &e);
-                        self.message = format!("Remove dimension: {why}");
-                    }
-                }
-            }
+            Event::Remove(constraint) => self.remove_dimension(constraint),
             Event::Delete(Entity::Feature(id)) => self.remove_feature(id),
             Event::Delete(entity) => self.delete(entity_id(entity)),
             Event::Split(point) => {

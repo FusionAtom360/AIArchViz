@@ -1,7 +1,6 @@
-//! Dimensions in the selection panel (T-226, Q-94 (8)): a selected wall's
-//! own sizes, and for every selected element each constraint that names one
-//! of its references, retypable through the same path as double-clicking
-//! the dimension on the plan (T-214).
+//! Dimensions in the selection panel (T-226, Q-94 (8)): for every selected
+//! element each constraint that names one of its references, listed by
+//! `rows` for the Inspect layouts (T-333o to T-333s) to draw.
 
 use crate::App;
 use crate::dimension;
@@ -11,15 +10,12 @@ use crate::scene::Scene;
 use archviz_core::ConstraintKind;
 use archviz_core::ConstraintStatus;
 use archviz_core::Document;
-use archviz_core::Length;
 use archviz_core::Reference;
 use archviz_core::Source;
 use archviz_core::Uuid;
-use archviz_core::WallTop;
 use archviz_core::describe_constraint;
 use archviz_core::describe_reference;
 use archviz_core::format_length;
-use eframe::egui;
 
 /// One constraint naming the selected element.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -38,7 +34,8 @@ pub(crate) struct Row {
 }
 
 impl Row {
-    /// The row as the panel writes it.
+    /// The row as the tests read it.
+    #[cfg(test)]
     pub(crate) fn text(&self) -> String {
         let status = match self.status {
             ConstraintStatus::Driving => "Driving",
@@ -163,110 +160,7 @@ pub(crate) fn rows(doc: &Document, scene: &Scene, entity: Entity) -> Vec<Row> {
     rows
 }
 
-/// A selected wall's own sizes: length (derived), thickness, and height or
-/// top, each as a line of the panel.
-pub(crate) fn wall_sizes(doc: &Document, scene: &Scene, id: Uuid) -> Vec<String> {
-    let (Some(wall), Some(shape)) = (doc.walls.get(&id), scene.walls.iter().find(|w| w.id == id))
-    else {
-        return Vec::new();
-    };
-    let [a, b] = shape.ends;
-    let length = Length::from_nanometers((a.0 - b.0).abs() + (a.1 - b.1).abs());
-    let mut lines = vec![format!("Length: {} (derived)", format_length(length))];
-    if let Some(set) = doc.layer_sets.get(&wall.layer_set) {
-        let total = set
-            .layers
-            .iter()
-            .try_fold(Length::from_nanometers(0), |sum, l| {
-                sum.checked_add(l.thickness.value)
-            });
-        let sources: std::collections::BTreeSet<String> = set
-            .layers
-            .iter()
-            .map(|l| format!("{:?}", l.thickness.source))
-            .collect();
-        let sources = sources.into_iter().collect::<Vec<_>>().join(", ");
-        lines.push(match total {
-            Ok(total) => format!("Thickness: {} ({sources})", format_length(total)),
-            Err(_) => "Thickness: too large to add".to_string(),
-        });
-    }
-    lines.push(match &wall.top {
-        WallTop::Storey => match doc.storeys.get(&wall.storey) {
-            Some(s) => format!(
-                "Top: the storey's floor-to-floor height, {} ({:?})",
-                format_length(s.floor_to_floor.value),
-                s.floor_to_floor.source
-            ),
-            None => "Top: the storey's floor-to-floor height".to_string(),
-        },
-        WallTop::Height { height } => format!(
-            "Height: {} ({:?})",
-            format_length(height.value),
-            height.source
-        ),
-        WallTop::Roof { .. } => "Top: the underside of a roof (derived)".to_string(),
-    });
-    lines
-}
-
 impl App {
-    /// The selected element's own sizes and the constraints naming it. A
-    /// row selects its dimension on the plan; Retype opens the value as a
-    /// double-click does. Rows are for the plan; the 3D view has no
-    /// dimensions to select.
-    pub(crate) fn selection_dimensions(&mut self, ui: &mut egui::Ui) {
-        let (Some(session), Some(entity), Some((_, Ok(scene)))) =
-            (&self.session, self.plan.selected, &self.scene)
-        else {
-            return;
-        };
-        let doc = session.document();
-        let sizes = match entity {
-            Entity::Wall(id) => wall_sizes(&doc, scene, id),
-            _ => Vec::new(),
-        };
-        let rows = if self.view3d {
-            Vec::new()
-        } else {
-            rows(&doc, scene, entity)
-        };
-        if sizes.is_empty() && rows.is_empty() && self.view3d {
-            return;
-        }
-        crate::widgets::section(ui, "Dimensions");
-        for line in sizes {
-            ui.label(line);
-        }
-        if rows.is_empty() && !self.view3d {
-            ui.label("No dimension names it.");
-        }
-        let (mut select, mut retype) = (None, None);
-        for row in &rows {
-            ui.horizontal_wrapped(|ui| {
-                if ui
-                    .button(crate::names::name_items(&scene.occurrences, &row.text()))
-                    .on_hover_text("Select this dimension on the plan")
-                    .clicked()
-                {
-                    select = Some(row.id);
-                }
-                if row.retypable && ui.button("Retype").clicked() {
-                    retype = Some(row.id);
-                }
-            });
-            if let Some(check) = &row.check {
-                ui.label(check);
-            }
-        }
-        if let Some(id) = select {
-            self.select_dimension_row(id);
-        }
-        if let Some(id) = retype {
-            self.edit_dimension(id);
-        }
-    }
-
     /// Selects the dimension `id` on the plan, or says it is not drawn there.
     pub(crate) fn select_dimension_row(&mut self, id: Uuid) {
         let on_plan = match &self.scene {

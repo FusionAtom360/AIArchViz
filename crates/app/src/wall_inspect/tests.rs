@@ -408,8 +408,8 @@ fn delete_both_ways(label: &str) -> (Outcome, Outcome) {
     (button, key)
 }
 
-/// A selected dimension and nothing selected keep their built forms until
-/// T-333s.
+/// Nothing selected keeps its built form; a selected dimension has its own
+/// layout (T-333s).
 #[test]
 fn other_selections_keep_the_built_forms() {
     let (ctx, mut app) = open_shop("wi-others");
@@ -427,7 +427,11 @@ fn other_selections_keep_the_built_forms() {
     app.plan.selected_dimension = Some(dimension);
     let drawn = texts_in(&ctx, &mut app, SIZE);
     assert!(
-        drawn
+        drawn.iter().any(|(t, _)| t == "Dimension") && has(&drawn, "References (2)"),
+        "{drawn:?}"
+    );
+    assert!(
+        !drawn
             .iter()
             .any(|(t, _)| t.starts_with("Selection: dimension")),
         "{drawn:?}"

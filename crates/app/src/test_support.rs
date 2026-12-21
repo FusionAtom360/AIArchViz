@@ -142,22 +142,36 @@ pub(crate) fn highlighted(
 
 /// A press and release of the primary button on the text `label`.
 pub(crate) fn click_on(ctx: &Context, app: &mut App, label: &str) -> bool {
-    click_text(ctx, app, label, false)
+    click_text(ctx, app, label, Pick::First)
 }
 
 /// `click_on` the last text `label` drawn: the right panel's, not the
 /// rail's, where both show it ("Opening", "Select").
 pub(crate) fn click_last(ctx: &Context, app: &mut App, label: &str) -> bool {
-    click_text(ctx, app, label, true)
+    click_text(ctx, app, label, Pick::Last)
 }
 
-fn click_text(ctx: &Context, app: &mut App, label: &str, last: bool) -> bool {
+/// `click_on` the text `label` that lies leftmost: a dimension's text on the
+/// plan, not the same text in a field of the right panel (T-333s).
+pub(crate) fn click_leftmost(ctx: &Context, app: &mut App, label: &str) -> bool {
+    click_text(ctx, app, label, Pick::Leftmost)
+}
+
+/// Which of the texts with the same words a click goes to.
+#[derive(Clone, Copy)]
+enum Pick {
+    First,
+    Last,
+    Leftmost,
+}
+
+fn click_text(ctx: &Context, app: &mut App, label: &str, pick: Pick) -> bool {
     let drawn = texts(ctx, app);
     let mut found = drawn.iter().filter(|(t, _)| t == label);
-    let (_, rect) = if last {
-        found.next_back()
-    } else {
-        found.next()
+    let (_, rect) = match pick {
+        Pick::First => found.next(),
+        Pick::Last => found.next_back(),
+        Pick::Leftmost => found.min_by(|a, b| a.1.min.x.total_cmp(&b.1.min.x)),
     }
     .unwrap_or_else(|| panic!("{label} not drawn"));
     let at = rect.center();

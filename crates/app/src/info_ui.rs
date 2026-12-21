@@ -4,7 +4,6 @@
 use crate::App;
 use crate::Built;
 use crate::deletion;
-use crate::dimension_ui::describe_dimension;
 use crate::scene::Entity;
 use crate::wall_ui::propose_all_locally;
 use archviz_core::Function;
@@ -15,25 +14,15 @@ impl App {
     /// The first line of the selection: what is selected, and for a
     /// dimension what its references check to.
     pub(crate) fn selection_line(&mut self, ui: &mut egui::Ui) {
-        let Some(session) = &self.session else {
+        if self.session.is_none() {
             return;
-        };
-        let selection = match self.plan.selected_dimension {
-            Some(id) => describe_dimension(&self.scene, id),
-            None => describe(&self.scene, self.plan.selected),
-        };
+        }
+        let selection = describe(&self.scene, self.plan.selected);
         let items = crate::names::items_of(&self.scene);
         ui.label(format!(
             "Selection: {}",
             crate::names::name_items(items, &selection)
         ));
-        if let Some(check) = self
-            .plan
-            .selected_dimension
-            .and_then(|id| crate::dimension::reference_check(&session.document(), id))
-        {
-            ui.label(check);
-        }
     }
 
     /// The "Draw walls" section, shown while the wall tool is active: what

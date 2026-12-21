@@ -42,8 +42,9 @@ impl App {
         // A wall is laid out as 01-plan-inspect.svg draws it (T-333o), and a
         // door, window or equipment item the same way (T-333q), and a roof,
         // space, slab, ceiling or operator feature too (T-333r); a selected
-        // dimension and nothing selected keep their built forms (T-333s).
+        // dimension too (T-333s); nothing selected keeps its built form.
         match (self.plan.selected, self.plan.selected_dimension) {
+            (_, Some(id)) => self.dimension_inspect(ui, id),
             (Some(Entity::Wall(id)), None) => self.wall_inspect(ui, id),
             (Some(Entity::Opening(id)), None) => self.opening_inspect(ui, id),
             (Some(Entity::Occurrence(id)), None) => self.equipment_inspect(ui, id),
@@ -68,11 +69,9 @@ impl App {
         }
     }
 
-    /// The built form of a selected dimension, and of nothing selected: the
-    /// selection line, its dimensions and materials.
+    /// The built form of nothing selected: the selection line and materials.
     fn other_selection(&mut self, ui: &mut egui::Ui) {
         self.selection_line(ui);
-        self.selection_dimensions(ui);
         self.material_boxes(ui);
     }
 
