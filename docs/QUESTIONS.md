@@ -2097,3 +2097,44 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (a) Yes. Recommended.
   (b) Tag it "Driving" when any driving Distance names the wall's two faces or ends at that length.
 - Answer: 1 (d), 2 (a), 3 (a), as recommended (owner, 2026-12-20, "Take recommendations"). The deviation from the mockup in 1 is recorded as DEC-59.
+
+## Q-154: T-550 conventions for opening style, hinge and swing (T-550, status: open)
+
+- Context: I read CLAUDE.md, the Phase 5b intro and T-550 in docs/PLAN.md, spec 6, 6.4 and 8.2, and DEC-59 and DEC-60 (Q-153 face naming). T-111 is in docs/PROGRESS.md. `Opening` (crates/core/src/document/structure.rs) has no style field. Spec 6 lists no style, hinge or swing; DEC-61 (proposed) records the addition. I wrote no code and no tests. Every number below is Proposed, for you to confirm.
+- 1. How is the hinge stored and worded?
+  (a) Stored as the edge: `hinge` = `node_a` (the edge nearer the host's node_a) or `node_b`. The user is told "hinge on the left or right as seen from the swing side"; the inspector, echo and review panel use that one wording and derive it from the edge and `swing_to`. Recommended; it is what the task says, and it never depends on the viewer.
+  (b) Store left or right as seen from the swing side. Reads naturally but flips when `swing_to` flips, so a stored value changes meaning.
+  (c) Store both. Redundant and can disagree.
+  - Recommendation: (a). Enum values `node_a` and `node_b` (a door's start edge is the one nearer node_a, as `Opening.start`).
+- 2. How is `swing_to` named?
+  (a) `left` or `right`, the wall's left or right face as in spec 6.1 and DEC-59 (left is 90 degrees counterclockwise of node_a to node_b). Recommended.
+  (b) `inside` or `outside`. Core has none (Q-153).
+  - Recommendation: (a). The UI may show "Left face" and "Right face" per DEC-59.
+- 3. Default swing angle?
+  (a) 90 degrees, Proposed, whole degrees, 1 to 180 accepted. Recommended; the task states it.
+  (b) 180 (fully open, to show maximum clearance).
+  - Recommendation: (a). The clearance zone in T-551 sweeps from closed to this angle.
+- 4. Barn door fields and defaults.
+  Fields: `slide_toward` (node_a or node_b), `mount_face` (left or right), `overlap` (beyond each jamb), `standoff` (from the wall face), `rail_height` (above the head), all Length with Sourced except the two enums.
+  (a) Proposed defaults: overlap 2 in, standoff 2 in, rail_height 4 in, slide_toward node_b, mount_face left. Leaf width = opening width plus twice the overlap. Recommended as starting values.
+  (b) Overlap 1 in, standoff 1 1/2 in, rail_height 2 in (tighter, hardware-accurate).
+  (c) No default: a barn door is refused until the user gives the fields (violates 6.4, which says defaults always apply as Proposed).
+  - Recommendation: (a). You may change the numbers in review; a number is only a catalog entry, never hard-coded.
+- 5. Garage `panel_count`?
+  (a) Whole number, Proposed default 4, accepted 2 to 8. Recommended.
+  (b) Derive from door height (one panel per 21 in rounded). More automatic but hides a choice the owner may want to set.
+  - Recommendation: (a). Plain integer, not a length, so it needs no Sourced wrapper beyond the Proposed status.
+- 6. Is the style enum open?
+  (a) Open: unknown style names in a document are a load error with a clear message, but the type is a Rust enum with `#[non_exhaustive]` and a tagged serde form (`{"kind": "slider_2"}`), so single hung, fixed and casement are new variants that change no existing golden. Recommended.
+  (b) Closed enum now, migrate later. Needs a schema-version bump per new style.
+  (c) A free-form string. Loses type checks in core.
+  - Recommendation: (a).
+- 7. Serialization default so old documents load unchanged?
+  (a) `style` is `Option`, `#[serde(default, skip_serializing_if = "Option::is_none")]`, as `centered` already does. A document with no styles re-serializes byte-identically and needs no schema version bump. Recommended.
+  (b) Always serialize `style: null`. Changes every golden.
+  - Recommendation: (a).
+- 8. Existing plain doors and windows (no style): do they get a style on load?
+  (a) No. They stay plain; the user or agent sets a style with SetOpeningStyle. Recommended; load never invents data.
+  (b) Default every Door to hinged on load. Changes bytes of old documents.
+  - Recommendation: (a).
+- Answer: (not yet answered).
