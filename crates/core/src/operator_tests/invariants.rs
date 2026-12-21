@@ -33,6 +33,7 @@ fn runs(at: i64, width: i64, height: i64) -> Result<(Vec<(i64, i64)>, String), S
                 source: Source::UserStated,
             },
             centered: false,
+            style: None,
         },
     );
     let doc = derive(doc).map_err(|e| e.to_string())?.document;

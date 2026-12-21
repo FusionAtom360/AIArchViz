@@ -243,6 +243,7 @@ pub(crate) fn chain() -> (Document, [Uuid; 3], [Uuid; 3], Uuid) {
             sill: sourced(36 * IN),
             start: len(24 * IN),
             centered: false,
+            style: None,
         },
     );
     (doc, [a, b, c], [c1, c2, c3], window)

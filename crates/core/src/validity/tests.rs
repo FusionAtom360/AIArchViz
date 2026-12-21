@@ -363,6 +363,7 @@ fn openings_must_lie_inside_their_host() {
             sill: sourced(0),
             start: len(220 * IN),
             centered: false,
+            style: None,
         },
     );
     let v = check(&doc);

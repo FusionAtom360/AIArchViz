@@ -38,6 +38,7 @@ use crate::import_model::ImportModel;
 use crate::length::Length;
 use crate::lighting_preset::CreateLightingPreset;
 use crate::opening_size::SetOpeningSize;
+use crate::opening_style::{SetOpeningStyle, SetOpeningSwing};
 use crate::operator::{ApplyOperator, RemoveOperator};
 use crate::roof_edit::SetRoof;
 use crate::room_edit::{SetCeiling, SetSlab, SetSpace};

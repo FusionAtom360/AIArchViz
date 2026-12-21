@@ -6,7 +6,7 @@
 //! height, clearance, and roof thickness, fascia and overhang. Version 3
 //! adds the shed roof pitch, 3:12 (Q-91).
 
-use crate::document::{Layer, OpeningKind, Pitch, Source, Sourced};
+use crate::document::{HostEnd, Layer, OpeningKind, Pitch, Source, Sourced, WallSide};
 use crate::identity::Uuid;
 use crate::length::Length;
 
@@ -14,9 +14,33 @@ use crate::length::Length;
 ///
 /// Version 5 adds the Proxy values of the catalog materials and the default
 /// for a material with none (Q-140; see `proxy.rs`).
-pub const CATALOG_VERSION: u32 = 5;
+pub const CATALOG_VERSION: u32 = 6;
 
 const IN: i64 = 25_400_000;
+
+/// Version 6 adds the opening style defaults (DEC-61), all Proposed when
+/// applied: a hinged door is hinged on the edge nearer node_a, swings to the
+/// wall's left face, 90 degrees; a garage door has 4 panels; a barn door
+/// slides toward node_b on a rail mounted on the left face, reaches 2 in
+/// beyond each jamb, stands 2 in off the wall, and its rail is 4 in above
+/// the head.
+pub const HINGE: HostEnd = HostEnd::NodeA;
+/// See [`HINGE`].
+pub const SWING_TO: WallSide = WallSide::Left;
+/// See [`HINGE`]: whole degrees.
+pub const SWING_ANGLE: u32 = 90;
+/// See [`HINGE`].
+pub const GARAGE_PANEL_COUNT: u32 = 4;
+/// See [`HINGE`].
+pub const BARN_SLIDE_TOWARD: HostEnd = HostEnd::NodeB;
+/// See [`HINGE`].
+pub const BARN_MOUNT_FACE: WallSide = WallSide::Left;
+/// See [`HINGE`].
+pub const BARN_OVERLAP: Length = Length::from_nanometers(2 * IN);
+/// See [`HINGE`].
+pub const BARN_STANDOFF: Length = Length::from_nanometers(2 * IN);
+/// See [`HINGE`].
+pub const BARN_RAIL_HEIGHT: Length = Length::from_nanometers(4 * IN);
 
 /// Minimum distance from an opening to the ends of its host's
 /// full-thickness stretch (7.7): 4 in.
@@ -118,7 +142,7 @@ mod tests {
 
     #[test]
     fn catalog_v1_values() {
-        assert_eq!(CATALOG_VERSION, 5);
+        assert_eq!(CATALOG_VERSION, 6);
         assert_eq!(format_length(TILE_SIDE), "2'-0\"");
         assert_eq!(ROOF_PITCH, Pitch { rise: 3, run: 12 });
         assert_eq!(

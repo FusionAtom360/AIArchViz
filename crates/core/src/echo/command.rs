@@ -97,6 +97,8 @@ impl<'a> Names<'a> {
             }
             Action::AcknowledgeViolations(a) => self.acknowledge(a),
             Action::SetOpeningSize(a) => self.opening_size(a),
+            Action::SetOpeningStyle(a) => self.opening_style(a),
+            Action::SetOpeningSwing(a) => self.opening_swing(a),
             Action::SetSpace(a) => self.set_space(a),
             Action::SetSlab(a) => {
                 self.set_surface(a.slab, a.thickness, a.elevation, a.spaces.as_deref())

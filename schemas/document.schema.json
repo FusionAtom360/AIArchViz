@@ -976,6 +976,14 @@
       ],
       "type": "string"
     },
+    "HostEnd": {
+      "description": "One end of an opening's host wall: the edge of the opening nearer the\nhost's node_a or node_b. The stored value names an edge, never a viewer,\nso it does not change with the side the user looks from (DEC-61).",
+      "enum": [
+        "node_a",
+        "node_b"
+      ],
+      "type": "string"
+    },
     "ItemSide": {
       "description": "A side of an occurrence footprint, in the occurrence's own frame.",
       "enum": [
@@ -1135,13 +1143,13 @@
           ]
         },
         "kelvin": {
-          "$ref": "#/$defs/Sourced2"
+          "$ref": "#/$defs/Sourced4"
         },
         "kind": {
           "$ref": "#/$defs/LightKind"
         },
         "lumens": {
-          "$ref": "#/$defs/Sourced2"
+          "$ref": "#/$defs/Sourced4"
         }
       },
       "required": [
@@ -1169,10 +1177,10 @@
           "description": "An occurrence that has a light."
         },
         "kelvin": {
-          "$ref": "#/$defs/Sourced2"
+          "$ref": "#/$defs/Sourced4"
         },
         "lumens": {
-          "$ref": "#/$defs/Sourced2"
+          "$ref": "#/$defs/Sourced4"
         },
         "on": {
           "type": "boolean"
@@ -1404,6 +1412,17 @@
           "$ref": "#/$defs/Length",
           "description": "Solved coordinate of the start edge (the one nearer the host's\nnode_a) on the host's along axis. Derived and stored (Q-7, Q-20)."
         },
+        "style": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/OpeningStyle"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "How a door or window is built and works (DEC-61); a plain opening\nhas none, and so does a document made before styles."
+        },
         "width": {
           "$ref": "#/$defs/Sourced"
         }
@@ -1438,6 +1457,111 @@
         "window"
       ],
       "type": "string"
+    },
+    "OpeningStyle": {
+      "description": "How an opening is built and works. A plain opening has none.\n\nThe set is open: single hung, fixed and casement windows are added later\nas new variants, and a document that has none of them serializes as it\ndid before (the serialized form is `{\"kind\": \"slider_2\"}` and so on).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "A door with one leaf on a hinge.",
+          "properties": {
+            "hinge": {
+              "$ref": "#/$defs/Sourced2",
+              "description": "The edge the leaf is hinged on."
+            },
+            "kind": {
+              "const": "hinged",
+              "type": "string"
+            },
+            "swing_angle": {
+              "$ref": "#/$defs/Sourced4",
+              "description": "Whole degrees, 1 to 180."
+            },
+            "swing_to": {
+              "$ref": "#/$defs/Sourced3",
+              "description": "The face of the host wall the leaf swings toward (6.1)."
+            }
+          },
+          "required": [
+            "kind",
+            "hinge",
+            "swing_to",
+            "swing_angle"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A sectional overhead door.",
+          "properties": {
+            "kind": {
+              "const": "garage",
+              "type": "string"
+            },
+            "panel_count": {
+              "$ref": "#/$defs/Sourced4"
+            }
+          },
+          "required": [
+            "kind",
+            "panel_count"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A leaf that slides on a rail mounted on the wall face.",
+          "properties": {
+            "kind": {
+              "const": "barn",
+              "type": "string"
+            },
+            "mount_face": {
+              "$ref": "#/$defs/Sourced3",
+              "description": "The face of the host wall the rail is mounted on."
+            },
+            "overlap": {
+              "$ref": "#/$defs/Sourced",
+              "description": "How far the leaf reaches beyond each jamb."
+            },
+            "rail_height": {
+              "$ref": "#/$defs/Sourced",
+              "description": "The rail's height above the head of the opening."
+            },
+            "slide_toward": {
+              "$ref": "#/$defs/Sourced2",
+              "description": "The end the leaf slides toward when open."
+            },
+            "standoff": {
+              "$ref": "#/$defs/Sourced",
+              "description": "The gap between the wall face and the leaf."
+            }
+          },
+          "required": [
+            "kind",
+            "slide_toward",
+            "mount_face",
+            "overlap",
+            "standoff",
+            "rail_height"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "A window of two panes, one fixed and one sliding.",
+          "properties": {
+            "kind": {
+              "const": "slider_2",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "Overhang": {
       "additionalProperties": false,
@@ -1947,7 +2071,7 @@
         "pitch": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Sourced4"
+              "$ref": "#/$defs/Sourced6"
             },
             {
               "type": "null"
@@ -1955,7 +2079,7 @@
           ]
         },
         "slope_direction": {
-          "$ref": "#/$defs/Sourced3",
+          "$ref": "#/$defs/Sourced5",
           "description": "The direction the roof slopes down; derived when a ledger is named."
         },
         "storey": {
@@ -2038,9 +2162,7 @@
           "$ref": "#/$defs/Source"
         },
         "value": {
-          "format": "uint32",
-          "minimum": 0,
-          "type": "integer"
+          "$ref": "#/$defs/HostEnd"
         }
       },
       "required": [
@@ -2057,7 +2179,7 @@
           "$ref": "#/$defs/Source"
         },
         "value": {
-          "$ref": "#/$defs/Direction"
+          "$ref": "#/$defs/WallSide"
         }
       },
       "required": [
@@ -2067,6 +2189,42 @@
       "type": "object"
     },
     "Sourced4": {
+      "additionalProperties": false,
+      "description": "A value together with its source (Q-4).",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Sourced5": {
+      "additionalProperties": false,
+      "description": "A value together with its source (Q-4).",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/Direction"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Sourced6": {
       "additionalProperties": false,
       "description": "A value together with its source (Q-4).",
       "properties": {

@@ -27,6 +27,7 @@ pub(super) fn put_opening(
             sill: sourced(sill * IN),
             start: len(start * IN),
             centered: false,
+            style: None,
         },
     );
 }

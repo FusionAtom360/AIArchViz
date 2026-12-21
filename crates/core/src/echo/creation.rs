@@ -115,6 +115,35 @@ impl<'a> Names<'a> {
         format!("Resize {}: {}", self.entity(a.opening, 0), parts.join(", "))
     }
 
+    /// `Set the style of the door in W-001 at 6'-0" from node at (...) to a
+    /// garage door of 4 panels (Proposed) (was plain)` (DEC-61).
+    pub(super) fn opening_style(&self, a: &SetOpeningStyle) -> String {
+        let style = |doc: &Document| doc.openings.get(&a.opening).and_then(|o| o.style.clone());
+        format!(
+            "Set the style of {} to {} (was {})",
+            self.entity(a.opening, 0),
+            style_text(&style(self.after)),
+            style_text(&style(self.before))
+        )
+    }
+
+    /// `Set the swing of the door in W-001 at 6'-0" from node at (...):
+    /// hinge on the left as seen from the swing side, swings to the left
+    /// face, 120 degrees (was ...)`: the hinged door as it becomes and was.
+    pub(super) fn opening_swing(&self, a: &SetOpeningSwing) -> String {
+        let style = |doc: &Document| doc.openings.get(&a.opening).and_then(|o| o.style.clone());
+        let swing = |s: Option<OpeningStyle>| match s {
+            Some(s @ OpeningStyle::Hinged { .. }) => swing_text(&s),
+            other => style_text(&other),
+        };
+        format!(
+            "Set the swing of {}: {} (was {})",
+            self.entity(a.opening, 0),
+            swing(style(self.after)),
+            swing(style(self.before))
+        )
+    }
+
     /// `Edit space "Shop": name "Office" (was "Shop"), seed (5'-0", 4'-0")
     /// (was (4'-0", 4'-0"))`: only the fields named (Q-89).
     /// `Edit the roof on storey "Ground" over ...: pitch 4:12 (was 3:12
@@ -321,5 +350,72 @@ impl<'a> Names<'a> {
             }
             _ => format!("covers {}", names(new)),
         }
+    }
+}
+
+fn face_word(side: WallSide) -> &'static str {
+    match side {
+        WallSide::Left => "left",
+        WallSide::Right => "right",
+    }
+}
+
+fn end_word(end: HostEnd) -> &'static str {
+    match end {
+        HostEnd::NodeA => "node_a",
+        HostEnd::NodeB => "node_b",
+    }
+}
+
+/// `hinge on the left as seen from the swing side, swings to the left face
+/// (Proposed), 90 degrees (Proposed)`: the swing of a hinged door (DEC-61).
+fn swing_text(style: &OpeningStyle) -> String {
+    match style {
+        OpeningStyle::Hinged {
+            hinge,
+            swing_to,
+            swing_angle,
+        } => format!(
+            "{}{}, swings to the {} face{}, {} degrees{}",
+            hinge_words(hinge.value, swing_to.value),
+            proposed(hinge.source),
+            face_word(swing_to.value),
+            proposed(swing_to.source),
+            swing_angle.value,
+            proposed(swing_angle.source)
+        ),
+        _ => style_text(&Some(style.clone())),
+    }
+}
+
+/// A style in words, or `plain` (DEC-61).
+fn style_text(style: &Option<OpeningStyle>) -> String {
+    match style {
+        None => "plain".to_string(),
+        Some(s @ OpeningStyle::Hinged { .. }) => format!("a hinged door: {}", swing_text(s)),
+        Some(OpeningStyle::Garage { panel_count }) => format!(
+            "a garage door of {} panels{}",
+            panel_count.value,
+            proposed(panel_count.source)
+        ),
+        Some(OpeningStyle::Barn {
+            slide_toward,
+            mount_face,
+            overlap,
+            standoff,
+            rail_height,
+        }) => format!(
+            "a barn door sliding toward the {} end{}, rail on the {} face{}, overlap {}, \
+             standoff {}, rail {} above the head{}",
+            end_word(slide_toward.value),
+            proposed(slide_toward.source),
+            face_word(mount_face.value),
+            proposed(mount_face.source),
+            sourced(overlap),
+            sourced(standoff),
+            len(rail_height.value),
+            proposed(rail_height.source)
+        ),
+        Some(OpeningStyle::Slider2) => "a two-pane slider with one pane fixed".to_string(),
     }
 }

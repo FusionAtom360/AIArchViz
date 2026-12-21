@@ -28,6 +28,7 @@ fn add_opening(
             sill: sourced(0),
             start: len(0),
             centered: false,
+            style: None,
         },
     );
 }

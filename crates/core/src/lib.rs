@@ -47,6 +47,7 @@ mod mesh_import;
 mod model_mesh;
 mod model_template;
 mod opening_size;
+mod opening_style;
 mod operator;
 #[cfg(test)]
 mod operator_tests;
@@ -141,6 +142,9 @@ pub use model_mesh::{
 };
 pub use model_template::{quarter_turns, template_model};
 pub use opening_size::SetOpeningSize;
+pub use opening_style::{
+    PANEL_COUNTS, SWING_ANGLES, SetOpeningStyle, SetOpeningSwing, StyleRequest, hinge_words,
+};
 pub use operator::{
     ApplyOperator, OperatorSchema, ParameterSchema, RemoveOperator, operator_schemas,
 };

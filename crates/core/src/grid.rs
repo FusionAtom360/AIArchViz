@@ -21,6 +21,7 @@ use crate::document::{
     PropertyValue, Source, Sourced, WallTop,
 };
 use crate::length::Length;
+use crate::opening_style::StyleRequest;
 use crate::units::{GRID_NM, round_half_even};
 
 /// The source of `value` after a command rewrote a value that had `source`
@@ -147,6 +148,7 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
         | Action::DeleteEntity(_)
         | Action::RemoveConstraint(_)
         | Action::SetWallFunction(_)
+        | Action::SetOpeningSwing(_)
         | Action::AcknowledgeViolations(_)
         | Action::RemoveOperator(_)
         | Action::SetVariantSelection(_)
@@ -204,6 +206,25 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
             ] {
                 if let Some(v) = v {
                     s.always(at, v);
+                }
+            }
+        }
+        Action::SetOpeningStyle(o) => {
+            if let Some(StyleRequest::Barn {
+                overlap,
+                standoff,
+                rail_height,
+                ..
+            }) = &o.style
+            {
+                for (at, v) in [
+                    ("/args/style/overlap", overlap),
+                    ("/args/style/standoff", standoff),
+                    ("/args/style/rail_height", rail_height),
+                ] {
+                    if let Some(v) = v {
+                        s.always(at, *v);
+                    }
                 }
             }
         }

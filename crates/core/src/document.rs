@@ -27,11 +27,13 @@ use crate::proxy::ProxyValues;
 use crate::units::ProjectUnit;
 
 mod furnishings;
+mod opening_style;
 mod primitives;
 mod rules_and_assets;
 mod structure;
 
 pub use furnishings::*;
+pub use opening_style::*;
 pub use primitives::*;
 pub use rules_and_assets::*;
 pub use structure::*;

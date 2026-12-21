@@ -99,6 +99,14 @@ fn pixels(a: (i64, i64), b: (i64, i64), nm: i64) -> KnownDistance {
         },
     }
 }
+const DOOR: Uuid = Uuid::from_bytes([10, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 2]);
+
+fn prop_value<T>(value: T) -> Sourced<T> {
+    Sourced {
+        value,
+        source: Source::Proposed,
+    }
+}
 const SAW_TYPE: Uuid = Uuid::from_bytes([7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
 
 /// The 8.7 chain (west datum -120- W-001 -96- W-002 -72- W-003, a window
@@ -353,13 +361,30 @@ use table_b::{table_b, table_c};
 /// the text uses labels, never ids, where a label exists.
 #[test]
 fn one_rendering_per_command_kind() {
-    let (doc, walls, constraints, window) = labeled_chain();
+    let (mut doc, walls, constraints, window) = labeled_chain();
+    // A hinged door beside the window, for the swing row. Only this test
+    // has it: other tests that use the chain list what a wall holds.
+    if let Some(window) = doc.openings.get(&window).cloned() {
+        doc.openings.insert(
+            DOOR,
+            Opening {
+                kind: OpeningKind::Door,
+                host: walls[0],
+                style: Some(OpeningStyle::Hinged {
+                    hinge: prop_value(HostEnd::NodeA),
+                    swing_to: prop_value(WallSide::Left),
+                    swing_angle: prop_value(90),
+                }),
+                ..window
+            },
+        );
+    }
     let mut rows = table(walls, constraints, window);
     rows.extend(table_b(walls, constraints));
     rows.extend(table_c(walls, window));
     let covered: BTreeSet<String> = rows.iter().map(|(a, _)| a.kind().to_string()).collect();
     assert_eq!(covered, all_kinds());
-    assert_eq!(covered.len(), 41);
+    assert_eq!(covered.len(), 43);
     for (action, expected) in rows {
         let (text, c, after) = echo(&doc, action);
         assert_eq!(text, expected, "{}", c.action.kind());

@@ -268,6 +268,10 @@ pub struct Opening {
     /// explicit offset clears it.
     #[serde(default, skip_serializing_if = "is_false")]
     pub centered: bool,
+    /// How a door or window is built and works (DEC-61); a plain opening
+    /// has none, and so does a document made before styles.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub style: Option<OpeningStyle>,
 }
 
 pub(crate) fn is_false(b: &bool) -> bool {

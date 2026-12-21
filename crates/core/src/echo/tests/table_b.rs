@@ -201,6 +201,22 @@ pub(super) fn table_b(walls: [Uuid; 3], constraints: [Uuid; 3]) -> Vec<(Action, 
 pub(super) fn table_c(walls: [Uuid; 3], window: Uuid) -> Vec<(Action, &'static str)> {
     vec![
         (
+            Action::SetOpeningStyle(crate::opening_style::SetOpeningStyle {
+                opening: window,
+                style: Some(crate::opening_style::StyleRequest::Slider2),
+            }),
+            r#"Set the style of the window in W-003 at 2'-0" from node at (24'-0", 0'-0") to a two-pane slider with one pane fixed (was plain)"#,
+        ),
+        (
+            Action::SetOpeningSwing(crate::opening_style::SetOpeningSwing {
+                opening: DOOR,
+                hinge: Some(HostEnd::NodeB),
+                swing_to: None,
+                swing_angle: Some(120),
+            }),
+            r#"Set the swing of the door in W-001 at 2'-0" from node at (24'-0", 0'-0"): hinge on the left as seen from the swing side, swings to the left face (Proposed), 120 degrees (was hinge on the right as seen from the swing side (Proposed), swings to the left face (Proposed), 90 degrees (Proposed))"#,
+        ),
+        (
             Action::CreateElementType(CreateElementType {
                 name: "Drill press".into(),
                 declared_dimensions: DeclaredDimensions {

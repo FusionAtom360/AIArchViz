@@ -256,6 +256,7 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
                     sill: or_default(&args.sill, defaults.sill),
                     start: Length::from_nanometers(0),
                     centered,
+                    style: None,
                 },
             );
             // Place it: solve and store the new opening's start (Q-20).
@@ -294,6 +295,8 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
         }
         Action::AcknowledgeViolations(args) => crate::acknowledge::acknowledge(&mut doc, args)?,
         Action::SetOpeningSize(args) => crate::opening_size::set_opening_size(&mut doc, args)?,
+        Action::SetOpeningStyle(args) => crate::opening_style::set_opening_style(&mut doc, args)?,
+        Action::SetOpeningSwing(args) => crate::opening_style::set_opening_swing(&mut doc, args)?,
         Action::SetSpace(args) => crate::room_edit::set_space(&mut doc, args)?,
         Action::SetSlab(args) => crate::room_edit::set_slab(&mut doc, args)?,
         Action::SetCeiling(args) => crate::room_edit::set_ceiling(&mut doc, args)?,

@@ -2098,7 +2098,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) Tag it "Driving" when any driving Distance names the wall's two faces or ends at that length.
 - Answer: 1 (d), 2 (a), 3 (a), as recommended (owner, 2026-12-20, "Take recommendations"). The deviation from the mockup in 1 is recorded as DEC-59.
 
-## Q-154: T-550 conventions for opening style, hinge and swing (T-550, status: open)
+## Q-154: T-550 conventions for opening style, hinge and swing (T-550, status: answered)
 
 - Context: I read CLAUDE.md, the Phase 5b intro and T-550 in docs/PLAN.md, spec 6, 6.4 and 8.2, and DEC-59 and DEC-60 (Q-153 face naming). T-111 is in docs/PROGRESS.md. `Opening` (crates/core/src/document/structure.rs) has no style field. Spec 6 lists no style, hinge or swing; DEC-61 (proposed) records the addition. I wrote no code and no tests. Every number below is Proposed, for you to confirm.
 - 1. How is the hinge stored and worded?
@@ -2137,4 +2137,4 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (a) No. They stay plain; the user or agent sets a style with SetOpeningStyle. Recommended; load never invents data.
   (b) Default every Door to hinged on load. Changes bytes of old documents.
   - Recommendation: (a).
-- Answer: (not yet answered).
+- Answer: all recommendations taken (owner, 2026-12-20, "Take recommendations"): 1 (a), 2 (a), 3 (a), 4 (a), 5 (a), 6 (a), 7 (a), 8 (a). Recorded as DEC-61 (approved). The questions named no default hinge edge or swing face; T-550 uses node_a and the left face, both Proposed from the catalog (version 6), for the owner to change in review.

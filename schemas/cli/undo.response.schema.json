@@ -1288,6 +1288,56 @@
           "additionalProperties": false,
           "properties": {
             "args": {
+              "$ref": "#/$defs/SetOpeningStyle"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_opening_style",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetOpeningSwing"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_opening_swing",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
               "$ref": "#/$defs/SetSpace"
             },
             "id": {
@@ -3106,6 +3156,14 @@
         }
       ]
     },
+    "HostEnd": {
+      "description": "One end of an opening's host wall: the edge of the opening nearer the\nhost's node_a or node_b. The stored value names an edge, never a viewer,\nso it does not change with the side the user looks from (DEC-61).",
+      "enum": [
+        "node_a",
+        "node_b"
+      ],
+      "type": "string"
+    },
     "ImportMaterial": {
       "additionalProperties": false,
       "description": "Adds an imported texture set and its material.",
@@ -4688,6 +4746,70 @@
       ],
       "type": "object"
     },
+    "SetOpeningStyle": {
+      "additionalProperties": false,
+      "description": "Sets the style of a door or window; `style` absent makes it plain.",
+      "properties": {
+        "opening": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "style": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/StyleRequest"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "opening"
+      ],
+      "type": "object"
+    },
+    "SetOpeningSwing": {
+      "additionalProperties": false,
+      "description": "Sets the hinge, swing face or swing angle of a hinged door; each is\noptional and at least one is given.",
+      "properties": {
+        "hinge": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/HostEnd"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "opening": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "swing_angle": {
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
+        "swing_to": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WallSide"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
+      "required": [
+        "opening"
+      ],
+      "type": "object"
+    },
     "SetProjectUnits": {
       "additionalProperties": false,
       "description": "Sets the unit of bare numbers.",
@@ -5426,6 +5548,149 @@
         "offset"
       ],
       "type": "object"
+    },
+    "StyleRequest": {
+      "description": "The style an opening is to have, with each field optional.",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "properties": {
+            "hinge": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HostEnd"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "kind": {
+              "const": "hinged",
+              "type": "string"
+            },
+            "swing_angle": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            },
+            "swing_to": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/WallSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "garage",
+              "type": "string"
+            },
+            "panel_count": {
+              "format": "uint32",
+              "minimum": 0,
+              "type": [
+                "integer",
+                "null"
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "barn",
+              "type": "string"
+            },
+            "mount_face": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/WallSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "overlap": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Length"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "rail_height": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Length"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "slide_toward": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/HostEnd"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
+            "standoff": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Length"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "kind": {
+              "const": "slider_2",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind"
+          ],
+          "type": "object"
+        }
+      ]
     },
     "TextureMap": {
       "additionalProperties": false,

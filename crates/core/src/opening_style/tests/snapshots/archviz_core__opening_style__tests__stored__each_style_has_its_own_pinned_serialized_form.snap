@@ -1,0 +1,52 @@
+---
+source: crates/core/src/opening_style/tests/stored.rs
+expression: text
+---
+{
+  "kind": "hinged",
+  "hinge": {
+    "value": "node_b",
+    "source": "user_stated"
+  },
+  "swing_to": {
+    "value": "right",
+    "source": "proposed"
+  },
+  "swing_angle": {
+    "value": 90,
+    "source": "proposed"
+  }
+}
+{
+  "kind": "garage",
+  "panel_count": {
+    "value": 4,
+    "source": "proposed"
+  }
+}
+{
+  "kind": "barn",
+  "slide_toward": {
+    "value": "node_b",
+    "source": "proposed"
+  },
+  "mount_face": {
+    "value": "left",
+    "source": "user_stated"
+  },
+  "overlap": {
+    "value": 50800000,
+    "source": "proposed"
+  },
+  "standoff": {
+    "value": 50800000,
+    "source": "proposed"
+  },
+  "rail_height": {
+    "value": 101600000,
+    "source": "user_stated"
+  }
+}
+{
+  "kind": "slider_2"
+}

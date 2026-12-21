@@ -103,7 +103,7 @@ fn propose_edit_lists_the_command_shape_within_a_bound() {
         .as_array()
         .map(|k| k.iter().filter_map(Value::as_str).collect())
         .unwrap_or_default();
-    assert_eq!(kinds.len(), 39);
+    assert_eq!(kinds.len(), 41);
     assert!(kinds.contains(&"create_node"));
     for field in ["id", "idempotency_key", "args"] {
         assert!(item["properties"].get(field).is_some(), "{field}");
