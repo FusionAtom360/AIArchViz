@@ -232,13 +232,12 @@ fn a_selected_wall_can_take_each_top() {
     assert_eq!(others(&app), rest);
 }
 
-/// Types `text` in the selected roof's `name` box and proposes with
-/// "Change roof".
+/// Types `text` in the selected roof's `name` field and presses Enter in it
+/// (T-333r).
 fn retype_roof(ctx: &egui::Context, app: &mut crate::App, roof: Uuid, name: &str, text: &str) {
     app.plan.selected = Some(Entity::Roof(roof));
-    app.typed
-        .insert(format!("{roof}/roof-{name}"), text.to_string());
-    click_on(ctx, app, "Change roof");
+    texts(ctx, app);
+    crate::inspect_support::type_and_enter(ctx, app, format!("{roof}/roof-{name}"), text);
 }
 
 /// T-230 Done when: retyping each field changes only that field (and the
@@ -340,8 +339,14 @@ fn blank_boxes_leave_the_roof_alone() {
     let (ctx, mut app, _, _, full) = shop_ready_for_roof("roof-edit-blank");
     let id = enter_roof(&ctx, &mut app, &full, true, true);
     let before = canonical(&app);
-    retype_roof(&ctx, &mut app, id, "thickness", "  ");
-    assert!(app.pending.is_none());
+    // Blank boxes build no action, so Enter in a blank field proposes
+    // nothing.
+    let blank: [String; 6] = Default::default();
+    assert!(matches!(
+        crate::roof::roof_action(id, &blank, archviz_core::ProjectUnit::Inches),
+        Ok(None)
+    ));
+    app.plan.selected = Some(Entity::Roof(id));
     app.typed
         .insert(format!("{id}/roof-pitch"), "steep".to_string());
     let drawn = texts(&ctx, &mut app);
@@ -349,7 +354,7 @@ fn blank_boxes_leave_the_roof_alone() {
         drawn.iter().any(|(t, _)| t.contains("type rise:run")),
         "{drawn:?}"
     );
-    click_on(&ctx, &mut app, "Change roof");
+    retype_roof(&ctx, &mut app, id, "pitch", "steep");
     assert!(app.pending.is_none());
     assert_eq!(canonical(&app), before);
 }
@@ -409,14 +414,12 @@ fn a_non_positive_thickness_is_an_error() {
         app.message
     );
     app.message.clear();
-    app.typed
-        .insert(format!("{id}/roof-fascia depth"), "-3".to_string());
+    retype_roof(&ctx, &mut app, id, "fascia depth", "-3");
     let drawn = texts(&ctx, &mut app);
     assert!(
         drawn.iter().any(|(t, _)| t.contains("cannot be negative")),
         "{drawn:?}"
     );
-    click_on(&ctx, &mut app, "Change roof");
     assert!(app.pending.is_none());
     assert_eq!(canonical(&app), before);
 }

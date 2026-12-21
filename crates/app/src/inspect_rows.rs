@@ -37,6 +37,15 @@ pub(crate) fn source_tag(source: Source) -> &'static str {
     }
 }
 
+/// "Proposed", "Derived" or "stated", for a value that core can derive.
+pub(crate) fn derived_tag(source: Source) -> &'static str {
+    if source == Source::Derived {
+        "Derived"
+    } else {
+        source_tag(source)
+    }
+}
+
 /// The bold name of the element and, beside it, what it is.
 pub(crate) fn header(ui: &mut egui::Ui, title: &str, line: &str) {
     ui.horizontal(|ui| {
@@ -56,10 +65,33 @@ pub(crate) fn length_field(
     shown: &str,
     parse: (Parser, ProjectUnit),
 ) -> (Option<Length>, Option<String>) {
+    let (entered, warning) = text_field(ui, typed, key, (shown, ""), &|text| {
+        parse.0(text, parse.1).map(|_| ())
+    });
+    let value = entered.and_then(|text| parse.0(&text, parse.1).ok());
+    (value, warning)
+}
+
+/// A field for text of any kind: the typed text, or `shown` when nothing is
+/// typed (`hint` is drawn when `shown` is empty). The text when Enter is
+/// pressed on a typed value `check` accepts, and the reason `check` gives for
+/// a typed value it refuses. Escape in the field, or a click elsewhere, drops
+/// what was typed.
+pub(crate) fn text_field(
+    ui: &mut egui::Ui,
+    typed: &mut BTreeMap<String, String>,
+    key: &str,
+    (shown, hint): (&str, &str),
+    check: &dyn Fn(&str) -> Result<(), String>,
+) -> (Option<String>, Option<String>) {
     let mut text = typed.get(key).cloned().unwrap_or_else(|| shown.to_string());
     let edit = ui
-        .add(egui::TextEdit::singleline(&mut text).desired_width(FIELD))
-        .on_hover_text("Type a length and press Enter to propose it");
+        .add(
+            egui::TextEdit::singleline(&mut text)
+                .desired_width(FIELD)
+                .hint_text(hint),
+        )
+        .on_hover_text("Type a value and press Enter to propose it");
     if edit.changed() {
         typed.insert(key.to_string(), text.clone());
     }
@@ -72,8 +104,8 @@ pub(crate) fn length_field(
     if !typed.contains_key(key) {
         return (None, None);
     }
-    match parse.0(&text, parse.1) {
-        Ok(value) => (entered.then_some(value), None),
+    match check(&text) {
+        Ok(()) => (entered.then_some(text), None),
         Err(why) => (None, Some(why)),
     }
 }
@@ -173,6 +205,26 @@ impl App {
         if let Some(id) = retype {
             self.edit_dimension(id);
         }
+    }
+
+    /// "Operators (n)", closed, for a space or a slab: the count of the
+    /// features that name it, and in the row the Add and Select buttons of
+    /// the operators that fit. Any other element gets `no_operators_row`.
+    pub(crate) fn operators_row(&mut self, ui: &mut egui::Ui, doc: &Document, id: Uuid) {
+        if !(doc.spaces.contains_key(&id) || doc.slabs.contains_key(&id)) {
+            self.no_operators_row(ui, doc, id);
+            return;
+        }
+        let features = doc
+            .features
+            .values()
+            .filter(|f| f.targets.contains(&id))
+            .count();
+        ui.add_space(4.0);
+        egui::CollapsingHeader::new(format!("Operators ({features})"))
+            .id_salt("inspect-operators")
+            .default_open(false)
+            .show(ui, |ui| self.operator_buttons(ui));
     }
 
     /// "Operators (n)", closed, for an element no operator fits: the count

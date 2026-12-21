@@ -40,19 +40,22 @@ impl App {
             self.split_box(ui);
         }
         // A wall is laid out as 01-plan-inspect.svg draws it (T-333o), and a
-        // door, window or equipment item the same way (T-333q); the other
-        // kinds keep their built forms.
+        // door, window or equipment item the same way (T-333q), and a roof,
+        // space, slab, ceiling or operator feature too (T-333r); a selected
+        // dimension and nothing selected keep their built forms (T-333s).
         match (self.plan.selected, self.plan.selected_dimension) {
             (Some(Entity::Wall(id)), None) => self.wall_inspect(ui, id),
             (Some(Entity::Opening(id)), None) => self.opening_inspect(ui, id),
             (Some(Entity::Occurrence(id)), None) => self.equipment_inspect(ui, id),
+            (Some(Entity::Roof(id)), None) => self.roof_inspect(ui, id),
+            (Some(entity @ (Entity::Space(_) | Entity::Slab(_) | Entity::Ceiling(_))), None) => {
+                self.room_inspect(ui, entity);
+            }
+            (Some(Entity::Feature(id)), None) => self.feature_inspect(ui, id),
             _ => self.other_selection(ui),
         }
-        self.feature_panel(ui);
         self.operator_form(ui);
-        self.roof_fields(ui);
         self.roof_panel(ui);
-        self.room_fields(ui);
         if self.view3d {
             let unit = self
                 .session
@@ -65,13 +68,12 @@ impl App {
         }
     }
 
-    /// The built form of a selection that is not a wall: the selection line,
-    /// its dimensions, materials and operators.
+    /// The built form of a selected dimension, and of nothing selected: the
+    /// selection line, its dimensions and materials.
     fn other_selection(&mut self, ui: &mut egui::Ui) {
         self.selection_line(ui);
         self.selection_dimensions(ui);
         self.material_boxes(ui);
-        self.operator_list(ui);
     }
 
     /// Each conflict and violation, required parameters, clearances,

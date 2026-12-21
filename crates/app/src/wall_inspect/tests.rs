@@ -408,21 +408,28 @@ fn delete_both_ways(label: &str) -> (Outcome, Outcome) {
     (button, key)
 }
 
-/// Other kinds of selection keep their built forms.
+/// A selected dimension and nothing selected keep their built forms until
+/// T-333s.
 #[test]
 fn other_selections_keep_the_built_forms() {
     let (ctx, mut app) = open_shop("wi-others");
-    texts_in(&ctx, &mut app, SIZE);
-    let doc = doc_of(&app);
-    let space = *doc
-        .spaces
-        .keys()
-        .next()
-        .unwrap_or_else(|| panic!("no space"));
-    app.plan.selected = Some(Entity::Space(space));
     let drawn = texts_in(&ctx, &mut app, SIZE);
     assert!(
-        drawn.iter().any(|(t, _)| t.starts_with("Selection: space")),
+        drawn.iter().any(|(t, _)| t == "Selection: nothing"),
+        "{drawn:?}"
+    );
+    let dimension = *doc_of(&app)
+        .constraints
+        .keys()
+        .next()
+        .unwrap_or_else(|| panic!("no dimension"));
+    app.plan.selected = None;
+    app.plan.selected_dimension = Some(dimension);
+    let drawn = texts_in(&ctx, &mut app, SIZE);
+    assert!(
+        drawn
+            .iter()
+            .any(|(t, _)| t.starts_with("Selection: dimension")),
         "{drawn:?}"
     );
 }

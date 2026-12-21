@@ -183,20 +183,25 @@ pub(crate) fn retype_storey(ctx: &Context, app: &mut App, boxes: [&str; 4]) {
     click_on(ctx, app, "Change storey");
 }
 
-/// Types `text` in box `which` of the edit boxes for `id` and presses
-/// `button`, as a user would after selecting `entity`.
-pub(crate) fn retype_room(
-    ctx: &Context,
-    app: &mut App,
-    entity: Entity,
-    which: usize,
-    text: &str,
-    button: &str,
-) {
+/// Types `text` in field `which` of the selected `entity` and presses Enter:
+/// a space's name, seed X, seed Y, or a slab's or ceiling's thickness and
+/// elevation, as a user would (T-333r).
+pub(crate) fn retype_room(ctx: &Context, app: &mut App, entity: Entity, which: usize, text: &str) {
     app.plan.selected = Some(entity);
     texts(ctx, app);
-    app.room.edits.entry(entity_id(entity)).or_default()[which] = text.to_string();
-    click_on(ctx, app, button);
+    let field = match (entity, which) {
+        (Entity::Space(_), 0) => "name",
+        (Entity::Space(_), 1) => "seed-x",
+        (Entity::Space(_), _) => "seed-y",
+        (_, 0) => "thickness",
+        _ => "elevation",
+    };
+    crate::inspect_support::type_and_enter(
+        ctx,
+        app,
+        format!("{}/{field}", entity_id(entity)),
+        text,
+    );
 }
 
 /// The shop without its roof, open in the app with the Extension space

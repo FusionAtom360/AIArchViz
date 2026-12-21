@@ -1,12 +1,14 @@
 //! Operators in the app (T-506b; spec 8.5, 8.3; Q-85 (7), (8); Q-137).
 //!
-//! A selected wall, slab or space lists the operators whose targets fit it.
-//! Choosing one opens a form of its parameters, each with its unit and, where
-//! it has one, its Proposed default; a blank box takes the default. Propose
-//! sends ApplyOperator to the review panel. A covering or a light an operator
-//! derived selects its feature, which offers "Edit parameters" (RemoveOperator
-//! and ApplyOperator again, as one proposal, so the children keep their ids)
-//! and "Remove" (RemoveOperator). Nothing here computes geometry: core does.
+//! A selected wall, slab or space lists the operators whose targets fit it,
+//! inside its Operators row. Choosing one opens a form of its parameters as
+//! rows of label, field and tag (T-333r): the default is the field's hint
+//! and Proposed is the tag, a blank box takes the default. Propose sends
+//! ApplyOperator to the review panel. A covering or a light an operator
+//! derived selects its feature, which is laid out in feature_inspect.rs:
+//! its parameters are rows that propose RemoveOperator and ApplyOperator
+//! again as one proposal (so the children keep their ids), and "Remove"
+//! proposes RemoveOperator. Nothing here computes geometry: core does.
 
 use std::collections::BTreeMap;
 
@@ -15,7 +17,6 @@ use crate::WARN;
 use crate::dimension;
 use crate::scene::Entity;
 use crate::scene::target_name;
-use crate::widgets::length_text_inline;
 use archviz_core::Action;
 use archviz_core::ApplyOperator;
 use archviz_core::Document;
@@ -36,13 +37,11 @@ pub(crate) struct State {
     pub(crate) draft: Option<Draft>,
 }
 
-/// An operator being added to its targets, or a feature being edited.
+/// An operator being added to its targets.
 #[derive(Clone)]
 pub(crate) struct Draft {
     operator: String,
     targets: Vec<Uuid>,
-    /// The feature an edit replaces.
-    replaces: Option<Uuid>,
     /// The selection the form was opened for; it closes when that changes.
     selection: Option<Entity>,
     /// The text typed for each parameter, by name; blank takes the default.
@@ -74,7 +73,7 @@ pub(crate) fn spoken(operator: &str) -> String {
     operator.replace('_', " ")
 }
 
-fn capitalized(text: &str) -> String {
+pub(crate) fn capitalized(text: &str) -> String {
     let text = spoken(text);
     let mut chars = text.chars();
     chars
@@ -95,7 +94,7 @@ fn target_kind(doc: &Document, id: Uuid) -> Option<&'static str> {
     }
 }
 
-fn shown(doc: &Document, p: &ParameterSchema, value: &PropertyValue) -> String {
+pub(crate) fn shown(doc: &Document, p: &ParameterSchema, value: &PropertyValue) -> String {
     match value {
         PropertyValue::Length(l) => format_length(*l),
         PropertyValue::Integer(i) => i.to_string(),
@@ -117,19 +116,53 @@ fn named(doc: &Document, p: &ParameterSchema, id: &str) -> String {
     found.unwrap_or_else(|| id.to_string())
 }
 
-/// The label of a parameter's box: its name, and whether it is required, or
-/// the default it takes when blank, which is Proposed (9.2).
-fn label(doc: &Document, p: &ParameterSchema) -> String {
-    let hint = match (&p.default, p.required) {
-        (Some(d), _) => format!("default {}, Proposed", shown(doc, p, d)),
-        (None, true) => "required".to_string(),
-        (None, false) => "optional".to_string(),
-    };
-    format!("{} ({hint}):", capitalized(&p.name))
+/// The tag of a parameter's row when nothing is typed: Proposed for the
+/// default it takes when blank (9.2), else whether it is required.
+fn tag_of(p: &ParameterSchema) -> &'static str {
+    match (&p.default, p.required) {
+        (Some(_), _) => "Proposed",
+        (None, true) => "required",
+        (None, false) => "optional",
+    }
 }
 
-/// The parameters the user typed, checked against the declaration; core
-/// checks them again when the command is proposed.
+/// The value the user typed for `p`, checked against the declaration: None
+/// for a blank optional parameter, an error for a blank required one. Core
+/// checks it again when the command is proposed.
+pub(crate) fn parse_param(
+    p: &ParameterSchema,
+    text: &str,
+    unit: archviz_core::ProjectUnit,
+) -> Result<Option<PropertyValue>, String> {
+    let text = text.trim();
+    let name = capitalized(&p.name);
+    if text.is_empty() {
+        return if p.required {
+            Err(format!("{name} is required"))
+        } else {
+            Ok(None)
+        };
+    }
+    let value = match p.unit.as_str() {
+        "length" => PropertyValue::Length(
+            dimension::parse_value(text, unit).map_err(|e| format!("{name}: {e}"))?,
+        ),
+        "integer" => {
+            let n = text
+                .parse::<i64>()
+                .map_err(|_| format!("{name} must be a whole number"))?;
+            let (lo, hi) = (p.minimum.unwrap_or(i64::MIN), p.maximum.unwrap_or(i64::MAX));
+            if n < lo || n > hi {
+                return Err(format!("{name} must be from {lo} to {hi}"));
+            }
+            PropertyValue::Integer(n)
+        }
+        _ => PropertyValue::String(text.to_string()),
+    };
+    Ok(Some(value))
+}
+
+/// The parameters the user typed, each checked against the declaration.
 fn build(
     schema: &OperatorSchema,
     fields: &BTreeMap<String, String>,
@@ -137,31 +170,10 @@ fn build(
 ) -> Result<Properties, String> {
     let mut out = Properties::new();
     for p in &schema.parameters {
-        let text = fields.get(&p.name).map_or("", |t| t.trim());
-        let name = capitalized(&p.name);
-        if text.is_empty() {
-            if p.required {
-                return Err(format!("{name} is required"));
-            }
-            continue;
+        let text = fields.get(&p.name).map_or("", String::as_str);
+        if let Some(value) = parse_param(p, text, unit)? {
+            out.insert(p.name.clone(), value);
         }
-        let value = match p.unit.as_str() {
-            "length" => PropertyValue::Length(
-                dimension::parse_value(text, unit).map_err(|e| format!("{name}: {e}"))?,
-            ),
-            "integer" => {
-                let n = text
-                    .parse::<i64>()
-                    .map_err(|_| format!("{name} must be a whole number"))?;
-                let (lo, hi) = (p.minimum.unwrap_or(i64::MIN), p.maximum.unwrap_or(i64::MAX));
-                if n < lo || n > hi {
-                    return Err(format!("{name} must be from {lo} to {hi}"));
-                }
-                PropertyValue::Integer(n)
-            }
-            _ => PropertyValue::String(text.to_string()),
-        };
-        out.insert(p.name.clone(), value);
     }
     Ok(out)
 }
@@ -169,21 +181,6 @@ fn build(
 impl App {
     /// For a selected wall, slab or space: each operator that fits it, as
     /// "Add <operator>", or "Select <operator>" when it already has one.
-    pub(crate) fn operator_list(&mut self, ui: &mut egui::Ui) {
-        let (Some(session), Some(selected)) = (&self.session, self.plan.selected) else {
-            return;
-        };
-        let (Entity::Wall(id) | Entity::Slab(id) | Entity::Space(id)) = selected else {
-            return;
-        };
-        if target_kind(&session.document(), id).is_none() {
-            return;
-        }
-        crate::widgets::section(ui, "Operators");
-        self.operator_buttons(ui);
-    }
-
-    /// The Add and Select buttons of `operator_list`, without its caption.
     pub(crate) fn operator_buttons(&mut self, ui: &mut egui::Ui) {
         let (Some(session), Some(selected)) = (&self.session, self.plan.selected) else {
             return;
@@ -223,76 +220,9 @@ impl App {
             self.operators.draft = Some(Draft {
                 operator,
                 targets: vec![id],
-                replaces: None,
                 selection: Some(selected),
                 fields: BTreeMap::new(),
             });
-        }
-    }
-
-    /// For a selected feature: its operator, targets and parameters with
-    /// their sources, "Edit parameters" and "Remove".
-    pub(crate) fn feature_panel(&mut self, ui: &mut egui::Ui) {
-        let (Some(session), Some(Entity::Feature(id))) = (&self.session, self.plan.selected) else {
-            return;
-        };
-        let doc = session.document();
-        let Some(feature) = doc.features.get(&id) else {
-            return;
-        };
-        let schema = operator_schemas()
-            .into_iter()
-            .find(|s| s.operator == feature.operator);
-        let names = names_of(&doc, &feature.targets);
-        let title = format!("{} on {names}", spoken(&feature.operator));
-        ui.separator();
-        ui.strong(capitalized(&title));
-        for (name, value) in &feature.parameters {
-            let source = if feature.proposed.contains(name) {
-                "Proposed"
-            } else {
-                "stated"
-            };
-            let text = match schema
-                .as_ref()
-                .and_then(|s| s.parameters.iter().find(|p| &p.name == name))
-            {
-                Some(p) => shown(&doc, p, value),
-                None => format!("{value:?}"),
-            };
-            ui.label(format!("{}: {text} ({source})", capitalized(name)));
-        }
-        ui.label(format!("Derived items: {}", feature.children.len()));
-        let (mut edit, mut remove) = (false, false);
-        ui.horizontal(|ui| {
-            edit = ui.button("Edit parameters").clicked();
-            remove = ui.button("Remove").clicked();
-        });
-        if edit {
-            let fields = feature
-                .parameters
-                .iter()
-                .filter(|(name, _)| !feature.proposed.contains(name))
-                .map(|(name, value)| {
-                    let text = match value {
-                        PropertyValue::Length(l) => format_length(*l),
-                        PropertyValue::Integer(i) => i.to_string(),
-                        PropertyValue::Boolean(b) => b.to_string(),
-                        PropertyValue::String(s) => s.clone(),
-                    };
-                    (name.clone(), text)
-                })
-                .collect();
-            self.operators.draft = Some(Draft {
-                operator: feature.operator.clone(),
-                targets: feature.targets.clone(),
-                replaces: Some(id),
-                selection: Some(Entity::Feature(id)),
-                fields,
-            });
-        }
-        if remove {
-            self.remove_feature(id);
         }
     }
 
@@ -340,10 +270,7 @@ impl App {
         let stale = draft
             .targets
             .iter()
-            .any(|t| target_kind(&doc, *t).is_none())
-            || draft
-                .replaces
-                .is_some_and(|f| !doc.features.contains_key(&f));
+            .any(|t| target_kind(&doc, *t).is_none());
         let Some(schema) = schema.filter(|_| !stale) else {
             self.operators.draft = None;
             return;
@@ -352,19 +279,37 @@ impl App {
         let names = names_of(&doc, &draft.targets);
         ui.separator();
         ui.strong(capitalized(&format!("{} on {names}", draft.operator)));
-        for p in &schema.parameters {
-            let text = draft.fields.entry(p.name.clone()).or_default();
-            ui.horizontal_wrapped(|ui| {
-                ui.label(label(&doc, p)).on_hover_text(&p.description);
-                match p.unit.as_str() {
-                    "length" => length_text_inline(ui, text, unit),
-                    "integer" => {
-                        ui.add(egui::TextEdit::singleline(text).desired_width(90.0));
+        // Each parameter is a row of label, field and tag (T-333r): the
+        // default is the field's hint and the tag says Proposed.
+        egui::Grid::new("operator-parameters")
+            .num_columns(3)
+            .spacing([8.0, 4.0])
+            .show(ui, |ui| {
+                for p in &schema.parameters {
+                    let text = draft.fields.entry(p.name.clone()).or_default();
+                    ui.label(capitalized(&p.name)).on_hover_text(&p.description);
+                    match p.unit.as_str() {
+                        "length" | "integer" => {
+                            let hint = p.default.as_ref().map(|d| shown(&doc, p, d));
+                            ui.add(
+                                egui::TextEdit::singleline(text)
+                                    .desired_width(crate::inspect_rows::FIELD)
+                                    .hint_text(hint.unwrap_or_default()),
+                            );
+                        }
+                        _ => choose(ui, &doc, p, text),
                     }
-                    _ => choose(ui, &doc, p, text),
+                    let typed = !text.trim().is_empty();
+                    let warning = typed.then(|| parse_param(p, text, unit).err()).flatten();
+                    let tag = if typed && warning.is_none() {
+                        "stated"
+                    } else {
+                        tag_of(p)
+                    };
+                    crate::inspect_rows::tag_cell(ui, tag, warning);
+                    ui.end_row();
                 }
             });
-        }
         let built = build(&schema, &draft.fields, unit);
         if let Err(e) = &built {
             ui.colored_label(WARN, e);
@@ -384,26 +329,18 @@ impl App {
         let (Ok(parameters), true) = (built, propose) else {
             return;
         };
-        let (replaces, targets) = (draft.replaces, draft.targets.clone());
-        let operator = spoken(&schema.operator);
-        let what = match replaces {
-            Some(_) => format!("Edit {operator} on {names}"),
-            None => format!("Add {operator} to {names}"),
-        };
+        let targets = draft.targets.clone();
+        let what = format!("Add {} to {names}", spoken(&schema.operator));
         if self.refused_by_pending(&what) {
             return;
         }
-        let mut actions: Vec<Action> = replaces
-            .map(|feature| Action::RemoveOperator(RemoveOperator { feature }))
-            .into_iter()
-            .collect();
-        actions.push(Action::ApplyOperator(ApplyOperator {
+        let action = Action::ApplyOperator(ApplyOperator {
             operator: schema.operator.clone(),
             version: schema.version,
             parameters,
             targets,
-        }));
-        self.propose_actions(&what, actions);
+        });
+        self.propose_actions(&what, vec![action]);
         if self.pending.is_some() {
             self.operators.draft = None;
         }
@@ -411,7 +348,7 @@ impl App {
 }
 
 /// The targets' labels and names, joined.
-fn names_of(doc: &Document, targets: &[Uuid]) -> String {
+pub(crate) fn names_of(doc: &Document, targets: &[Uuid]) -> String {
     targets
         .iter()
         .map(|t| target_name(doc, *t))
@@ -421,7 +358,7 @@ fn names_of(doc: &Document, targets: &[Uuid]) -> String {
 
 /// A drop-down for a choice or for the id of a material or element type; the
 /// first entry leaves it blank, which takes the default.
-fn choose(ui: &mut egui::Ui, doc: &Document, p: &ParameterSchema, text: &mut String) {
+pub(crate) fn choose(ui: &mut egui::Ui, doc: &Document, p: &ParameterSchema, text: &mut String) {
     let options: Vec<(String, String)> = if p.unit == "choice" {
         p.choices.iter().map(|c| (c.clone(), c.clone())).collect()
     } else if p.refers_to.as_deref() == Some("material") {

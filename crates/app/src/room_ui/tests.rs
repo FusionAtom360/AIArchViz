@@ -280,22 +280,21 @@ fn retyping_each_room_field_changes_only_that_field_and_undo_restores_it() {
     // Nothing typed proposes nothing.
     app.plan.selected = Some(Entity::Slab(slab));
     texts(&ctx, &mut app);
-    click_on(&ctx, &mut app, "Change slab");
     assert!(app.pending.is_none());
 
     type Edit = fn(&mut archviz_core::Document, Uuid);
-    let cases: [(Entity, usize, &str, &str, Edit); 6] = [
-        (Entity::Space(space), 0, "Den", "Change space", |d, id| {
+    let cases: [(Entity, usize, &str, Edit); 6] = [
+        (Entity::Space(space), 0, "Den", |d, id| {
             if let Some(s) = d.spaces.get_mut(&id) {
                 s.name = "Den".to_string();
             }
         }),
-        (Entity::Space(space), 1, "-6", "Change space", |d, id| {
+        (Entity::Space(space), 1, "-6", |d, id| {
             if let Some(s) = d.spaces.get_mut(&id) {
                 s.seed.x = Length::from_nanometers(-6 * INCH);
             }
         }),
-        (Entity::Slab(slab), 0, "6", "Change slab", |d, id| {
+        (Entity::Slab(slab), 0, "6", |d, id| {
             if let Some(s) = d.slabs.get_mut(&id) {
                 s.thickness = archviz_core::Sourced {
                     value: Length::from_nanometers(6 * INCH),
@@ -303,7 +302,7 @@ fn retyping_each_room_field_changes_only_that_field_and_undo_restores_it() {
                 };
             }
         }),
-        (Entity::Slab(slab), 1, "-2", "Change slab", |d, id| {
+        (Entity::Slab(slab), 1, "-2", |d, id| {
             if let Some(s) = d.slabs.get_mut(&id) {
                 s.elevation = archviz_core::Sourced {
                     value: Length::from_nanometers(-2 * INCH),
@@ -311,37 +310,25 @@ fn retyping_each_room_field_changes_only_that_field_and_undo_restores_it() {
                 };
             }
         }),
-        (
-            Entity::Ceiling(ceiling),
-            0,
-            "1/2",
-            "Change ceiling",
-            |d, id| {
-                if let Some(c) = d.ceilings.get_mut(&id) {
-                    c.thickness = archviz_core::Sourced {
-                        value: Length::from_nanometers(INCH / 2),
-                        source: Source::UserStated,
-                    };
-                }
-            },
-        ),
-        (
-            Entity::Ceiling(ceiling),
-            1,
-            "100",
-            "Change ceiling",
-            |d, id| {
-                if let Some(c) = d.ceilings.get_mut(&id) {
-                    c.elevation = Some(archviz_core::Sourced {
-                        value: Length::from_nanometers(100 * INCH),
-                        source: Source::UserStated,
-                    });
-                }
-            },
-        ),
+        (Entity::Ceiling(ceiling), 0, "1/2", |d, id| {
+            if let Some(c) = d.ceilings.get_mut(&id) {
+                c.thickness = archviz_core::Sourced {
+                    value: Length::from_nanometers(INCH / 2),
+                    source: Source::UserStated,
+                };
+            }
+        }),
+        (Entity::Ceiling(ceiling), 1, "100", |d, id| {
+            if let Some(c) = d.ceilings.get_mut(&id) {
+                c.elevation = Some(archviz_core::Sourced {
+                    value: Length::from_nanometers(100 * INCH),
+                    source: Source::UserStated,
+                });
+            }
+        }),
     ];
-    for (entity, which, text, button, edit) in cases {
-        retype_room(&ctx, &mut app, entity, which, text, button);
+    for (entity, which, text, edit) in cases {
+        retype_room(&ctx, &mut app, entity, which, text);
         assert!(app.pending.is_some(), "{text}: {}", app.message);
         accept_all(&mut app);
         let review = review_of(&app);
@@ -369,24 +356,17 @@ fn a_bad_thickness_and_a_seed_outside_the_walls_show_before_confirm() {
     let (ctx, mut app, center, [space, slab, ceiling]) = room_made("room-edit-bad");
     let before = canonical(&app);
     // Zero reaches core, which refuses it by name; no review opens.
-    retype_room(&ctx, &mut app, Entity::Slab(slab), 0, "0", "Change slab");
+    retype_room(&ctx, &mut app, Entity::Slab(slab), 0, "0");
     assert!(app.pending.is_none());
     assert!(
         app.message.contains("thickness must be more than 0"),
         "{}",
         app.message
     );
-    // Negative is refused where it is typed: the button is disabled and
-    // the reason is drawn.
+    // Negative is refused where it is typed: Enter proposes nothing and the
+    // reason is drawn in the tag cell.
     app.message.clear();
-    retype_room(
-        &ctx,
-        &mut app,
-        Entity::Ceiling(ceiling),
-        0,
-        "-3",
-        "Change ceiling",
-    );
+    retype_room(&ctx, &mut app, Entity::Ceiling(ceiling), 0, "-3");
     assert!(app.pending.is_none());
     let drawn = texts(&ctx, &mut app);
     assert!(
@@ -394,16 +374,8 @@ fn a_bad_thickness_and_a_seed_outside_the_walls_show_before_confirm() {
         "{drawn:?}"
     );
     // A seed in no closed boundary is a violation that blocks Confirm.
-    app.room.edits.clear();
     let far = format_length(Length::from_nanometers(center.0 + 100 * FT));
-    retype_room(
-        &ctx,
-        &mut app,
-        Entity::Space(space),
-        1,
-        &far,
-        "Change space",
-    );
+    retype_room(&ctx, &mut app, Entity::Space(space), 1, &far);
     assert!(app.pending.is_some(), "{}", app.message);
     let review = review_of(&app);
     assert!(!review.blocked.is_empty(), "{:?}", review.violations);

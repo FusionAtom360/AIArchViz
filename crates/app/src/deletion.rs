@@ -339,7 +339,8 @@ mod tests {
         click_on(&ctx, &mut app, "Select roof");
         assert_eq!(app.plan.selected, Some(Entity::Roof(roof)));
         let drawn = texts(&ctx, &mut app);
-        assert!(drawn.iter().any(|(t, _)| t == "Change roof"), "{drawn:?}");
+        assert!(drawn.iter().any(|(t, _)| t == "Thickness"), "{drawn:?}");
+        assert!(drawn.iter().any(|(t, _)| t == "Delete"), "{drawn:?}");
 
         app.delete(roof);
         confirm_offscreen(&mut app);

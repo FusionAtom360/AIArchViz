@@ -1,4 +1,5 @@
-//! The shed roof form (T-218).
+//! The shed roof form (T-218). A selected roof is laid out in
+//! roof_inspect.rs (T-333r).
 
 use crate::App;
 use crate::WARN;
@@ -8,118 +9,11 @@ use crate::scene::Entity;
 use crate::widgets::direction_label;
 use crate::widgets::length_text_inline;
 use archviz_core::Uuid;
-use archviz_core::format_length;
 use eframe::egui;
 
 impl App {
-    /// For a selected roof: its fields with their sources, each with a box
-    /// for a new value, and "Change roof" proposing one SetRoof through the
-    /// review panel. A blank box leaves that field unchanged; the footprint,
-    /// slope direction and ledger are shown only (T-223, T-230, DEC-23).
-    pub(crate) fn roof_fields(&mut self, ui: &mut egui::Ui) {
-        let (Some(session), Some(Entity::Roof(id))) = (&self.session, self.plan.selected) else {
-            return;
-        };
-        let doc = session.document();
-        let Some(roof) = doc.roofs.get(&id) else {
-            return;
-        };
-        let unit = doc.project.default_unit;
-        let length = |l: &archviz_core::Sourced<archviz_core::Length>| {
-            format!("{} ({:?})", format_length(l.value), l.source)
-        };
-        ui.separator();
-        ui.strong("Roof");
-        ui.label(format!(
-            "Slope direction: down toward {} ({:?}); not editable",
-            direction_label(roof.slope_direction.value),
-            roof.slope_direction.source
-        ));
-        let ledger = match (&roof.ledger, &self.scene) {
-            (Some(archviz_core::Reference::WallFace { wall, side, .. }), Some((_, Ok(scene)))) => {
-                roof::ledger_faces(&doc, scene)
-                    .into_iter()
-                    .find(|((w, s), _)| w == wall && s == side)
-                    .map(|(_, text)| text)
-            }
-            _ => None,
-        };
-        ui.label(format!(
-            "Ledger: {}; not editable",
-            match (&roof.ledger, ledger) {
-                (None, _) => "none".to_string(),
-                (Some(_), Some(text)) => text,
-                (Some(_), None) => "a wall face".to_string(),
-            }
-        ));
-        let o = &roof.overhang;
-        let overhang = if [&o.neg_x, &o.pos_y, &o.neg_y]
-            .iter()
-            .all(|side| side.value == o.pos_x.value && side.source == o.pos_x.source)
-        {
-            format!("every edge {}", length(&o.pos_x))
-        } else {
-            format!(
-                "+X {}, -X {}, +Y {}, -Y {}",
-                length(&o.pos_x),
-                length(&o.neg_x),
-                length(&o.pos_y),
-                length(&o.neg_y)
-            )
-        };
-        let current = [
-            length(&roof.high_edge_height),
-            roof.low_edge_height
-                .as_ref()
-                .map_or("not set".to_string(), length),
-            roof.pitch.as_ref().map_or("not set".to_string(), |p| {
-                format!("{}:{} ({:?})", p.value.rise, p.value.run, p.source)
-            }),
-            overhang,
-            length(&roof.thickness),
-            length(&roof.fascia_depth),
-        ];
-        let mut boxes: [String; 6] = Default::default();
-        for (at, (name, now)) in roof::EDIT_BOXES.iter().zip(&current).enumerate() {
-            let text = self.typed.entry(format!("{id}/roof-{name}")).or_default();
-            ui.horizontal_wrapped(|ui| {
-                ui.label(format!("{}: {now}; new:", capitalized(name)));
-                if at == 2 {
-                    ui.add(egui::TextEdit::singleline(text).desired_width(90.0));
-                    if !text.trim().is_empty() {
-                        match roof::parse_pitch(text) {
-                            Ok(p) => ui.label(format!("reads as {}:{}", p.rise, p.run)),
-                            Err(e) => ui.colored_label(WARN, e),
-                        };
-                    }
-                } else {
-                    length_text_inline(ui, text, unit);
-                }
-            });
-            boxes[at] = text.clone();
-        }
-        let built = roof::roof_action(id, &boxes, unit);
-        if let Err(e) = &built {
-            ui.colored_label(WARN, e);
-        }
-        let clicked = ui
-            .add_enabled(
-                matches!(built, Ok(Some(_))),
-                egui::Button::new("Change roof"),
-            )
-            .clicked();
-        if let (true, Ok(Some(action))) = (clicked, built)
-            && !self.refused_by_pending("Edit roof")
-        {
-            for name in roof::EDIT_BOXES {
-                self.typed.remove(&format!("{id}/roof-{name}"));
-            }
-            self.propose_actions("Edit roof", vec![action]);
-        }
-    }
-
     /// The first roof the plan has over the seed of `space`.
-    fn roof_over(&self, doc: &archviz_core::Document, space: Uuid) -> Option<Entity> {
+    pub(crate) fn roof_over(&self, doc: &archviz_core::Document, space: Uuid) -> Option<Entity> {
         let seed = &doc.spaces.get(&space)?.seed;
         let Some((_, Ok(scene))) = &self.scene else {
             return None;
@@ -142,19 +36,9 @@ impl App {
         {
             self.roof = None;
         }
+        // Shed roof and Select roof are buttons of the space's layout
+        // (room_inspect.rs).
         let Some(draft) = &mut self.roof else {
-            if let Some(Entity::Space(space)) = self.plan.selected {
-                ui.separator();
-                if ui.button("Shed roof").clicked() {
-                    self.roof = Some(roof::Draft::new(space));
-                }
-                // The roof over the room, without click cycling (T-249).
-                if let Some(over) = self.roof_over(&doc, space)
-                    && ui.button("Select roof").clicked()
-                {
-                    self.plan.selected = Some(over);
-                }
-            }
             return;
         };
         let unit = doc.project.default_unit;
@@ -293,13 +177,6 @@ impl App {
             self.propose(&format!("Shed roof over {space}"), commands);
         }
     }
-}
-
-fn capitalized(text: &str) -> String {
-    let mut chars = text.chars();
-    chars
-        .next()
-        .map_or_else(String::new, |c| c.to_uppercase().chain(chars).collect())
 }
 
 #[cfg(test)]

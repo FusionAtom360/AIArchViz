@@ -78,10 +78,9 @@ fn a_user_adds_a_baseboard_sees_it_and_removes_it_again() {
     assert!(!click_on(&ctx, &mut app, "Add baseboard"));
     assert!(app.pending.is_none());
     let drawn = texts(&ctx, &mut app);
-    assert!(
-        drawn
-            .iter()
-            .any(|(t, _)| t.starts_with("Height") && t.contains("4\"") && t.contains("Proposed")),
+    assert_eq!(
+        crate::inspect_support::row(&drawn, "Height"),
+        ["Height", "0'-4\"", "Proposed"],
         "{:?}",
         drawn.iter().map(|(t, _)| t).collect::<Vec<_>>()
     );
@@ -128,12 +127,12 @@ fn a_user_adds_a_baseboard_sees_it_and_removes_it_again() {
         Some(feature)
     );
 
-    // Remove: selecting the feature offers Edit parameters and Remove.
+    // Remove: selecting the feature offers its parameter rows and Remove.
     app.plan.selected = Some(Entity::Feature(feature));
     let drawn = texts(&ctx, &mut app);
     let has = |s: &str| drawn.iter().any(|(t, _)| t == s);
-    assert!(has("Selection: baseboard on W-008"), "{}", app.status());
-    assert!(has("Edit parameters") && has("Remove"));
+    assert!(has("Baseboard") && has("on W-008"), "{}", app.status());
+    assert!(has("Height") && has("Remove"));
     let (what, kinds) = proposed(&ctx, &mut app, "Remove");
     assert_eq!(what, "Remove baseboard from W-008");
     assert_eq!(kinds, ["\"remove_operator\""]);
@@ -141,8 +140,8 @@ fn a_user_adds_a_baseboard_sees_it_and_removes_it_again() {
     assert_eq!(canonical(&app), before, "the original document is back");
 }
 
-/// Edit parameters proposes removing the feature and applying it again
-/// with the new values; the children keep their ids.
+/// A parameter row proposes removing the feature and applying it again
+/// with the new value; the children keep their ids.
 #[test]
 fn editing_a_features_parameters_regenerates_its_children_with_the_same_ids() {
     let (ctx, mut app, _) = opened("operator-edit");
@@ -156,17 +155,18 @@ fn editing_a_features_parameters_regenerates_its_children_with_the_same_ids() {
     let (feature, _) = only_feature(&app);
 
     app.plan.selected = Some(Entity::Feature(feature));
-    assert!(!click_on(&ctx, &mut app, "Edit parameters"));
+    texts(&ctx, &mut app);
     assert!(app.pending.is_none());
-    let draft = app
-        .operators
-        .draft
-        .as_mut()
-        .unwrap_or_else(|| panic!("the form is open"));
-    draft.fields.insert("height".into(), "6\"".into());
-    let drawn = texts(&ctx, &mut app);
-    assert!(drawn.iter().any(|(t, _)| t == "reads as 0'-6\""));
-    let (what, kinds) = proposed(&ctx, &mut app, "Propose");
+    crate::inspect_support::type_and_enter(&ctx, &mut app, format!("{feature}/height"), "6\"");
+    let (what, review) = app
+        .pending
+        .as_ref()
+        .unwrap_or_else(|| panic!("no proposal: {}", app.status()));
+    let confirmed = review.clone().confirm();
+    let kinds: Vec<String> = confirmed.pending().action["commands"]
+        .as_array()
+        .map(|a| a.iter().map(|c| c["kind"].to_string()).collect())
+        .unwrap_or_default();
     assert_eq!(what, "Edit baseboard on W-008");
     assert_eq!(kinds, ["\"remove_operator\"", "\"apply_operator\""]);
     confirm_offscreen(&mut app);
@@ -191,13 +191,15 @@ fn a_light_grid_needs_a_fixture_and_its_lights_select_the_grid() {
         .next()
         .unwrap_or_else(|| panic!("a space"));
     app.plan.selected = Some(Entity::Space(space));
+    open_operators(&ctx, &mut app);
     assert_eq!(offered(&ctx, &mut app), ["Add ceiling light grid"]);
     click_on(&ctx, &mut app, "Add ceiling light grid");
     let drawn = texts(&ctx, &mut app);
-    assert!(
-        drawn
-            .iter()
-            .any(|(t, _)| t.contains("Fixture") && t.contains("required")),
+    assert_eq!(
+        crate::inspect_support::row(&drawn, "Fixture")
+            .last()
+            .map(String::as_str),
+        Some("required"),
         "{:?}",
         drawn.iter().map(|(t, _)| t).collect::<Vec<_>>()
     );
@@ -235,5 +237,6 @@ fn a_slab_is_offered_the_floor_finish() {
     let (ctx, mut app, doc) = opened("operator-slab");
     let slab = *doc.slabs.keys().next().unwrap_or_else(|| panic!("a slab"));
     app.plan.selected = Some(Entity::Slab(slab));
+    open_operators(&ctx, &mut app);
     assert_eq!(offered(&ctx, &mut app), ["Add floor finish"]);
 }

@@ -1,4 +1,6 @@
-//! The Room tool and the selected room (T-217, T-217b).
+//! The Room tool (T-217, T-217b). A selected space, slab or ceiling is laid
+//! out in room_inspect.rs (T-333r); the Room tool's own list of them keeps
+//! the "new" boxes of `room_edit_row`, as tool options.
 
 use crate::App;
 use crate::WARN;
@@ -202,38 +204,6 @@ impl App {
         {
             self.room.draft = None;
             self.propose(&format!("Room {name}"), commands);
-        }
-    }
-
-    /// For a selected space, slab or ceiling outside the Room tool: its
-    /// fields, editable through SetSpace, SetSlab and SetCeiling (T-217b,
-    /// Q-89).
-    pub(crate) fn room_fields(&mut self, ui: &mut egui::Ui) {
-        let (Some(session), Some(entity)) = (&self.session, self.plan.selected) else {
-            return;
-        };
-        if self.plan.room
-            || !matches!(
-                entity,
-                Entity::Space(_) | Entity::Slab(_) | Entity::Ceiling(_)
-            )
-        {
-            return;
-        }
-        let doc = session.document();
-        ui.separator();
-        // What Delete removes with a space (T-247), as the status line says.
-        if let (Entity::Space(_), Some((version, of, text))) = (entity, &self.delete_preview)
-            && *version == session.version()
-            && *of == entity
-        {
-            ui.label(text);
-        }
-        if let Some((what, id, action)) = room_edit_row(ui, &doc, entity, &mut self.room.edits)
-            && !self.refused_by_pending(&what)
-        {
-            self.room.edits.remove(&id);
-            self.propose_actions(&what, vec![action]);
         }
     }
 }

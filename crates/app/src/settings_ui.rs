@@ -139,7 +139,7 @@ mod tests {
                 .unwrap_or_else(|| panic!("slab"))
         };
 
-        retype_room(&ctx, &mut app, Entity::Slab(slab), 0, "6", "Change slab");
+        retype_room(&ctx, &mut app, Entity::Slab(slab), 0, "6");
         commit_review(&mut app);
         assert_eq!(thickness(&app).value, Length::from_nanometers(6 * INCH));
         click_on(&ctx, &mut app, "Undo");
@@ -163,7 +163,7 @@ mod tests {
         );
         let in_feet = canonical(&app);
 
-        retype_room(&ctx, &mut app, Entity::Slab(slab), 0, "6", "Change slab");
+        retype_room(&ctx, &mut app, Entity::Slab(slab), 0, "6");
         commit_review(&mut app);
         assert_eq!(thickness(&app).value, Length::from_nanometers(6 * FT));
         click_on(&ctx, &mut app, "Undo");

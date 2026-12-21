@@ -195,7 +195,7 @@ fn clicking_a_ceiling_and_the_roof_in_the_3d_view_selects_each() {
     );
     let panel = texts(&ctx, &mut app);
     assert!(
-        panel.iter().any(|(t, _)| t == "Selection: ceiling"),
+        panel.iter().any(|(t, _)| t.starts_with("Ceiling, ")),
         "{panel:?}"
     );
 
@@ -208,13 +208,13 @@ fn clicking_a_ceiling_and_the_roof_in_the_3d_view_selects_each() {
     );
     let panel = texts(&ctx, &mut app);
     assert!(
-        panel.iter().any(|(t, _)| t == "Selection: roof"),
+        panel.iter().any(|(t, _)| t.starts_with("Shed roof, ")),
         "{panel:?}"
     );
-    // The roof's fields are shown, read-only (editing is T-230).
+    // The roof's fields are rows (T-333r).
     for label in ["Slope direction", "Pitch", "Thickness"] {
         assert!(
-            panel.iter().any(|(t, _)| t.starts_with(label)),
+            panel.iter().any(|(t, _)| t == label),
             "{label} missing: {panel:?}"
         );
     }
@@ -255,7 +255,7 @@ fn a_roof_on_the_plan_is_selected_by_a_click_inside_it() {
     );
     let panel = texts(&ctx, &mut app);
     assert!(
-        panel.iter().any(|(t, _)| t == "Selection: roof"),
+        panel.iter().any(|(t, _)| t.starts_with("Shed roof, ")),
         "{panel:?}"
     );
     // The selected roof's outline is drawn in the selection color.
