@@ -44,6 +44,7 @@ fn barn_doc(wall: u8, start: i64, slide: HostEnd, face: WallSide, overlap: i64) 
         overlap: proposed(len(overlap * IN)),
         standoff: proposed(len(2 * IN)),
         rail_height: proposed(len(4 * IN)),
+        leaf_thickness: None,
     });
     doc
 }

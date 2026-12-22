@@ -412,9 +412,10 @@ fn style_text(style: &Option<OpeningStyle>) -> String {
             overlap,
             standoff,
             rail_height,
+            leaf_thickness: thick,
         }) => format!(
             "a barn door sliding toward the {} end{}, rail on the {} face{}, overlap {}, \
-             standoff {}, rail {} above the head{}",
+             standoff {}, rail {} above the head{}, leaf {} thick{}",
             end_word(slide_toward.value),
             proposed(slide_toward.source),
             face_word(mount_face.value),
@@ -422,7 +423,9 @@ fn style_text(style: &Option<OpeningStyle>) -> String {
             sourced(overlap),
             sourced(standoff),
             len(rail_height.value),
-            proposed(rail_height.source)
+            proposed(rail_height.source),
+            len(leaf_thickness(thick.as_ref()).value),
+            proposed(leaf_thickness(thick.as_ref()).source)
         ),
         Some(OpeningStyle::Slider2) => "a two-pane slider with one pane fixed".to_string(),
     }

@@ -24,7 +24,7 @@ use crate::document::{
     DatumGeometry, Direction, Document, Function, HostEnd, ItemSide, KnownDistance, Layer,
     LightKind, OpeningEdge, OpeningKind, OpeningStyle, Placement, Point, PropertyValue, Provenance,
     Reference, Source, Sourced, TileSize, VariantKind, ViolationKey, ViolationKind, WallSide,
-    WallTop,
+    WallTop, leaf_thickness,
 };
 use crate::edit::{MoveOutcome, displacement, request_for};
 use crate::identity::Uuid;

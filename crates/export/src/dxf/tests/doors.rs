@@ -84,6 +84,7 @@ fn doors() -> Document {
         overlap: stated(len(OVER)),
         standoff: stated(len(STANDOFF)),
         rail_height: stated(len(4 * IN)),
+        leaf_thickness: Some(stated(len(LEAF_THICKNESS))),
     };
     add(&mut doc, 2, 1, (20, 36), OpeningKind::Door, barn);
     let garage = OpeningStyle::Garage {
@@ -206,6 +207,29 @@ fn each_style_draws_its_symbol_exactly() {
         Drawn::Rect(inch(120, 2), inch(216, 82)),
     ];
     assert_eq!(got, want);
+}
+
+/// The barn leaf's outlines follow its thickness exactly (T-579).
+#[test]
+fn a_barn_leaf_is_drawn_at_its_thickness() {
+    let mut doc = doors();
+    if let Some(OpeningStyle::Barn { leaf_thickness, .. }) = doc
+        .openings
+        .get_mut(&uid(10, 2))
+        .and_then(|o| o.style.as_mut())
+    {
+        *leaf_thickness = Some(stated(len(3 * IN)));
+    }
+    let thick = STANDOFF + 3 * IN;
+    let leaf = 36 * IN + 2 * OVER;
+    let face = 238 * IN;
+    let got = drawn(&derived(doc));
+    for rect in [
+        Drawn::Rect((face - thick, 20 * IN - OVER), (face, 56 * IN + OVER)),
+        Drawn::Rect((face - thick, 56 * IN), (face, 56 * IN + leaf)),
+    ] {
+        assert!(got.contains(&rect), "{rect:?} not in {got:?}");
+    }
 }
 
 #[test]

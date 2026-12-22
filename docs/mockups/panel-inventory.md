@@ -72,7 +72,7 @@ Hover on a marking: the door or window in the echo's words (it has no label), th
 
 3D view: the swept sector of each hinged door, a flat translucent decal on the floor.
 
-Inspect, selected door or window: a "Door" or "Window" section after Geometry. Type (Plain and the styles of the kind); hinged: Hinge, Swings toward, Swing angle; barn: Slides toward, Mounted on, Overlap, Standoff, Rail height. A drop-down proposes on pick, a field on Enter.
+Inspect, selected door or window: a "Door" or "Window" section after Geometry. Type (Plain and the styles of the kind); hinged: Hinge, Swings toward, Swing angle; barn: Slides toward, Mounted on, Overlap, Standoff, Rail height, Thickness (the leaf's, T-579). A drop-down proposes on pick, a field on Enter.
 
 ## Hover text on the plan (T-578)
 

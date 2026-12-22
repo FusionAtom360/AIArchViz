@@ -22,6 +22,7 @@ fn style(slide_toward: HostEnd, mount_face: WallSide) -> OpeningStyle {
         overlap: proposed(BARN_OVERLAP),
         standoff: proposed(BARN_STANDOFF),
         rail_height: proposed(BARN_RAIL_HEIGHT),
+        leaf_thickness: Some(proposed(BARN_LEAF_THICKNESS)),
     }
 }
 
@@ -274,4 +275,47 @@ fn the_barn_door_is_within_the_budget_and_deterministic() {
 fn golden_barn() {
     let text = listing(&barn(&middle(HostEnd::NodeB, WallSide::Left)).unwrap());
     insta::assert_snapshot!(text);
+}
+
+/// Done when: the model follows the thickness exactly (T-579). The planks
+/// take what the 3/4 in brace leaves, or half of a thin leaf (DEC-81).
+#[test]
+fn the_leaf_is_as_thick_as_the_style_says() {
+    let cases = [
+        (IN / 2, IN / 4),
+        (IN, IN / 2),
+        (3 * IN / 2, 3 * IN / 4),
+        (7 * IN / 4, IN),
+        (4 * IN, 13 * IN / 4),
+    ];
+    for (thick, planks) in cases {
+        for (slide, face) in SIDES {
+            let mut doc = middle(slide, face);
+            if let Some(OpeningStyle::Barn { leaf_thickness, .. }) =
+                &mut doc.openings.get_mut(&DOOR).unwrap().style
+            {
+                *leaf_thickness = Some(sourced(thick));
+            }
+            let model = barn(&doc).unwrap();
+            assert_closed_and_outward(&model);
+            let back = 2 * IN + BARN_STANDOFF.nanometers();
+            let depth = |lo: i64, hi: i64| match face {
+                WallSide::Left => [lo, hi],
+                WallSide::Right => [-hi, -lo],
+            };
+            let leaf = &slot(&model, "leaf").solids;
+            let (lo, hi) = bounds(leaf.iter());
+            assert_eq!(depth(lo[1], hi[1]), [back, back + thick], "{thick}");
+            // The last solid is the diagonal of the brace.
+            let (lo, hi) = bounds(leaf[leaf.len() - 1..].iter());
+            assert_eq!(
+                depth(lo[1], hi[1]),
+                [back + planks, back + thick],
+                "{thick}"
+            );
+            // Nothing of the hardware goes into the wall.
+            let (lo, hi) = bounds(slot(&model, "hardware").solids.iter());
+            assert!(depth(lo[1], hi[1])[0] >= 2 * IN);
+        }
+    }
 }

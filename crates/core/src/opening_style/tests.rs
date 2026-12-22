@@ -100,6 +100,7 @@ fn barn() -> StyleRequest {
         overlap: None,
         standoff: None,
         rail_height: None,
+        leaf_thickness: None,
     }
 }
 
@@ -222,6 +223,7 @@ fn panel_counts_and_barn_lengths_are_checked() -> Result<(), String> {
             overlap: if which == 0 { bad } else { None },
             standoff: if which == 1 { bad } else { None },
             rail_height: if which == 2 { bad } else { None },
+            leaf_thickness: None,
         };
         assert!(
             invalid(apply(&door, &style_command(d, Some(request)))),
@@ -269,6 +271,7 @@ fn defaults_are_proposed_catalog_values() -> Result<(), String> {
             overlap: proposed(inches(2)),
             standoff: proposed(inches(2)),
             rail_height: proposed(inches(4)),
+            leaf_thickness: Some(proposed(crate::defaults::BARN_LEAF_THICKNESS)),
         })
     );
     let (window, w) = opening_doc(OpeningKind::Window)?;
@@ -430,3 +433,5 @@ proptest! {
         }
     }
 }
+
+mod thickness;

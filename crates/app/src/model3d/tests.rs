@@ -1,6 +1,6 @@
 use super::*;
 use crate::camera::Mode;
-use archviz_core::{Axis, wall_geometry};
+use archviz_core::{Action, Axis, Direction, SetOpeningStyle, StyleRequest, wall_geometry};
 
 const IN: i128 = 25_400_000;
 const FT: i128 = 12 * IN;
@@ -251,4 +251,43 @@ fn every_wall_door_and_slab_has_a_solid() {
             .iter()
             .all(|i| !i.triangles.is_empty() && !i.edges.is_empty())
     );
+}
+
+/// Done when: the 3D view shows the barn model, not a plain slab, and the
+/// model follows the leaf thickness exactly (T-579).
+#[test]
+fn a_barn_door_is_drawn_as_planks_and_a_rail() {
+    use crate::test_support::doors::{add_opening, barn, door_room};
+    let (_, mut app) = door_room("model3d-barn");
+    let id = add_opening(&mut app, Direction::PosX, 4, 3, barn());
+    let bounds = |app: &crate::App| {
+        let doc = crate::test_support::document(app);
+        let model = Model::build(&doc).unwrap_or_else(|e| panic!("{e}"));
+        let door = model.items.iter().find(|i| i.id == id).unwrap();
+        // A slab is one box of 12 triangles.
+        assert!(door.triangles.len() > 200, "{}", door.triangles.len());
+        door.bounds().unwrap()
+    };
+    let (lo, hi) = bounds(&app);
+    // The rail spans the 40 in leaf closed (2 in past each jamb of the
+    // 36 in door) and slid from the far jamb.
+    assert_eq!(hi[0] - lo[0], 78 * IN);
+    app.propose_actions(
+        "Thickness",
+        vec![Action::SetOpeningStyle(SetOpeningStyle {
+            opening: id,
+            style: Some(StyleRequest::Barn {
+                slide_toward: None,
+                mount_face: None,
+                overlap: None,
+                standoff: None,
+                rail_height: None,
+                leaf_thickness: Some(Length::from_nanometers(3 * 25_400_000)),
+            }),
+        })],
+    );
+    crate::test_support::confirm_offscreen(&mut app);
+    let (lo3, hi3) = bounds(&app);
+    assert_eq!((lo3[0], hi3[0]), (lo[0], hi[0]));
+    assert_eq!(hi3[1] - hi[1], 5 * IN / 4);
 }

@@ -11,9 +11,8 @@
 
 use super::garage::share;
 use super::*;
-use crate::defaults::BARN_LEAF_THICKNESS;
 use crate::defaults::doors::*;
-use crate::document::{Direction, HostEnd, WallSide};
+use crate::document::{Direction, HostEnd, WallSide, leaf_thickness};
 use crate::door_zone::{BarnZone, ZoneShape, door_zone};
 
 pub(super) const GENERATOR: OpeningGenerator = OpeningGenerator {
@@ -93,10 +92,17 @@ impl Leaf {
             overlap,
             standoff,
             rail_height,
+            leaf_thickness: stored,
         } = input.style
         else {
             return Err(OpeningModelError::DoesNotFit("not a barn door"));
         };
+        let thick = leaf_thickness(stored.as_ref()).value;
+        if !(BARN_MIN_LEAF_THICKNESS..=COORDINATE_LIMIT).contains(&thick) {
+            return Err(OpeningModelError::BadSize("leaf thickness"));
+        }
+        let thick = thick.nanometers();
+        let brace = BARN_BRACE_THICKNESS.nanometers().min(thick / 2);
         for (what, size) in [
             ("overlap", overlap.value),
             ("standoff", standoff.value),
@@ -122,8 +128,8 @@ impl Leaf {
             z: [gap, top],
             wall,
             back,
-            front: back + BARN_PLANK_THICKNESS.nanometers(),
-            outer: back + BARN_LEAF_THICKNESS.nanometers(),
+            front: back + thick - brace,
+            outer: back + thick,
             rail_z: height + rail_height.value.nanometers(),
             mirror: [
                 (slide_toward.value == HostEnd::NodeA).then_some(width % 2),

@@ -26,6 +26,7 @@ pub(crate) fn barn() -> StyleRequest {
         overlap: None,
         standoff: None,
         rail_height: None,
+        leaf_thickness: None,
     }
 }
 

@@ -216,3 +216,49 @@ fn a_door_violation_does_not_block_the_proposal_that_makes_it() {
     assert!(!has(&drawn, "Accept"), "{drawn:?}");
     confirm_offscreen(&mut app);
 }
+
+/// Done when: the row proposes only the thickness (T-579).
+#[test]
+fn the_thickness_row_proposes_only_the_thickness() {
+    let (ctx, mut app, id) = selected("style-thickness", barn());
+    let drawn = texts_in(&ctx, &mut app, SIZE);
+    assert_eq!(
+        row(&drawn, "Thickness"),
+        ["Thickness", "0'-1 3/4\"", "Proposed"]
+    );
+    type_and_enter(
+        &ctx,
+        &mut app,
+        format!("{id}/style/leaf_thickness"),
+        "1/4\"",
+    );
+    assert!(app.pending.is_none(), "{:?}", pending_what(&app));
+    assert!(app.message.contains("1/2 in"), "{}", app.message);
+    type_and_enter(
+        &ctx,
+        &mut app,
+        format!("{id}/style/leaf_thickness"),
+        "2 1/4\"",
+    );
+    assert_eq!(
+        pending_what(&app),
+        Some("Change leaf thickness"),
+        "{}",
+        app.message
+    );
+    let paths = changes(&app);
+    assert!(!paths.is_empty());
+    assert!(
+        paths.iter().all(|p| p.starts_with("/style/leaf_thickness")),
+        "{paths:?}"
+    );
+    let echo = app.pending.as_ref().map(|(_, r)| r.echo.join(" "));
+    assert!(
+        echo.as_deref()
+            .is_some_and(|e| e.contains("leaf 0'-2 1/4\" thick")),
+        "{echo:?}"
+    );
+    confirm_offscreen(&mut app);
+    let drawn = texts_in(&ctx, &mut app, SIZE);
+    assert_eq!(row(&drawn, "Thickness")[1], "0'-2 1/4\"");
+}

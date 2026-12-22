@@ -46,6 +46,7 @@ pub(super) fn barn(slide_toward: HostEnd, mount_face: WallSide) -> OpeningStyle 
         overlap: proposed(defaults::BARN_OVERLAP),
         standoff: proposed(defaults::BARN_STANDOFF),
         rail_height: proposed(defaults::BARN_RAIL_HEIGHT),
+        leaf_thickness: None,
     }
 }
 
