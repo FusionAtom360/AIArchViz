@@ -1420,7 +1420,12 @@ Order: T-550, T-551, T-552 and T-553 are the opening data, clearance and drawing
 - Build: hovering walls, openings, equipment, rooms, slabs, ceilings, roofs, dimensions and operator features in the plan shows the object's name in words, as the T-552 door markings do, with lengths in feet-inches.
 - Done when: an app test for each object kind; the owner has reviewed a screenshot.
 
-**T-508 Hardening and documentation.** Depends on every other Phase 5 task, T-550 to T-578 included; runs last.
+**T-579 A barn door's leaf thickness is editable.** Spec 6, 6.4, 8.2; added at the owner's request (G-18, 2026-12-21). Depends on T-550, T-551, T-552, T-556. First step: a DECISIONS.md entry for the new field.
+
+- Build: the barn style gains a leaf thickness, serialized with a default so existing documents load unchanged, the default (1 3/4 in) from the catalog and marked Proposed. SetOpeningStyle, its echo and the CLI and MCP schemas carry it; the Inspect tab gains a Thickness row that proposes on Enter in feet-inches; the model, the clearance zones, the plan symbol and the DXF use it. A thickness the model cannot be built with is refused.
+- Done when: a document without the field re-serializes to the same bytes; app tests show the row proposing only the thickness; the model and the slid zone follow it exactly (0 nm); goldens reviewed; the 3D view in the app shows the barn model (planks and rail), not a plain slab, for a barn door.
+
+**T-508 Hardening and documentation.** Depends on every other Phase 5 task, T-550 to T-579 included; runs last.
 
 - Build: a 500-element performance test covering solve, export and load; a non-technical user guide for the client with screenshots; a developer README.
 - Done when: the budgets recorded in docs/DECISIONS.md are met and you have reviewed the documents.
