@@ -60,7 +60,7 @@ fn room(doc: Document) -> Result<Document, String> {
     Ok(doc)
 }
 
-fn package(root: &Path, work: &Path, dir: &Path) -> Result<(), String> {
+pub(super) fn package(root: &Path, work: &Path, dir: &Path) -> Result<(), String> {
     write(&room(l_room(root, work)?)?, dir)
 }
 

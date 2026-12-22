@@ -16,7 +16,6 @@
 #include "Components/VolumetricCloudComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
-#include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
 #include "Engine/World.h"
 #include "Misc/CommandLine.h"
@@ -176,27 +175,6 @@ bool AArchVizViewer::Reload(FString& Error)
 	return true;
 }
 
-void AArchVizViewer::EnsureExposure()
-{
-	APostProcessVolume* Volume = Cast<APostProcessVolume>(Exposure);
-	if (!Volume)
-	{
-		// The engine's automatic exposure stops at 8 candelas per square meter,
-		// which a few fixtures pass: the room would draw white. Only the ceiling
-		// is raised, so what is dimmer looks as it did.
-		Volume = GetWorld()->SpawnActor<APostProcessVolume>();
-		Volume->bUnbound = true;
-		Volume->Settings.bOverride_AutoExposureMaxBrightness = true;
-		Volume->Settings.AutoExposureMaxBrightness = 100000;
-		Exposure = Volume;
-	}
-	// A trace of the screen finds a lit lens or tube in view and lights the
-	// room with it a second time, by an amount that changes with where one
-	// looks. Rooms without fixtures keep the engine's traces.
-	Volume->Settings.bOverride_LumenFinalGatherScreenTraces = !Result.Glows.IsEmpty();
-	Volume->Settings.LumenFinalGatherScreenTraces = false;
-}
-
 void AArchVizViewer::EnsureSky()
 {
 	if (Sky.Num() > 0 || FParse::Param(FCommandLine::Get(), TEXT("ArchVizNoSky")))
@@ -205,12 +183,15 @@ void AArchVizViewer::EnsureSky()
 	}
 	// Engine defaults, as the default template has them; the sun feeds the
 	// atmosphere and the sky light captures what the atmosphere draws.
-	// The values are those of the template's actors, as copied from the editor.
+	// The values are those of the template's actors, as copied from the
+	// editor, but the sun's strength.
 	ADirectionalLight* SunActor = GetWorld()->SpawnActor<ADirectionalLight>();
 	UDirectionalLightComponent* SunLight = CastChecked<UDirectionalLightComponent>(SunActor->GetLightComponent());
 	SunLight->SetMobility(EComponentMobility::Movable);
 	SunLight->SetAtmosphereSunLight(true);
-	SunLight->SetIntensity(6);
+	// The sun's illuminance in lux above the atmosphere, which takes its
+	// share by the sun's height: the lamps are in lumens (DEC-100, Q-165).
+	SunLight->SetIntensity(120000);
 	SunLight->SetUseTemperature(true);
 	SunLight->SetLightSourceAngle(0.7357f);
 	SunLight->SetDynamicShadowDistanceMovableLight(20000);

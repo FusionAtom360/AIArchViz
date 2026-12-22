@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: MIT
 // The sun the viewer moves with T (T-565, spec 12.4).
 
+#include "ArchVizSun.h"
+
 #include "ArchVizPawn.h"
 #include "ArchVizViewer.h"
 #include "GameFramework/PlayerController.h"
