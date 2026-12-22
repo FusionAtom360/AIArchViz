@@ -11,6 +11,8 @@ Working rules
 - Edit source with the Edit tool. Do not use sed, perl, or python heredocs on source files.
 - Never run a command that can wait for stdin. Put a time limit on every test run (3 minutes for a single crate's tests; the full check may take longer).
 - One session at a time per checkout. If another cargo build is running here, wait for it to finish. Never set `CARGO_TARGET_DIR`: a new target folder is a cold build of about 15 minutes.
+- Keep cargo runs cheap. No workspace-wide build, test or clippy outside the final full check. Do not repeat a build to read its output again: log it to a file and read the file. Run long commands in the background and do other work meanwhile. Pass fmt and clippy on the touched crates before the full check; if one test fails in it, rerun that test alone, and the full check only if code changed.
+- When other sessions work in other worktrees, start the full check only when no other `cargo xtask` is running: timing budgets fail under load.
 - Never change `RUSTFLAGS`, `build.rustflags` or `--cap-lints`, and never run `cargo clean`. Each forces a rebuild of the workspace or of every dependency. If unfinished code fails on warnings, add a temporary `#[allow(...)]` and remove it before the check.
 - Test one crate per command (`cargo test -p <crate> <filter>`), and run the full `cargo xtask check` once at the end.
 - Run the full `cargo xtask check` as a background command (`run_in_background`) with `timeout 1800`, writing its output to a log file in the scratchpad, and wait for its notification. Never run it in the foreground or under `timeout 590` or `timeout 595`: the check needs 10 to 13 minutes, so that timeout kills it partway and the run is wasted.
