@@ -1440,7 +1440,12 @@ Order: T-550, T-551, T-552 and T-553 are the opening data, clearance and drawing
 - Build: at G-20 the frame rate was poor with much stuttering, where G-19 ran well. Measure on an otherwise idle machine first (frame time distribution and hitches, at several views, not only the start view), find the cause (fixture shadow lights, the shadow light limit, hit lighting, MegaLights off), and fix it. The G-20 sample scene also has a window overlapping the cased opening: fix the sample.
 - Done when: before and after frame time distributions on the same machine are recorded in DECISIONS.md with a budget the owner approves; screenshots; then gate G-20 again.
 
-**T-508 Hardening and documentation.** Depends on every other Phase 5 task, T-550 to T-582 included; runs last.
+**T-583 Every relevant command is available to the assistant.** Spec 8.2, 9.1; added at the owner's request (2026-12-22). Depends on T-571, T-573.
+
+- Build: audit every core command against the assistant's tools and list each as offered, missing, or deliberately withheld with the reason (for example, something only the user may do, such as approving a domain). Offer the missing relevant ones, at least `set_occurrence_type` (DEC-90), `set_material` (DEC-68) and model variant slots (DEC-91). Everything goes through the same review and Confirm; the agent computes no coordinates (P2). Record the list in DECISIONS.md.
+- Done when: a test fails if a core command is neither offered nor on the withheld list; agent tests show each newly offered command proposed and one refusal for it; names and descriptions stay marked untrusted.
+
+**T-508 Hardening and documentation.** Depends on every other Phase 5 task, T-550 to T-583 included; runs last.
 
 - Build: a 500-element performance test covering solve, export and load; a non-technical user guide for the client with screenshots; a developer README.
 - Done when: the budgets recorded in docs/DECISIONS.md are met and you have reviewed the documents.
