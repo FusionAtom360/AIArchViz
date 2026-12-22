@@ -1430,7 +1430,12 @@ Order: T-550, T-551, T-552 and T-553 are the opening data, clearance and drawing
 - Build: in the packaged build with the sky on, walls and doors the sun does not reach render black. Find the cause first (the T-557 report suspects runtime meshes get almost no indirect light; unverified), then give them indirect light from the sky and the sun.
 - Done when: a lit probe rendered off screen shows a shaded interior wall with a window clearly above black; the sunlit surfaces do not wash out; glass still passes its T-557 probe; screenshots of the G-19 viewpoints for the owner.
 
-**T-508 Hardening and documentation.** Depends on every other Phase 5 task, T-550 to T-580 included; runs last.
+**T-581 The UE host's exposure keeps interiors readable from every angle.** Spec 12.3, 12.4; added at the owner's request (G-19, 2026-12-22). Depends on T-561, T-565, T-580.
+
+- Build: in the packaged build an interior looks right from some angles and too dark from others. The owner suspects auto exposure and asks for it to be clamped. Confirm the cause first (compare the same room with and without a window or sunlit patch in view), then limit the exposure range so the view's direction changes brightness little. Check it with the sun up, the sun low, and fixtures lit.
+- Done when: a probe in a game view reads the same interior wall from two directions, one with a window in view and one without, and the two readings are within a bound recorded in DECISIONS.md; neither is near black and sunlit surfaces do not wash out; screenshots for the owner; then gate G-19 again.
+
+**T-508 Hardening and documentation.** Depends on every other Phase 5 task, T-550 to T-581 included; runs last.
 
 - Build: a 500-element performance test covering solve, export and load; a non-technical user guide for the client with screenshots; a developer README.
 - Done when: the budgets recorded in docs/DECISIONS.md are met and you have reviewed the documents.
