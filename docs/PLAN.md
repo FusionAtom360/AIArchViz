@@ -1400,7 +1400,27 @@ Order: T-550, T-551, T-552 and T-553 are the opening data, clearance and drawing
 - Build: a source adapter interface the agent tools and the browser's Online tab both use (search, preview, fetch, license, published size), so agent and human searches follow one path with CC0 results first; Settings gets a Sources list showing each domain, its kind (CC0 library, paid library, manufacturer, own folder), its status (off, on, approved this project) and an "Add source" action that needs the same per-domain approval as T-504 (never from text on a page). Candidate adapters, each to be checked against its current terms and API before adoption and recorded in DECISIONS.md with the result: ambientCG and Poly Haven (CC0 materials and models), one more CC0 texture library, one CC0 or open-license model library, and, only if its terms and token handling allow, Sketchfab (per-model licenses, so each is classified individually; the API token never goes to a file, a log or the chat). A watched local folder becomes a source (the folder import of T-511). Pagination, a result cache with an age, and a rate limit per domain. Names and descriptions stay marked untrusted, with the injection tests of T-514 extended to every new adapter.
 - Done when: the injection tests pass for each adapter; a search over two sources lists CC0 first and merges duplicates by content hash; a source cannot be added or turned on without a user action; an offline source or a malformed answer is shown as that source being unavailable, not as an error for the whole search; the Online tab shows previews with their license and size, and a material with no published size cannot be committed until the user confirms its tile size.
 
-**T-508 Hardening and documentation.** Depends on every other Phase 5 task, T-550 to T-574 included; runs last.
+**T-575 The Room tool's Propose does nothing.** Spec 6, 7.7; added at the owner's request (G-18, 2026-12-21). Depends on T-217.
+
+- Build: reproduce first. The owner clicked inside four drawn walls, typed a name, clicked Propose, and saw nothing happen; the assistant then made the same room from an interior point. Find the cause and fix it. A refused or failed proposal from any tool says why where the user is looking, not only in the status line.
+- Done when: an app test drives the same steps (walls drawn with the Wall tool, click inside, type a name, click Propose) and fails before the fix; after it the proposal is shown for Confirm; a refusal is visible beside the button.
+
+**T-576 The assistant makes a room without asking for coordinates.** Spec 7.7, 9.1; added at the owner's request (G-18, 2026-12-21). Depends on T-575.
+
+- Build: when the user asks for a room inside walls that already exist, the assistant finds the enclosed area itself (core derives it, and the interior point, so the agent computes no coordinate, spec P2) and asks only when more than one area could be meant, in the user's words. It never asks for coordinates, a corner node or the wall thickness.
+- Done when: a test with the request "Create a room inside the four drawn walls named Test-1. Include the default floor and ceiling." proposes the room in one turn with no question; with two enclosed areas it asks which one by the walls' or rooms' names.
+
+**T-577 The assistant does not dimension equipment by default.** Spec 9.1; added at the owner's request (G-18, 2026-12-21). Depends on T-312.
+
+- Build: placing equipment or furniture adds no dimension constraint unless the user asks for one. Remove the instruction in crates/agent/src/prompt.rs that asks for determining_dimensions after a floor item, which contradicts the later "add no constraint" line. Walls, nodes and other geometry keep their dimensions.
+- Done when: agent tests show a placement proposal with no add_constraint command, a requested dimension still added, and wall dimensioning unchanged.
+
+**T-578 Hover text on other objects.** Spec 11.1, 12.4; added at the owner's request (G-18, 2026-12-21). Depends on T-552. Mockup first in docs/mockups/panel-inventory.md.
+
+- Build: hovering walls, openings, equipment, rooms, slabs, ceilings, roofs, dimensions and operator features in the plan shows the object's name in words, as the T-552 door markings do, with lengths in feet-inches.
+- Done when: an app test for each object kind; the owner has reviewed a screenshot.
+
+**T-508 Hardening and documentation.** Depends on every other Phase 5 task, T-550 to T-578 included; runs last.
 
 - Build: a 500-element performance test covering solve, export and load; a non-technical user guide for the client with screenshots; a developer README.
 - Done when: the budgets recorded in docs/DECISIONS.md are met and you have reviewed the documents.

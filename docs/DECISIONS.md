@@ -794,3 +794,10 @@ MegaLights on
 - Status: approved by the owner, 2026-12-21.
 - Decision: the barn door part sizes proposed by T-556 in `crates/core/src/defaults/doors.rs` (catalog version 10) are the catalog values.
 - Rationale: the plan names the parts but not their sizes.
+
+## DEC-69: Gate G-18 passed, and the follow-ups from it
+- Date: 2026-12-21
+- Task or spike: T-552
+- Spec section: none changed.
+- Status: recorded from the owner.
+- Decision: gate G-18 and the T-552 mockup review passed. No slider door was asked for (Slider is a window type). The owner asked for hover text on other objects (T-578), reported that the Room tool did not propose (T-575) and that the assistant asked for coordinates and nodes to make a room (T-576), and asked that the assistant add no equipment dimensions by default (T-577).
