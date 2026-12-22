@@ -1425,7 +1425,12 @@ Order: T-550, T-551, T-552 and T-553 are the opening data, clearance and drawing
 - Build: the barn style gains a leaf thickness, serialized with a default so existing documents load unchanged, the default (1 3/4 in) from the catalog and marked Proposed. SetOpeningStyle, its echo and the CLI and MCP schemas carry it; the Inspect tab gains a Thickness row that proposes on Enter in feet-inches; the model, the clearance zones, the plan symbol and the DXF use it. A thickness the model cannot be built with is refused.
 - Done when: a document without the field re-serializes to the same bytes; app tests show the row proposing only the thickness; the model and the slid zone follow it exactly (0 nm); goldens reviewed; the 3D view in the app shows the barn model (planks and rail), not a plain slab, for a barn door.
 
-**T-508 Hardening and documentation.** Depends on every other Phase 5 task, T-550 to T-579 included; runs last.
+**T-580 Surfaces out of direct sun are lit in the UE host.** Spec 12.3, 12.4; added at the owner's request (2026-12-21, from T-557, Q-160). Depends on T-405b, T-557. Comes before gate G-19.
+
+- Build: in the packaged build with the sky on, walls and doors the sun does not reach render black. Find the cause first (the T-557 report suspects runtime meshes get almost no indirect light; unverified), then give them indirect light from the sky and the sun.
+- Done when: a lit probe rendered off screen shows a shaded interior wall with a window clearly above black; the sunlit surfaces do not wash out; glass still passes its T-557 probe; screenshots of the G-19 viewpoints for the owner.
+
+**T-508 Hardening and documentation.** Depends on every other Phase 5 task, T-550 to T-580 included; runs last.
 
 - Build: a 500-element performance test covering solve, export and load; a non-technical user guide for the client with screenshots; a developer README.
 - Done when: the budgets recorded in docs/DECISIONS.md are met and you have reviewed the documents.
