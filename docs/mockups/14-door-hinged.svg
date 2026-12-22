@@ -1,0 +1,68 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800">
+<title>Hinged doors: leaf, arc and hinge dot; the right one meets an item (conflict color)</title>
+<style>
+text{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
+.s{fill:#fff}.m{fill:#808080}.sm{font-size:11px}.h{font-size:15px;fill:#fff}.e{text-anchor:end}.c{text-anchor:middle}
+.am{fill:#d77d00}
+.btn{fill:#3c3c3c}.sel{fill:#005c80}.fld{fill:#0a0a0a}.ln{stroke:#333;stroke-width:1;fill:none}
+</style>
+<rect width="1280" height="800" fill="#1b1b1b"/>
+
+<!-- top bar -->
+<text x="12" y="20" class="s" font-weight="600">Shop</text>
+<text x="52" y="20" class="m">version 12</text>
+<line x1="0" y1="30" x2="1280" y2="30" class="ln"/>
+
+<!-- tool rail; "Door clearances" is new, in the Show group -->
+<line x1="128" y1="30" x2="128" y2="772" class="ln"/>
+<rect x="6" y="38" width="116" height="24" rx="2" class="sel"/><text x="14" y="55" class="s">Select</text><text x="116" y="55" class="e m sm">Esc</text>
+<text x="12" y="82" class="m sm">Draw</text>
+<text x="14" y="104">Walls</text><text x="14" y="128">Opening</text><text x="14" y="152">Equipment</text><text x="14" y="176">Room</text><text x="14" y="200">Split wall</text>
+<text x="12" y="228" class="m sm">Annotate</text>
+<text x="14" y="250">Dimension</text><text x="14" y="274">Measure</text>
+<text x="12" y="302" class="m sm">Show</text>
+<text x="14" y="324">Phases</text><text x="116" y="324" class="e m sm">P</text>
+<rect x="10" y="338" width="13" height="13" rx="2" class="btn"/><path d="M12 344l3 3 6-7" stroke="#fff" stroke-width="1.5" fill="none"/><text x="28" y="349">Door clearances</text>
+
+<!-- canvas -->
+<rect x="129" y="31" width="831" height="741" fill="#151515"/>
+<!-- walls -->
+<g stroke="#b4b4b4" stroke-width="1" fill="none">
+<path d="M211 151H877V673H211Z"/><path d="M229 169H859V655H229Z"/>
+</g>
+<text x="520" y="142" class="sm">W-003</text><text x="520" y="690" class="sm">W-001</text><text x="884" y="420" class="sm">W-002</text><text x="178" y="420" class="sm">W-004</text>
+<text x="500" y="300" class="c">Bedroom</text>
+<rect x="283" y="655" width="108" height="18" fill="#151515" stroke="#008cff" stroke-width="2.5"/>
+<rect x="634" y="655" width="108" height="18" fill="#151515" stroke="#b4b4b4"/>
+<rect x="660" y="580" width="70" height="40" fill="none" stroke="#28965a" stroke-width="1.5"/><text x="664" y="604" class="sm">Table saw</text>
+<path d="M283 655V547" stroke="#e6961e" stroke-width="1.5" fill="none"/><path d="M391 655A108 108 0 0 0 283 547" stroke="#e6961e" stroke-width="1" fill="none"/><circle cx="283" cy="655" r="3.5" fill="#e6961e"/>
+<path d="M634 655V547" stroke="#e62828" stroke-width="1.5" fill="none"/><path d="M742 655A108 108 0 0 0 634 547" stroke="#e62828" stroke-width="1" fill="none"/><circle cx="634" cy="655" r="3.5" fill="#e62828"/>
+<!-- hover words -->
+<rect x="150" y="440" width="328" height="64" rx="3" fill="#2a2a2a" stroke="#555"/>
+<text x="159" y="458" class="s">Door in W-001 at 1'-6" from W-004 right face,</text>
+<text x="159" y="476" class="s">hinge on the right as seen from the swing side,</text>
+<text x="159" y="494" class="s">swings into Bedroom</text>
+
+<!-- right panel: Inspect of the selected door; the Door rows are new -->
+<line x1="960" y1="30" x2="960" y2="772" class="ln"/>
+<rect x="961" y="31" width="69" height="26" class="sel"/><text x="995" y="49" class="c s">Inspect</text>
+<text x="1084" y="49" class="c">Constraints</text><text x="1178" y="49" class="c">Assistant</text><text x="1249" y="49" class="c">Project</text>
+<line x1="961" y1="57" x2="1280" y2="57" class="ln"/>
+<text x="976" y="86" class="h" font-weight="600">Door</text><text x="1022" y="86" class="m">in W-001, Ground</text>
+<text x="976" y="116" class="m sm">Geometry</text><line x1="1032" y1="112" x2="1272" y2="112" class="ln"/>
+<text x="976" y="140">Offset</text><rect x="1076" y="124" width="96" height="22" class="fld"/><text x="1084" y="140" class="s">1'-6"</text><text x="1182" y="140" class="m sm">stated</text>
+<text x="976" y="168">Width</text><rect x="1076" y="152" width="96" height="22" class="fld"/><text x="1084" y="168" class="s">3'-0"</text><text x="1182" y="168" class="am sm">Proposed</text>
+<text x="976" y="196">Height</text><rect x="1076" y="180" width="96" height="22" class="fld"/><text x="1084" y="196" class="s">6'-8"</text><text x="1182" y="196" class="am sm">Proposed</text>
+<text x="976" y="224" class="m sm">From W-004 right face, to its start edge</text>
+<text x="976" y="258" class="m sm">Door</text><line x1="1010" y1="254" x2="1272" y2="254" class="ln"/>
+<text x="976" y="284">Type</text><rect x="1076" y="268" width="96" height="22" class="btn"/><text x="1084" y="284">Hinged</text><text x="1158" y="284" class="m sm">&#9662;</text><text x="1182" y="284" class="m sm"></text>
+<text x="976" y="312">Hinge</text><rect x="1076" y="296" width="96" height="22" class="btn"/><text x="1084" y="312">Right</text><text x="1158" y="312" class="m sm">&#9662;</text><text x="1182" y="312" class="am sm">Proposed</text>
+<text x="976" y="340">Swings toward</text><rect x="1076" y="324" width="96" height="22" class="btn"/><text x="1084" y="340">Left face</text><text x="1158" y="340" class="m sm">&#9662;</text><text x="1182" y="340" class="am sm">Proposed</text>
+<text x="976" y="368">Swing angle</text><rect x="1076" y="352" width="96" height="22" class="fld"/><text x="1084" y="368" class="s">90</text><text x="1182" y="368" class="am sm">Proposed</text>
+<text x="976" y="396" class="m sm">Hinge on the right as seen from the swing side</text>
+<text x="976" y="436">&#9656; Operators (0)</text>
+<rect x="976" y="460" width="112" height="22" rx="2" class="btn"/><text x="1032" y="476" class="c">Select host wall</text><rect x="1094" y="460" width="66" height="22" rx="2" class="btn"/><text x="1127" y="476" class="c">Delete</text>
+<!-- status -->
+<line x1="0" y1="772" x2="1280" y2="772" class="ln"/>
+<text x="12" y="791" class="sm">Select: click to select, drag to move; scroll zooms, right drag pans</text>
+</svg>

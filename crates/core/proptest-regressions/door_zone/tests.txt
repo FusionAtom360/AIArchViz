@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc e7a842cb656f1463ec64a1310c8fbec8aad7b658097e47970aa4b433bec6ae15 # shrinks to style = Barn { slide_toward: Sourced { value: NodeA, source: UserStated }, mount_face: Sourced { value: Left, source: UserStated }, overlap: Sourced { value: Length(50800000), source: Proposed }, standoff: Sourced { value: Length(50800000), source: Proposed }, rail_height: Sourced { value: Length(101600000), source: Proposed } }, dx = 0, dy = 1

@@ -56,3 +56,20 @@ Source: `info()` in crates/app/src/info_ui.rs, `layout()` in main.rs, bar_ui.rs,
 - No icons, badges or colors beyond the app's plan palette. A count in a tab label is text.
 - No floating tool windows. Dialogs stay for file pickers, texture and model import, and the confirm-on-close question.
 - Nothing in the table changes what core computes, or any command, spec or file format.
+
+## Door and window markings (T-552; 14-door-hinged.svg to 16-door-garage.svg)
+
+One layer on the plan, drawn over the walls and openings, in the clearance color; a door core reports a clearance violation of (DEC-62) is drawn in the conflict color. The "Door clearances" box under Show in the left rail (plan and 3D, on by default) hides the whole layer, the 3D decals too.
+
+| Style | On the plan |
+| --- | --- |
+| Hinged door | The leaf at its swing angle as a line, the swing arc as a thin line, a dot at the hinge |
+| Barn door | The rail along the mount face, the closed leaf outlined, the fully slid leaf dashed, the track span shaded |
+| Garage door | The strip the open panels travel through, dashed |
+| Slider window | The two sashes, one in each track, overlapping |
+
+Hover on a marking: the door or window in the echo's words (it has no label), then for a hinged door the hinge as seen from the swing side and the room it swings into.
+
+3D view: the swept sector of each hinged door, a flat translucent decal on the floor.
+
+Inspect, selected door or window: a "Door" or "Window" section after Geometry. Type (Plain and the styles of the kind); hinged: Hinge, Swings toward, Swing angle; barn: Slides toward, Mounted on, Overlap, Standoff, Rail height. A drop-down proposes on pick, a field on Enter.

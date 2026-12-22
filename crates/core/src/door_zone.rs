@@ -40,6 +40,9 @@ pub struct BarnZone {
     pub slid_leaf: Rect,
     /// From the closed leaf's far edge to the slid leaf's far edge.
     pub track: Rect,
+    /// The rail: the edge of the track on the mount face, from its lesser
+    /// end to its greater.
+    pub rail: (Point, Point),
     /// Wall beyond the slide-side jamb, along the mount face.
     pub free: Length,
     /// What the slid leaf needs there: its width.
@@ -187,6 +190,7 @@ fn zone_of(
                 closed_leaf: face.rect(closed, thick)?,
                 slid_leaf: face.rect(slid, thick)?,
                 track: face.rect((closed.0.min(slid.0), closed.1.max(slid.1)), thick)?,
+                rail: face.line((closed.0.min(slid.0), closed.1.max(slid.1)))?,
                 free: length(free)?,
                 needed: length(leaf)?,
             };
@@ -282,6 +286,12 @@ impl Face {
         )
     }
 
+    /// The face line over `span`, from its lesser end to its greater.
+    fn line(&self, span: (i128, i128)) -> Result<(Point, Point), GeometryError> {
+        let (a, b) = (self.point(span.0), self.point(span.1));
+        Ok((point(a.min(b))?, point(a.max(b))?))
+    }
+
     /// The rectangle from the face out by `depth`, over `span` along it.
     fn rect(&self, span: (i128, i128), depth: i128) -> Result<Rect, GeometryError> {
         let a = self.point(span.0);
@@ -294,10 +304,12 @@ impl Face {
     }
 }
 
+mod plan;
 mod region;
 mod sine;
 mod violations;
 
+pub use plan::{WindowPanes, window_panes};
 pub(crate) use violations::check_doors;
 
 #[cfg(test)]

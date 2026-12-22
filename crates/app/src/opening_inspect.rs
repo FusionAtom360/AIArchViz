@@ -43,6 +43,7 @@ impl App {
             &format!("in {wall}, {storey}"),
         );
         self.opening_geometry(ui, &doc, id);
+        self.opening_style_rows(ui, &doc, id);
         if !self.view3d {
             self.dimension_rows(ui, &doc, Entity::Opening(id), "Dimensions on this opening");
         }
@@ -153,6 +154,8 @@ impl App {
         }
     }
 }
+
+mod style;
 
 #[cfg(test)]
 mod tests;

@@ -43,10 +43,12 @@ mod input;
 mod paint;
 mod paint_coverings;
 mod paint_dims;
+mod paint_doors;
 mod paint_marks;
 
 #[cfg(test)]
 pub use paint_coverings::COVERING;
+pub(crate) use paint_doors::DOOR;
 
 /// Pixels within which the pointer picks an entity or snaps to a reference.
 const PICK_PX: f64 = 6.0;
@@ -241,6 +243,10 @@ pub struct PlanView {
     /// now faded. The scene given to `show` stays the committed one, which
     /// clicks and drags act on.
     pub proposal: Option<Proposed>,
+    /// The "Door clearances" toggle: door and window markings (T-552).
+    pub markings: bool,
+    /// The words of the marking under the pointer, as of the last frame.
+    pub hint: Option<String>,
 }
 
 /// What a pending proposal adds or changes (T-245).
@@ -322,6 +328,8 @@ impl PlanView {
             measure_hover: None,
             framing: false,
             proposal: None,
+            markings: true,
+            hint: None,
         }
     }
 

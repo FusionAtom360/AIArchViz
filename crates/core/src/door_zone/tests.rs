@@ -12,6 +12,7 @@ use crate::document::{
 use crate::items::tests::{IN, STOREY, base, len, pt, sourced, uid};
 use proptest::prelude::*;
 
+mod plan;
 mod violations;
 
 pub(super) const WALL: Uuid = Uuid::from_bytes([2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);
@@ -194,6 +195,7 @@ fn a_barn_leaf_slides_past_its_jamb_on_the_mount_face() {
             closed_leaf: span(58, 98),
             slid_leaf: span(96, 136),
             track: span(58, 136),
+            rail: (pt(58, 2), pt(136, 2)),
             free: len(144 * IN),
             needed: len(40 * IN),
         }
@@ -322,6 +324,7 @@ fn translated(mut zone: DoorZone, d: (i64, i64)) -> DoorZone {
             b.closed_leaf = moved_rect(b.closed_leaf, d);
             b.slid_leaf = moved_rect(b.slid_leaf, d);
             b.track = moved_rect(b.track, d);
+            b.rail = (moved(b.rail.0, d), moved(b.rail.1, d));
             ZoneShape::Barn(b)
         }
         ZoneShape::Garage(r) => ZoneShape::Garage(moved_rect(r, d)),

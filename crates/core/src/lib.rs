@@ -120,8 +120,11 @@ pub use defaults::{
 pub use delete::{DeleteEntity, EntitySet, Undeletable};
 pub use determine::{MinimalSet, introduced, minimal_determining_set};
 pub use document::*;
-pub use door_zone::{BarnZone, DoorZone, SwingZone, ZoneShape, door_zone, door_zones};
+pub use door_zone::{
+    BarnZone, DoorZone, SwingZone, WindowPanes, ZoneShape, door_zone, door_zones, window_panes,
+};
 pub use echo::describe_constraint;
+pub use echo::describe_opening;
 pub use echo::describe_reference;
 pub use edit::{Candidate, Case, MoveError, MoveOutcome};
 pub use edit_tools::{
@@ -156,6 +159,7 @@ pub use opening_model::{
 pub use opening_size::SetOpeningSize;
 pub use opening_style::{
     PANEL_COUNTS, SWING_ANGLES, SetOpeningStyle, SetOpeningSwing, StyleRequest, hinge_words,
+    slide_side,
 };
 pub use operator::{
     ApplyOperator, OperatorSchema, ParameterSchema, RemoveOperator, operator_schemas,

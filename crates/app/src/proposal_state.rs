@@ -19,9 +19,10 @@ pub(crate) fn refusal(p: &PendingProposal) -> Option<String> {
         matches!(
             d,
             DetailItem::Problem(ViolationItem::Violation {
+                kind,
                 acknowledged: false,
                 ..
-            })
+            }) if kind.blocks_commit()
         )
     });
     let conflict = p

@@ -201,8 +201,14 @@ impl Review {
                 } else {
                     format!(" ({detail})")
                 };
-                let line = format!("{kind}: {}{detail}{ack}", of.join(", "));
-                if let Ok(key) = serde_json::from_value::<ViolationKey>(v["key"].clone()) {
+                let key = serde_json::from_value::<ViolationKey>(v["key"].clone()).ok();
+                let note = if !accepted && key.as_ref().is_some_and(|k| !k.kind.blocks_commit()) {
+                    " (does not block)"
+                } else {
+                    ""
+                };
+                let line = format!("{kind}: {}{detail}{ack}{note}", of.join(", "));
+                if let Some(key) = key {
                     marks.push(Mark {
                         locked: doc.acknowledged.contains(&key),
                         key,
@@ -306,9 +312,9 @@ impl Review {
         if !conflicts.lines.is_empty() {
             blocked.push("it conflicts with constraints in the model".to_string());
         }
-        if array(&result["violations"])
+        if marks
             .iter()
-            .any(|v| v["acknowledged"] != Value::Bool(true))
+            .any(|m| !m.accepted && m.key.kind.blocks_commit())
         {
             blocked.push("it leaves violations".to_string());
         }

@@ -43,6 +43,9 @@ pub struct Viewer {
     built: Option<(u64, Result<Model, String>)>,
     /// The model cut by the section, and the version and section it was cut at.
     cut: Option<(u64, Section, Model)>,
+    /// The floor decals of the door swings (T-552); not part of the model,
+    /// so they are never picked, measured or framed.
+    decals: Model,
     /// The camera has been fitted to a model.
     fitted: bool,
     /// The section plane is on.
@@ -103,6 +106,7 @@ impl Viewer {
             camera: Camera::default(),
             built: None,
             cut: None,
+            decals: Model { items: Vec::new() },
             fitted: false,
             section_on: false,
             section_axis: 2,

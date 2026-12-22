@@ -101,7 +101,7 @@ const PLAN_GROUPS: [(&str, &[Row]); 3] = [
         ],
     ),
     (
-        "Show",
+        SHOW,
         &[row(
             "Phases",
             "P",
@@ -111,6 +111,8 @@ const PLAN_GROUPS: [(&str, &[Row]); 3] = [
         )],
     ),
 ];
+
+const SHOW: &str = "Show";
 
 const VIEW_GROUPS: [(&str, &[Row]); 2] = [
     (
@@ -262,6 +264,9 @@ impl App {
                     .show(ui, |ui| self.rail_bottom(ui));
                 if self.view3d {
                     self.rail_groups(ui, &VIEW_GROUPS, None);
+                    ui.add_space(4.0);
+                    ui.label(egui::RichText::new(SHOW).weak().small());
+                    self.markings_toggle(ui);
                 } else {
                     self.rail_groups(ui, &PLAN_GROUPS, Some(&SELECT));
                 }
@@ -301,7 +306,16 @@ impl App {
                     self.run_command(command);
                 }
             }
+            if *group == SHOW {
+                self.markings_toggle(ui);
+            }
         }
+    }
+
+    /// The door and window markings, the plan's layer and the 3D decals.
+    fn markings_toggle(&mut self, ui: &mut egui::Ui) {
+        ui.checkbox(&mut self.plan.markings, "Door clearances")
+            .on_hover_text("Show door swings, tracks and slider panes");
     }
 }
 

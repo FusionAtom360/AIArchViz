@@ -97,6 +97,11 @@ impl App {
     }
 
     pub(crate) fn view_3d(&mut self, ui: &mut egui::Ui) {
+        self.build_scene();
+        match &self.scene {
+            Some((_, Ok(scene))) if self.plan.markings => self.viewer.set_decals(&scene.doors),
+            _ => self.viewer.set_decals(&[]),
+        }
         let Some(session) = &self.session else {
             return;
         };

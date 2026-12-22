@@ -11,6 +11,7 @@ use archviz_core::{
 
 use crate::viewport::World;
 
+pub(crate) mod doors;
 mod features;
 mod query;
 
@@ -165,6 +166,8 @@ pub struct Scene {
     /// Existing walls whose footprint differs from the baseline's, with the
     /// baseline footprint (6.7); set by [`Scene::with_baseline`].
     pub ghosts: Vec<(Uuid, Vec<World>)>,
+    /// The markings of the styled doors and windows (T-552).
+    pub doors: Vec<doors::DoorMark>,
 }
 
 fn xy(p: &Point) -> World {
@@ -370,6 +373,7 @@ impl Scene {
             });
         }
         scene.read_features(doc);
+        scene.doors = doors::read(doc, &scene.spaces);
         scene.datums = doc
             .datums
             .iter()
