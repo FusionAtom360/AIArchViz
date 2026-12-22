@@ -43,6 +43,10 @@ impl App {
         // door, window or equipment item the same way (T-333q), and a roof,
         // space, slab, ceiling or operator feature too (T-333r); a selected
         // dimension too (T-333s); nothing selected keeps its built form.
+        if let Some(session) = &self.session {
+            let config = self.texture_config.as_ref();
+            self.swatches.follow(ui.ctx(), session, config);
+        }
         match (self.plan.selected, self.plan.selected_dimension) {
             (_, Some(id)) => self.dimension_inspect(ui, id),
             (Some(Entity::Wall(id)), None) => self.wall_inspect(ui, id),

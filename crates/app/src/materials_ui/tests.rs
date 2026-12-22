@@ -12,7 +12,7 @@ use eframe::egui::Context;
 
 const FT: i64 = 304_800_000;
 
-fn open(tag: &str) -> (Context, App) {
+pub(crate) fn open(tag: &str) -> (Context, App) {
     let ctx = context();
     let mut app = App::new();
     let dir = crate::session::dimension_tests::bare_room(tag);
@@ -26,7 +26,7 @@ fn commit(app: &mut App, what: &str, action: Action) {
     confirm_offscreen(app);
 }
 
-fn select(ctx: &Context, app: &mut App, entity: Entity) {
+pub(crate) fn select(ctx: &Context, app: &mut App, entity: Entity) {
     app.plan.selected = Some(entity);
     let _ = texts(ctx, app);
 }
@@ -178,7 +178,7 @@ fn the_variant_selector_changes_the_selected_option_through_review() {
 }
 
 /// A space with a slab, a ceiling and a shed roof in the bare room.
-fn furnish(app: &mut App) {
+pub(crate) fn furnish(app: &mut App) {
     let doc = document(app);
     let storey = *doc
         .storeys

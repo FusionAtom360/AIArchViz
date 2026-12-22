@@ -128,6 +128,7 @@ mod interview;
 mod interview_ui;
 mod join;
 mod library_ui;
+mod material_popup;
 mod materials_ui;
 mod measure;
 mod model3d;
@@ -309,6 +310,8 @@ struct App {
     browser: browser::State,
     /// The material form and the options ticked (T-510b).
     materials: materials_ui::Panel,
+    /// The material popups (T-572).
+    swatches: material_popup::State,
     /// The texture folder being converted, if one is (T-513b).
     texture_job: Option<texture_import_ui::Job>,
     /// Where the texture worker is; None finds it beside the program.
@@ -387,6 +390,7 @@ impl App {
             assets: assets_ui::AssetsUi::default(),
             browser: browser::State::default(),
             materials: materials_ui::Panel::default(),
+            swatches: material_popup::State::default(),
             texture_job: None,
             texture_config: None,
             model_job: None,
@@ -428,6 +432,7 @@ impl App {
         self.room = room::Panel::default();
         self.browser = browser::State::default();
         self.materials = materials_ui::Panel::default();
+        self.swatches = material_popup::State::default();
         self.roof = None;
         self.operators = operator_ui::State::default();
         self.settings_panel = settings::Panel::default();

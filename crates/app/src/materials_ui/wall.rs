@@ -48,21 +48,22 @@ impl App {
             [] => {}
             [only] => picker(
                 ui,
+                &mut self.swatches,
                 &doc,
-                &list,
                 "Both faces",
                 target(0),
                 Some(only.material),
                 &mut ask,
             ),
             [first, .., last] => {
+                let swatches = &mut self.swatches;
                 let last_at = layers.len() - 1;
                 let left = ("Left face", LEFT_HINT);
                 let at = Some(first.material);
-                picker_hinted(ui, &doc, &list, left, target(0), at, &mut ask);
+                picker_hinted(ui, swatches, &doc, left, target(0), at, &mut ask);
                 let right = ("Right face", RIGHT_HINT);
                 let at = Some(last.material);
-                picker_hinted(ui, &doc, &list, right, target(last_at), at, &mut ask);
+                picker_hinted(ui, swatches, &doc, right, target(last_at), at, &mut ask);
             }
         }
         self.material_tail(ui, &doc, wall, &list, ask, true);
@@ -74,7 +75,6 @@ impl App {
             return;
         };
         let doc = session.document();
-        let list = materials(&doc);
         let layers = layers_of(&doc, wall);
         let mut ask = None;
         for (index, layer) in layers.iter().enumerate() {
@@ -86,8 +86,8 @@ impl App {
             let target = Target::Layer { wall, index };
             picker(
                 ui,
+                &mut self.swatches,
                 &doc,
-                &list,
                 &label,
                 target,
                 Some(layer.material),

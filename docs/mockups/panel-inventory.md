@@ -126,3 +126,16 @@ On the Inspect tab of a selected item with a light, below Geometry:
 | "Color temperature" section, "Offer color temperatures" tick | Proposes, or removes, a color temperature slot on every fixture that changes together with this one (its ceiling light grid, else its type in its room) |
 | "Changes together: N lights" | Says how many that is |
 | Five ticks, 2700 K to 5000 K (shown while offered) | Which values E steps through, for the same fixtures; at least two stay |
+
+## Material popup (T-572; 18-material-popup.svg)
+
+It takes the place of every material combo box: the wall's faces and inner layers, a room's floor and ceiling finishes, the roof, and an operator's material parameter.
+
+| Built (combo box) | In the popup |
+| --- | --- |
+| "None" first, except for a wall layer | "None" first; hidden while searching or with a chip on |
+| Names, sorted | Thumbnails in "Used in this project", "Recent" (8 at most) and "Library" |
+| "New material…", "Import texture folder…" | The bottom row, with "Find online…" greyed until T-574 |
+| Operator parameter: "(default)" and the project's materials | The same entries, without the bottom row |
+
+New: a search box (name or category), category chips, a larger picture with name, tile size and license for the pointed swatch, a preview in the 3D view that proposes nothing, and arrows, Enter and Esc. The "Offer {name}" ticks and "Show {name}" radios of the variant selector keep their words and gain a small thumbnail.

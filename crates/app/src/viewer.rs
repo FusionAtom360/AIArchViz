@@ -236,6 +236,12 @@ impl Viewer {
         }
     }
 
+    /// The model the 3D view draws.
+    #[cfg(test)]
+    pub(crate) fn drawn(&self) -> Option<&Model> {
+        self.model()
+    }
+
     /// Builds the model when the document changed; fits the camera the
     /// first time there is something to see.
     fn refresh(&mut self, version: u64, document: impl FnOnce() -> Document) {

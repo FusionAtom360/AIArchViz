@@ -15,6 +15,7 @@ use std::collections::BTreeMap;
 use crate::App;
 use crate::WARN;
 use crate::dimension;
+use crate::material_popup;
 use crate::scene::Entity;
 use crate::scene::target_name;
 use archviz_core::Action;
@@ -277,6 +278,9 @@ impl App {
         };
         let unit = doc.project.default_unit;
         let names = names_of(&doc, &draft.targets);
+        // What the other boxes hold, for the preview of a material (T-572).
+        let (fields, targets) = (draft.fields.clone(), draft.targets.clone());
+        let swatches = &mut self.swatches;
         ui.separator();
         ui.strong(capitalized(&format!("{} on {names}", draft.operator)));
         // Each parameter is a row of label, field and tag (T-333r): the
@@ -297,7 +301,21 @@ impl App {
                                     .hint_text(hint.unwrap_or_default()),
                             );
                         }
-                        _ => choose(ui, &doc, p, text),
+                        _ => choose(ui, swatches, &doc, p, text, &|value| {
+                            let mut fields = fields.clone();
+                            fields.insert(p.name.clone(), value);
+                            build(&schema, &fields, unit).map_or_else(
+                                |_| Vec::new(),
+                                |parameters| {
+                                    vec![Action::ApplyOperator(ApplyOperator {
+                                        operator: schema.operator.clone(),
+                                        version: schema.version,
+                                        parameters,
+                                        targets: targets.clone(),
+                                    })]
+                                },
+                            )
+                        }),
                     }
                     let typed = !text.trim().is_empty();
                     let warning = typed.then(|| parse_param(p, text, unit).err()).flatten();
@@ -357,15 +375,35 @@ pub(crate) fn names_of(doc: &Document, targets: &[Uuid]) -> String {
 }
 
 /// A drop-down for a choice or for the id of a material or element type; the
-/// first entry leaves it blank, which takes the default.
-pub(crate) fn choose(ui: &mut egui::Ui, doc: &Document, p: &ParameterSchema, text: &mut String) {
+/// first entry leaves it blank, which takes the default. A material is
+/// picked in the popup (T-572), which shows `preview` of the value pointed at.
+pub(crate) fn choose(
+    ui: &mut egui::Ui,
+    swatches: &mut material_popup::State,
+    doc: &Document,
+    p: &ParameterSchema,
+    text: &mut String,
+    preview: &dyn Fn(String) -> Vec<Action>,
+) {
+    if p.refers_to.as_deref() == Some("material") {
+        let current = doc.materials.keys().find(|id| id.to_string() == *text);
+        let field = material_popup::Field {
+            salt: &p.name,
+            current: current.copied(),
+            blank: "(not chosen)",
+            none: (!p.required).then_some("(default)"),
+            project_only: true,
+            footer: false,
+        };
+        let value = |id: Option<Uuid>| id.map_or_else(String::new, |id| id.to_string());
+        let picked = swatches.field(ui, doc, &field, &|id| preview(value(id)));
+        if let Some(material_popup::Picked::Material(id)) = picked {
+            *text = value(id);
+        }
+        return;
+    }
     let options: Vec<(String, String)> = if p.unit == "choice" {
         p.choices.iter().map(|c| (c.clone(), c.clone())).collect()
-    } else if p.refers_to.as_deref() == Some("material") {
-        doc.materials
-            .iter()
-            .map(|(id, m)| (id.to_string(), m.name.clone()))
-            .collect()
     } else {
         doc.element_types
             .iter()

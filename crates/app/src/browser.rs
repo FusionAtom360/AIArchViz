@@ -22,8 +22,8 @@ use crate::statechart::ShellEvent;
 mod detail;
 pub(crate) mod items;
 mod query;
-mod thumbs;
-mod view;
+pub(crate) mod thumbs;
+pub(crate) mod view;
 
 use items::{Item, Key, Section};
 use query::Query;

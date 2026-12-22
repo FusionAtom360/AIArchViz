@@ -44,7 +44,7 @@ fn class_words(class: Option<LicenseClass>) -> &'static str {
     class.map_or(NO_LICENSE, class_name)
 }
 
-pub(super) fn size_words(size: Option<&Size>) -> String {
+pub(crate) fn size_words(size: Option<&Size>) -> String {
     match size {
         None => "-".to_string(),
         Some(Size::Tile(t)) => {

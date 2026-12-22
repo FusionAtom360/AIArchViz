@@ -302,3 +302,19 @@ fn ceiling_elevation_defaults_to_the_storey_ceiling() -> Result<(), String> {
     );
     Ok(())
 }
+
+/// T-572: the catalog's rows are what a command that names one inserts.
+#[test]
+fn the_catalog_rows_are_the_rows_a_command_would_insert() {
+    let project = genesis().project.id;
+    let rows = catalog_material_rows(project);
+    assert_eq!(rows.clone().map(|(id, m)| (id, m.name)), {
+        let named = catalog_materials(project);
+        named.map(|(id, name)| (id, name.to_string()))
+    });
+    for (id, row) in rows {
+        let mut doc = genesis();
+        assert!(ensure_material(&mut doc, id).is_ok());
+        assert_eq!(doc.materials.get(&id), Some(&row));
+    }
+}
