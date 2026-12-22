@@ -182,6 +182,7 @@ impl<'a> Names<'a> {
                 )
             }
             Action::SetMaterial(a) => self.set_material(a),
+            Action::SetOccurrenceType(a) => self.set_occurrence_type(a),
             Action::ImportModel(a) => {
                 let carried = a.asset.may_package == Some(true)
                     && package_form(Some(&a.asset)) == PackageForm::Model;

@@ -34,7 +34,7 @@ fn select_item(name: &str, fixed: bool) -> (egui::Context, App, Uuid) {
             .min()
             .unwrap_or_else(|| panic!("the shop has no type"));
         app.toggle_equipment();
-        click_on(&ctx, &mut app, &kind);
+        choose_type(&ctx, &mut app, &kind);
         app.equipment_click((-100 * INCH, -100 * INCH));
         if let Some(draft) = &mut app.equipment.draft {
             draft.fixed = true;

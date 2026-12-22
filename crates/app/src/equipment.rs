@@ -10,9 +10,9 @@
 //! document with the occurrence placed.
 
 use archviz_core::{
-    Action, Authority, Command, CreateElementType, Document, Fidelity, Length, Light, LightKind,
-    PlaceOccurrence, Placement, ProjectUnit, QuarterTurns, Source, Sourced, Uuid, apply,
-    clearance_zone, footprint,
+    Action, Authority, Command, CreateElementType, Document, ElementType, Fidelity, Fixture,
+    Length, Light, LightKind, PlaceOccurrence, Placement, ProjectUnit, QuarterTurns, Source,
+    Sourced, Uuid, apply, clearance_zone, footprint,
 };
 
 use crate::dimension::{parse_signed, parse_value};
@@ -99,6 +99,8 @@ pub struct Draft {
     /// Blank for the Proposed default.
     pub lumens: String,
     pub kelvin: String,
+    /// The type's own light when it is a light fixture (T-573).
+    pub fixture: Option<Light>,
 }
 
 impl Draft {
@@ -115,7 +117,21 @@ impl Draft {
             light_kind: LightKind::Point,
             lumens: String::new(),
             kelvin: String::new(),
+            fixture: None,
         }
+    }
+
+    /// The draft as one of type `t`: a light fixture hangs from the ceiling,
+    /// lit with the type's own light.
+    pub fn of(mut self, t: &ElementType) -> Draft {
+        let default = Fixture::from_element_type(t).map(|f| f.default_light());
+        if let Some(light) = &default {
+            (self.ceiling, self.light, self.light_kind) = (true, true, light.kind);
+        } else if self.fixture.is_some() {
+            self.light = false;
+        }
+        self.fixture = default;
+        self
     }
 
     /// PlaceOccurrence for the draft on `storey`. The position is Proposed;
@@ -155,11 +171,16 @@ impl Draft {
         };
         let light = (self.ceiling && self.light)
             .then(|| -> Result<Light, String> {
+                let own = self.fixture.as_ref();
+                let lumens = own.map_or(LIGHT_LUMENS, |l| l.lumens.value);
+                let kelvin = own.map_or(LIGHT_KELVIN, |l| l.kelvin.value);
                 Ok(Light {
                     kind: self.light_kind,
-                    lumens: count("lumens", &self.lumens, LIGHT_LUMENS)?,
-                    kelvin: count("kelvin", &self.kelvin, LIGHT_KELVIN)?,
-                    cone: None,
+                    lumens: count("lumens", &self.lumens, lumens)?,
+                    kelvin: count("kelvin", &self.kelvin, kelvin)?,
+                    cone: own
+                        .filter(|_| self.light_kind == LightKind::Spot)
+                        .and_then(|l| l.cone.clone()),
                     ies: None,
                 })
             })
@@ -214,6 +235,16 @@ pub fn preview(doc: &Document, draft: &Draft, unit: ProjectUnit) -> Option<(Corn
         id: Uuid::derive(seed, "app", "equipment-preview"),
         idempotency_key: Uuid::derive(seed, "app", "equipment-preview-key"),
         action,
+    };
+    // A catalog fixture has no type in the project until it is proposed.
+    let mut with_type;
+    let doc = match crate::type_popup::catalog::lookup(doc, seed) {
+        Some(c) if c.unmade => {
+            with_type = doc.clone();
+            with_type.element_types.insert(seed, c.kind);
+            &with_type
+        }
+        _ => doc,
     };
     let placed = apply(doc, &command).ok()?;
     let id = placed

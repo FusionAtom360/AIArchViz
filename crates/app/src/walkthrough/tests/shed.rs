@@ -253,7 +253,8 @@ fn following_the_pages_builds_the_shed() {
     );
     s.click("Create type");
     s.confirm("type");
-    s.click("Workbench");
+    says(7, &["Type field", "pick Workbench"]);
+    choose_type(&s.ctx, &mut s.app, "Workbench");
     s.plan(11 * FT, 9 * FT);
     s.click("Propose");
     s.confirm("workbench");

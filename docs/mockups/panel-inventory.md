@@ -129,3 +129,16 @@ It takes the place of every material combo box: the wall's faces and inner layer
 | Operator parameter: "(default)" and the project's materials | The same entries, without the bottom row |
 
 New: a search box (name or category), category chips, a larger picture with name, tile size and license for the pointed swatch, a preview in the 3D view that proposes nothing, and arrows, Enter and Esc. The "Offer {name}" ticks and "Show {name}" radios of the variant selector keep their words and gain a small thumbnail.
+
+## Type popup (T-573; 19-type-popup.svg)
+
+The material popup, listing element types. It is used to choose the type of an item being placed (Equipment panel), to change the type of a placed item (its Inspect tab, "Type"), to add a model variant, and for an operator's "Fixture".
+
+| Built | With the popup |
+| --- | --- |
+| Equipment panel: a list of type names with sizes | One "Type" field; the chosen type's size beside it |
+| Inspect tab: the type only in the header | A "Type" row; picking proposes SetOccurrenceType |
+| No model variants in the app | "Model variants": a radio for the one shown, "Remove variant", and "Add a variant…" |
+| Operator parameter "Fixture": a combo box of type names | The popup |
+
+The larger picture reads name, "Size: W x D x H", fidelity and license. A type with another footprint than the item's is marked "!" where a variant is added, and picking it shows why and proposes nothing. The catalog's light fixtures (cans of 4, 5 and 6 in; strips of 1, 2 and 4 tubes, 2, 4 and 8 ft) are listed under "Library" though the project has no type for them yet; picking one proposes its type with the change.

@@ -62,6 +62,16 @@ impl<'a> Names<'a> {
         }
     }
 
+    /// `Change EQ-001 from type "Lathe" to type "Mill"`.
+    pub(super) fn set_occurrence_type(&self, a: &SetOccurrenceType) -> String {
+        let item = self.entity(a.occurrence, 0);
+        let was = self
+            .get(|x| &x.occurrences, a.occurrence)
+            .map(|o| self.entity(o.element_type, 0));
+        let from = was.map_or_else(String::new, |t| format!(" from {t}"));
+        format!("Change {item}{from} to {}", self.entity(a.element_type, 0))
+    }
+
     /// `Set material "Oak": tile size 2'-0" (was 1'-0"); category "wood"
     /// (was Uncategorized)`.
     pub(super) fn set_material(&self, a: &SetMaterial) -> String {

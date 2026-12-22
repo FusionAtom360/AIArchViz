@@ -121,7 +121,7 @@ impl Item {
 }
 
 /// For each material, element type and model asset id, what uses it.
-struct Users<'a> {
+pub(crate) struct Users<'a> {
     doc: &'a Document,
     by_id: BTreeMap<Uuid, BTreeSet<(String, Option<u8>, Uuid)>>,
 }
@@ -183,7 +183,7 @@ impl<'a> Users<'a> {
             .insert((label, kind, user));
     }
 
-    fn of(doc: &'a Document) -> Users<'a> {
+    pub(crate) fn of(doc: &'a Document) -> Users<'a> {
         let mut users = Users {
             doc,
             by_id: BTreeMap::new(),
@@ -232,7 +232,7 @@ impl<'a> Users<'a> {
     }
 
     /// What uses any of `ids`, sorted by its words.
-    fn list(&self, ids: &[Uuid]) -> Vec<User> {
+    pub(crate) fn list(&self, ids: &[Uuid]) -> Vec<User> {
         let all: BTreeSet<_> = ids
             .iter()
             .filter_map(|id| self.by_id.get(id))
@@ -299,7 +299,7 @@ fn provenance(asset: &Asset) -> Vec<String> {
 }
 
 /// What is common to an item with an asset.
-fn with_asset(item: &mut Item, asset: &Asset) {
+pub(crate) fn with_asset(item: &mut Item, asset: &Asset) {
     item.class = Some(asset.license_class);
     item.license = Some(asset.license.clone());
     item.packaging = Packaging::of(Some(asset));
@@ -310,7 +310,7 @@ fn with_asset(item: &mut Item, asset: &Asset) {
     item.provenance = provenance(asset);
 }
 
-fn blank(key: Key, section: Section, name: &str, thumb: ThumbnailRequest) -> Item {
+pub(crate) fn blank(key: Key, section: Section, name: &str, thumb: ThumbnailRequest) -> Item {
     Item {
         key,
         section,

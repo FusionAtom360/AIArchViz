@@ -18,6 +18,7 @@ use crate::dimension;
 use crate::material_popup;
 use crate::scene::Entity;
 use crate::scene::target_name;
+use crate::type_popup;
 use archviz_core::Action;
 use archviz_core::ApplyOperator;
 use archviz_core::Document;
@@ -106,12 +107,11 @@ pub(crate) fn shown(doc: &Document, p: &ParameterSchema, value: &PropertyValue) 
 
 /// The name of the material or element type `id` names, else the text.
 fn named(doc: &Document, p: &ParameterSchema, id: &str) -> String {
-    let parsed = serde_json::from_value::<Uuid>(serde_json::Value::String(id.to_string()));
-    let found = parsed.ok().and_then(|u| {
+    let found = type_popup::parse_id(id).and_then(|u| {
         if p.refers_to.as_deref() == Some("material") {
             doc.materials.get(&u).map(|m| m.name.clone())
         } else {
-            doc.element_types.get(&u).map(|t| t.name.clone())
+            type_popup::name(doc, u)
         }
     });
     found.unwrap_or_else(|| id.to_string())
@@ -358,7 +358,7 @@ impl App {
             parameters,
             targets,
         });
-        self.propose_actions(&what, vec![action]);
+        self.propose_with_types(&what, vec![action]);
         if self.pending.is_some() {
             self.operators.draft = None;
         }
@@ -374,9 +374,10 @@ pub(crate) fn names_of(doc: &Document, targets: &[Uuid]) -> String {
         .join(", ")
 }
 
-/// A drop-down for a choice or for the id of a material or element type; the
-/// first entry leaves it blank, which takes the default. A material is
-/// picked in the popup (T-572), which shows `preview` of the value pointed at.
+/// A drop-down for a choice, or the popup for the id of a material (T-572),
+/// which shows `preview` of the value pointed at, or of an element type
+/// (T-573). The first entry of a drop-down or of the materials leaves it
+/// blank, which takes the default.
 pub(crate) fn choose(
     ui: &mut egui::Ui,
     swatches: &mut material_popup::State,
@@ -397,31 +398,37 @@ pub(crate) fn choose(
         };
         let value = |id: Option<Uuid>| id.map_or_else(String::new, |id| id.to_string());
         let picked = swatches.field(ui, doc, &field, &|id| preview(value(id)));
-        if let Some(material_popup::Picked::Material(id)) = picked {
+        if let Some(material_popup::Picked::Choice(id)) = picked {
             *text = value(id);
         }
         return;
     }
-    let options: Vec<(String, String)> = if p.unit == "choice" {
-        p.choices.iter().map(|c| (c.clone(), c.clone())).collect()
-    } else {
-        doc.element_types
-            .iter()
-            .map(|(id, t)| (id.to_string(), t.name.clone()))
-            .collect()
-    };
-    let current = options
-        .iter()
-        .find(|(value, _)| value == text)
-        .map_or("(not chosen)".to_string(), |(_, name)| name.clone());
+    if p.unit != "choice" {
+        let chosen = type_popup::parse_id(text).and_then(|id| type_popup::catalog::lookup(doc, id));
+        let picked = swatches.type_field(
+            ui,
+            &p.name,
+            chosen.as_ref().map(|c| c.id),
+            (
+                chosen.as_ref().map(|c| c.kind.name.as_str()),
+                "(not chosen)",
+            ),
+            &|recent| type_popup::entries::types(doc, recent, true, &|_, _| None),
+        );
+        if let Some(id) = picked {
+            *text = id.to_string();
+        }
+        return;
+    }
+    let current = p.choices.iter().find(|c| *c == text);
     egui::ComboBox::from_id_salt(("operator-parameter", &p.name))
-        .selected_text(current)
+        .selected_text(current.map_or("(not chosen)", String::as_str))
         .show_ui(ui, |ui| {
             if !p.required {
                 ui.selectable_value(text, String::new(), "(default)");
             }
-            for (value, name) in options {
-                ui.selectable_value(text, value, name);
+            for choice in &p.choices {
+                ui.selectable_value(text, choice.clone(), choice);
             }
         });
 }

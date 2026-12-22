@@ -4,8 +4,10 @@ use crate::App;
 use crate::WARN;
 use crate::draw;
 use crate::equipment;
+use crate::type_popup::{catalog, entries};
 use crate::viewport;
 use crate::widgets::length_text;
+use archviz_core::Fixture;
 use archviz_core::Length;
 use archviz_core::format_length;
 use eframe::egui;
@@ -24,38 +26,46 @@ impl App {
         let unit = doc.project.default_unit;
         ui.separator();
         ui.strong("Equipment");
-        let mut types: Vec<_> = doc
-            .element_types
-            .iter()
-            .map(|(id, t)| (t.name.clone(), *id, t))
-            .collect();
-        types.sort_by(|a, b| (&a.0, a.1).cmp(&(&b.0, b.1)));
-        if types.is_empty() {
-            ui.label("No types yet: make one with New type.");
-        }
-        for (name, id, t) in types {
-            let d = &t.declared_dimensions;
-            ui.horizontal(|ui| {
-                if ui
-                    .add(crate::widgets::choice(
-                        self.equipment.chosen == Some(id),
-                        &name,
-                    ))
-                    .clicked()
-                {
-                    self.equipment.chosen = Some(id);
-                    if let Some(draft) = &mut self.equipment.draft {
-                        draft.element_type = id;
-                        draft.type_name = name.clone();
-                    }
-                }
-                ui.label(format!(
-                    "{} x {} x {}",
-                    format_length(d.width),
-                    format_length(d.depth),
-                    format_length(d.height)
-                ));
-            });
+        // The type, in the popup (T-573), with its declared size.
+        let chosen = self
+            .equipment
+            .chosen
+            .and_then(|id| catalog::lookup(&doc, id));
+        let swatches = &mut self.swatches;
+        let picked = ui
+            .horizontal(|ui| {
+                ui.label("Type");
+                swatches.type_field(
+                    ui,
+                    "equipment-type",
+                    chosen.as_ref().map(|c| c.id),
+                    (
+                        chosen.as_ref().map(|c| c.kind.name.as_str()),
+                        "(not chosen)",
+                    ),
+                    &|recent| entries::types(&doc, recent, true, &|_, _| None),
+                )
+            })
+            .inner;
+        if let Some(c) = picked.and_then(|id| catalog::lookup(&doc, id)) {
+            self.equipment.chosen = Some(c.id);
+            if let Some(draft) = self.equipment.draft.take() {
+                let mut draft = draft.of(&c.kind);
+                draft.element_type = c.id;
+                draft.type_name = c.kind.name.clone();
+                self.equipment.draft = Some(draft);
+            }
+            if Fixture::from_element_type(&c.kind).is_some() {
+                self.equipment.ceiling = true;
+            }
+        } else if let Some(c) = &chosen {
+            let d = &c.kind.declared_dimensions;
+            ui.label(format!(
+                "{} x {} x {}",
+                format_length(d.width),
+                format_length(d.depth),
+                format_length(d.height)
+            ));
         }
         if ui.button("New type").clicked() {
             self.equipment.new_type = match self.equipment.new_type {
@@ -174,7 +184,7 @@ impl App {
             && !self.refused_by_pending(&what)
         {
             self.equipment.draft = None;
-            self.propose_actions(&what, vec![action]);
+            self.propose_with_types(&what, vec![action]);
         }
     }
 
@@ -193,9 +203,10 @@ impl App {
             (None, Some(id)) => self
                 .plan
                 .equipment_hover
-                .zip(doc.element_types.get(&id))
-                .map(|(at, t)| {
-                    equipment::Draft::new(id, t.name.clone(), at, self.equipment.ceiling)
+                .zip(catalog::lookup(&doc, id))
+                .map(|(at, c)| {
+                    equipment::Draft::new(c.id, c.kind.name.clone(), at, self.equipment.ceiling)
+                        .of(&c.kind)
                 }),
             (None, None) => None,
         };
@@ -217,17 +228,14 @@ impl App {
             return;
         };
         let doc = session.document();
-        let Some(t) = doc.element_types.get(&id) else {
+        let Some(c) = catalog::lookup(&doc, id) else {
             self.message = "That type is gone: pick another.".to_string();
             self.equipment.chosen = None;
             return;
         };
-        self.equipment.draft = Some(equipment::Draft::new(
-            id,
-            t.name.clone(),
-            center,
-            self.equipment.ceiling,
-        ));
+        let draft =
+            equipment::Draft::new(c.id, c.kind.name.clone(), center, self.equipment.ceiling);
+        self.equipment.draft = Some(draft.of(&c.kind));
     }
 
     /// Turns equipment mode on or off (T-216).

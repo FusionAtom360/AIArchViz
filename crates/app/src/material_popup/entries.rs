@@ -21,6 +21,8 @@ pub(crate) const UNCATEGORIZED: &str = "Uncategorized";
 pub(crate) struct Entry {
     pub(crate) id: Uuid,
     pub(crate) item: Item,
+    /// Why it cannot be picked (T-573: a variant with another footprint).
+    pub(crate) refused: Option<String>,
 }
 
 /// The entries under their headings; an empty section is left out.
@@ -43,7 +45,11 @@ pub(crate) fn entries(
         .into_iter()
         .filter(|i| i.section == Section::Materials)
         .filter_map(|item| match item.key {
-            Key::Material(id) => Some(Entry { id, item }),
+            Key::Material(id) => Some(Entry {
+                id,
+                item,
+                refused: None,
+            }),
             _ => None,
         })
         .collect();

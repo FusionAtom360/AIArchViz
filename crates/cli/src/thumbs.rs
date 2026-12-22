@@ -91,6 +91,9 @@ pub enum Subject {
     Model(ContentHash),
     /// The bytes of a small preview image of a search result, as fetched.
     Preview(Arc<[u8]>),
+    /// A stored GLB made here for a type with no model file (T-573), from
+    /// [`archviz_export::type_model_glb`]; empty when none can be made.
+    Shape(Arc<[u8]>),
 }
 
 /// One thumbnail to draw.
@@ -211,6 +214,11 @@ impl Thumbnails {
                 Ok(model::draw(size, &mesh, &textures))
             }
             Subject::Preview(bytes) => self.preview(bytes, size),
+            Subject::Shape(bytes) => {
+                let mesh = read_model_mesh(bytes)
+                    .ok_or_else(|| "the type's size makes no shape".to_string())?;
+                Ok(model::draw(size, &mesh, &vec![None; mesh.len()]))
+            }
         }
     }
 
@@ -289,6 +297,7 @@ fn key(request: &ThumbnailRequest) -> String {
         }
         Subject::Model(hash) => format!("model {}", hex(hash)),
         Subject::Preview(bytes) => format!("preview {}", sha256_hex(bytes)),
+        Subject::Shape(bytes) => format!("shape {}", sha256_hex(bytes)),
     };
     let text = format!(
         "{RENDERER}\n{subject}\n{:?} {:?}\n",

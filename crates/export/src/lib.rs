@@ -5,6 +5,7 @@ pub mod gltf;
 pub mod ifc;
 pub mod model_glb;
 pub mod scene;
+mod type_model;
 
 pub use dxf::{DxfError, inches, parse_inches, write_dxf};
 pub use gltf::{Face, GltfError, Solid, covering_solids, solids, unrailed_doors, write_glb};
@@ -15,6 +16,7 @@ pub use scene::{
     material_slots, scene, scene_schema_json, sha256_hex, write_scene_package,
     write_scene_package_dir, write_scene_package_dir_with, write_scene_package_with,
 };
+pub use type_model::type_model_glb;
 
 #[cfg(test)]
 mod limit_tests;

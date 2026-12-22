@@ -1,9 +1,10 @@
 //! The material popup (T-572; spec 6, 10; docs/mockups/18-material-popup.svg):
 //! a field showing the current material, opening a grid of thumbnails with a
 //! search box and category chips. One widget for wall layers, room finishes,
-//! roofs and operator parameters. It only says what was picked; the caller
-//! proposes it. While a swatch is pointed at, or reached with the arrows, the
-//! 3D view shows the choice without proposing it.
+//! roofs and operator parameters, and for element types (T-573, module
+//! `types`). It only says what was picked; the caller proposes it. While a
+//! material's swatch is pointed at, or reached with the arrows, the 3D view
+//! shows the choice without proposing it.
 
 use std::collections::BTreeMap;
 use std::path::PathBuf;
@@ -18,9 +19,11 @@ use crate::session::Session;
 mod draw;
 mod entries;
 mod preview;
+mod types;
 
 use draw::{button, detail, paint, swatch};
-use entries::{Arrow, COLUMNS, Entry};
+pub(crate) use entries::Entry;
+use entries::{Arrow, COLUMNS};
 
 /// The side of a swatch, of a cell and of the larger preview, in points.
 const SWATCH: u32 = 64;
@@ -47,8 +50,8 @@ pub(crate) struct Field<'a> {
 /// What a frame of the popup asks for.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum Picked {
-    /// A material, or none of them. It may be the current one.
-    Material(Option<Uuid>),
+    /// A material or element type, or none. It may be the current one.
+    Choice(Option<Uuid>),
     New,
     Import,
 }
@@ -62,7 +65,12 @@ struct Open {
     at: usize,
     /// The arrows moved last, not the pointer.
     keyboard: bool,
+    /// Why the last pick was refused.
+    refusal: Option<String>,
 }
+
+/// What a click on a material would propose.
+type Actions<'a> = &'a dyn Fn(Option<Uuid>) -> Vec<Action>;
 
 struct Shown {
     /// The frame it was asked for in; an older one is not shown.
@@ -163,21 +171,36 @@ impl State {
         ui: &mut egui::Ui,
         document: &Document,
         field: &Field<'_>,
-        actions: &dyn Fn(Option<Uuid>) -> Vec<Action>,
+        actions: Actions<'_>,
     ) -> Option<Picked> {
         let name = field
             .current
             .map_or_else(|| field.blank.to_string(), |id| name_of(document, id));
-        let button = button(ui, &name);
+        self.opened(ui, field, &name, |this, ui, id| {
+            let list = entries::entries(document, &this.recent, field.project_only);
+            this.content(ui, field, id, &list, Some((document, actions)))
+        })
+    }
+
+    /// The closed field reading `name`, and `content` in its popup while it
+    /// is open.
+    fn opened(
+        &mut self,
+        ui: &mut egui::Ui,
+        field: &Field<'_>,
+        name: &str,
+        content: impl FnOnce(&mut Self, &mut egui::Ui, egui::Id) -> Option<Picked>,
+    ) -> Option<Picked> {
+        let button = button(ui, name);
         let popup = egui::Popup::from_toggle_button_response(&button)
             .close_behavior(egui::PopupCloseBehavior::CloseOnClickOutside);
         // A long name is cut in the field, with the whole name on hover.
         if field.current.is_some() {
-            button.on_hover_text(&name);
+            button.on_hover_text(name);
         }
         let id = popup.get_id().with(field.salt);
         let mut picked = None;
-        let inner = popup.show(|ui| picked = self.content(ui, document, field, id, actions));
+        let inner = popup.show(|ui| picked = content(self, ui, id));
         if inner.is_none() && self.open.as_ref().is_some_and(|o| o.id == id) {
             self.open = None;
         }
@@ -187,16 +210,15 @@ impl State {
     fn content(
         &mut self,
         ui: &mut egui::Ui,
-        document: &Document,
         field: &Field<'_>,
         id: egui::Id,
-        actions: &dyn Fn(Option<Uuid>) -> Vec<Action>,
+        list: &[Entry],
+        preview: Option<(&Document, Actions<'_>)>,
     ) -> Option<Picked> {
-        let list = entries::entries(document, &self.recent, field.project_only);
-        let chips = entries::categories(&list);
+        let chips = entries::categories(list);
         let just_opened = self.open.as_ref().is_none_or(|o| o.id != id);
         if just_opened {
-            let at = cells(&list, field, "", None)
+            let at = cells(list, field, "", None)
                 .iter()
                 .position(|c| *c == field.current)
                 .unwrap_or(0);
@@ -206,6 +228,7 @@ impl State {
                 category: None,
                 at,
                 keyboard: false,
+                refusal: None,
             });
         }
         let open = self.open.as_mut()?;
@@ -240,9 +263,10 @@ impl State {
         }
         if narrowed {
             open.at = 0;
+            open.refusal = None;
         }
         let category = open.category.clone();
-        let sections = entries::sections(&list, &open.query, category.as_deref());
+        let sections = entries::sections(list, &open.query, category.as_deref());
         // A search or a chip is after a material, so "None" is not offered.
         let none = field
             .none
@@ -257,7 +281,7 @@ impl State {
             open.keyboard = false;
         }
         if enter {
-            picked = flat.get(open.at).map(|c| Picked::Material(*c));
+            picked = flat.get(open.at).map(|c| Picked::Choice(*c));
         }
         let (at, follow) = (open.at, arrow.is_some() || just_opened);
         let keyboard = open.keyboard;
@@ -318,6 +342,9 @@ impl State {
             let entry = list.iter().find(|e| Some(e.id) == large);
             detail(ui, entry, pictures);
         });
+        if let Some(why) = &open.refusal {
+            ui.add(egui::Label::new(egui::RichText::new(why).color(crate::WARN)).wrap());
+        }
         if field.footer {
             ui.separator();
             ui.horizontal(|ui| {
@@ -332,14 +359,27 @@ impl State {
             });
         }
         if let Some(cell) = clicked {
-            picked = Some(Picked::Material(cell));
+            picked = Some(Picked::Choice(cell));
+        }
+        // A refused entry keeps the popup open and says why.
+        if let Some(Picked::Choice(Some(choice))) = picked
+            && let Some(why) = list
+                .iter()
+                .find(|e| e.id == choice)
+                .and_then(|e| e.refused.clone())
+        {
+            open.refusal = Some(why);
+            open.at = flat.iter().position(|c| *c == Some(choice)).unwrap_or(at);
+            return None;
         }
         if picked.is_some() {
             ui.close();
             return picked;
         }
         let choice = hovered.or_else(|| flat.get(at).copied().filter(|_| keyboard));
-        if let Some(choice) = choice.filter(|c| *c != field.current) {
+        if let (Some((document, actions)), Some(choice)) =
+            (preview, choice.filter(|c| *c != field.current))
+        {
             let frame = ui.ctx().cumulative_frame_nr();
             self.show_choice(frame, document, actions(choice));
         }

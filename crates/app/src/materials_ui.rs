@@ -199,14 +199,14 @@ fn picker_hinted(
         };
         let actions = |m| assign(doc, target, m).into_iter().collect();
         match swatches.field(ui, doc, &field, &actions) {
-            Some(Picked::Material(chosen)) if chosen != current => {
+            Some(Picked::Choice(chosen)) if chosen != current => {
                 if let Some(action) = assign(doc, target, chosen) {
                     *ask = Some(Ask::Propose(label.to_string(), Box::new(action)));
                 }
             }
             Some(Picked::New) => *ask = Some(Ask::New(target)),
             Some(Picked::Import) => *ask = Some(Ask::Import(target)),
-            Some(Picked::Material(_)) | None => {}
+            Some(Picked::Choice(_)) | None => {}
         }
     });
 }

@@ -177,7 +177,7 @@ impl App {
             return;
         }
         self.typed.remove(&format!("{id}/{name}"));
-        self.propose_actions(&what, edit_actions(doc, id, schema, name, text));
+        self.propose_with_types(&what, edit_actions(doc, id, schema, name, text));
     }
 }
 

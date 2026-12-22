@@ -70,7 +70,9 @@ impl App {
             .item_shape(id)
             .map_or_else(|| o.label.to_string(), |item| crate::names::title(&item));
         header(ui, &title, &format!("Equipment, {storey}"));
+        self.equipment_type(ui, &doc, id);
         self.equipment_geometry(ui, &doc, id);
+        self.equipment_variants(ui, &doc, id);
         if !self.view3d {
             self.dimension_rows(ui, &doc, Entity::Occurrence(id), "Dimensions on this item");
         }
@@ -263,3 +265,4 @@ impl App {
 
 #[cfg(test)]
 mod tests;
+mod types;

@@ -158,8 +158,8 @@ pub(crate) const PAGES: &[Page] = &[
         actions: &[
             "Press Equipment, then New type. Type Workbench, 6'-0\", 2'-0\" and 3'-0\" \
              in the boxes, press Create type, then Confirm.",
-            "Press Workbench in the panel, click in the Shop near its north-east corner, \
-             clear of the walls, press Propose, then Confirm.",
+            "Press the Type field in the panel and pick Workbench. Click in the Shop near its \
+             north-east corner, clear of the walls, press Propose, then Confirm.",
             "Press Dimension. Click the workbench's north edge, then the inside face of the \
              north wall, type 0'-6\", Propose and Confirm. Do the same with its east edge \
              and the east wall.",

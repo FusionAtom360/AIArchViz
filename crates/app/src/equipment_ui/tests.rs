@@ -118,7 +118,7 @@ fn the_item_being_placed_shows_its_footprint_and_clearance_zone() {
             Length::from_nanometers(36 * inch),
         ],
     );
-    click_on(&ctx, &mut app, "Bench");
+    choose_type(&ctx, &mut app, "Bench");
     app.equipment_click((100 * inch, 60 * inch));
     let _ = texts(&ctx, &mut app);
     let Some((footprint, zone)) = app.plan.equipment_preview else {
@@ -167,7 +167,7 @@ fn a_fixed_item_cannot_be_dragged() {
         ],
     );
     // Both well outside the building.
-    click_on(&ctx, &mut app, "Column");
+    choose_type(&ctx, &mut app, "Column");
     app.equipment_click((-100 * inch, -100 * inch));
     let draft = app
         .equipment
@@ -258,7 +258,7 @@ fn an_overlapping_item_shows_its_violation_and_it_can_be_accepted() {
     assert_eq!(doc_of(&app).occurrences.len(), doc.occurrences.len() + 1);
 
     // "May overlap" avoids the violation in the first place.
-    click_on(&ctx, &mut app, &name);
+    choose_type(&ctx, &mut app, &name);
     app.equipment_click(center);
     click_on(&ctx, &mut app, "May overlap");
     click_on(&ctx, &mut app, "Propose");
@@ -290,7 +290,7 @@ fn a_ceiling_mounted_item_can_be_a_light() {
             Length::from_nanometers(4 * inch),
         ],
     );
-    click_on(&ctx, &mut app, "Panel light");
+    choose_type(&ctx, &mut app, "Panel light");
     click_on(&ctx, &mut app, "Ceiling-mounted");
     assert!(app.equipment.ceiling);
     app.equipment_click((100 * inch, 60 * inch));

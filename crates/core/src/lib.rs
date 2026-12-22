@@ -47,6 +47,7 @@ mod log;
 mod measure;
 mod mesh_import;
 mod model_mesh;
+mod model_slot;
 mod model_template;
 mod opening_model;
 mod opening_size;
@@ -68,6 +69,7 @@ mod room_resize_tests;
 mod rotate;
 mod section;
 mod set_material;
+mod set_type;
 mod solver;
 mod space;
 mod split;
@@ -155,6 +157,7 @@ pub use model_mesh::{
     MODEL_UNIT, ModelError, ModelMaterial, ModelTextureSlot, ParsedModel, StoredModel,
     StoredPrimitive, parse_model_text,
 };
+pub use model_slot::variant_refusal;
 pub use model_template::{quarter_turns, template_model};
 pub use opening_model::{
     ModelFace, ModelPoint, ModelSolid, OPENING_GENERATORS, OpeningGenerator, OpeningInput,
@@ -188,6 +191,7 @@ pub use room_edit::{SetCeiling, SetSlab, SetSpace};
 pub use rotate::{RotateOccurrence, RotateRefusal, Turns};
 pub use section::{SECTION_MARGIN, SECTION_STEP, section_range};
 pub use set_material::{CATEGORY, SetMaterial, material_category};
+pub use set_type::SetOccurrenceType;
 pub use solver::{
     Conflict, ConstraintReport, FreeClass, LayerA, Member, Outcome, Solution, SolveError, Solver,
     reference_coordinate, reference_coordinates,

@@ -293,6 +293,7 @@ pub(crate) fn labeled_chain() -> (Document, [Uuid; 3], [Uuid; 3], Uuid) {
             material_slots: BTreeMap::new(),
         },
     );
+    table_d::second_type(&mut doc);
     (doc, walls, constraints, window)
 }
 
@@ -355,6 +356,7 @@ fn ceiling_outline() -> Boundary {
 mod asset_import;
 mod table_a;
 mod table_b;
+mod table_d;
 
 use table_a::table;
 use table_b::{table_b, table_c};
@@ -384,9 +386,10 @@ fn one_rendering_per_command_kind() {
     let mut rows = table(walls, constraints, window);
     rows.extend(table_b(walls, constraints));
     rows.extend(table_c(walls, window));
+    rows.extend(table_d::table_d());
     let covered: BTreeSet<String> = rows.iter().map(|(a, _)| a.kind().to_string()).collect();
     assert_eq!(covered, all_kinds());
-    assert_eq!(covered.len(), 44);
+    assert_eq!(covered.len(), 45);
     for (action, expected) in rows {
         let (text, c, after) = echo(&doc, action);
         assert_eq!(text, expected, "{}", c.action.kind());

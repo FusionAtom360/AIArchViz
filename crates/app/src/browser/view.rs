@@ -33,7 +33,7 @@ const SORTS: [(Sort, &str); 3] = [
 const NO_LICENSE: &str = "No license (Proxy)";
 pub(super) const UNCATEGORIZED: &str = "Uncategorized";
 
-pub(super) fn fidelity_name(fidelity: Fidelity) -> &'static str {
+pub(crate) fn fidelity_name(fidelity: Fidelity) -> &'static str {
     FIDELITIES
         .iter()
         .find(|(f, _)| *f == fidelity)

@@ -6,8 +6,9 @@ use eframe::egui;
 use super::entries::Entry;
 use super::{CELL, DETAIL, HEIGHT, LARGE, SWATCH};
 use crate::assets_ui::class_name;
+use crate::browser::items::Size;
 use crate::browser::thumbs::Pictures;
-use crate::browser::view::size_words;
+use crate::browser::view::{fidelity_name, size_words};
 
 /// The closed field: the name, cut to fit, and a small triangle.
 pub(super) fn button(ui: &mut egui::Ui, name: &str) -> egui::Response {
@@ -95,6 +96,15 @@ pub(super) fn swatch(
             SWATCH,
             pictures,
         );
+        if entry.refused.is_some() {
+            ui.painter().text(
+                egui::pos2(at.x + side.x, at.y),
+                egui::Align2::CENTER_TOP,
+                "!",
+                egui::FontId::proportional(18.0),
+                crate::WARN,
+            );
+        }
     }
     let mut job = egui::text::LayoutJob::simple_singleline(
         words.to_string(),
@@ -128,18 +138,31 @@ pub(super) fn detail(ui: &mut egui::Ui, entry: Option<&Entry>, pictures: &mut Pi
             paint(ui, rect, entry, LARGE, pictures);
             let item = &entry.item;
             ui.add(egui::Label::new(egui::RichText::new(&item.name).strong()).wrap());
-            let tile = match &item.size {
+            let declared = matches!(item.size, Some(Size::Declared(_)));
+            let size = match &item.size {
                 None => "Tile size: not set".to_string(),
+                size if declared => format!("Size: {}", size_words(size.as_ref())),
                 size => format!("Tile size: {}", size_words(size.as_ref())),
             };
-            ui.add(egui::Label::new(tile).wrap());
+            ui.add(egui::Label::new(size).wrap());
+            if declared {
+                let fidelity = format!("Fidelity: {}", fidelity_name(item.fidelity));
+                ui.add(egui::Label::new(fidelity).wrap());
+            }
             let license = match (&item.license, item.class) {
                 (Some(license), Some(class)) => {
                     format!("License: {license} ({})", class_name(class))
                 }
+                (Some(license), None) => format!("License: {license}"),
                 _ => "License: none (a Proxy material)".to_string(),
             };
             ui.add(egui::Label::new(license).wrap());
+            if let Some(why) = &entry.refused {
+                ui.add(egui::Label::new(
+                    egui::RichText::new("Not a variant").color(crate::WARN),
+                ))
+                .on_hover_text(why);
+            }
         },
     );
 }

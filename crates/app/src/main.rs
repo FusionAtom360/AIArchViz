@@ -175,6 +175,7 @@ mod step_ui;
 mod test_support;
 mod texture_import_ui;
 mod top_bar_ui;
+mod type_popup;
 mod underlay;
 mod underlay_ui;
 mod view_ui;

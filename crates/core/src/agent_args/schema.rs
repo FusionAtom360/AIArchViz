@@ -37,7 +37,8 @@ pub fn agent_propose_schema() -> Value {
 fn patch(defs: &mut Map<String, Value>) {
     // The user imports textures, with their license and packaging permission
     // (10.4, T-513b), and states tile sizes (10.2, T-571); the agent is not
-    // offered those commands.
+    // offered those commands. Nor is it offered a change of an item's type
+    // (T-573, DEC-90), which the user picks.
     if let Some(all) = defs
         .get_mut("Command")
         .and_then(|d| d.get_mut("oneOf"))
@@ -46,7 +47,7 @@ fn patch(defs: &mut Map<String, Value>) {
         all.retain(|b| {
             !matches!(
                 kind_of(b),
-                Some("import_material" | "import_model" | "set_material")
+                Some("import_material" | "import_model" | "set_material" | "set_occurrence_type")
             )
         });
     }

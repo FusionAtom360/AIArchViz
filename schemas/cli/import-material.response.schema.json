@@ -1583,6 +1583,31 @@
             "idempotency_key"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetOccurrenceType"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_occurrence_type",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -4831,6 +4856,23 @@
       },
       "required": [
         "material"
+      ],
+      "type": "object"
+    },
+    "SetOccurrenceType": {
+      "additionalProperties": false,
+      "description": "Gives an occurrence another element type.",
+      "properties": {
+        "element_type": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "occurrence": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "occurrence",
+        "element_type"
       ],
       "type": "object"
     },

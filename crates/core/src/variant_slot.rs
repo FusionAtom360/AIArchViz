@@ -1,8 +1,9 @@
 //! SetVariantSlot (spec 6, 12.3; Q-144, DEC-50): creates, replaces and removes
-//! the material variant slot of a wall, slab, ceiling or roof, or (kind
+//! the material variant slot of a wall, slab, ceiling or roof, (kind
 //! lighting, Q-147) the lighting slot of a space, which
-//! [`crate::lighting_preset`] handles. Which option is selected afterwards is
-//! changed by SetVariantSelection.
+//! [`crate::lighting_preset`] handles, or (kind model, T-573) the model slot
+//! of a placed item, which [`crate::model_slot`] handles. Which option is
+//! selected afterwards is changed by SetVariantSelection.
 
 use std::collections::BTreeSet;
 
@@ -84,7 +85,7 @@ pub(crate) fn set_variant_slot(
         VariantKind::Lighting => {
             return crate::lighting_preset::set_lighting_slot(doc, args, new_id);
         }
-        VariantKind::Model => return Err(invalid("a model slot cannot be set by this command")),
+        VariantKind::Model => return crate::model_slot::set_model_slot(doc, args, new_id),
     }
     if args.options.is_empty() {
         let slot = args

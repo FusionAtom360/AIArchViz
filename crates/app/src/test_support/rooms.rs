@@ -44,10 +44,53 @@ pub(crate) fn make_type(
         .unwrap_or_else(|| panic!("{name}: {}", app.message))
 }
 
+/// In the open popup of types, searches for `name` and clicks its cell: the
+/// next such text drawn after the search box. The plan may show the same
+/// words before the popup, and the detail pane after the cell.
+pub(crate) fn pick_type(ctx: &Context, app: &mut App, name: &str) {
+    let drawn = texts(ctx, app);
+    let hint = drawn.iter().find(|(t, _)| t == "Type to filter");
+    let search = hint.unwrap_or_else(|| panic!("the popup is closed")).1;
+    let typed = egui::Event::Text(name.to_string());
+    highlighted(ctx, app, Pos2::new(1200.0, 600.0), vec![typed]);
+    let drawn = texts(ctx, app);
+    let (_, rect) = drawn
+        .iter()
+        .skip_while(|(t, r)| t != name || !r.intersects(search))
+        .skip(1)
+        .find(|(t, _)| t == name)
+        .unwrap_or_else(|| panic!("{name} not listed: {drawn:?}"));
+    let at = rect.center();
+    for pressed in [true, false] {
+        let button = egui::Event::PointerButton {
+            pos: at,
+            button: egui::PointerButton::Primary,
+            pressed,
+            modifiers: egui::Modifiers::default(),
+        };
+        highlighted(ctx, app, at, vec![button]);
+    }
+}
+
+/// Chooses the type `name` in the Equipment panel's popup.
+pub(crate) fn choose_type(ctx: &Context, app: &mut App, name: &str) {
+    let doc = app.session.as_ref().map(crate::session::Session::document);
+    let field = app
+        .equipment
+        .chosen
+        .zip(doc)
+        .and_then(|(id, doc)| crate::type_popup::name(&doc, id))
+        .unwrap_or_else(|| "(not chosen)".to_string());
+    if field != name {
+        click_on(ctx, app, &field);
+        pick_type(ctx, app, name);
+    }
+}
+
 /// Chooses the type `name` in the panel, clicks the plan at `center`,
 /// then Propose.
 pub(crate) fn place_at(ctx: &Context, app: &mut App, name: &str, center: (i64, i64)) {
-    click_on(ctx, app, name);
+    choose_type(ctx, app, name);
     app.equipment_click(center);
     assert!(app.equipment.draft.is_some(), "{}", app.message);
     click_on(ctx, app, "Propose");
