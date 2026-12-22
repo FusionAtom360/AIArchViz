@@ -835,6 +835,60 @@ MegaLights on
 - Decision: in the agent's `propose_edit` arguments only, `create_space` may leave `seed` out. Core then takes the one area of that storey that the walls enclose and that has no room, and puts the seed on the 1/16 in grid inside it. With no such area or several, the command is refused; the refusal lists each area by its wall labels (walls have no names) and the rooms that share a wall with it, and the assistant asks with ask_user. A new optional argument `walls` (labels or ids) picks an area. No new tool. An area that already has a room is not offered, so a plan with one free area among several is not asked about. A floor and ceiling stay separate create_slab and create_ceiling proposals queued after the room, so "one turn" is one request with one "Confirm all". The stored command and the log are unchanged.
 - Rationale: the agent computes no coordinate, and the user can say walls and room names but not points.
 
+## DEC-74: How bright a fixture's lens and tubes are drawn
+- Date: 2026-12-22
+- Task or spike: T-561
+- Spec section: none changed. It reads 12.3 and 12.4.
+- Status: Proposed. The owner was away. Gate G-20 judges the look.
+- Decision: the sections named `lens` and `tube` of a catalog fixture use `M_ArchVizEmissive`. Their luminance is the lamp's lumens / (pi x area), where the area is that of the faces that do not point up, in cd/m2. The color is UE's `MakeFromColorTemperature(kelvin)`. Off is luminance 0, and the model's own color stays. Only elements that are catalog fixtures (`casts_shadow: false`) glow: a light declared on another type gets no emissive surface, and a model variant swapped onto a fixture would not glow.
+- Rationale: it is the luminance a surface must have to give out those lumens, so nothing is tuned by eye. A can lens is then pure white on screen, as a lamp is in a photograph.
+
+## DEC-75: A lit lens is seen, but lights nothing
+- Date: 2026-12-22
+- Task or spike: T-561
+- Spec section: none changed.
+- Status: Proposed.
+- Decision: the light component is the only thing that lights the room. The emissive material gives 0 to ray hits (a ray tracing quality switch), and a scene that has fixtures turns off Lumen's screen probe screen traces in an unbound post process volume. Scenes without fixtures keep the engine's traces.
+- Rationale: without both, the glow was counted a second time. Measured before: wall beside a strip 214.9 of 255 with the glow and 204.8 without; floor under a can 137.9 and 129.0. After: equal in every view (200.2/200.2, 122.4/122.4). The screen traces also made the amount change with where one looked.
+- Limit: a reflection traced by rays (window glass) shows a lit lens without its glow.
+
+## DEC-76: The automatic exposure may go higher than the engine's ceiling
+- Date: 2026-12-22
+- Task or spike: T-561
+- Spec section: none changed.
+- Status: Proposed.
+- Decision: the viewer adds an unbound post process volume with `AutoExposureMaxBrightness` 100000. The floor and the +1 EV compensation of DEC-71 are unchanged.
+- Rationale: the engine stops at 8 cd/m2, which a few fixtures pass, and the whole room drew white (every measured view at 255). `r.DefaultFeature.AutoExposure.ExtendDefaultLuminanceRange` was not taken: it changes the units of every exposure setting. The indirect probe's sunlit views are unchanged.
+
+## DEC-77: Cone and size of a fixture's light
+- Date: 2026-12-22
+- Task or spike: T-561
+- Spec section: none changed. It reads DEC-65.
+- Status: Proposed.
+- Decision: a spot light with no `cone_degrees` takes 90 degrees (UE half angle 45); the half angle stops at UE's 80. The inner cone is left at UE's 0, so the pool fades from its middle. A rect light takes `size` x as `SourceHeight` and y as `SourceWidth`, which the automation test checks against the turned fixtures.
+- Rationale: DEC-65 sets the full angle; the other values are the smallest choice.
+
+## DEC-78: MegaLights was evaluated and stays off
+- Date: 2026-12-22
+- Task or spike: T-561
+- Spec section: 12.2 ("MegaLights ... SHOULD be evaluated").
+- Status: Proposed.
+- Decision: MegaLights stays off. The host raises `r.Shadow.Virtual.OnePassProjection.MaxLightsPerPixel` from 16 to 32, because at 16 the room of 24 fixtures shows "[VSM] One Pass Projection max lights overflow" on screen.
+- Measured, MegaLights off and on: packaged Development build, 1920x1080 window, no vsync, sky on, start view, RTX 4050 Laptop, median of 1200 frames after 1200 of warm-up, two runs each, MegaLights set on the command line.
+
+| Room | MegaLights | Frame ms (median) | Frame ms (p99) | GPU ms (median) |
+|---|---|---|---|---|
+| 24 fixtures (18 cans, 6 strips) | off | 23.56, 23.27 | 37.77, 30.99 | 22.99, 22.56 |
+| 24 fixtures | on | 17.83, 18.05 | 19.86, 23.66 | 17.40, 17.62 |
+| 6 fixtures | off | 15.86, 17.16 | 17.83, 46.05 | 15.45, 15.19 |
+| 6 fixtures | on | 17.32, 16.01 | 51.44, 40.16 | 14.53, 15.06 |
+
+
+As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.17 ms (p99 34.87, 38.47; GPU 24.33, 24.49); 6 fixtures 15.93 and 17.60 ms. The higher limit costs about 1.6 ms with 24 fixtures.
+
+- Rationale: with 24 fixtures MegaLights is about a quarter faster than the table's "off" rows, and the pictures look alike (slightly grainier). With 6 the two are the same within the runs' noise. It is not taken because the one editor probe run made with it on ended in an access violation in the renderer (`UnrealEditor-Renderer`, no engine symbols here, so the cause is not known). The packaged runs with it on did not crash. The owner may prefer the speed.
+- To try it: `-dpcvars=r.MegaLights.EnableForProject=1`.
+
 ## DEC-73: A placed item is dimensioned only when the user asks
 - Date: 2026-12-22
 - Task or spike: T-577
@@ -868,6 +922,15 @@ MegaLights on
 - Decision: the `barn` style gains `leaf_thickness` (Length, Sourced), set by SetOpeningStyle. Proposed choices: (1) The default is the 1 3/4 in the catalog already had (DEC-62); no default changes, so the catalog version stays 12. (2) The field is absent in a document saved before it, which then re-serializes to the same bytes and reads as 1 3/4 in, Proposed; it stays absent while other barn fields are edited. A barn style made after T-579 stores it. Either way it is shown and listed as Proposed until stated. (3) The Z brace is a 3/4 in board, or half the leaf when the leaf is under 1 1/2 in; the planks take the rest. At 1 3/4 in the model is unchanged (1 in planks). (4) A leaf under 1/2 in is refused: the planks would be thinner than the 1/4 in rail. No upper limit beyond the coordinate limit.
 - Rationale: a real barn door's brace boards are 3/4 in stock whatever the leaf, and halving keeps both parts present in a thin one.
 
+## DEC-85: A color temperature variant kind on light fixtures
+- Date: 2026-12-22
+- Task or spike: T-562
+- Spec section: 12.3 and 6 (VariantSlot kinds are material, model, lighting; this adds `color_temperature`), 11.3 (the Scene Package). docs/SPEC.md is not edited.
+- Status: the first four points recorded from the owner (approved 2026-12-21, Q-175); the choices under "Proposed choices" are Proposed and wait for the owner, who was away while T-562 ran.
+- Decision: (1) a new variant kind `color_temperature`, owned by a fixture occurrence with a light, whose options are 2700, 3000, 3500, 4000 and 5000 K under fixed derived ids. (2) In the host, E changes every fixture of the same ceiling grid, else every fixture of the same type in the room; Shift+E changes only the one looked at; the HUD says the value and the number of lights. (3) The "Offer color temperatures" toggle covers that group. (4) The E choice wins over a lighting preset's Kelvin; the preset still sets lumens and on/off.
+- Proposed choices: (a) The slot is made and removed by SetVariantSlot with the new kind (no new command), and its selection by SetVariantSelection. (b) The five values are in the defaults catalog, which makes it version 13. A slot offers two or more of them, never another number, kept in ascending order; the Inspect tab edits which of the five are offered. (c) A new slot shows the fixture's own Kelvin when it is offered, else the nearest offered value (the lower on a tie). (d) "Same ceiling grid" is the children of one ceiling_light_grid feature. "Same type in the room" is every lit occurrence of the element type whose center is in the room or on its edge, grid members among them; a fixture in no room is alone. (e) scene.json gives such a slot `kelvins` (option id to K) and `group` (the fixtures E changes), computed by core, so the plugin neither derives ids nor finds rooms. A light's own `kelvin` in scene.json and in the document stays as it was; the selected option overrides it in the viewer. (f) E on a fixture moves on from that fixture's value and gives it to the group; a member that does not offer the value is left and not counted. (g) The prompt "E: color temperature" is drawn above the status line while the fixture is looked at. (h) The Proposed list still names a light's Proposed Kelvin while a slot overrides it.
+- Rationale: lighting slots belong to a room and set several lights to stored values (Q-147), so a preset per Kelvin would multiply presets by rooms.
+
 ## DEC-82: How the material popup behaves
 - Date: 2026-12-22
 - Task or spike: T-572
@@ -899,3 +962,13 @@ MegaLights on
 - Status: Proposed. Waits for the owner.
 - Decision: (1) The popup of DEC-82 replaces the Equipment panel's list of type names and the operator parameter's combo box; its chips are "Equipment" and "Light fixtures"; it has no footer and no 3D preview. (2) The catalog's fixtures of T-560 (cans 4, 5, 6 in; surface strips of 1, 2 or 4 tubes by 2, 4 or 8 ft) are listed under "Library"; using one first proposes create_element_type, in the same proposal. Pendant strips are not listed. A project type with the same size, properties and source answers for the catalog entry. (3) Picking a fixture for a new item turns "Ceiling-mounted" on and uses the fixture's light; blank lumens and kelvin mean the fixture's values. (4) A type without a model file is pictured from its template shape, else a box. (5) The project's types are listed by name, then the catalog's by size. (6) A type that cannot be a variant is marked "!", and picking it keeps the popup open with the reason. (7) The app's plan and 3D views keep drawing the item's own type whichever model variant is selected; the scene package carries the options, so Unreal shows the selected one. (8) An operator's "Fixture" lists every type, as its combo box did (core takes any), with the catalog's fixtures under "Library"; the "Light fixtures" chip narrows the list.
 - Rationale: the plan names the uses, the thumbnails, sizes, badge and warning, not these details.
+
+## DEC-95: A sun control in the UE host
+- Date: 2026-12-22
+- Task or spike: T-565
+- Spec section: 12.3 and 12.4 (they name no sun control; this adds one). docs/SPEC.md is not edited.
+- Status: the points under "Approved" were given by the owner on 2026-12-21, before the task ran. The choices under "Proposed choices" are Proposed and wait for the owner, who was away while T-565 ran.
+- Decision: the sun is a viewer setting, not document data: the document, scene.json, selections.json and exports know nothing of it. Approved: hold T and move the mouse (horizontal turns the bearing, vertical the elevation, 0.5 degree per mouse unit, the view does not turn); the wheel nudges elevation 1 degree; Shift makes the mouse 1/5 as fast; Backspace returns to the T-405b default (bearing 313.73, elevation 16.29 degrees); elevation -18 to 90 degrees; bearing 0 to 360 clockwise from plan +Y; kept over a reload (R), not over a restart; `-ArchVizSun=<bearing>,<elevation>` sets the start.
+- Proposed choices: (1) A "mouse unit" is Unreal's mouse axis value, which the host's 0.07 sensitivity makes 0.035 degree a mouse count: 100 counts turn the sun 3.5 degrees, a fifth of what they turn the view. If that is too slow, raise the factor. (2) The HUD line reads "Sun: bearing 270°, elevation 3° (plan-relative)", above the prompt and status lines, while T is held and 2 s after; with `-ArchVizNoSky` it reads "Sun: off, no sky (-ArchVizNoSky)" and the mouse turns the view as usual. (3) Up (the wheel away, the mouse forward) raises the sun. (4) Shift slows the mouse only, not the wheel. (5) Backspace returns to the default even when `-ArchVizSun` set another start. (6) A `-ArchVizSun` that is not two numbers is logged and ignored; numbers out of range are wrapped and clamped. (7) Below the horizon nothing is changed about the light: the sky atmosphere itself takes the sun away, giving twilight and then black (looked at with the lamps off).
+- Alternatives considered, not chosen (PLAN): a slider panel, which needs a mouse cursor and breaks first-person flow; a time-of-day scrub, which needs site data (T-566).
+- Seen, not changed: the T-405b sun is far weaker than the fixtures (Q-165). With lamps on, moving the sun changes what is outdoors but hardly anything indoors. The G-22 room therefore has a "Lamps off" lighting preset.

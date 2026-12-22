@@ -158,6 +158,60 @@ fn the_next_export_reproduces_the_selection() {
     assert_eq!(pick(20), Some(json!(uid(22))), "{scene}");
 }
 
+/// T-562: what E chose on a fixture comes back as its slot's selection, and
+/// the next export shows the same kelvin.
+#[test]
+fn a_color_temperature_chosen_in_ue_is_exported_again() {
+    let (root, dir) = project("kelvin");
+    let kelvin = archviz_core::color_temperature_id;
+    let mut doc = archviz_cli::store::open(&dir)
+        .unwrap_or_else(|e| panic!("{}", e.message))
+        .history
+        .document()
+        .clone();
+    doc.variant_slots.insert(
+        uid(30),
+        VariantSlot {
+            owner: uid(130),
+            kind: VariantKind::ColorTemperature,
+            options: vec![kelvin(3000), kelvin(4000)],
+            selected: kelvin(3000),
+        },
+    );
+    let dir = root.join("lit");
+    std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
+    archviz_cli::store::create(&dir, &doc).unwrap_or_else(|e| panic!("{}", e.message));
+    let file = root.join("selections.json");
+    let text = json!({"schema_version": 1, "project": uid(1),
+        "selections": [{"slot": uid(30), "selected": kelvin(4000)}]});
+    std::fs::write(&file, text.to_string()).unwrap_or_else(|e| panic!("{e}"));
+    let (out, status) = import(&dir, &file);
+    assert_eq!(status, 0, "{out}");
+    assert_eq!(selected(&dir, 30), kelvin(4000));
+    let dest = root.join("package");
+    let (out, status) = archviz(
+        "export",
+        &dir,
+        &json!({"format": "scene_package", "destination": dest.display().to_string()}).to_string(),
+    );
+    assert_eq!(status, 0, "{out}");
+    let scene: Value = serde_json::from_slice(
+        &std::fs::read(dest.join("scene.json")).unwrap_or_else(|e| panic!("{e}")),
+    )
+    .unwrap_or(Value::Null);
+    let slot = scene["variant_slots"]
+        .as_array()
+        .and_then(|a| a.iter().find(|s| s["id"] == json!(uid(30))))
+        .cloned()
+        .unwrap_or_default();
+    assert_eq!(slot["selected"], json!(kelvin(4000)), "{scene}");
+    assert_eq!(
+        slot["kelvins"][kelvin(4000).to_string()],
+        json!(4000),
+        "{scene}"
+    );
+}
+
 #[test]
 fn an_import_with_no_difference_commits_nothing() {
     let (root, dir) = project("same");

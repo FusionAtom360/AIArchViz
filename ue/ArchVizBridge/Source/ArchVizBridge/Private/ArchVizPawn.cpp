@@ -189,9 +189,31 @@ void AArchVizPawn::Interact()
 	{
 		return;
 	}
-	FString Failed;
-	const bool Written = Viewer->Cycle(Slots[Picked], Failed);
-	Status = Written ? Line(*Viewer, Slots, Picked, Focused) : Failed;
+	const APlayerController* Player = Cast<APlayerController>(GetController());
+	const bool bOnlyThis = Player &&
+		(Player->IsInputKeyDown(EKeys::LeftShift) || Player->IsInputKeyDown(EKeys::RightShift));
+	FString Said;
+	const bool Written = Viewer->Cycle(Slots[Picked], Said, bOnlyThis);
+	Status = !Written || !Said.IsEmpty() ? Said : Line(*Viewer, Slots, Picked, Focused);
+}
+
+void AArchVizPawn::UpdatePrompt()
+{
+	Prompt.Empty();
+	// Looking through every mesh is for scenes that have something to offer.
+	if (!Viewer || !Viewer->Loaded().Scene.VariantSlots.ContainsByPredicate(
+			[](const ArchViz::FVariantSlot& S) { return S.Kind == TEXT("color_temperature"); }))
+	{
+		return;
+	}
+	const FVector Eye = EyeLocation();
+	const FString Element = Viewer->ElementAt(Eye, Eye + GetViewRotation().Vector() * 1e6);
+	const TArray<FString> Slots = Viewer->SlotsOf(Element);
+	if (!Slots.IsEmpty())
+	{
+		// The slot E would cycle: the one Q picked, on the element it was picked on.
+		Prompt = Viewer->Prompt(Slots[Element == Focused ? Picked % Slots.Num() : 0]);
+	}
 }
 
 void AArchVizPawn::NextSlot()
@@ -222,11 +244,24 @@ void AArchVizPawn::TakeScreenshot()
 
 void AArchVizPawn::Turn(float Value)
 {
+	// With a sun to move, T takes the mouse from the view (T-565).
+	if (SunHeld() && Viewer && Viewer->HasSun())
+	{
+		const APlayerController* Player = Cast<APlayerController>(GetController());
+		SunMouse(Value, 0, Player->IsInputKeyDown(EKeys::LeftShift) || Player->IsInputKeyDown(EKeys::RightShift));
+		return;
+	}
 	AddControllerYawInput(Value);
 }
 
 void AArchVizPawn::LookUp(float Value)
 {
+	if (SunHeld() && Viewer && Viewer->HasSun())
+	{
+		const APlayerController* Player = Cast<APlayerController>(GetController());
+		SunMouse(0, Value, Player->IsInputKeyDown(EKeys::LeftShift) || Player->IsInputKeyDown(EKeys::RightShift));
+		return;
+	}
 	// The player controller's pitch scale is negative.
 	AddControllerPitchInput(-Value);
 }
@@ -246,6 +281,20 @@ void AArchVizPawn::SetupPlayerInputComponent(UInputComponent* Input)
 		Binding.KeyDelegate.GetDelegateForManualSet().BindWeakLambda(this, [this, I]() { GoToBookmark(I + 1); });
 		Input->KeyBindings.Add(MoveTemp(Binding));
 	}
+	// The wheel and Backspace do something only while T is held.
+	const auto WhileSunHeld = [this, Input](const FKey& Key, TFunction<void()> Act) {
+		FInputKeyBinding Binding(Key, IE_Pressed);
+		Binding.KeyDelegate.GetDelegateForManualSet().BindWeakLambda(this, [this, Act]() {
+			if (SunHeld())
+			{
+				Act();
+			}
+		});
+		Input->KeyBindings.Add(MoveTemp(Binding));
+	};
+	WhileSunHeld(EKeys::MouseScrollUp, [this]() { SunWheel(1); });
+	WhileSunHeld(EKeys::MouseScrollDown, [this]() { SunWheel(-1); });
+	WhileSunHeld(EKeys::BackSpace, [this]() { SunReset(); });
 	Input->BindAxisKey(EKeys::MouseX, this, &AArchVizPawn::Turn);
 	Input->BindAxisKey(EKeys::MouseY, this, &AArchVizPawn::LookUp);
 }
@@ -257,6 +306,13 @@ void AArchVizPawn::Tick(float DeltaSeconds)
 	if (!Player)
 	{
 		return;
+	}
+	UpdateSunLine(SunHeld(), DeltaSeconds);
+	PromptIn -= DeltaSeconds;
+	if (PromptIn <= 0)
+	{
+		PromptIn = 0.1f;
+		UpdatePrompt();
 	}
 	const FRotationMatrix Facing(FRotator(0, GetViewRotation().Yaw, 0));
 	const auto Down = [&](const FKey& Key) { return Player->IsInputKeyDown(Key) ? 1.0f : 0.0f; };

@@ -214,7 +214,7 @@ fn a_rect_light_is_the_size_of_the_tube_array() {
 
 #[test]
 fn catalog_version_holds_the_fixtures() {
-    assert_eq!(crate::defaults::CATALOG_VERSION, 12);
+    assert_eq!(crate::defaults::CATALOG_VERSION, 13);
 }
 
 /// Every face of the mesh, by slot, in the display format.

@@ -7,9 +7,24 @@
 #include "ArchVizSceneLoader.h"
 
 class FJsonObject;
+class ULocalLightComponent;
 
 namespace ArchViz
 {
+	/** Reads a row of `lights`; false when it is incomplete or out of range. */
+	bool ParseLight(const FJsonObject& Object, FLight& Out);
+
+	/** Gives a spot its beam angle and a rect its size, before it is registered. */
+	void ShapeLight(ULocalLightComponent& Component, const FLight& Light);
+
+	/**
+	 * Puts an emissive material on the lens or tubes of each light's catalog
+	 * fixture and lights it as the light is; false when the material is missing
+	 * from the build.
+	 */
+	bool MakeGlows(const FScene& Scene, const class FModelSet& Models,
+		const TMap<FString, USceneComponent*>& Elements, TMap<FString, FGlow>& Out);
+
 	/** Reads and parses scene.json of the package folder. */
 	bool ReadScene(const FString& PackageDir, FScene& Out, FString& Error);
 

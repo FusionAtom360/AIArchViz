@@ -403,6 +403,36 @@ pub(super) fn table_c(walls: [Uuid; 3], window: Uuid) -> Vec<(Action, &'static s
             r#"Remove the lighting options of space "Shop""#,
         ),
         (
+            Action::SetVariantSlot(SetVariantSlot {
+                slot: None,
+                kind: VariantKind::ColorTemperature,
+                owner: SAW,
+                options: vec![
+                    crate::color_temperature_id(2700),
+                    crate::color_temperature_id(3000),
+                ],
+                selected: Some(crate::color_temperature_id(3000)),
+            }),
+            "Offer color temperatures 2700 K, 3000 K on EQ-001, showing 3000 K",
+        ),
+        (
+            Action::SetVariantSlot(SetVariantSlot {
+                slot: Some(SLOT),
+                kind: VariantKind::ColorTemperature,
+                owner: SAW,
+                options: Vec::new(),
+                selected: None,
+            }),
+            "Remove the color temperature options of EQ-001",
+        ),
+        (
+            Action::SetVariantSelection(SetVariantSelection {
+                slot: SLOT,
+                selected: crate::color_temperature_id(4000),
+            }),
+            "Select 4000 K for the material slot of EQ-001",
+        ),
+        (
             Action::CreateLightingPreset(crate::lighting_preset::CreateLightingPreset {
                 name: "Dim".into(),
                 entries: vec![

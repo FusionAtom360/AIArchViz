@@ -1,9 +1,11 @@
 //! SetVariantSlot (spec 6, 12.3; Q-144, DEC-50): creates, replaces and removes
 //! the material variant slot of a wall, slab, ceiling or roof, (kind
 //! lighting, Q-147) the lighting slot of a space, which
-//! [`crate::lighting_preset`] handles, or (kind model, T-573) the model slot
-//! of a placed item, which [`crate::model_slot`] handles. Which option is
-//! selected afterwards is changed by SetVariantSelection.
+//! [`crate::lighting_preset`] handles, (kind color_temperature, DEC-85) the
+//! slot of a light fixture, which [`crate::color_temperature`] handles, or
+//! (kind model, T-573) the model slot of a placed item, which
+//! [`crate::model_slot`] handles. Which option is selected afterwards is
+//! changed by SetVariantSelection.
 
 use std::collections::BTreeSet;
 
@@ -20,14 +22,16 @@ use crate::identity::Uuid;
 pub struct SetVariantSlot {
     /// Null creates a slot; an existing one is replaced, or removed.
     pub slot: Option<Uuid>,
-    /// Material (the default) or lighting; a replaced or removed slot has
-    /// this kind already.
+    /// Material (the default), lighting or color_temperature; a replaced or
+    /// removed slot has this kind already.
     #[serde(default = "material_kind")]
     pub kind: VariantKind,
     /// A material slot: the wall, slab, ceiling or roof its materials
-    /// cover. A lighting slot: the space whose lights its presets set.
+    /// cover. A lighting slot: the space whose lights its presets set. A
+    /// color temperature slot: the light fixture whose color it sets.
     pub owner: Uuid,
-    /// Two or more materials, or lighting presets; empty removes the slot.
+    /// Two or more materials, lighting presets or color temperature ids;
+    /// empty removes the slot.
     pub options: Vec<Uuid>,
     /// One of the options; null when removing.
     pub selected: Option<Uuid>,
@@ -84,6 +88,9 @@ pub(crate) fn set_variant_slot(
         VariantKind::Material => {}
         VariantKind::Lighting => {
             return crate::lighting_preset::set_lighting_slot(doc, args, new_id);
+        }
+        VariantKind::ColorTemperature => {
+            return crate::color_temperature::set_color_temperature_slot(doc, args, new_id);
         }
         VariantKind::Model => return crate::model_slot::set_model_slot(doc, args, new_id),
     }

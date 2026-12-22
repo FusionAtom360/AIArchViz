@@ -137,6 +137,12 @@ pub fn build(root: &Path, engine: &Path) -> Result<(), String> {
 }
 
 #[cfg(test)]
+mod color_temperature;
+#[cfg(test)]
+mod fixtures;
+#[cfg(test)]
 mod glass;
+#[cfg(test)]
+mod sun;
 #[cfg(test)]
 mod tests;

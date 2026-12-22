@@ -185,6 +185,14 @@ pub struct SceneVariantSlot {
     /// elements the player looks at to cycle it (12.3, Q-147). Sorted.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reach: Vec<Uuid>,
+    /// The color temperature in kelvin of each option, for a color
+    /// temperature slot (DEC-85).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    pub kelvins: BTreeMap<Uuid, u32>,
+    /// The fixtures with a color temperature slot that change together with
+    /// the owner, the owner among them, for such a slot. Sorted.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub group: Vec<Uuid>,
 }
 
 /// What one fixture's light shows while a preset is selected (12.4).

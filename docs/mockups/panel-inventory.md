@@ -117,6 +117,16 @@ One window, opened by "Library" in the left rail (under an "Assets" group) or "O
 
 Lengths are feet-inches-fractions at 1/16 in, `~` off the grid. Thumbnails are drawn on their own thread (T-570); until one arrives its cell is blank.
 
+## Color temperature (T-562; DEC-85)
+
+On the Inspect tab of a selected item with a light, below Geometry:
+
+| New | What it does |
+| --- | --- |
+| "Color temperature" section, "Offer color temperatures" tick | Proposes, or removes, a color temperature slot on every fixture that changes together with this one (its ceiling light grid, else its type in its room) |
+| "Changes together: N lights" | Says how many that is |
+| Five ticks, 2700 K to 5000 K (shown while offered) | Which values E steps through, for the same fixtures; at least two stay |
+
 ## Material popup (T-572; 18-material-popup.svg)
 
 It takes the place of every material combo box: the wall's faces and inner layers, a room's floor and ceiling finishes, the roof, and an operator's material parameter.

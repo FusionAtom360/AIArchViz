@@ -28,6 +28,10 @@ impl<'a> Names<'a> {
             return "another entity".into();
         }
         let d = depth.saturating_add(1);
+        // A color temperature option is no entity: its id stands for a value.
+        if let Some(kelvin) = crate::color_temperature::color_temperature_kelvin(id) {
+            return format!("{kelvin} K");
+        }
         if let Some(w) = self.get(|x| &x.walls, id) {
             return w.label.to_string();
         }

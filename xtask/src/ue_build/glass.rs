@@ -22,14 +22,14 @@ use archviz_export::write_scene_package;
 
 use super::*;
 
-const IN: i64 = 25_400_000;
+pub(super) const IN: i64 = 25_400_000;
 const FT: i64 = 12 * IN;
 
 fn ft(v: i64) -> Length {
     Length::from_nanometers(v * FT)
 }
 
-fn said<T>(value: T) -> Sourced<T> {
+pub(super) fn said<T>(value: T) -> Sourced<T> {
     Sourced {
         value,
         source: Source::UserStated,
@@ -37,7 +37,7 @@ fn said<T>(value: T) -> Sourced<T> {
 }
 
 /// The committed L-room.
-fn l_room(root: &Path, out: &Path) -> Result<Document, String> {
+pub(super) fn l_room(root: &Path, out: &Path) -> Result<Document, String> {
     let project = out.join("project");
     crate::slice::replay(&crate::slice::script(root, "l-room")?, &project)?;
     let open = store::open(&project).map_err(|e| e.message)?;
@@ -96,7 +96,7 @@ fn open(
 
 /// A 4 by 3 ft slider in the west wall, which the sun of T-405b comes
 /// through.
-fn with_window(mut doc: Document) -> Result<Document, String> {
+pub(super) fn with_window(mut doc: Document) -> Result<Document, String> {
     let west = wall_at(&doc, true, 0)?;
     open(
         &mut doc,
@@ -110,7 +110,7 @@ fn with_window(mut doc: Document) -> Result<Document, String> {
     Ok(doc)
 }
 
-fn bookmark(doc: &mut Document, id: u8, name: &str, at: (i64, i64), degrees: u32) {
+pub(super) fn bookmark(doc: &mut Document, id: u8, name: &str, at: (i64, i64), degrees: u32) {
     let storey = doc.storeys.keys().next().copied();
     if let (Some(storey), Some(heading)) = (storey, Millidegrees::new(degrees * 1000)) {
         doc.camera_bookmarks.insert(
@@ -191,7 +191,7 @@ fn g19(doc: Document) -> Result<Document, String> {
     Ok(doc)
 }
 
-fn write(doc: &Document, dir: &Path) -> Result<(), String> {
+pub(super) fn write(doc: &Document, dir: &Path) -> Result<(), String> {
     let files: BTreeMap<String, Vec<u8>> = write_scene_package(doc).map_err(|e| e.to_string())?;
     for (path, bytes) in files {
         let target = path.split('/').fold(dir.to_path_buf(), |p, s| p.join(s));
@@ -203,7 +203,7 @@ fn write(doc: &Document, dir: &Path) -> Result<(), String> {
     Ok(())
 }
 
-fn scratch(name: &str) -> std::path::PathBuf {
+pub(super) fn scratch(name: &str) -> std::path::PathBuf {
     let dir = std::env::temp_dir().join(format!("archviz-{name}-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&dir);
     dir
@@ -265,7 +265,7 @@ fn g19_package() -> Result<(), String> {
 /// (so not `-nullrhi`) with `-<key>="<dir>"` arguments, logging to `log`. With
 /// `game` it runs in the game, whose main view the test reads.
 #[cfg(windows)]
-fn run_rendered(
+pub(super) fn run_rendered(
     root: &Path,
     name: &str,
     folders: &[(&str, &Path)],
