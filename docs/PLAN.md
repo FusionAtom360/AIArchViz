@@ -1460,6 +1460,7 @@ The tasks T-584 to T-593 come from the owner's feedback of 2026-12-22 on project
 **T-586 Placement and import bugs.** Choosing a light leaves "Ceiling-mounted" ticked for the next item (a compressor went onto the ceiling). A model import that commits without a Confirm is reported as "Not imported: committed as version N".
 
 - Build: choosing a type that is not a fixture sets the placement to floor, still changeable by hand; every import path (model, texture folder, download) treats an automatic commit as success.
+- Also (owner, gate G-23, 2026-12-22: passed with this one fix): the ceiling light grid's "Fixture" picker lists only light fixtures, not machines or other models (changes DEC-92).
 - Done when: an app test fails first for each.
 
 **T-587 The app's 3D view shows fixture and equipment models.** Spec 11.1. Doors and windows show models; lights and equipment show boxes.
