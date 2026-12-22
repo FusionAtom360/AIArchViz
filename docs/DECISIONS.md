@@ -973,6 +973,25 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Alternatives considered, not chosen (PLAN): a slider panel, which needs a mouse cursor and breaks first-person flow; a time-of-day scrub, which needs site data (T-566).
 - Seen, not changed: the T-405b sun is far weaker than the fixtures (Q-165). With lamps on, moving the sun changes what is outdoors but hardly anything indoors. The G-22 room therefore has a "Lamps off" lighting preset.
 
+## DEC-100: Daylight in physical units, and the viewer's exposure
+- Date: 2026-12-22
+- Task or spike: T-581
+- Spec section: none changed. It reads 12.3 and 12.4.
+- Status: Proposed. Waits for the owner. The plan asked for physical daylight and the lamps' declared lumens; the numbers below are proposed. It supersedes the exposure of DEC-71 (3) and DEC-76, and answers Q-165.
+- Cause, measured before the change (ArchViz.ExposureProbe, sun 6 lux): (1) Without extended luminance range the engine's histogram ends at 2^4 = 16 cd/m2 (FCameraExposureSettings, HistogramLogMax 4), so the exposure could not follow anything brighter, whatever DEC-76's ceiling: with lamps on a shaded wall read 222 of 255 and the room through a window from outside 255, at every sun height. (2) The sun was 6 lux against lamps in lumens, so outdoors drew near black beside them and the sun hardly showed indoors. (3) The exposure followed the whole screen, so the view's direction moved it: one wall read 82 with a window in view and 138 without (lamps off, default sun), and 5 and 65 (low sun).
+- Decision: the sun is 120,000 lux above the atmosphere, which takes its share by the sun's height; the sky light captures that sky. Lamps keep their lumens, and the lens and tube glow stays as DEC-74.
+- Proposed choices: in the viewer's unbound post process volume, (1) histogram up to 2^20 cd/m2 and exposure ceiling 100000; (2) exposure floor 1 cd/m2 (it was 0.03), so that twilight does not read as day; (3) metering on the 40th to 70th percentile (it was 10th to 90th), so a window or sun patch coming into view hardly changes it; (4) exposure compensation 0 (it was +1 EV, DEC-71); (5) adaptation 6 EV/s to brighter and 4 to darker (it was 3 and 1); (6) local exposure with highlight contrast 0.5 and shadow contrast 0.4, so both sides of a window are seen.
+- Not chosen: dimming the lamps (the plan asks for their lumens); exposure set by whether the viewer stands in a room (it would need room detection); the engine's extended luminance range (it changes the units of every exposure setting).
+- Limits: by day a room seen from outside is dim, as in a photograph. A room with the lamps off and the sun 4 degrees below the horizon is still shown at middle brightness, with the twilight's purple; at -18 degrees it is black.
+
+## DEC-101: How steady one wall must read from two directions
+- Date: 2026-12-22
+- Task or spike: T-581
+- Spec section: none changed.
+- Status: Proposed.
+- Decision: ArchViz.ExposureProbe reads one spot of the north wall of the L-room's north arm from two eyes, one with the west window in view and one without, in a running game, with the sun at 55, 16, 3 and -4 degrees and the lamps on and off (the sun below the horizon with the lamps off is only reported). The two readings differ by at most 25 of 255, and each lies from 40 to 225. The bound was first set at 20; an intermediate setting read 22 in one case (lamps off, default sun), and the bound was widened to 25 after that measurement. With the final settings the largest difference measured is 18, in that case; the others are 12 or less.
+- Rationale: before the change the difference was up to 60 (lamps off); 25 levels at middle gray is about half a stop.
+
 ## DEC-110: A light grid's "Fixture" lists light fixtures only
 - Date: 2026-12-22
 - Task or spike: T-586 (owner's feedback at gate G-23)

@@ -2211,8 +2211,9 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (d) More exposure. At +2 EV the window wall read 46 and the sunlit floor 253.
 - To compare (b) without a build, start the packaged viewer with `-dpcvars=r.Lumen.HardwareRayTracing.HitLighting.Skylight=1`.
 - Recommendation: (a) now, (c) as its own task if view 1 is not acceptable.
+- After T-581 (DEC-100, nothing changed for this question): the probe's spot under the sill reads 76 of 255 (it read 24).
 
-## Q-165: The sun is far weaker than the fixtures (T-561, gate G-20, status: open)
+## Q-165: The sun is far weaker than the fixtures (T-561, gate G-20, status: answered by T-581, DEC-100 Proposed)
 - Observed: fixtures are lit in lumens, but the template sun (T-405b) has intensity 6 lux, where real daylight is tens of thousands. With fixtures on, the exposure settles on the lamps, so what lies outdoors through a window draws dark, and the sky adds little to a lit room.
 - Options:
   (a) Keep it, and judge G-20 as it is.
@@ -2224,3 +2225,12 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Context: spec 12.3 names materials, lighting presets and model variants only, so a color temperature choice on a fixture needs a new variant kind.
 - Questions and the recommendations given: (1) a new variant kind `color_temperature` owned by a fixture occurrence, its options Kelvin values (2700, 3000, 3500, 4000, 5000), not a preset per value; (2) E changes every fixture of the same ceiling grid, else of the same type in the room, Shift+E only the one looked at, and the HUD names the value and the number of lights; (3) the color temperature wins over a lighting preset's Kelvin, and the preset still sets lumens and on/off.
 - Answer: all three approved, and the "Offer color temperatures" toggle covers the group.
+
+## Q-190: Night, twilight and a room seen from outside by day (T-581, gate G-22, status: open)
+- Observed: with physical daylight a room seen from outside by day is dim (20 to 45 of 255 through the window pane in the probe), and at -18 degrees the unlit outer walls are black, as there is no moonlight. With the lamps off and the sun 4 degrees below the horizon the room is still drawn at middle brightness, in the twilight's purple.
+- Options:
+  (a) Keep it: these are what the light levels give. Judge G-19 to G-22 as it is.
+  (b) Lift dark areas more: a lower shadow contrast than 0.4. Flatter pictures.
+  (c) A faint moon or a night sky light, so the outside is not black at night. Not asked for so far.
+  (d) A higher exposure floor than 1 cd/m2, so an unlit twilight room reads darker.
+- Recommendation: (a), then judge at the gates.

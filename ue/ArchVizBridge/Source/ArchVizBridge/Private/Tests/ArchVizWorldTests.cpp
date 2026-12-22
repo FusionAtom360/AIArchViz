@@ -47,11 +47,12 @@ bool FArchVizSkyTest::RunTest(const FString&)
 		TestTrue(TEXT("the sun lights the atmosphere"),
 			Sun && Sun->GetLightComponent()->IsUsedAsAtmosphereSunLight());
 
-		// The template's values (DEC-44).
+		// The template's values (DEC-44), but the sun's strength, which is
+		// daylight's (DEC-100).
 		if (Sun)
 		{
 			const UDirectionalLightComponent* Light = CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent());
-			TestEqual(TEXT("sun intensity"), Light->Intensity, 6.0f, 1e-3f);
+			TestEqual(TEXT("sun intensity"), Light->Intensity, 120000.0f, 1e-3f);
 			TestTrue(TEXT("sun uses temperature"), Light->bUseTemperature);
 			TestEqual(TEXT("sun source angle"), Light->LightSourceAngle, 0.7357f, 1e-4f);
 			TestEqual(TEXT("sun shadow distance"), Light->DynamicShadowDistanceMovableLight, 20000.0f, 1e-3f);

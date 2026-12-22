@@ -83,16 +83,19 @@ bool FArchVizFixturesTest::RunTest(const FString&)
 		return false;
 	}
 	const ArchViz::FLoadResult& Loaded = Viewer->Loaded();
-	// The engine's exposure ends at 8 candelas per square meter, far below a
-	// room lit in lumens, which would draw white.
+	// The engine meters up to 16 candelas per square meter and exposes for no
+	// more than 8, far below a room lit in lumens, which would draw white
+	// (DEC-100).
 	const APostProcessVolume* Exposure = Test.First<APostProcessVolume>();
 	if (TestNotNull(TEXT("the exposure volume"), Exposure))
 	{
 		TestTrue(TEXT("everywhere"), static_cast<bool>(Exposure->bUnbound));
 		TestTrue(TEXT("a higher ceiling"), static_cast<bool>(Exposure->Settings.bOverride_AutoExposureMaxBrightness) &&
 			Exposure->Settings.AutoExposureMaxBrightness >= 10000);
-		TestFalse(TEXT("the floor as the engine has it"),
-			static_cast<bool>(Exposure->Settings.bOverride_AutoExposureMinBrightness));
+		TestTrue(TEXT("metered to daylight"), static_cast<bool>(Exposure->Settings.bOverride_HistogramLogMax) &&
+			Exposure->Settings.HistogramLogMax >= 20);
+		TestTrue(TEXT("twilight is not day"), static_cast<bool>(Exposure->Settings.bOverride_AutoExposureMinBrightness) &&
+			FMath::IsNearlyEqual(Exposure->Settings.AutoExposureMinBrightness, 1.0f));
 		TestTrue(TEXT("no screen trace finds the lenses"),
 			Exposure->Settings.bOverride_LumenFinalGatherScreenTraces &&
 				!Exposure->Settings.LumenFinalGatherScreenTraces);
