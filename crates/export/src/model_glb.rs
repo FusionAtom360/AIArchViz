@@ -272,5 +272,8 @@ pub fn read_model_glb(bytes: &[u8]) -> Option<ModelFile> {
     })
 }
 
+mod read;
+pub use read::{MeshPrimitive, read_model_mesh};
+
 #[cfg(test)]
 pub(crate) mod tests;

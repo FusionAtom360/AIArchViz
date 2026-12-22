@@ -18,7 +18,7 @@ use image::{ImageFormat, Rgb, RgbImage};
 use serde_json::{Value, json};
 
 #[path = "acquire_materials/support.rs"]
-mod support;
+pub(crate) mod support;
 
 use support::{Script, approve, fresh, worker};
 

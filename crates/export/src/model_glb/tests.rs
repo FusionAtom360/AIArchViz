@@ -92,3 +92,22 @@ fn a_file_that_is_not_a_stored_model_is_refused() {
     let glb = write_model_glb(&stored_box([1, 1, 1], None)).unwrap();
     assert!(read_model_glb(&glb[..glb.len() / 2]).is_none());
 }
+
+#[test]
+fn the_triangles_read_back_as_they_were_written() {
+    let hash = ContentHash::from_digest([0xab; 32]);
+    let glb = write_model_glb(&stored_box([1000, 500, 250], Some(hash))).unwrap();
+    let mesh = read_model_mesh(&glb).unwrap();
+    assert_eq!(mesh.len(), 1);
+    let p = &mesh[0];
+    assert_eq!(p.indices.len(), 36);
+    assert_eq!(p.positions.len(), p.normals.len());
+    assert_eq!(p.positions.len(), p.uvs.len());
+    assert_eq!(p.base_color, [0.5, 0.5, 0.5]);
+    assert_eq!((p.metallic, p.roughness), (0.25, 0.75));
+    assert_eq!(p.base_color_texture, Some("ab".repeat(32)));
+    // Every shorter file is refused, not read past its end.
+    for length in 0..glb.len() {
+        assert_eq!(read_model_mesh(&glb[..length]), None, "{length}");
+    }
+}

@@ -9,7 +9,7 @@ pub mod scene;
 pub use dxf::{DxfError, inches, parse_inches, write_dxf};
 pub use gltf::{Face, GltfError, Solid, covering_solids, solids, write_glb};
 pub use ifc::{IfcError, write_ifc};
-pub use model_glb::{ModelFile, read_model_glb, write_model_glb};
+pub use model_glb::{MeshPrimitive, ModelFile, read_model_glb, read_model_mesh, write_model_glb};
 pub use scene::{
     MANIFEST_FILE, ModelFileProblem, Scene, SceneError, TextureFileProblem, TextureSource,
     material_slots, scene, scene_schema_json, sha256_hex, write_scene_package,

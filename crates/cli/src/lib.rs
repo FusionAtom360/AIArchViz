@@ -18,6 +18,7 @@ pub mod models;
 mod schema_files;
 pub mod selections;
 pub mod store;
+pub mod thumbs;
 pub mod tools;
 
 pub use export::{ExportFormat, ExportRequest, ExportResult, ExportedFile};
