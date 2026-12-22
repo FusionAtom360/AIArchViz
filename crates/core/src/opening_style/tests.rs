@@ -119,7 +119,10 @@ fn invalid(r: Result<Document, CommandError>) -> bool {
 fn a_style_is_refused_on_a_kind_it_does_not_fit() -> Result<(), String> {
     let door_styles = [
         hinged(None, None, None),
-        Some(StyleRequest::Garage { panel_count: None }),
+        Some(StyleRequest::Garage {
+            panel_count: None,
+            open_to: None,
+        }),
         Some(barn()),
     ];
     let (window, w) = opening_doc(OpeningKind::Window)?;
@@ -200,12 +203,14 @@ fn panel_counts_and_barn_lengths_are_checked() -> Result<(), String> {
     for count in [0, 1, 9, 100] {
         let style = Some(StyleRequest::Garage {
             panel_count: Some(count),
+            open_to: None,
         });
         assert!(invalid(apply(&door, &style_command(d, style))), "{count}");
     }
     for count in [2, 4, 8] {
         let style = Some(StyleRequest::Garage {
             panel_count: Some(count),
+            open_to: None,
         });
         assert!(apply(&door, &style_command(d, style)).is_ok(), "{count}");
     }
@@ -247,9 +252,13 @@ fn defaults_are_proposed_catalog_values() -> Result<(), String> {
         })
     );
     assert_eq!(
-        style(StyleRequest::Garage { panel_count: None })?,
+        style(StyleRequest::Garage {
+            panel_count: None,
+            open_to: None,
+        })?,
         Some(OpeningStyle::Garage {
-            panel_count: proposed(4)
+            panel_count: proposed(4),
+            open_to: proposed(WallSide::Left),
         })
     );
     assert_eq!(
@@ -304,13 +313,20 @@ fn named_fields_are_stated_and_the_rest_are_kept_or_defaulted() -> Result<(), St
     // A different style starts from the defaults.
     let third = apply(
         &second,
-        &style_command(d, Some(StyleRequest::Garage { panel_count: None })),
+        &style_command(
+            d,
+            Some(StyleRequest::Garage {
+                panel_count: None,
+                open_to: None,
+            }),
+        ),
     )
     .map_err(|e| format!("{e:?}"))?;
     assert_eq!(
         style_of(&third, d)?,
         Some(OpeningStyle::Garage {
-            panel_count: proposed(4)
+            panel_count: proposed(4),
+            open_to: proposed(WallSide::Left),
         })
     );
     // None makes it plain again.
@@ -354,7 +370,10 @@ fn a_swing_is_refused_unless_the_opening_is_a_hinged_door() -> Result<(), String
         &swing_command(d, None, None, Some(45))
     )));
     for style in [
-        Some(StyleRequest::Garage { panel_count: None }),
+        Some(StyleRequest::Garage {
+            panel_count: None,
+            open_to: None,
+        }),
         Some(barn()),
     ] {
         let styled = apply(&door, &style_command(d, style)).map_err(|e| format!("{e:?}"))?;

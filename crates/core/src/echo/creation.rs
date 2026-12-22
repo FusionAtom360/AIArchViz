@@ -393,10 +393,15 @@ fn style_text(style: &Option<OpeningStyle>) -> String {
     match style {
         None => "plain".to_string(),
         Some(s @ OpeningStyle::Hinged { .. }) => format!("a hinged door: {}", swing_text(s)),
-        Some(OpeningStyle::Garage { panel_count }) => format!(
-            "a garage door of {} panels{}",
+        Some(OpeningStyle::Garage {
+            panel_count,
+            open_to,
+        }) => format!(
+            "a garage door of {} panels{}, opening toward the {} face{}",
             panel_count.value,
-            proposed(panel_count.source)
+            proposed(panel_count.source),
+            face_word(open_to.value),
+            proposed(open_to.source)
         ),
         Some(OpeningStyle::Barn {
             slide_toward,

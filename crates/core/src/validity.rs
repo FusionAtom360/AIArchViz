@@ -21,6 +21,9 @@
 //!    height; every driving MinClearance holds, measured exactly between
 //!    footprints (a wall by its footprint's bounding rectangle) (Q-32).
 //!
+//! 6. every styled door's clearance zone is clear (`door_zone`; DEC-62);
+//!    these violations are advisory.
+//!
 //! Each violation has a key (kind and sorted entity ids). A violation whose
 //! key is in the document's `acknowledged` set does not block commit (Q-28).
 
@@ -66,6 +69,8 @@ pub enum Detail {
         dy: Length,
         required: Length,
     },
+    /// Less free wall beside a barn door than its leaf needs (DEC-62).
+    SlideTooShort { free: Length, needed: Length },
 }
 
 /// What is wrong with a wall that follows a roof (DEC-6).
@@ -235,7 +240,12 @@ pub fn validate(document: &Document, min_jamb: Length) -> Result<Vec<Violation>,
     // 5. Occurrences: overlap, clearance zones, MinClearance (Q-32).
     occurrence_checks(&sound, &geometry, &mut found)?;
 
+    // 6. Door clearance zones, which never block (DEC-62). Two barn doors
+    // may each report the other, under one key.
+    crate::door_zone::check_doors(&sound, &geometry, &mut found)?;
+
     found.sort_by(|a, b| a.0.cmp(&b.0));
+    found.dedup_by(|a, b| a.0 == b.0);
     Ok(found
         .into_iter()
         .map(|(key, detail)| Violation {
@@ -411,9 +421,12 @@ fn occurrence_checks(
     Ok(())
 }
 
-/// Whether any violation is unacknowledged and so blocks commit (7.7).
+/// Whether any violation is unacknowledged and of a kind that blocks commit
+/// (7.7, DEC-62).
 pub fn blocks_commit(violations: &[Violation]) -> bool {
-    violations.iter().any(|v| !v.acknowledged)
+    violations
+        .iter()
+        .any(|v| !v.acknowledged && v.key.kind.blocks_commit())
 }
 
 /// Drops acknowledgments whose violation no longer occurs (Q-28).

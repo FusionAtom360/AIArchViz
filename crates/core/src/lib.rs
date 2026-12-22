@@ -27,6 +27,7 @@ mod defaults;
 mod delete;
 mod determine;
 mod document;
+mod door_zone;
 mod echo;
 mod edit;
 mod edit_tools;
@@ -113,6 +114,7 @@ pub use defaults::{
 pub use delete::{DeleteEntity, EntitySet, Undeletable};
 pub use determine::{MinimalSet, introduced, minimal_determining_set};
 pub use document::*;
+pub use door_zone::{BarnZone, DoorZone, SwingZone, ZoneShape, door_zone};
 pub use echo::describe_constraint;
 pub use echo::describe_reference;
 pub use edit::{Candidate, Case, MoveError, MoveOutcome};

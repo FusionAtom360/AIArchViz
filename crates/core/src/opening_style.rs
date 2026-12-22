@@ -35,6 +35,7 @@ pub enum StyleRequest {
     },
     Garage {
         panel_count: Option<u32>,
+        open_to: Option<WallSide>,
     },
     Barn {
         slide_toward: Option<HostEnd>,
@@ -129,18 +130,25 @@ fn build(request: &StyleRequest, opening: &Opening) -> Result<OpeningStyle, Comm
                 swing_angle: pick(*swing_angle, a, defaults::SWING_ANGLE),
             }
         }
-        StyleRequest::Garage { panel_count } => {
+        StyleRequest::Garage {
+            panel_count,
+            open_to,
+        } => {
             if let Some(count) = panel_count
                 && !PANEL_COUNTS.contains(count)
             {
                 return Err(refuse("a garage door has 2 to 8 panels"));
             }
-            let old = match old {
-                Some(OpeningStyle::Garage { panel_count }) => Some(panel_count),
-                _ => None,
+            let (n, f) = match old {
+                Some(OpeningStyle::Garage {
+                    panel_count,
+                    open_to,
+                }) => (Some(panel_count), Some(open_to)),
+                _ => (None, None),
             };
             OpeningStyle::Garage {
-                panel_count: pick(*panel_count, old, defaults::GARAGE_PANEL_COUNT),
+                panel_count: pick(*panel_count, n, defaults::GARAGE_PANEL_COUNT),
+                open_to: pick(*open_to, f, defaults::GARAGE_OPEN_TO),
             }
         }
         StyleRequest::Barn {

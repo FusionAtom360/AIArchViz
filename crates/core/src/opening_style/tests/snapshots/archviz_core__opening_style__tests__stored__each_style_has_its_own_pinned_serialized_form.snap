@@ -22,6 +22,10 @@ expression: text
   "panel_count": {
     "value": 4,
     "source": "proposed"
+  },
+  "open_to": {
+    "value": "left",
+    "source": "proposed"
   }
 }
 {

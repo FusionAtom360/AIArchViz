@@ -4208,6 +4208,16 @@
               "const": "garage",
               "type": "string"
             },
+            "open_to": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/WallSide"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "panel_count": {
               "format": "uint32",
               "minimum": 0,
@@ -4456,6 +4466,16 @@
         {
           "const": "wall_top",
           "description": "A wall that follows a roof names no roof, or lies outside the roof's\nfootprint plus overhangs (DEC-6).",
+          "type": "string"
+        },
+        {
+          "const": "door_clearance",
+          "description": "A door's clearance zone meets an occurrence, a wall or another\ndoor's zone (DEC-62).",
+          "type": "string"
+        },
+        {
+          "const": "barn_slide",
+          "description": "A barn leaf has too little free wall, or another opening, on its\nslide side (DEC-62).",
           "type": "string"
         }
       ]

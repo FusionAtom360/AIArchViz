@@ -44,6 +44,7 @@ fn each_style_has_its_own_pinned_serialized_form() -> Result<(), String> {
         },
         OpeningStyle::Garage {
             panel_count: proposed(4),
+            open_to: proposed(WallSide::Left),
         },
         OpeningStyle::Barn {
             slide_toward: proposed(HostEnd::NodeB),
@@ -200,13 +201,14 @@ fn the_echo_describes_each_style() -> Result<(), String> {
             d,
             Some(StyleRequest::Garage {
                 panel_count: Some(6),
+                open_to: None,
             }),
         ),
     )?;
     assert_eq!(
         text,
         "Set the style of the door in W-001 at 6'-0\" from node at (0'-0\", 0'-0\") to a garage door \
-         of 6 panels (was a hinged door: hinge on the left as seen from the swing side, \
+         of 6 panels, opening toward the left face (Proposed) (was a hinged door: hinge on the left as seen from the swing side, \
          swings to the left face (Proposed), 90 degrees (Proposed))"
     );
     let (text, _) = echo(&hinged_doc, &style_command(d, Some(barn())))?;

@@ -36,7 +36,13 @@ pub enum OpeningStyle {
         swing_angle: Sourced<u32>,
     },
     /// A sectional overhead door.
-    Garage { panel_count: Sourced<u32> },
+    Garage {
+        panel_count: Sourced<u32>,
+        /// The face of the host wall toward which the open panels travel
+        /// (DEC-62).
+        #[serde(default = "default_open_to")]
+        open_to: Sourced<WallSide>,
+    },
     /// A leaf that slides on a rail mounted on the wall face.
     Barn {
         /// The end the leaf slides toward when open.
@@ -53,6 +59,14 @@ pub enum OpeningStyle {
     /// A window of two panes, one fixed and one sliding.
     #[serde(rename = "slider_2")]
     Slider2,
+}
+
+/// The `open_to` of a garage door stored without one (DEC-62).
+fn default_open_to() -> Sourced<WallSide> {
+    Sourced {
+        value: crate::defaults::GARAGE_OPEN_TO,
+        source: Source::Proposed,
+    }
 }
 
 impl OpeningStyle {

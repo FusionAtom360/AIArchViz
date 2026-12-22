@@ -2,7 +2,7 @@
 
 use super::*;
 use crate::defaults::MIN_JAMB_DISTANCE;
-use crate::document::{Axis, Reference, ViolationKind};
+use crate::document::{Axis, OpeningKind, Reference, ViolationKind};
 use crate::geometry::{OpeningProblem, wall_geometry};
 use crate::items::{Rect, bounding_rect, footprint, gaps};
 use crate::params::{Reason, Unit};
@@ -178,6 +178,11 @@ fn problems(detail: &Detail) -> Result<Vec<Value>, QueryError> {
             }]
         }
         Detail::WallTop(p) => vec![json!({"problem": "wall_top", "reason": code(p)?})],
+        Detail::SlideTooShort { free, needed } => vec![json!({
+            "problem": "slide_too_short",
+            "free": shown(*free),
+            "needed": shown(*needed),
+        })],
         Detail::TooClose { dx, dy, required } => vec![json!({
             "problem": "too_close",
             "gap_x": shown(*dx),
@@ -193,11 +198,25 @@ fn named(ids: &[Uuid]) -> (impl Iterator<Item = Uuid> + '_, u32) {
     (ids.iter().copied().take(MAX_NAMED), omitted)
 }
 
+/// `id` as a violation names it: a door, which has no label, by the words
+/// the echo uses for it (DEC-62).
+fn described(doc: &Document, id: Uuid) -> EntityRef {
+    let mut entity = entity_ref(doc, id);
+    if doc
+        .openings
+        .get(&id)
+        .is_some_and(|o| o.kind == OpeningKind::Door)
+    {
+        entity.label = Some(crate::echo::name(doc, doc, id));
+    }
+    entity
+}
+
 fn violation_item(doc: &Document, v: &Violation) -> Result<ViolationItem, QueryError> {
     let (ids, entities_omitted) = named(&v.key.entities);
     Ok(ViolationItem::Violation {
         kind: v.key.kind,
-        entities: ids.map(|id| entity_ref(doc, id)).collect(),
+        entities: ids.map(|id| described(doc, id)).collect(),
         entities_omitted,
         problems: problems(&v.detail)?,
         acknowledged: v.acknowledged,

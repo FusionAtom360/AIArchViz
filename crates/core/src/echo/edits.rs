@@ -37,6 +37,8 @@ impl<'a> Names<'a> {
             ViolationKind::ClearanceZone => format!("blocked clearance of {names}"),
             ViolationKind::MinClearance => format!("unmet {names}"),
             ViolationKind::WallTop => format!("the top of {names}"),
+            ViolationKind::DoorClearance => format!("blocked door clearance of {names}"),
+            ViolationKind::BarnSlide => format!("blocked barn door slide of {names}"),
         }
     }
 

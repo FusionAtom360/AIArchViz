@@ -76,6 +76,23 @@ pub enum ViolationKind {
     /// A wall that follows a roof names no roof, or lies outside the roof's
     /// footprint plus overhangs (DEC-6).
     WallTop,
+    /// A door's clearance zone meets an occurrence, a wall or another
+    /// door's zone (DEC-62).
+    DoorClearance,
+    /// A barn leaf has too little free wall, or another opening, on its
+    /// slide side (DEC-62).
+    BarnSlide,
+}
+
+impl ViolationKind {
+    /// Whether an unacknowledged violation of this kind blocks commit (7.7);
+    /// the door kinds are advisory (DEC-62).
+    pub fn blocks_commit(self) -> bool {
+        !matches!(
+            self,
+            ViolationKind::DoorClearance | ViolationKind::BarnSlide
+        )
+    }
 }
 
 /// Identifies a violation across solves: its kind and the sorted ids of the

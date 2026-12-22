@@ -143,7 +143,9 @@ impl<'a> Names<'a> {
 
     /// A violation's detail in words, every length in feet-inches.
     pub(super) fn detail(&self, key: Option<&str>, v: &Value) -> String {
-        const LENGTHS: [&str; 9] = [
+        const LENGTHS: [&str; 11] = [
+            "free",
+            "needed",
             "length",
             "offset",
             "dx",

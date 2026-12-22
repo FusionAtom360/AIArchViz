@@ -187,7 +187,7 @@ pub struct Proposal {
 impl Proposal {
     /// Whether anything stops this proposal from being committed (Q-35).
     pub fn blocked(&self) -> bool {
-        self.violations.iter().any(|v| !v.acknowledged)
+        crate::validity::blocks_commit(&self.violations)
             || !self.conflicts.is_empty()
             || self.ambiguities.iter().any(|a| a.kind.blocks_commit())
     }

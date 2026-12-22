@@ -2138,3 +2138,38 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) Default every Door to hinged on load. Changes bytes of old documents.
   - Recommendation: (a).
 - Answer: all recommendations taken (owner, 2026-12-20, "Take recommendations"): 1 (a), 2 (a), 3 (a), 4 (a), 5 (a), 6 (a), 7 (a), 8 (a). Recorded as DEC-61 (approved). The questions named no default hinge edge or swing face; T-550 uses node_a and the left face, both Proposed from the catalog (version 6), for the owner to change in review.
+
+## Q-155: T-551 door labels, garage direction, blocking, and how the zones fit (T-551, status: answered)
+
+- Context: I read CLAUDE.md, the T-551 entry and Phase 5b in docs/PLAN.md, spec 6, 6.3, 7.1, 7.7 and 8.8, DEC-61, Q-152, Q-154, crates/core/src/clearance.rs, opening_style.rs, document/opening_style.rs, items.rs, validity.rs, geometry/profiles.rs and query/report.rs. T-550 is in docs/PROGRESS.md. I wrote no code and no tests. Every number below is Proposed.
+- 1. "`list_violations` lists them with the door's label" cannot be met as written: an opening has no label. `Opening` (document/structure.rs) has no label field, `label_of` (query/mod.rs) knows only walls and occurrences, and in Q-152 you chose "No id column" rather than stored labels. T-552's hover text "Door D1, ..." needs the same answer.
+  (a) No stored label. For a door, `list_violations` gives in the label field the description the echo already uses, for example `door in W-002 at 3'-6" from <its reference>`. No schema change; T-552 uses the same words in place of "Door D1". Recommended.
+  (b) A new task first gives `Opening` a stored `Label` (D-nnn), with a migration that labels existing doors in a fixed order. Gives "Door D1"; changes the document bytes of existing projects (Q-152 1 (b)).
+  (c) A number derived from the opening's position in a sorted list. Not a label in the 5.5 sense: it changes when another door is deleted.
+  - Recommendation: (a).
+- 2. A garage door's zone has no direction. The task says it is the strip under the ceiling the open panels travel through, but the `garage` style holds only `panel_count`, and core has no inside or outside (Q-153). The strip could go off either face of the wall.
+  (a) Add `open_to` (left or right face) to the `garage` style, Sourced, default left and Proposed, set by SetOpeningStyle. Documents that already hold a garage style load with the default. Recorded in DECISIONS.md beside DEC-61. Recommended.
+  (b) Use the side with a room (Space) against it; with both or neither, report no zone. No new field, but the zone appears and disappears as rooms are made.
+  (c) Check a strip off both faces. Reports conflicts outside the building that are not real.
+  - Recommendation: (a).
+- 3. Garage zone, what height counts? Plan: opening width by opening height, measured into the room from the `open_to` face. Only ceiling-mounted occurrences are checked (the task's words), so a floor-placed Fixed beam in the panels' path is not reported.
+  (a) Plan overlap alone: every ceiling-mounted item over the strip is reported, including a recessed light well above the panels.
+  (b) Also require the item's bottom to be below the head plus a track allowance, a catalog value of 12 in (Proposed). Reports what the panels can hit.
+  (c) As (b), and also check Fixed occurrences of any placement whose height range meets the band from the head up to the head plus the allowance.
+  - Recommendation: (c).
+- 4. "Reported as a Violation (not a block)". Today every unacknowledged violation blocks commit (7.7, `blocks_commit`), including an item's ClearanceZone.
+  (a) Advisory: the new door violations are listed and never block commit. Moving a chair into a door swing commits and shows in Problems. Recommended, as the task's words.
+  (b) They block commit unless Acknowledged, like every other violation; "not a block" then means only that SetOpeningStyle is not refused.
+  - Recommendation: (a).
+- 5. The swing zone does not fit the existing ClearanceZone kind: that is a rectangle grown from one occurrence, and `clearance_resolve` pushes on that assumption. A sector is not a rectangle and a door is not a movable item.
+  (a) New violation kinds `door_clearance` (the zone meets an occurrence, a wall or another door's zone) and `barn_slide` (too little free wall, or another opening on the slide side). The key is the door plus the other entity. `clearance_resolve` refuses them as NotResolvable, as it does other kinds it cannot fix. Recommended.
+  (b) As (a), and `clearance_resolve` also learns to push items out of door zones. A separate task.
+  (c) Reuse ClearanceZone with the sector's bounding rectangle. Reports conflicts that are not there.
+  - Recommendation: (a).
+- 6. Geometry I will use unless you say otherwise:
+  - Hinged: the pivot is on the `swing_to` face at the hinge jamb and the radius is the opening width; leaf thickness is ignored (the style has none). Angles other than 90 and 180 need a constant integer sine table (no float, no square root), so their open edge is exact only to about 1 nm; at 90 and 180, "touching is not a violation" is exact.
+  - Barn: the slid leaf starts at the slide-side jamb and is width plus twice the overlap long (so the track is width plus overlap plus leaf width, as T-556 says), and reaches standoff plus leaf thickness from the `mount_face`. Leaf thickness is a new catalog value, 1 3/4 in (Proposed). Free wall is measured on the host wall's mount face only.
+  - Hinged and barn zones meet an occurrence only when their height ranges overlap (sill to head), skip `overlap_allowed` items and demolished walls, and stay on their storey, as item clearance zones do. A zone never counts against its own door's host wall.
+  - (a) As listed. (b) Change what you name.
+  - Recommendation: (a).
+- Answer: all recommendations taken (owner, 2026-12-21, "Proceed as recommended"): 1 (a), 2 (a), 3 (c), 4 (a), 5 (a), 6 (a). Recorded as DEC-62 (approved).

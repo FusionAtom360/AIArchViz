@@ -14,7 +14,7 @@ use crate::length::Length;
 ///
 /// Version 5 adds the Proxy values of the catalog materials and the default
 /// for a material with none (Q-140; see `proxy.rs`).
-pub const CATALOG_VERSION: u32 = 6;
+pub const CATALOG_VERSION: u32 = 7;
 
 const IN: i64 = 25_400_000;
 
@@ -41,6 +41,14 @@ pub const BARN_OVERLAP: Length = Length::from_nanometers(2 * IN);
 pub const BARN_STANDOFF: Length = Length::from_nanometers(2 * IN);
 /// See [`HINGE`].
 pub const BARN_RAIL_HEIGHT: Length = Length::from_nanometers(4 * IN);
+/// Version 7 adds the door zone values (DEC-62): the face a garage door's
+/// panels travel toward, the height above the head they occupy, and the
+/// thickness of a barn leaf.
+pub const GARAGE_OPEN_TO: WallSide = WallSide::Left;
+/// See [`GARAGE_OPEN_TO`].
+pub const GARAGE_TRACK_ALLOWANCE: Length = Length::from_nanometers(12 * IN);
+/// See [`GARAGE_OPEN_TO`].
+pub const BARN_LEAF_THICKNESS: Length = Length::from_nanometers(7 * IN / 4);
 
 /// Minimum distance from an opening to the ends of its host's
 /// full-thickness stretch (7.7): 4 in.
@@ -142,7 +150,7 @@ mod tests {
 
     #[test]
     fn catalog_v1_values() {
-        assert_eq!(CATALOG_VERSION, 6);
+        assert_eq!(CATALOG_VERSION, 7);
         assert_eq!(format_length(TILE_SIDE), "2'-0\"");
         assert_eq!(ROOF_PITCH, Pitch { rise: 3, run: 12 });
         assert_eq!(

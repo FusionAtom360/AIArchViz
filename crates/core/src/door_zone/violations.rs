@@ -1,0 +1,188 @@
+//! The door violations `validate` reports (DEC-62): `door_clearance` when a
+//! zone meets an occurrence, a wall or another door's zone, and `barn_slide`
+//! when a barn leaf has too little free wall or another opening beside it.
+//! Both are advisory. Touching is not meeting, and things meet only where
+//! their height ranges overlap on one storey.
+
+use std::collections::BTreeMap;
+
+use super::region::{Region, overlaps};
+use super::sine::sine_cosine;
+use super::{BarnZone, DoorZone, SwingZone, ZoneShape, nm, xy, zone_of};
+use crate::document::{Direction, Document, Function, Placement, ViolationKey, ViolationKind};
+use crate::geometry::{GeometryError, WallGeometry, wall_profiles};
+use crate::identity::Uuid;
+use crate::items::{Rect, footprint, height_range};
+use crate::length::Length;
+use crate::validity::{Detail, rect_points};
+
+fn rect_region(r: &Rect) -> Region {
+    Region {
+        poly: rect_points(r).into_iter().map(xy).collect(),
+        disc: None,
+    }
+}
+
+fn unit(d: Direction) -> (i128, i128) {
+    match d {
+        Direction::PosX => (1, 0),
+        Direction::NegX => (-1, 0),
+        Direction::PosY => (0, 1),
+        Direction::NegY => (0, -1),
+    }
+}
+
+/// The swept sector: its square cut to the angle, inside the circle.
+fn sector(s: &SwingZone) -> Result<Region, GeometryError> {
+    let (pivot, r) = (xy(s.pivot), nm(s.radius));
+    let (u, v) = (unit(s.closed), unit(s.toward));
+    let (sin, cos) = sine_cosine(s.angle);
+    // In (a, b) along the closed leaf and toward the swing side, a point is
+    // within the angle when b >= 0 and cos * b - sin * a <= 0.
+    let square = [(-r, 0), (r, 0), (r, r), (-r, r)];
+    let local = super::region::clip(&square, -sin, cos, 0)?;
+    let poly = local
+        .into_iter()
+        .map(|(a, b)| (pivot.0 + a * u.0 + b * v.0, pivot.1 + a * u.1 + b * v.1))
+        .collect();
+    Ok(Region {
+        poly,
+        disc: Some((pivot, r)),
+    })
+}
+
+/// What a zone covers in plan.
+fn region(zone: &DoorZone) -> Result<Region, GeometryError> {
+    match &zone.shape {
+        ZoneShape::Swing(s) => sector(s),
+        ZoneShape::Barn(b) => Ok(rect_region(&b.slid_leaf)),
+        ZoneShape::Garage(r) => Ok(rect_region(r)),
+    }
+}
+
+fn heights_overlap(a: (Length, Length), b: (Length, Length)) -> bool {
+    a.0 < b.1 && b.0 < a.1
+}
+
+fn key(kind: ViolationKind, mut entities: Vec<Uuid>) -> ViolationKey {
+    entities.sort();
+    ViolationKey { kind, entities }
+}
+
+/// Appends every door violation of `document`, whose walls are sound and
+/// have the geometry `walls`.
+pub(crate) fn check_doors(
+    document: &Document,
+    walls: &BTreeMap<Uuid, WallGeometry>,
+    found: &mut Vec<(ViolationKey, Detail)>,
+) -> Result<(), GeometryError> {
+    let mut zones = Vec::new();
+    for id in document.openings.keys() {
+        if let Some(zone) = zone_of(document, walls, *id)? {
+            zones.push((zone, region(&zone)?));
+        }
+    }
+    if zones.is_empty() {
+        return Ok(());
+    }
+    let profiles = wall_profiles(document)?;
+    let blocked = |a: Uuid, b: Uuid| {
+        (
+            key(ViolationKind::DoorClearance, vec![a, b]),
+            Detail::Blocked,
+        )
+    };
+    for (n, (zone, area)) in zones.iter().enumerate() {
+        let span = (zone.bottom, zone.top);
+        let garage = matches!(zone.shape, ZoneShape::Garage(_));
+        for (id, o) in &document.occurrences {
+            if o.storey != zone.storey || o.overlap_allowed {
+                continue;
+            }
+            let heights = height_range(document, *id)?;
+            // A garage door's panels meet what hangs from the ceiling down
+            // to them, and Fixed items at their height.
+            let hung = garage
+                && matches!(o.placement, Placement::CeilingMounted { .. })
+                && heights.0 < zone.top;
+            let level = (!garage || o.fixed) && heights_overlap(span, heights);
+            if (hung || level) && overlaps(area, &rect_region(&footprint(document, *id)?))? {
+                found.push(blocked(zone.opening, *id));
+            }
+        }
+        if garage {
+            continue;
+        }
+        let Some(door) = document.openings.get(&zone.opening) else {
+            continue;
+        };
+        for (id, w) in &document.walls {
+            if *id == door.host || w.storey != zone.storey || w.function == Function::Demolished {
+                continue;
+            }
+            let (Some(g), Some(p)) = (walls.get(id), profiles.get(id)) else {
+                continue;
+            };
+            let wall = Region {
+                poly: g.footprint.iter().copied().map(xy).collect(),
+                disc: None,
+            };
+            if heights_overlap(span, (p.base, p.top)) && overlaps(area, &wall)? {
+                found.push(blocked(zone.opening, *id));
+            }
+        }
+        for (other, other_area) in zones.iter().skip(n + 1) {
+            if other.storey == zone.storey
+                && !matches!(other.shape, ZoneShape::Garage(_))
+                && heights_overlap(span, (other.bottom, other.top))
+                && overlaps(area, other_area)?
+            {
+                found.push(blocked(zone.opening, other.opening));
+            }
+        }
+        if let ZoneShape::Barn(barn) = &zone.shape {
+            slide(document, zone.opening, door.host, barn, found);
+        }
+    }
+    Ok(())
+}
+
+/// Too little free wall, or another opening of the host beside the jamb.
+fn slide(
+    document: &Document,
+    door: Uuid,
+    host: Uuid,
+    barn: &BarnZone,
+    found: &mut Vec<(ViolationKey, Detail)>,
+) {
+    if barn.free < barn.needed {
+        found.push((
+            key(ViolationKind::BarnSlide, vec![door]),
+            Detail::SlideTooShort {
+                free: barn.free,
+                needed: barn.needed,
+            },
+        ));
+    }
+    // Another opening of the host within the stretch the slid leaf covers,
+    // measured along the wall from node_a toward node_b, at any height.
+    let Some(wall) = document.walls.get(&host) else {
+        return;
+    };
+    let u = unit(wall.direction);
+    let at = |p: (i128, i128)| p.0 * u.0 + p.1 * u.1;
+    let (a, b) = (at(xy(barn.slid_leaf.min)), at(xy(barn.slid_leaf.max)));
+    let (low, high) = (a.min(b), a.max(b));
+    for (id, o) in &document.openings {
+        if *id == door || o.host != host {
+            continue;
+        }
+        let start = nm(o.start) * (u.0 + u.1);
+        if start < high && low < start + nm(o.width.value) {
+            found.push((
+                key(ViolationKind::BarnSlide, vec![door, *id]),
+                Detail::Blocked,
+            ));
+        }
+    }
+}

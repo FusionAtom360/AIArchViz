@@ -173,7 +173,7 @@ pub(crate) fn twice_area(points: &[(i128, i128)]) -> Result<i128, GeometryError>
 }
 
 /// `n / d` rounded half to even; `d` must not be zero.
-fn round_div(n: i128, d: i128) -> i128 {
+pub(crate) fn round_div(n: i128, d: i128) -> i128 {
     let (n, d) = if d < 0 { (-n, -d) } else { (n, d) };
     let q = n / d;
     let r = n % d;

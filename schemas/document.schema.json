@@ -1498,6 +1498,14 @@
               "const": "garage",
               "type": "string"
             },
+            "open_to": {
+              "$ref": "#/$defs/Sourced3",
+              "default": {
+                "source": "proposed",
+                "value": "left"
+              },
+              "description": "The face of the host wall toward which the open panels travel\n(DEC-62)."
+            },
             "panel_count": {
               "$ref": "#/$defs/Sourced4"
             }
@@ -2524,6 +2532,16 @@
         {
           "const": "wall_top",
           "description": "A wall that follows a roof names no roof, or lies outside the roof's\nfootprint plus overhangs (DEC-6).",
+          "type": "string"
+        },
+        {
+          "const": "door_clearance",
+          "description": "A door's clearance zone meets an occurrence, a wall or another\ndoor's zone (DEC-62).",
+          "type": "string"
+        },
+        {
+          "const": "barn_slide",
+          "description": "A barn leaf has too little free wall, or another opening, on its\nslide side (DEC-62).",
           "type": "string"
         }
       ]
