@@ -2192,7 +2192,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Recommendation: (a). Say "flat" if you want the plain slab as the default.
 - Answer: all recommendations taken (owner, 2026-12-21, "Take recommendations"): 1 (a) with the Proposed sizes, 2 (a), 3 (a), default six-panel. Recorded as DEC-63.
 
-## Q-160: Surfaces the sun does not reach render black in the packaged viewer (T-557, gate G-19, status: open)
+## Q-160: Surfaces the sun does not reach render black in the packaged viewer (T-557, gate G-19, status: answered by T-580, DEC-71 Proposed)
 - Observed: in the packaged build of T-557, inside a room the walls, ceiling and closed doors that the sun does not hit are black or nearly black, and so are shaded outer faces. Views looking at a window show the sky through clear glass and little else. Turning the T-557 reflection setting off changes nothing. T-557 did not change the sun, the sky or the walls.
 - Likely cause, not verified: there is almost no indirect light on the meshes built at run time (the risk DEC-44's Lumen amendment names). T-405b was accepted with a lit interior; whether this is new since then was not checked.
 - It matters for G-19 ("the room is lit and nothing is pitch black"). The gate package puts both doors on sunlit outer faces so that they can be judged from outside.
@@ -2201,3 +2201,13 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) A fill light or a raised minimum exposure in the viewer. Quick, but not physical.
   (c) Accept it for now and judge G-19 from the outside views and the window view.
 - Recommendation: (a), and judge G-19's doors and window now from the outside views.
+
+## Q-163: The wall that holds a window stays dim after T-580 (gate G-19, status: open)
+- Observed: in the packaged build, shaded walls are now lit, but the wall around a window, seen from inside toward the sky, is nearly black (2 to 8 of 255 in G-19 view 1; 24 under the sill in the probe's view). It gets one bounce of light only, and the exposure is set for the bright window. A room with no opening at all is black, which is correct with no lamp in it.
+- Options:
+  (a) Keep it: nothing is lit that no light reaches. Judge G-19 as it is.
+  (b) `r.Lumen.HardwareRayTracing.HitLighting.Skylight=1`, one line in DefaultEngine.ini. The window wall reads 109 in the probe's view, but a room with no opening reads about 170, as bright as an open one, which would spoil judging lamps (T-561).
+  (c) A later task for more bounces: give the run-time meshes a Lumen surface cache (not known to be possible for meshes built in a packaged game; needs a spike).
+  (d) More exposure. At +2 EV the window wall read 46 and the sunlit floor 253.
+- To compare (b) without a build, start the packaged viewer with `-dpcvars=r.Lumen.HardwareRayTracing.HitLighting.Skylight=1`.
+- Recommendation: (a) now, (c) as its own task if view 1 is not acceptable.

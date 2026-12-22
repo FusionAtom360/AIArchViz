@@ -235,7 +235,9 @@ void AArchVizViewer::EnsureSky()
 	Fog->GetComponent()->SetFogDensity(0.0436f);
 	ASkyLight* Light = GetWorld()->SpawnActor<ASkyLight>();
 	Light->GetLightComponent()->SetMobility(EComponentMobility::Movable);
-	Light->GetLightComponent()->bRealTimeCapture = true;
+	// The setter, not the field: the field leaves the renderer's copy of the
+	// light without real time capture, and the sky then lights nothing (T-580).
+	Light->GetLightComponent()->SetRealTimeCapture(true);
 	Sky.Add(Sun);
 	Sky.Add(GetWorld()->SpawnActor<ASkyAtmosphere>());
 	Sky.Add(Light);

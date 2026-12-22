@@ -130,9 +130,9 @@ fn bookmark(doc: &mut Document, id: u8, name: &str, at: (i64, i64), degrees: u32
 }
 
 /// The L-room with every window and door style that has a model, and a
-/// bookmark in front of each (keys 1 to 5). The doors are in west and north
-/// walls, whose outer faces the sun of T-405b lights: what it does not reach
-/// renders black.
+/// bookmark in front of each (keys 1 to 6). The hinged and garage doors are
+/// seen from outside; the barn door is on the room side of the north arm's
+/// wall, which the sun does not reach.
 fn g19(doc: Document) -> Result<Document, String> {
     let mut doc = with_window(doc)?;
     // The cased opening of the west wall makes room for the garage door.
@@ -164,11 +164,28 @@ fn g19(doc: Document) -> Result<Document, String> {
         (2, 3),
         (0, 7),
     );
+    let inner = wall_at(&doc, false, 8)?;
+    open(
+        &mut doc,
+        203,
+        inner,
+        OpeningKind::Door,
+        OpeningStyle::Barn {
+            slide_toward: said(archviz_core::HostEnd::NodeA),
+            mount_face: said(WallSide::Left),
+            overlap: said(Length::from_nanometers(2 * IN)),
+            standoff: said(Length::from_nanometers(2 * IN)),
+            rail_height: said(Length::from_nanometers(4 * IN)),
+        },
+        (10, 3),
+        (0, 7),
+    );
     bookmark(&mut doc, 1, "1 Window inside", (7, 12), 180);
     bookmark(&mut doc, 2, "2 Window outside", (-8, 12), 0);
     bookmark(&mut doc, 3, "3 Window glancing", (-3, 18), 295);
     bookmark(&mut doc, 4, "4 Hinged door outside", (4, 22), 270);
     bookmark(&mut doc, 5, "5 Garage door outside", (-11, 5), 0);
+    bookmark(&mut doc, 6, "6 Barn door inside", (13, 1), 90);
     doc.default_walk_start = Some(Uuid::from_bytes([1; 16]));
     Ok(doc)
 }
@@ -221,7 +238,11 @@ fn the_glass_rooms_and_the_gate_package_export() -> Result<(), String> {
     write(&g19(base)?, &out.join("g19"))?;
     let scene =
         std::fs::read_to_string(out.join("g19").join("scene.json")).map_err(|e| e.to_string())?;
-    assert_eq!(scene.matches("\"rotation\":").count(), 3, "three models");
+    assert_eq!(scene.matches("\"rotation\":").count(), 4, "four models");
+    assert!(
+        !scene.contains("drawn_without_rail"),
+        "the barn door has its rail"
+    );
     assert!(scene.contains("\"transparency\""));
     std::fs::remove_dir_all(&out).map_err(|e| e.to_string())
 }
@@ -239,22 +260,26 @@ fn g19_package() -> Result<(), String> {
     std::fs::remove_dir_all(&work).map_err(|e| e.to_string())
 }
 
-/// The floor behind a window under the T-405b sun reads brighter with the
-/// window than with the wall closed (rendered, so not `-nullrhi`).
+/// Builds the editor target and runs the rendered automation test `name`
+/// (so not `-nullrhi`) with `-<key>="<dir>"` arguments, logging to `log`. With
+/// `game` it runs in the game, whose main view the test reads.
 #[cfg(windows)]
-#[test]
-#[ignore = "needs UE 5.8 and a GPU"]
-fn ue_glass_probe() -> Result<(), String> {
+fn run_rendered(
+    root: &Path,
+    name: &str,
+    folders: &[(&str, &Path)],
+    log: &Path,
+    game: bool,
+) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
 
-    let root = crate::workspace_root();
     let engine = engine_dir(std::env::var_os(ENGINE_ENV));
     let binaries = engine.join("Engine");
     let project = root
         .join("ue")
         .join("ArchVizHost")
         .join("ArchVizHost.uproject");
-    link_plugin(&root)?;
+    link_plugin(root)?;
     super::tests::finish_within(
         Command::new(binaries.join("Build").join("BatchFiles").join("Build.bat"))
             .args(["ArchVizHostEditor", "Win64", "Development"])
@@ -264,6 +289,54 @@ fn ue_glass_probe() -> Result<(), String> {
     )
     .map_err(|e| format!("editor build {e}"))?;
 
+    let mut editor = Command::new(
+        binaries
+            .join("Binaries")
+            .join("Win64")
+            .join("UnrealEditor-Cmd.exe"),
+    );
+    editor.arg(&project);
+    if game {
+        // The test runs over several frames, so the game exits when it is done.
+        editor
+            .raw_arg(format!(r#"-ExecCmds="Automation RunTests ArchViz.{name}""#))
+            .raw_arg(r#"-testexit="Automation Test Queue Empty""#)
+            .args(["-game", "-windowed", "-ResX=1280", "-ResY=720"]);
+    } else {
+        editor.raw_arg(format!(
+            r#"-ExecCmds="Automation RunTests ArchViz.{name};Quit""#
+        ));
+    }
+    for (key, dir) in folders {
+        editor.raw_arg(format!(r#"-{key}="{}""#, dir.display()));
+    }
+    editor
+        .raw_arg(format!(r#"-abslog="{}""#, log.display()))
+        .args(["-unattended", "-RenderOffscreen", "-nosound", "-nop4"]);
+    let ran = super::tests::finish_within(&mut editor, Duration::from_secs(2400));
+    let text = std::fs::read_to_string(log)
+        .map_err(|e| format!("{}: {e} (editor: {ran:?})", log.display()))?;
+    let found: Vec<&str> = text
+        .lines()
+        .filter(|l| l.contains(name) || l.contains("LogAutomation"))
+        .collect();
+    println!("{}", found.join("\n"));
+    assert!(
+        found
+            .iter()
+            .any(|l| l.contains("Test Completed. Result={Success}") && l.contains(name)),
+        "the probe did not pass"
+    );
+    ran
+}
+
+/// The floor behind a window under the T-405b sun reads brighter with the
+/// window than with the wall closed.
+#[cfg(windows)]
+#[test]
+#[ignore = "needs UE 5.8 and a GPU"]
+fn ue_glass_probe() -> Result<(), String> {
+    let root = crate::workspace_root();
     let out = scratch("glass");
     let base = l_room(&root, &out)?;
     let rooms = out.join("rooms");
@@ -271,35 +344,49 @@ fn ue_glass_probe() -> Result<(), String> {
     write(&with_window(base)?, &rooms.join("window"))?;
     let shots = root.join("target").join("glass-shots");
     std::fs::create_dir_all(&shots).map_err(|e| e.to_string())?;
-    let log = shots.join("editor.log");
-    let ran = super::tests::finish_within(
-        Command::new(
-            binaries
-                .join("Binaries")
-                .join("Win64")
-                .join("UnrealEditor-Cmd.exe"),
-        )
-        .arg(&project)
-        .raw_arg(r#"-ExecCmds="Automation RunTests ArchViz.GlassProbe;Quit""#)
-        .raw_arg(format!(r#"-ArchVizGlassRooms="{}""#, rooms.display()))
-        .raw_arg(format!(r#"-ArchVizGlassShots="{}""#, shots.display()))
-        .raw_arg(format!(r#"-abslog="{}""#, log.display()))
-        .args(["-unattended", "-RenderOffscreen", "-nosound", "-nop4"]),
-        Duration::from_secs(2400),
-    );
-    let text = std::fs::read_to_string(&log)
-        .map_err(|e| format!("{}: {e} (editor: {ran:?})", log.display()))?;
-    let found: Vec<&str> = text
-        .lines()
-        .filter(|l| l.contains("GlassProbe") || l.contains("LogAutomation"))
-        .collect();
-    println!("{}", found.join("\n"));
-    assert!(
-        found
-            .iter()
-            .any(|l| l.contains("Test Completed. Result={Success}") && l.contains("GlassProbe")),
-        "the probe did not pass"
-    );
-    ran?;
+    run_rendered(
+        &root,
+        "GlassProbe",
+        &[("ArchVizGlassRooms", &rooms), ("ArchVizGlassShots", &shots)],
+        &shots.join("editor.log"),
+        false,
+    )?;
     std::fs::remove_dir_all(&out).map_err(|e| e.to_string())
+}
+
+/// Walls the T-405b sun does not reach are clearly above black, and the sunlit
+/// ones do not wash out (T-580). The room stays in `target/indirect-shots`.
+#[cfg(windows)]
+#[test]
+#[ignore = "needs UE 5.8 and a GPU"]
+fn ue_indirect_probe() -> Result<(), String> {
+    let root = crate::workspace_root();
+    let shots = root.join("target").join("indirect-shots");
+    let out = scratch("indirect");
+    let room = shots.join("room");
+    let _ = std::fs::remove_dir_all(&shots);
+    write(&with_window(l_room(&root, &out)?)?, &room)?;
+    run_rendered(
+        &root,
+        "IndirectProbe",
+        &[("ArchVizPackage", &room), ("ArchVizIndirectShots", &shots)],
+        &shots.join("editor.log"),
+        true,
+    )?;
+    std::fs::remove_dir_all(&out).map_err(|e| e.to_string())
+}
+
+/// The host lights what a Lumen ray hits from the hit itself: meshes built at
+/// run time have no surface cache, which reads black (T-580).
+#[test]
+fn the_host_lights_ray_hits_without_a_surface_cache() -> Result<(), String> {
+    let config = crate::workspace_root()
+        .join("ue")
+        .join("ArchVizHost")
+        .join("Config")
+        .join("DefaultEngine.ini");
+    let text = std::fs::read_to_string(&config).map_err(|e| e.to_string())?;
+    assert!(text.contains("r.Lumen.HardwareRayTracing=True"));
+    assert!(text.contains("r.Lumen.HardwareRayTracing.LightingMode=1"));
+    Ok(())
 }
