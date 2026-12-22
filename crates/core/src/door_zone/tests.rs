@@ -119,6 +119,19 @@ fn barn_of(doc: &Document, id: Uuid) -> BarnZone {
 }
 
 #[test]
+fn every_zone_is_listed_in_opening_order() {
+    let mut doc = base();
+    assert_eq!(door_zones(&doc), Ok(vec![]));
+    let second = door(&mut doc, 2, 100, garage(WallSide::Left));
+    let first = door(&mut doc, 1, 20, hinged(HostEnd::NodeA, WallSide::Left, 90));
+    door_nm(&mut doc, 3, WALL, 180 * IN, 36 * IN, None);
+    assert_eq!(
+        door_zones(&doc),
+        Ok(vec![zone(&doc, first), zone(&doc, second)])
+    );
+}
+
+#[test]
 fn a_hinged_door_sweeps_from_the_hinge_jamb_on_the_swing_face() {
     let mut doc = base();
     let d = door(&mut doc, 1, 60, hinged(HostEnd::NodeA, WallSide::Left, 90));

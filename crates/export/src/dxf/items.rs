@@ -1,6 +1,7 @@
 //! What the ENTITIES section draws, collected from the document.
 
 use super::DxfError;
+use super::doors::{DOOR_LAYER, doors};
 use super::out::{IN, LINE_PITCH};
 use archviz_core::{
     Axis, ConstraintKind, ConstraintStatus, DatumGeometry, Direction, Document, Function, Length,
@@ -13,6 +14,16 @@ use archviz_core::{
 pub(super) enum Item {
     Outline(&'static str, Vec<(i64, i64)>),
     Line(&'static str, (i64, i64), (i64, i64)),
+    /// An arc counterclockwise from `start` to `end`, in whole degrees.
+    Arc {
+        layer: &'static str,
+        center: (i64, i64),
+        radius: i64,
+        start: u32,
+        end: u32,
+        /// Points that bound the arc, for the drawing's extents.
+        reach: Vec<(i64, i64)>,
+    },
     Text(&'static str, (i64, i64), String, &'static str),
     /// A labeled point: a POINT and its name inserted at it.
     Datum((i64, i64), String),
@@ -107,9 +118,12 @@ pub(super) fn items(doc: &Document) -> Result<Vec<Item>, DxfError> {
             ));
         }
     }
-    // Dimensions (the 11.1 fallback), outside the drawing's extents.
+    out.extend(doors(doc)?);
+    // Dimensions (the 11.1 fallback), outside the drawing's extents: its
+    // outlines and door symbols.
     let extents = bounds(out.iter().flat_map(|i| match i {
-        Item::Outline(_, pts) => pts.clone(),
+        Item::Outline(..) | Item::Arc { .. } => points(i),
+        Item::Line(DOOR_LAYER, ..) => points(i),
         _ => vec![],
     }))
     .unwrap_or(((0, 0), (0, 0)));
@@ -196,6 +210,7 @@ pub(super) fn points(item: &Item) -> Vec<(i64, i64)> {
     match item {
         Item::Outline(_, pts) => pts.clone(),
         Item::Line(_, a, b) => vec![*a, *b],
+        Item::Arc { reach, .. } => reach.clone(),
         Item::Text(_, p, _, _) | Item::Datum(p, _) | Item::Note(p, _) => vec![*p],
     }
 }

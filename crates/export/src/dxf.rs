@@ -14,6 +14,9 @@
 //! - each driving Distance constraint with a non-zero value as a dimension
 //!   line, two extension lines and its value in feet-inches on DIMENSIONS
 //!   (the 11.1 fallback); a zero distance is an anchor with no span (T-196);
+//! - on DOOR-SWING (T-553), each hinged door's leaf as a LINE at its swing
+//!   angle and the ARC it sweeps, each barn door's rail on the mount face,
+//!   closed leaf and slid outline, and each garage door's track strip;
 //! - each Point datum, the fiducials (spec 5.4, S-3), as a POINT on DATUMS
 //!   with its name as left-aligned text inserted at the same point;
 //! - for a provisional model only, its Proposed items (spec 7.4) as
@@ -99,6 +102,7 @@ pub fn parse_inches(text: &str) -> Option<i64> {
     i64::try_from(round_half_even(e8 * 254, 1000)).ok()
 }
 
+mod doors;
 mod items;
 mod out;
 mod sections;

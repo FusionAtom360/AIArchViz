@@ -28,6 +28,14 @@ pub fn write_dxf(document: &Document) -> Result<String, DxfError> {
         match item {
             Item::Outline(layer, pts) => body.polyline(layer, pts),
             Item::Line(layer, a, b) => body.line(layer, *a, *b),
+            Item::Arc {
+                layer,
+                center,
+                radius,
+                start,
+                end,
+                ..
+            } => body.arc(layer, *center, *radius, (*start, *end)),
             Item::Text(layer, at, value, rotation) => body.text(layer, *at, value, rotation),
             Item::Datum(at, name) => {
                 body.point("DATUMS", *at);

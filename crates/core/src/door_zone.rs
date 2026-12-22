@@ -74,6 +74,20 @@ pub fn door_zone(document: &Document, opening: Uuid) -> Result<Option<DoorZone>,
     zone_of(document, &walls, opening)
 }
 
+/// Every zone of the document, in opening id order, building the wall
+/// geometry once, and not at all when no opening has a style.
+pub fn door_zones(document: &Document) -> Result<Vec<DoorZone>, GeometryError> {
+    if document.openings.values().all(|o| o.style.is_none()) {
+        return Ok(Vec::new());
+    }
+    let walls = crate::geometry::wall_geometry(document)?;
+    document
+        .openings
+        .keys()
+        .filter_map(|id| zone_of(document, &walls, *id).transpose())
+        .collect()
+}
+
 /// [`door_zone`] with the wall geometry already built.
 fn zone_of(
     document: &Document,

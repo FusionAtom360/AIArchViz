@@ -1,5 +1,6 @@
 //! DXF export tests.
 
+mod doors;
 mod fixture;
 
 use super::*;
@@ -46,6 +47,7 @@ fn an_independent_reader_parses_it() {
         "EQUIPMENT-LABELS",
         "DIMENSIONS",
         "DATUMS",
+        "DOOR-SWING",
     ] {
         assert!(layers.contains(name), "missing layer {name}: {layers:?}");
     }
@@ -158,7 +160,7 @@ fn every_layer_names_the_normal_plot_style() {
         .filter(|(t, _)| t == "LAYER")
         .map(|(_, p)| p)
         .collect();
-    assert_eq!(layers.len(), 10);
+    assert_eq!(layers.len(), 11);
     assert!(
         layers
             .iter()

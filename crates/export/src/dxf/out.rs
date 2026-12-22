@@ -17,6 +17,7 @@ pub(super) const LAYERS: &[(&str, u8)] = &[
     ("EQUIPMENT-LABELS", 3),
     ("DIMENSIONS", 2),
     ("DATUMS", 6),
+    ("DOOR-SWING", 5),
 ];
 /// The layer of a provisional model's Proposed items, present only then.
 pub(super) const PROPOSED_LAYER: (&str, u8) = ("PROPOSED", 30);
@@ -79,6 +80,23 @@ impl Out {
         self.pair(30, "0.0");
         self.xy(11, b);
         self.pair(31, "0.0");
+    }
+
+    /// An arc counterclockwise from `start` to `end`, in whole degrees.
+    pub(super) fn arc(
+        &mut self,
+        layer: &str,
+        center: (i64, i64),
+        radius: i64,
+        (start, end): (u32, u32),
+    ) {
+        self.entity("ARC", layer, "AcDbCircle");
+        self.xy(10, center);
+        self.pair(30, "0.0");
+        self.pair(40, &inches(radius));
+        self.pair(100, "AcDbArc");
+        self.pair(50, &format!("{start}.0"));
+        self.pair(51, &format!("{end}.0"));
     }
 
     pub(super) fn point(&mut self, layer: &str, at: (i64, i64)) {

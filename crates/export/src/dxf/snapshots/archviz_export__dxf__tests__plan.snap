@@ -1,5 +1,5 @@
 ---
-source: crates/export/src/dxf.rs
+source: crates/export/src/dxf/tests.rs
 expression: written().into_bytes()
 extension: dxf
 snapshot_kind: binary

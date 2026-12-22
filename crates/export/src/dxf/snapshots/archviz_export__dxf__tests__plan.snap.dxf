@@ -243,7 +243,7 @@ LAYER
 100
 AcDbSymbolTable
  70
-10
+11
   0
 LAYER
   5
@@ -440,6 +440,26 @@ DATUMS
 0
  62
 6
+  6
+Continuous
+390
+36
+  0
+LAYER
+  5
+1A
+330
+8
+100
+AcDbSymbolTableRecord
+100
+AcDbLayerTableRecord
+  2
+DOOR-SWING
+ 70
+0
+ 62
+5
   6
 Continuous
 390

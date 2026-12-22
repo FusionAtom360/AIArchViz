@@ -1,0 +1,6 @@
+---
+source: crates/export/src/dxf/tests/doors.rs
+expression: text.into_bytes()
+extension: dxf
+snapshot_kind: binary
+---
