@@ -1445,7 +1445,59 @@ Order: T-550, T-551, T-552 and T-553 are the opening data, clearance and drawing
 - Build: audit every core command against the assistant's tools and list each as offered, missing, or deliberately withheld with the reason (for example, something only the user may do, such as approving a domain). Offer the missing relevant ones, at least `set_occurrence_type` (DEC-90), `set_material` (DEC-68) and model variant slots (DEC-91). Everything goes through the same review and Confirm; the agent computes no coordinates (P2). Record the list in DECISIONS.md.
 - Done when: a test fails if a core command is neither offered nor on the withheld list; agent tests show each newly offered command proposed and one refusal for it; names and descriptions stay marked untrusted.
 
-**T-508 Hardening and documentation.** Depends on every other Phase 5 task, T-550 to T-583 included; runs last.
+The tasks T-584 to T-593 come from the owner's feedback of 2026-12-22 on project G-18. Each records a spec deviation in DECISIONS.md where it makes one.
+
+**T-584 Each side of a wall has its own material options.** Spec 6, 8.2, 12.3. Today one material slot covers a whole wall, so its selected option paints both sides.
+
+- Build: a wall material slot names a face (left or right); each face has its own options and selection; the app shows them under that face's picker; export, the scene package, the UE host (E changes the side looked at) and selections.json carry the face. Existing documents load with their slot applied to both faces.
+- Done when: a wall with different options inside and outside changes only the side chosen, in core, export, app and UE tests; old documents migrate deterministically; a new gate build.
+
+**T-585 Floor and ceiling finishes are set on the floor and ceiling.** Spec 6. Finishes are stored on the room, while material options belong to the slab and ceiling, so one surface is edited in two places.
+
+- Build: the selected slab and ceiling each have the material picker and the material options together. The room's finish rows go. Storage stays on the room where the slab or ceiling follows a room; one drawn from its own polygon gets a way to have a material.
+- Done when: app tests for both cases; the exported materials are unchanged for existing documents.
+
+**T-586 Placement and import bugs.** Choosing a light leaves "Ceiling-mounted" ticked for the next item (a compressor went onto the ceiling). A model import that commits without a Confirm is reported as "Not imported: committed as version N".
+
+- Build: choosing a type that is not a fixture sets the placement to floor, still changeable by hand; every import path (model, texture folder, download) treats an automatic commit as success.
+- Done when: an app test fails first for each.
+
+**T-587 The app's 3D view shows fixture and equipment models.** Spec 11.1. Doors and windows show models; lights and equipment show boxes.
+
+- Build: draw the parametric fixture models and imported models in the app's 3D view, with the box as the fallback; the chosen model variant shows.
+- Done when: render tests for a can light, a fluorescent strip and an imported model; a large model does not slow the view past a recorded budget.
+
+**T-588 "Add a variant" lists every type that could be one.** Spec 12.3. Catalog lights and library models appear only after being placed once.
+
+- Build: the variant list includes catalog fixtures and library models with no type yet, creating the type in the same proposal; those outside the footprint tolerance show why they cannot be chosen.
+- Done when: an app test adds a never-placed type as a variant.
+
+**T-589 Toolbar, panel and window consistency.** Spec 11.1.
+
+- Build: Plan/3D moves inside the view, left of Fit and Frame selected. Undo and Redo move to the top bar beside the file controls. The ? returns to the right of the top bar. "Door clearances" matches the other toolbar buttons. The Library window keeps one size on every tab. "Cancel is off while it converts." is removed. Dimension text boxes are the wall's width everywhere in Inspect. Then audit every panel for other inconsistencies (control kinds, widths, spacing, wording), list them in docs/mockups/panel-inventory.md, fix the clear ones and ask about the rest.
+- Done when: app tests for the positions and the fixed size; screenshots the owner reviews.
+
+**T-590 Shorter import forms, with sizes read from the model.** Spec 10.2, 10.4.
+
+- Build: choosing a model file fills width, depth and height from its extents, editable, with the unit and up axis shown where the file does not state them. Remove "Where the size is from" (recorded automatically), the License text box (the license class stays) and "Why use it anyway". The rule that an Unknown license needs a note is settled with the owner first.
+- Done when: app tests for the filled and edited sizes and for both import forms.
+
+**T-591 Remove the list and plan marks of commits without review.** Spec 8, DEC-42.
+
+- Build: remove the assistant tab's "Committed without review" list and the marks it puts in the plan. The auto-commit level setting stays, and each commit is still logged.
+- Done when: app tests show no list and no marks after an automatic commit.
+
+**T-592 Use an asset straight from the library.** Spec 11.1. Depends on T-571.
+
+- Build: a selected model has "Place", which starts the equipment tool with it chosen; a selected material has "Apply", after which a click on a wall face, floor or ceiling assigns it.
+- Done when: app tests for both, including cancel.
+
+**T-593 The assistant explains how to get an asset it cannot fetch.** Spec 9.1, 9.6. Depends on T-574.
+
+- Build: when downloading is switched off or a domain is not approved, the assistant says which setting or approval the user needs, in the chat, with a button that opens it.
+- Done when: agent tests for both cases; approving stays something only the user can do.
+
+**T-508 Hardening and documentation.** Depends on every other Phase 5 task, T-550 to T-593 included; runs last.
 
 - Build: a 500-element performance test covering solve, export and load; a non-technical user guide for the client with screenshots; a developer README.
 - Done when: the budgets recorded in docs/DECISIONS.md are met and you have reviewed the documents.
