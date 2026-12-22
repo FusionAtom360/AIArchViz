@@ -1432,10 +1432,15 @@ Order: T-550, T-551, T-552 and T-553 are the opening data, clearance and drawing
 
 **T-581 The UE host's exposure keeps interiors readable from every angle.** Spec 12.3, 12.4; added at the owner's request (G-19, 2026-12-22). Depends on T-561, T-565, T-580.
 
-- Build: in the packaged build an interior looks right from some angles and too dark from others. The owner suspects auto exposure and asks for it to be clamped. Confirm the cause first (compare the same room with and without a window or sunlit patch in view), then limit the exposure range so the view's direction changes brightness little. Check it with the sun up, the sun low, and fixtures lit.
+- Build: in the packaged build an interior looks right from some angles and too dark from others. The owner suspects auto exposure and asks for it to be clamped. Confirm the cause first (compare the same room with and without a window or sunlit patch in view), then limit the exposure range so the view's direction changes brightness little. Check it with the sun up, the sun low, and fixtures lit. Also from gate G-20 (2026-12-22): fixtures look far too bright, outdoors seen from inside is black, and from outside the interior is blinding. The sun is 6 lux while the lamps are in lumens (Q-165): give the sun and sky physical daylight values and keep the lamps' lumens as declared, so both sides of a window can be seen at once.
 - Done when: a probe in a game view reads the same interior wall from two directions, one with a window in view and one without, and the two readings are within a bound recorded in DECISIONS.md; neither is near black and sunlit surfaces do not wash out; screenshots for the owner; then gate G-19 again.
 
-**T-508 Hardening and documentation.** Depends on every other Phase 5 task, T-550 to T-581 included; runs last.
+**T-582 The UE host does not stutter with fixtures lit.** Spec 12.3; added at the owner's request (G-20, 2026-12-22). Depends on T-581.
+
+- Build: at G-20 the frame rate was poor with much stuttering, where G-19 ran well. Measure on an otherwise idle machine first (frame time distribution and hitches, at several views, not only the start view), find the cause (fixture shadow lights, the shadow light limit, hit lighting, MegaLights off), and fix it. The G-20 sample scene also has a window overlapping the cased opening: fix the sample.
+- Done when: before and after frame time distributions on the same machine are recorded in DECISIONS.md with a budget the owner approves; screenshots; then gate G-20 again.
+
+**T-508 Hardening and documentation.** Depends on every other Phase 5 task, T-550 to T-582 included; runs last.
 
 - Build: a 500-element performance test covering solve, export and load; a non-technical user guide for the client with screenshots; a developer README.
 - Done when: the budgets recorded in docs/DECISIONS.md are met and you have reviewed the documents.
