@@ -10,7 +10,7 @@ use std::path::Path;
 
 use archviz_core::{ContentHash, Document, proposed_items};
 use archviz_export::{
-    MANIFEST_FILE, sha256_hex, write_dxf, write_glb, write_scene_package_dir_with,
+    MANIFEST_FILE, sha256_hex, unrailed_doors, write_dxf, write_glb, write_scene_package_dir_with,
     write_scene_package_with,
 };
 use schemars::JsonSchema;
@@ -190,7 +190,12 @@ pub fn export(
 ) -> Result<ExportResult, CliError> {
     let destination = Path::new(&req.destination);
     check(destination, req.format)?;
-    let proposed = proposed_items(document).map_err(failed)?.len();
+    let mut proposed = proposed_items(document).map_err(failed)?.len();
+    // The exports that draw the opening models also list the barn doors
+    // drawn without their rail.
+    if req.format != ExportFormat::Dxf {
+        proposed += unrailed_doors(document).map_err(failed)?.len();
+    }
     let files = match req.format {
         ExportFormat::Dxf => {
             let bytes = write_dxf(document).map_err(failed)?.into_bytes();

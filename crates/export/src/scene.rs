@@ -266,6 +266,8 @@ pub fn write_scene_package_dir_with(
 }
 
 #[cfg(test)]
+mod barn_tests;
+#[cfg(test)]
 mod model_tests;
 #[cfg(test)]
 mod opening_tests;

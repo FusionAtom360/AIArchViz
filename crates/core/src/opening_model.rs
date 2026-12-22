@@ -19,10 +19,14 @@ use crate::length::Length;
 use crate::limit::COORDINATE_LIMIT;
 use crate::mesh_import::TRIANGLE_BUDGET;
 use crate::model_mesh::{MODEL_UNIT, ModelMaterial, StoredModel, StoredPrimitive, box_uv};
+use crate::units::format_length;
 
+mod barn;
 mod garage;
 mod hinged;
 mod slider;
+
+pub use barn::barn_without_rail;
 
 /// A point of an opening model, in its local frame.
 pub type ModelPoint = [Length; 3];
@@ -68,6 +72,13 @@ pub enum OpeningModelError {
     DoesNotFit(&'static str),
     /// More triangles than the budget for a model (10.3).
     TooManyTriangles,
+    /// The wall has less free length on the slide side than a barn leaf
+    /// needs (T-551). The door can still be drawn without its rail
+    /// ([`barn_without_rail`]).
+    NoRoomForRail {
+        free: Length,
+        needed: Length,
+    },
 }
 
 impl fmt::Display for OpeningModelError {
@@ -78,6 +89,12 @@ impl fmt::Display for OpeningModelError {
             OpeningModelError::TooManyTriangles => {
                 write!(f, "the model has over {TRIANGLE_BUDGET} triangles")
             }
+            OpeningModelError::NoRoomForRail { free, needed } => write!(
+                f,
+                "{} of free wall, the leaf needs {}",
+                format_length(*free),
+                format_length(*needed)
+            ),
         }
     }
 }
@@ -92,8 +109,12 @@ pub struct OpeningGenerator {
 }
 
 /// The styles that have a procedural model.
-pub const OPENING_GENERATORS: &[OpeningGenerator] =
-    &[slider::GENERATOR, hinged::GENERATOR, garage::GENERATOR];
+pub const OPENING_GENERATORS: &[OpeningGenerator] = &[
+    slider::GENERATOR,
+    hinged::GENERATOR,
+    garage::GENERATOR,
+    barn::GENERATOR,
+];
 
 /// The model of an opening, from the first generator in `table` that handles
 /// its style; None when none does, so the opening is drawn as a plain panel.

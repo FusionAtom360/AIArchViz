@@ -73,6 +73,11 @@
           "const": "license_unknown",
           "description": "The model's license class is Unknown and no override note is\nrecorded (10.4).",
           "type": "string"
+        },
+        {
+          "const": "drawn_without_rail",
+          "description": "A barn door with no wall to slide along, so its model has no rail.",
+          "type": "string"
         }
       ]
     },

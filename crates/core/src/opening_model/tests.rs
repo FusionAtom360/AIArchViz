@@ -8,6 +8,7 @@ use super::*;
 use crate::document::{Building, Project, Sourced};
 use crate::units::{ProjectUnit, format_length};
 
+mod barn;
 mod doors;
 
 const IN: i64 = 25_400_000;
@@ -226,8 +227,8 @@ const SECOND: OpeningGenerator = OpeningGenerator {
     },
 };
 
-/// A style with no model of its own yet (T-556).
-fn barn() -> OpeningStyle {
+/// A style the tables below give a model of their own.
+fn barn_style() -> OpeningStyle {
     fn proposed<T>(value: T) -> Sourced<T> {
         Sourced {
             value,
@@ -245,9 +246,12 @@ fn barn() -> OpeningStyle {
 
 #[test]
 fn a_second_style_needs_only_a_table_entry() {
-    assert_eq!(make(OPENING_GENERATORS, &barn(), IN, IN, IN), None);
+    assert_eq!(
+        make(&OPENING_GENERATORS[..1], &barn_style(), IN, IN, IN),
+        None
+    );
     let table = [OPENING_GENERATORS[0], SECOND];
-    let model = make(&table, &barn(), IN, IN, IN).unwrap().unwrap();
+    let model = make(&table, &barn_style(), IN, IN, IN).unwrap().unwrap();
     assert_eq!(model.slot_names(), ["panel"]);
     assert_eq!(model.stored().primitives.len(), 1);
     assert_closed_and_outward(&model);
@@ -269,7 +273,7 @@ fn a_model_over_the_budget_is_refused() {
         },
     }];
     assert_eq!(
-        make(&table, &barn(), IN, IN, IN),
+        make(&table, &barn_style(), IN, IN, IN),
         Some(Err(OpeningModelError::TooManyTriangles))
     );
 }

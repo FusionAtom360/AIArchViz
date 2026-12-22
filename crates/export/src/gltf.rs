@@ -33,7 +33,8 @@
 //!
 //! The GLB of a provisional model lists its Proposed items (spec 7.4) in the
 //! root `extras.proposed_items`, serialized as in scene.json; the per-element
-//! GLBs of the Scene Package do not, since scene.json carries the list.
+//! GLBs of the Scene Package do not, since scene.json carries the list. Both
+//! also list each barn door drawn without its rail (T-556).
 
 use std::fmt;
 
@@ -171,7 +172,8 @@ pub(crate) use encode::elements;
 pub use encode::{Face, Solid, solids, write_glb};
 pub(crate) use encode::{element_glb, elements_with};
 use geometry::*;
-pub(crate) use openings::PlacedOpening;
+pub use openings::unrailed_doors;
+pub(crate) use openings::{PlacedOpening, rail_items};
 use others::*;
 use walls::*;
 

@@ -154,7 +154,7 @@ pub use model_mesh::{
 pub use model_template::{quarter_turns, template_model};
 pub use opening_model::{
     ModelFace, ModelPoint, ModelSolid, OPENING_GENERATORS, OpeningGenerator, OpeningInput,
-    OpeningModel, OpeningModelError, OpeningSlot, cuboid, opening_model,
+    OpeningModel, OpeningModelError, OpeningSlot, barn_without_rail, cuboid, opening_model,
 };
 pub use opening_size::SetOpeningSize;
 pub use opening_style::{

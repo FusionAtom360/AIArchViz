@@ -97,7 +97,7 @@ fn build(input: &OpeningInput) -> Result<Vec<OpeningSlot>, OpeningModelError> {
 }
 
 /// `total * part / whole`, rounded down, where `part <= whole`.
-fn share(total: i64, part: i64, whole: i64) -> i64 {
+pub(super) fn share(total: i64, part: i64, whole: i64) -> i64 {
     let share = i128::from(total) * i128::from(part) / i128::from(whole);
     i64::try_from(share).unwrap_or(total)
 }

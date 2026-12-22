@@ -39,6 +39,8 @@ pub enum Reason {
     /// The model's license class is Unknown and no override note is
     /// recorded (10.4).
     LicenseUnknown,
+    /// A barn door with no wall to slide along, so its model has no rail.
+    DrawnWithoutRail,
 }
 
 /// The unit a parameter is given in.

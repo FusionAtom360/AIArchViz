@@ -1,4 +1,4 @@
-//! Sizes of the procedural hinged and garage doors (T-555), all Proposed.
+//! Sizes of the procedural doors (T-555, T-556), all Proposed.
 
 use crate::length::Length;
 
@@ -71,3 +71,31 @@ pub const GARAGE_PANEL_THICKNESS: Length = inches(7, 4);
 pub const GARAGE_REVEAL: Length = inches(1, 2);
 pub const GARAGE_REVEAL_DEPTH: Length = inches(1, 4);
 pub const GARAGE_SEAL_HEIGHT: Length = inches(1, 2);
+
+/// Barn (T-556): the leaf is this much taller than the opening and hangs
+/// this far above the sill.
+pub const BARN_LEAF_EXTRA_HEIGHT: Length = inches(1, 1);
+pub const BARN_FLOOR_GAP: Length = inches(1, 2);
+/// The planks' thickness, the rest of the leaf's being the brace; their
+/// width, and the groove between two.
+pub const BARN_PLANK_THICKNESS: Length = inches(1, 1);
+pub const BARN_PLANK_WIDTH: Length = inches(11, 2);
+pub const BARN_GROOVE_WIDTH: Length = inches(1, 4);
+pub const BARN_GROOVE_DEPTH: Length = inches(1, 8);
+/// The boards of the Z brace.
+pub const BARN_BRACE_WIDTH: Length = inches(11, 2);
+/// The flat rail's height and thickness, and the cubic end stops on it.
+pub const BARN_RAIL_SECTION: Length = inches(3, 2);
+pub const BARN_RAIL_THICKNESS: Length = inches(1, 4);
+pub const BARN_STOP_SIZE: Length = inches(1, 1);
+/// The square rail standoffs, their centers in from the rail's ends and at
+/// most this far apart.
+pub const BARN_STANDOFF_SIDE: Length = inches(1, 1);
+pub const BARN_STANDOFF_INSET: Length = inches(2, 1);
+pub const BARN_STANDOFF_SPACING: Length = inches(24, 1);
+/// The two hangers: a wheel on the rail and a strap down the top board,
+/// centered this far in from the leaf's edges.
+pub const BARN_WHEEL_SIZE: Length = inches(3, 1);
+pub const BARN_STRAP_WIDTH: Length = inches(3, 2);
+pub const BARN_STRAP_THICKNESS: Length = inches(1, 4);
+pub const BARN_HANGER_INSET: Length = inches(4, 1);

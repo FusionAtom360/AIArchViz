@@ -111,8 +111,9 @@ pub(crate) fn elements_with(
 
 /// The GLB bytes for `document`. The same document gives the same bytes.
 pub fn write_glb(document: &Document) -> Result<Vec<u8>, GltfError> {
-    let proposed = proposed_items(document).map_err(GltfError::Canonical)?;
+    let mut proposed = proposed_items(document).map_err(GltfError::Canonical)?;
     let elements = elements(document)?;
+    proposed.extend(openings::rail_items(&elements));
     let extras = if proposed.is_empty() {
         None
     } else {
