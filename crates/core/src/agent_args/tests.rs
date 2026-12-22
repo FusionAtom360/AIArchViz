@@ -414,4 +414,5 @@ proptest! {
     }
 }
 
+mod area;
 mod placement;

@@ -5,8 +5,8 @@ use super::*;
 /// The storey's wall footprints as a grid: cut at every footprint's
 /// bounding-rectangle edge, with the walls covering each cell.
 pub(super) struct Grid {
-    xs: Vec<i128>,
-    ys: Vec<i128>,
+    pub(super) xs: Vec<i128>,
+    pub(super) ys: Vec<i128>,
     /// Per wall: id and whether it runs along X.
     walls: Vec<(Uuid, bool)>,
     /// Indices into `walls` covering each cell, row by row.
@@ -94,7 +94,7 @@ impl Grid {
     }
 
     /// Sets cell (i, j) in `cells`; a cell outside the grid does not exist.
-    fn mark(&self, cells: &mut [bool], i: usize, j: usize) {
+    pub(super) fn mark(&self, cells: &mut [bool], i: usize, j: usize) {
         if let Some(c) = self.cell(i, j).and_then(|c| cells.get_mut(c)) {
             *c = true;
         }
@@ -107,7 +107,7 @@ impl Grid {
             .filter_map(|&w| self.walls.get(w).map(|w| w.0))
     }
 
-    fn on_edge(&self, i: usize, j: usize) -> bool {
+    pub(super) fn on_edge(&self, i: usize, j: usize) -> bool {
         i == 0 || j == 0 || i + 1 == self.nx() || j + 1 == self.ny()
     }
 
@@ -128,6 +128,17 @@ impl Grid {
         out
     }
 
+    /// The cell holding `p`, half-open on its upper edges; None outside the
+    /// grid.
+    pub(super) fn cell_of(&self, p: &Point) -> Option<(usize, usize)> {
+        let (x, y) = xy(p);
+        let find = |axis: &[i128], v: i128| {
+            let k = axis.partition_point(|&a| a <= v);
+            (k >= 1 && k < axis.len()).then(|| k - 1)
+        };
+        Some((find(&self.xs, x)?, find(&self.ys, y)?))
+    }
+
     /// The cells of space `id`: the region around its seed that the walls
     /// enclose, with no free-standing wall inside (Q-24, Q-25).
     pub(super) fn room(&self, id: Uuid, seed: &Point) -> Result<Vec<bool>, SpaceError> {
@@ -136,13 +147,7 @@ impl Grid {
         if nx == 0 || ny == 0 {
             return Err(open);
         }
-        // The seed's cell, half-open on its upper edges.
-        let (sx, sy) = xy(seed);
-        let find = |axis: &[i128], v: i128| {
-            let k = axis.partition_point(|&a| a <= v);
-            (k >= 1 && k < axis.len()).then(|| k - 1)
-        };
-        let (Some(si), Some(sj)) = (find(&self.xs, sx), find(&self.ys, sy)) else {
+        let Some((si, sj)) = self.cell_of(seed) else {
             return Err(open);
         };
         if self.covered(si, sj) {

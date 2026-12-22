@@ -43,7 +43,7 @@ pub(super) fn resolve(
                 notes.push(p.note);
             }
         }
-        "create_space" => notes.push(point(doc, &mut args, "seed", &args_path)?),
+        "create_space" => notes.push(area::space(doc, &mut args, &args_path)?),
         "set_space" if args.get("seed").is_some_and(|s| !s.is_null()) => {
             notes.push(point(doc, &mut args, "seed", &args_path)?);
         }

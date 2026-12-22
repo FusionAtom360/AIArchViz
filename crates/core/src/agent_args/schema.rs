@@ -65,6 +65,7 @@ fn patch(defs: &mut Map<String, Value>) {
             object(json!({"from": uuid(), "east": length(), "north": length()}), &["from"]),
         ]}),
     );
+    super::area::patch(defs);
     defs.insert(
         "CreateNode".into(),
         object(

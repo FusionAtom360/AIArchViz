@@ -192,8 +192,8 @@ pub use solver::{
     reference_coordinate, reference_coordinates,
 };
 pub use space::{
-    PolygonError, SpaceError, boundary_outline, bounding_walls, check_polygon, polygon_area,
-    space_boundary, spaces_outline, update_spaces,
+    EnclosedArea, PolygonError, SpaceError, boundary_outline, bounding_walls, check_polygon,
+    enclosed_areas, polygon_area, space_boundary, spaces_outline, update_spaces,
 };
 pub use split::{MergeRefusal, MergeWalls, SplitRefusal, SplitWall, WallEnd};
 pub use template::{MAX_LABEL_CHARS, Template, TemplateError, TemplateMesh};
