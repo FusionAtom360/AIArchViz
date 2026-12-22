@@ -236,7 +236,7 @@ pub(super) fn templates() -> Vec<(&'static str, Value)> {
             "set_opening_style",
             json!({
                 "opening": opening,
-                "style": { "kind": "barn", "overlap": L, "standoff": L, "rail_height": L },
+                "style": { "kind": "barn", "overlap": L, "standoff": L, "rail_height": L, "leaf_thickness": L },
             }),
         ),
         ("set_space", json!({ "space": id(11, 0), "seed": point() })),

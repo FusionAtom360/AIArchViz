@@ -11,8 +11,8 @@
 use serde_json::Value;
 
 use crate::canonical::CanonicalError;
-use crate::defaults::TILE_SIDE;
-use crate::document::{Authority, Document, Material, TileSize};
+use crate::defaults::{BARN_LEAF_THICKNESS, TILE_SIDE};
+use crate::document::{Authority, Document, Material, Opening, OpeningStyle, TileSize};
 use crate::identity::{Label, Uuid};
 use crate::length::Length;
 use crate::units::format_length;
@@ -200,6 +200,14 @@ pub fn required_parameters(document: &Document) -> Result<Vec<RequiredParameter>
             {
                 out.push(item);
             }
+            if *collection == "openings"
+                && let Some(item) = document
+                    .openings
+                    .get(&id)
+                    .and_then(|o| thickness_item(id, o))
+            {
+                out.push(item);
+            }
             // A roof needs a pitch or a low edge (6.5, Q-44).
             let absent = |k: &str| entity.get(k).is_none_or(Value::is_null);
             if *collection == "roofs" && absent("pitch") && absent("low_edge_height") {
@@ -218,6 +226,29 @@ pub fn required_parameters(document: &Document) -> Result<Vec<RequiredParameter>
         }
     }
     Ok(out)
+}
+
+/// A barn door stored without a leaf thickness rests on the catalog's
+/// (DEC-81).
+fn thickness_item(id: Uuid, o: &Opening) -> Option<RequiredParameter> {
+    let Some(OpeningStyle::Barn {
+        leaf_thickness: None,
+        ..
+    }) = &o.style
+    else {
+        return None;
+    };
+    Some(RequiredParameter {
+        collection: "openings".to_string(),
+        entity: id,
+        label: None,
+        field: "/style/leaf_thickness".to_string(),
+        reason: Reason::ProposedDefault,
+        proposed: Some(BARN_LEAF_THICKNESS.nanometers().into()),
+        proposed_display: Some(format_length(BARN_LEAF_THICKNESS)),
+        unit: Unit::Length,
+        alternatives: Vec::new(),
+    })
 }
 
 /// A material's tile size when it is a Proposed value: stored with authority

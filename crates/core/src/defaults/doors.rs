@@ -76,9 +76,11 @@ pub const GARAGE_SEAL_HEIGHT: Length = inches(1, 2);
 /// this far above the sill.
 pub const BARN_LEAF_EXTRA_HEIGHT: Length = inches(1, 1);
 pub const BARN_FLOOR_GAP: Length = inches(1, 2);
-/// The planks' thickness, the rest of the leaf's being the brace; their
-/// width, and the groove between two.
-pub const BARN_PLANK_THICKNESS: Length = inches(1, 1);
+/// The brace's boards are this thick, or half a leaf under twice as thick,
+/// and the planks take the rest (DEC-81). A leaf is at least the minimum
+/// thickness. Then the planks' width, and the groove between two.
+pub const BARN_BRACE_THICKNESS: Length = inches(3, 4);
+pub const BARN_MIN_LEAF_THICKNESS: Length = inches(1, 2);
 pub const BARN_PLANK_WIDTH: Length = inches(11, 2);
 pub const BARN_GROOVE_WIDTH: Length = inches(1, 4);
 pub const BARN_GROOVE_DEPTH: Length = inches(1, 8);

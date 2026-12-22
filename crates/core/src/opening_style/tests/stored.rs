@@ -52,6 +52,7 @@ fn each_style_has_its_own_pinned_serialized_form() -> Result<(), String> {
             overlap: proposed(inches(2)),
             standoff: proposed(inches(2)),
             rail_height: stated(inches(4)),
+            leaf_thickness: None,
         },
         OpeningStyle::Slider2,
     ];
@@ -133,6 +134,7 @@ fn propose_checks_the_grid_and_undo_restores_the_document() -> Result<(), String
         overlap: Some(off),
         standoff: None,
         rail_height: None,
+        leaf_thickness: None,
     });
     let bad = ProposedAction::Commands {
         commands: vec![style_command(d, request)],
@@ -216,8 +218,8 @@ fn the_echo_describes_each_style() -> Result<(), String> {
         text,
         "Set the style of the door in W-001 at 6'-0\" from node at (0'-0\", 0'-0\") to a barn door \
          sliding toward the node_b end (Proposed), rail on the left face (Proposed), \
-         overlap 0'-2\" (Proposed), standoff 0'-2\" (Proposed), rail 0'-4\" above the head (Proposed) \
-         (was a hinged door: hinge on the left as seen from the swing side, \
+         overlap 0'-2\" (Proposed), standoff 0'-2\" (Proposed), rail 0'-4\" above the head (Proposed), \
+         leaf 0'-1 3/4\" thick (Proposed) (was a hinged door: hinge on the left as seen from the swing side, \
          swings to the left face (Proposed), 90 degrees (Proposed))"
     );
     let (text, _) = echo(&hinged_doc, &style_command(d, None))?;

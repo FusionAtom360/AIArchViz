@@ -29,6 +29,7 @@ fn styles() -> Vec<OpeningStyle> {
             overlap: said(n(1)),
             standoff: said(n(1)),
             rail_height: said(n(1)),
+            leaf_thickness: None,
         },
     ]
 }

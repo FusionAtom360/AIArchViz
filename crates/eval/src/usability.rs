@@ -10,8 +10,8 @@
 use std::collections::BTreeMap;
 
 use archviz_core::{
-    AmbiguityKind, Document, History, InputContext, LayerA, LogEntry, ProjectUnit, Solver,
-    parse_length,
+    AmbiguityKind, Document, FreeClass, History, InputContext, LayerA, LogEntry, ProjectUnit,
+    Solver, parse_length,
 };
 use serde::Deserialize;
 use serde_json::Value;
@@ -302,7 +302,8 @@ pub struct FinalMeasure {
     pub walls: Vec<[i64; 2]>,
     pub openings: BTreeMap<String, u32>,
     pub items: Vec<[i64; 5]>,
-    /// No degree of freedom is left and no constraint conflicts.
+    /// No degree of freedom is left, placed items apart (T-577), and no
+    /// constraint conflicts.
     pub determined: bool,
     pub conflicts: u32,
 }
@@ -341,7 +342,7 @@ pub fn final_measure(doc: &Document) -> FinalMeasure {
     items.sort_unstable();
     let (determined, conflicts) = match LayerA::default().solve(doc) {
         Ok(s) => (
-            s.underconstrained.is_empty() && s.conflicts.is_empty(),
+            s.underconstrained.iter().all(FreeClass::holds_only_items) && s.conflicts.is_empty(),
             s.conflicts.len(),
         ),
         Err(_) => (false, 0),

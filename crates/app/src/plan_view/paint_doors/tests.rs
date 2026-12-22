@@ -248,9 +248,11 @@ fn hovering_a_marking_names_the_door_its_hinge_and_the_room() {
         shown |= drawn.iter().any(|(t, _)| t == &words);
     }
     assert!(shown, "no tooltip");
-    // Away from any marking there is nothing to say.
+    // Away from any marking the door is not named: the floor there is
+    // (T-578).
     shapes_after(&ctx, &mut app, Pos2::new(1200.0, 100.0), Vec::new());
-    assert_eq!(app.plan.hint, None);
+    let there = app.plan.hint.clone().unwrap_or_default();
+    assert!(there.starts_with("Bedroom, room, "), "{there}");
 }
 
 #[test]

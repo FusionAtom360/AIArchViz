@@ -15,9 +15,11 @@ use serde::{Deserialize, Serialize};
 
 use crate::command::CommandError;
 use crate::defaults;
+use crate::defaults::doors::BARN_MIN_LEAF_THICKNESS;
 use crate::document::{Document, HostEnd, Opening, OpeningStyle, Source, Sourced, WallSide};
 use crate::identity::Uuid;
 use crate::length::Length;
+use crate::limit::COORDINATE_LIMIT;
 
 /// Smallest and largest swing angle, in whole degrees.
 pub const SWING_ANGLES: std::ops::RangeInclusive<u32> = 1..=180;
@@ -43,6 +45,8 @@ pub enum StyleRequest {
         overlap: Option<Length>,
         standoff: Option<Length>,
         rail_height: Option<Length>,
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        leaf_thickness: Option<Length>,
     },
     #[serde(rename = "slider_2")]
     Slider2,
@@ -157,7 +161,13 @@ fn build(request: &StyleRequest, opening: &Opening) -> Result<OpeningStyle, Comm
             overlap,
             standoff,
             rail_height,
+            leaf_thickness,
         } => {
+            if let Some(t) = leaf_thickness
+                && !(BARN_MIN_LEAF_THICKNESS..=COORDINATE_LIMIT).contains(t)
+            {
+                return Err(refuse("a barn door leaf is at least 1/2 in thick"));
+            }
             if [overlap, standoff, rail_height]
                 .into_iter()
                 .flatten()
@@ -165,21 +175,25 @@ fn build(request: &StyleRequest, opening: &Opening) -> Result<OpeningStyle, Comm
             {
                 return Err(refuse("a barn door length is not below zero"));
             }
-            let (t, f, o, s, r) = match old {
+            // The last is Some for a barn door, even one without the field,
+            // which stays without it until it is stated (DEC-81).
+            let (t, f, o, s, r, stored) = match old {
                 Some(OpeningStyle::Barn {
                     slide_toward,
                     mount_face,
                     overlap,
                     standoff,
                     rail_height,
+                    leaf_thickness,
                 }) => (
                     Some(slide_toward),
                     Some(mount_face),
                     Some(overlap),
                     Some(standoff),
                     Some(rail_height),
+                    Some(leaf_thickness),
                 ),
-                _ => (None, None, None, None, None),
+                _ => (None, None, None, None, None, None),
             };
             OpeningStyle::Barn {
                 slide_toward: pick(*slide_toward, t, defaults::BARN_SLIDE_TOWARD),
@@ -187,6 +201,11 @@ fn build(request: &StyleRequest, opening: &Opening) -> Result<OpeningStyle, Comm
                 overlap: pick(*overlap, o, defaults::BARN_OVERLAP),
                 standoff: pick(*standoff, s, defaults::BARN_STANDOFF),
                 rail_height: pick(*rail_height, r, defaults::BARN_RAIL_HEIGHT),
+                leaf_thickness: match (leaf_thickness, stored) {
+                    (Some(v), _) => Some(stated(*v)),
+                    (None, Some(old)) => old.clone(),
+                    (None, None) => Some(proposed(defaults::BARN_LEAF_THICKNESS)),
+                },
             }
         }
         StyleRequest::Slider2 => OpeningStyle::Slider2,

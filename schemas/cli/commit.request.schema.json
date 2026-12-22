@@ -4317,6 +4317,16 @@
               "const": "barn",
               "type": "string"
             },
+            "leaf_thickness": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Length"
+                },
+                {
+                  "type": "null"
+                }
+              ]
+            },
             "mount_face": {
               "anyOf": [
                 {

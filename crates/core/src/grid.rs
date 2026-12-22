@@ -214,6 +214,7 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
                 overlap,
                 standoff,
                 rail_height,
+                leaf_thickness,
                 ..
             }) = &o.style
             {
@@ -221,6 +222,7 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
                     ("/args/style/overlap", overlap),
                     ("/args/style/standoff", standoff),
                     ("/args/style/rail_height", rail_height),
+                    ("/args/style/leaf_thickness", leaf_thickness),
                 ] {
                     if let Some(v) = v {
                         s.always(at, *v);

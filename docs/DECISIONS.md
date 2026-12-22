@@ -804,7 +804,7 @@ MegaLights on
 - Proposed choices: glass opacity 0, no haze (rendered off screen, a 2% surface share lit by the sun was about five times as bright as the reflection and hid the dark room behind a grey-brown veil). The glass is a second master material, `M_ArchVizGlass`, with UE's thin translucent shading model, surface forward shading and no screen-space refraction: a flat pane shifts what is seen through it by less than its own thickness, and UE's index-of-refraction distortion treats the surface as the face of a solid, which bends the view behind a window. The host project turns on Lumen front-layer translucency reflections. Only one face of a pane is drawn, so the reflection straight on is that of one surface (4.3% at 1.52). Slots: a slider's frame and sash are white vinyl; a hinged door's frame, casing and leaf are painted wood; a garage door's panels and side tracks are steel garage panel; every `hardware` slot (lock, levers, hinges, the garage bottom seal, barn hangers and rail) is black steel; a barn leaf is weathered wood (its model is T-556). The catalog materials have fixed derived ids, are written only into packages that use them, and are not stored in documents. The defaults catalog is version 12 (10 is T-556's and 11 T-560's).
 - Rationale: request 2, "glass allows light in".
 
-## DEC-68: The T-553 AutoCAD 2018 gate passed
+## DEC-70: The T-553 AutoCAD 2018 gate passed
 - Date: 2026-12-21
 - Task or spike: T-553 (human gate)
 - Spec section: 11.1.
@@ -817,16 +817,6 @@ MegaLights on
 - Spec section: none changed.
 - Status: recorded from the owner.
 - Decision: gate G-18 and the T-552 mockup review passed. No slider door was asked for (Slider is a window type). The owner asked for hover text on other objects (T-578), reported that the Room tool did not propose (T-575) and that the assistant asked for coordinates and nodes to make a room (T-576), and asked that the assistant add no equipment dimensions by default (T-577).
-
-## DEC-71: How the viewer lights what the sun does not reach
-- Date: 2026-12-22
-- Task or spike: T-580
-- Spec section: none changed. It reads 12.3 and 12.4.
-- Status: Proposed. Waits for the owner, who was away while T-580 ran.
-- Decision: (1) The sky light gets real time capture through `SetRealTimeCapture(true)`; writing the field left the renderer's copy without it, so the sky lit nothing. (2) The host sets `r.Lumen.HardwareRayTracing=True` and `r.Lumen.HardwareRayTracing.LightingMode=1` (hit lighting for global illumination and reflections): meshes built at run time have no Lumen surface cache, so a ray that hit one returned black. (3) Exposure stays at the engine's default compensation, +1 EV. (4) The probe reads the main view of a running game (`-game`), because a scene capture never updates a real time sky light.
-- Proposed choices: hit lighting over a fill light or a raised minimum exposure (neither is physical). Exposure unchanged: measured on the L-room, 0 to 255, as +1 / +0.5 / 0 EV: shaded wall in the room 74.8 / 57.5 / 43.0, shaded outer wall 161 / 135 / 109, sunlit outer wall 189 / 167 / 141, sunlit floor 247.6 / 243.1 / 236.7. No pixel of the sun patch is clipped at any of them, but at +1 EV the floor's checker is faint inside it. If the owner finds that washed out, set `r.DefaultFeature.AutoExposure.Bias=0.5`. "Does not wash out" is tested as: the patch at most 250 and under 1% of the screen at 254 or more in every channel; the probe first asked for at most 245, which the sun patch exceeded, and that limit was changed after the measurement.
-- Proposed choice, the window's own wall: indirect light reaches one bounce, because later bounces come from the missing surface cache, so the wall that holds a window stays dim (24 of 255 under the sill in the probe's view, 2 to 8 in G-19 view 1). `r.Lumen.HardwareRayTracing.HitLighting.Skylight=1` raises the probe's spot to 109, and was not taken: it gives every ray hit the unshadowed sky, and the same room with no opening at all then reads 173 and 167 where it otherwise reads 0 and 4. See Q-163.
-- Limits: the indirect light needs a GPU with hardware ray tracing. Without it Lumen falls back to software tracing, which does not see the run-time meshes at all; that case was not tested. Hit lighting costs GPU time (see PROGRESS for the frame time).
 
 ## DEC-68: The library browser's SetMaterial command, category and conventions
 - Date: 2026-12-21
@@ -898,3 +888,36 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 
 - Rationale: with 24 fixtures MegaLights is about a quarter faster than the table's "off" rows, and the pictures look alike (slightly grainier). With 6 the two are the same within the runs' noise. It is not taken because the one editor probe run made with it on ended in an access violation in the renderer (`UnrealEditor-Renderer`, no engine symbols here, so the cause is not known). The packaged runs with it on did not crash. The owner may prefer the speed.
 - To try it: `-dpcvars=r.MegaLights.EnableForProject=1`.
+
+## DEC-73: A placed item is dimensioned only when the user asks
+- Date: 2026-12-22
+- Task or spike: T-577
+- Spec section: none changed. It reads 9.1 and 7.3. docs/SPEC.md is not edited.
+- Status: Proposed for the owner.
+- Decision: the owner's T-577 request supersedes the item dimension step of T-336 (F-6, USABILITY-2 G-2), which told the agent to call determining_dimensions after placing a floor item. (1) `determining_dimensions` leaves out a free class that moves only placed items, so a room drawn in a plan with furniture gets wall dimensions and none for the furniture. (2) A new optional argument `items` includes them, for when the user asks to dimension an item without giving a length; a stated length is added as an ordinary add_constraint. (3) The usability check "plan determined" ignores classes that hold only items. (4) `required_parameters`, the proposal's under-constrained list and the app still report a free item as under-dimensioned, as before.
+- Rationale: changing only the prompt would still hand the agent the items' dimensions the next time it dimensioned walls. Without (2) the agent could not dimension an item at its drawn position, since it computes no length.
+
+## DEC-71: How the viewer lights what the sun does not reach
+- Date: 2026-12-22
+- Task or spike: T-580
+- Spec section: none changed. It reads 12.3 and 12.4.
+- Status: Proposed. Waits for the owner, who was away while T-580 ran.
+- Decision: (1) The sky light gets real time capture through `SetRealTimeCapture(true)`; writing the field left the renderer's copy without it, so the sky lit nothing. (2) The host sets `r.Lumen.HardwareRayTracing=True` and `r.Lumen.HardwareRayTracing.LightingMode=1` (hit lighting for global illumination and reflections): meshes built at run time have no Lumen surface cache, so a ray that hit one returned black. (3) Exposure stays at the engine's default compensation, +1 EV. (4) The probe reads the main view of a running game (`-game`), because a scene capture never updates a real time sky light.
+- Proposed choices: hit lighting over a fill light or a raised minimum exposure (neither is physical). Exposure unchanged: measured on the L-room, 0 to 255, as +1 / +0.5 / 0 EV: shaded wall in the room 74.8 / 57.5 / 43.0, shaded outer wall 161 / 135 / 109, sunlit outer wall 189 / 167 / 141, sunlit floor 247.6 / 243.1 / 236.7. No pixel of the sun patch is clipped at any of them, but at +1 EV the floor's checker is faint inside it. If the owner finds that washed out, set `r.DefaultFeature.AutoExposure.Bias=0.5`. "Does not wash out" is tested as: the patch at most 250 and under 1% of the screen at 254 or more in every channel; the probe first asked for at most 245, which the sun patch exceeded, and that limit was changed after the measurement.
+- Proposed choice, the window's own wall: indirect light reaches one bounce, because later bounces come from the missing surface cache, so the wall that holds a window stays dim (24 of 255 under the sill in the probe's view, 2 to 8 in G-19 view 1). `r.Lumen.HardwareRayTracing.HitLighting.Skylight=1` raises the probe's spot to 109, and was not taken: it gives every ray hit the unshadowed sky, and the same room with no opening at all then reads 173 and 167 where it otherwise reads 0 and 4. See Q-163.
+- Limits: the indirect light needs a GPU with hardware ray tracing. Without it Lumen falls back to software tracing, which does not see the run-time meshes at all; that case was not tested. Hit lighting costs GPU time (see PROGRESS for the frame time).
+
+## DEC-80: What hovering the plan says
+- Date: 2026-12-22
+- Task or spike: T-578
+- Spec section: none changed. It reads 11.1 and 12.4.
+- Status: Proposed. Waits for the owner, who was away while T-578 ran.
+- Decision: the words are those of the table "Hover text on the plan" in docs/mockups/panel-inventory.md. Proposed choices: (1) Floor, ceiling, room and roof lie on top of one another, so the tooltip has one line for each thing under the pointer, in the order clicks step through them; showing only what a click takes first would name the slab and never the room. (2) Where several are under the pointer, a dimension wins, then equipment or an operator's child, then a door or window marking, as a click does for the first two; before T-578 a marking's words showed over equipment in its swing. (3) A door or window with a marking is named by the marking's words, without its width and height; one without is named with them. (4) "Door clearances" hides the markings' own hover, not the object's. (5) Diagonal checks are named too, as dimensions. (6) A wall's length is between its nodes, as the Inspect tab shows it. (7) A dimension's value keeps the sign the plan draws it with. (8) As the markings, hover speaks in select mode only.
+
+## DEC-81: A barn door's leaf thickness is a style field
+- Date: 2026-12-22
+- Task or spike: T-579
+- Spec section: 6 and 8.2 (beside DEC-61: the barn style and SetOpeningStyle). docs/SPEC.md is not edited; the owner edits it if wanted.
+- Status: Proposed. The owner asked for the field (G-18); the choices below wait for the owner, who was away while T-579 ran.
+- Decision: the `barn` style gains `leaf_thickness` (Length, Sourced), set by SetOpeningStyle. Proposed choices: (1) The default is the 1 3/4 in the catalog already had (DEC-62); no default changes, so the catalog version stays 12. (2) The field is absent in a document saved before it, which then re-serializes to the same bytes and reads as 1 3/4 in, Proposed; it stays absent while other barn fields are edited. A barn style made after T-579 stores it. Either way it is shown and listed as Proposed until stated. (3) The Z brace is a 3/4 in board, or half the leaf when the leaf is under 1 1/2 in; the planks take the rest. At 1 3/4 in the model is unchanged (1 in planks). (4) A leaf under 1/2 in is refused: the planks would be thinner than the 1/4 in rail. No upper limit beyond the coordinate limit.
+- Rationale: a real barn door's brace boards are 3/4 in stock whatever the leaf, and halving keeps both parts present in a thin one.

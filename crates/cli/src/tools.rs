@@ -74,6 +74,9 @@ struct DeterminingArgs {
     /// The `next` cursor of the previous page.
     #[serde(default)]
     cursor: Option<u32>,
+    /// Also dimension the placed items: only when the user asks for that.
+    #[serde(default)]
+    items: Option<bool>,
 }
 
 /// Constraints in one page of `determining_dimensions`.
@@ -336,7 +339,12 @@ pub fn call_from(
                 None => None,
             };
             let basis = queued.as_ref().unwrap_or(&shared.project.history);
-            let set = archviz_core::minimal_determining_set(basis.document())
+            let determine = if a.items == Some(true) {
+                archviz_core::minimal_determining_set
+            } else {
+                archviz_core::structural_determining_set
+            };
+            let set = determine(basis.document())
                 .map_err(|e| CliError::new(ErrorCode::CommandFailed, e.to_string()))?;
             let all = set.agent_form();
             let start = usize::try_from(a.cursor.unwrap_or(0))

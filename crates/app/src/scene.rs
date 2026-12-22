@@ -4,16 +4,18 @@
 //! extents off core's outlines.
 
 use archviz_core::{
-    Axis, DatumGeometry, Direction, Document, Function, ItemSide, Placement, Point, Reference,
-    Uuid, boundary_outline, clearance_zone, footprint, reference_coordinate, roof_geometry,
-    roof_outline, wall_geometry, wall_profiles,
+    Axis, ConstraintStatus, DatumGeometry, Direction, Document, Function, ItemSide, Placement,
+    Point, Reference, Uuid, boundary_outline, clearance_zone, footprint, reference_coordinate,
+    roof_geometry, roof_outline, wall_geometry, wall_profiles,
 };
 
+use crate::dimension::Kind;
 use crate::viewport::World;
 
 pub(crate) mod doors;
 mod features;
 mod query;
+mod words;
 
 pub(crate) use features::target_name;
 pub use features::{CoveringShape, FeatureShape};
@@ -168,6 +170,8 @@ pub struct Scene {
     pub ghosts: Vec<(Uuid, Vec<World>)>,
     /// The markings of the styled doors and windows (T-552).
     pub doors: Vec<doors::DoorMark>,
+    /// What hovering each object says (T-578).
+    pub words: words::Words,
 }
 
 fn xy(p: &Point) -> World {
@@ -390,6 +394,7 @@ impl Scene {
             .collect();
         scene.dimensions = crate::dimension_layout::layout(doc, &scene);
         (scene.diagonals, scene.out_of_square) = crate::diagonal::read(doc);
+        scene.words = words::read(doc, &scene);
         Ok(scene)
     }
 }

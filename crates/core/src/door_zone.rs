@@ -4,8 +4,10 @@
 //! it in plan, in integer nanometers, for the violations here, the plan
 //! symbols, the DXF and the barn door model.
 
-use crate::defaults::{BARN_LEAF_THICKNESS, GARAGE_TRACK_ALLOWANCE};
-use crate::document::{Direction, Document, Function, HostEnd, OpeningStyle, Point, WallSide};
+use crate::defaults::GARAGE_TRACK_ALLOWANCE;
+use crate::document::{
+    Direction, Document, Function, HostEnd, OpeningStyle, Point, WallSide, leaf_thickness,
+};
 use crate::geometry::{GeometryError, WallGeometry, round_div};
 use crate::identity::Uuid;
 use crate::items::Rect;
@@ -172,12 +174,13 @@ fn zone_of(
             mount_face,
             overlap,
             standoff,
+            leaf_thickness: stored,
             ..
         } => {
             let face = face(mount_face.value)?;
             let over = nm(overlap.value);
             let leaf = width + 2 * over;
-            let thick = nm(standoff.value) + nm(BARN_LEAF_THICKNESS);
+            let thick = nm(standoff.value) + nm(leaf_thickness(stored.as_ref()).value);
             // The jamb the leaf slides past, and the way it goes.
             let (jamb, sign, free) = match slide_toward.value {
                 HostEnd::NodeA => (s0, -1, s0 - face.low),

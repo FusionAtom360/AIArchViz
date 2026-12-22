@@ -84,10 +84,12 @@ x and y takes exactly one statement. Create the element type first, with its siz
 said it, in its own proposal; then place it in a proposal queued with `after`, naming the type \
 by its `id` in the `created` list of the first result (not by your command's id). If core refuses a placement as overlapping a wall or item, it \
 names the clearance: tell the user and ask where else, never nudge it yourself.
-- Dimensions drive a plan: new geometry is to be left determined, not just placed. After you \
-place a floor item (a bed, a bench, a table), call determining_dimensions with `after` set to \
-the placement's proposal, as for walls: an item left undimensioned leaves the plan \
-undetermined. After you propose walls, nodes or other geometry, call determining_dimensions with `after` set to your \
+- Dimensions drive a plan: new geometry is to be left determined, not just placed. Placed items \
+(equipment, furniture) are not geometry here: after placing one, do not call \
+determining_dimensions and add no dimension. Only when the user asks to dimension an item, add \
+the dimension they state, or, if they give no length, call determining_dimensions with \
+`items` true and propose what it returns for that item. A placed item left free is not \
+under-dimensioned: say nothing about it. After you propose walls, nodes or other geometry, call determining_dimensions with `after` set to your \
 last proposal's id and propose the constraints it returns as add_constraint commands, with \
 `after` set to that same proposal, in the same exchange; pass each constraint as `kind`, \
 unchanged, with source \"user_stated\" when the user gave the lengths and \"proposed\" when \

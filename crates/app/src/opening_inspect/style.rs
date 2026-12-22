@@ -8,7 +8,7 @@ use crate::inspect_rows::{
 use archviz_core::{
     Action, Document, HostEnd, Length, Opening, OpeningKind, OpeningStyle, SWING_ANGLES,
     SetOpeningStyle, SetOpeningSwing, Sourced, StyleRequest, Uuid, WallSide, format_length,
-    hinge_words, slide_side,
+    hinge_words, leaf_thickness, slide_side,
 };
 use eframe::egui;
 
@@ -56,6 +56,7 @@ fn barn() -> StyleRequest {
         overlap: None,
         standoff: None,
         rail_height: None,
+        leaf_thickness: None,
     }
 }
 
@@ -211,8 +212,10 @@ impl App {
                 overlap,
                 standoff,
                 rail_height,
+                leaf_thickness: thick,
             } => {
                 let face = mount_face.value;
+                let thick = leaf_thickness(thick.as_ref());
                 let side = side_index(slide_toward.value, face);
                 if let Some(i) = choice_row(
                     ui,
@@ -250,6 +253,12 @@ impl App {
                         "rail_height",
                         rail_height,
                     ),
+                    (
+                        "Thickness",
+                        "Change leaf thickness",
+                        "leaf_thickness",
+                        &thick,
+                    ),
                 ];
                 for (which, (label, what, name, value)) in fields.into_iter().enumerate() {
                     if let Some(length) = self.length_row(ui, id, label, name, value, unit) {
@@ -258,13 +267,15 @@ impl App {
                             overlap,
                             standoff,
                             rail_height,
+                            leaf_thickness,
                             ..
                         } = &mut set
                         {
                             let field = match which {
                                 0 => overlap,
                                 1 => standoff,
-                                _ => rail_height,
+                                2 => rail_height,
+                                _ => leaf_thickness,
                             };
                             *field = Some(length);
                         }

@@ -176,6 +176,7 @@ fn g19(doc: Document) -> Result<Document, String> {
             overlap: said(Length::from_nanometers(2 * IN)),
             standoff: said(Length::from_nanometers(2 * IN)),
             rail_height: said(Length::from_nanometers(4 * IN)),
+            leaf_thickness: Some(said(Length::from_nanometers(7 * IN / 4))),
         },
         (10, 3),
         (0, 7),

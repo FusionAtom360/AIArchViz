@@ -241,6 +241,7 @@ fn barn_style() -> OpeningStyle {
         overlap: proposed(len(IN)),
         standoff: proposed(len(IN)),
         rail_height: proposed(len(IN)),
+        leaf_thickness: None,
     }
 }
 

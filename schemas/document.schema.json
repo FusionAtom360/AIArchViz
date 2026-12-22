@@ -1546,6 +1546,17 @@
               "const": "barn",
               "type": "string"
             },
+            "leaf_thickness": {
+              "anyOf": [
+                {
+                  "$ref": "#/$defs/Sourced"
+                },
+                {
+                  "type": "null"
+                }
+              ],
+              "description": "The leaf's thickness, planks and brace together (DEC-81). Absent\nin a document saved before the field: see [`leaf_thickness`]."
+            },
             "mount_face": {
               "$ref": "#/$defs/Sourced3",
               "description": "The face of the host wall the rail is mounted on."

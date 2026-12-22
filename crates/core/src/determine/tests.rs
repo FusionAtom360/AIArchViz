@@ -192,6 +192,27 @@ fn a_rectangle_needs_two_dimensions_and_an_anchor() {
     assert!(solve(&fixed).underconstrained.is_empty());
 }
 
+/// T-577: a class that moves only placed items is left out of the structural
+/// set; a class with a node in it is not, whatever else moves with it.
+#[test]
+fn only_a_class_of_items_alone_holds_only_items() {
+    let class = |members: Vec<Member>| FreeClass {
+        axis: Axis::X,
+        members,
+    };
+    let item = Member::Occurrence(uid(7, 1));
+    let node = Member::Node(node_id(1));
+    assert!(class(vec![item]).holds_only_items());
+    assert!(class(vec![item, Member::Occurrence(uid(7, 2))]).holds_only_items());
+    assert!(!class(vec![node, item]).holds_only_items());
+    // With no item in the plan the two sets are the same.
+    let doc = rectangle(12 * FT, 14 * FT, 1, 1);
+    assert_eq!(
+        structural_determining_set(&doc).unwrap_or_else(|e| panic!("{e}")),
+        minimal_determining_set(&doc).unwrap_or_else(|e| panic!("{e}"))
+    );
+}
+
 /// A determined plan needs nothing.
 #[test]
 fn a_determined_plan_needs_nothing() {

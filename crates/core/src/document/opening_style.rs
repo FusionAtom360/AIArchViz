@@ -55,6 +55,10 @@ pub enum OpeningStyle {
         standoff: Sourced<Length>,
         /// The rail's height above the head of the opening.
         rail_height: Sourced<Length>,
+        /// The leaf's thickness, planks and brace together (DEC-81). Absent
+        /// in a document saved before the field: see [`leaf_thickness`].
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        leaf_thickness: Option<Sourced<Length>>,
     },
     /// A window of two panes, one fixed and one sliding.
     #[serde(rename = "slider_2")]
@@ -67,6 +71,15 @@ fn default_open_to() -> Sourced<WallSide> {
         value: crate::defaults::GARAGE_OPEN_TO,
         source: Source::Proposed,
     }
+}
+
+/// A barn leaf's thickness: the stored one, else the catalog value,
+/// Proposed.
+pub fn leaf_thickness(stored: Option<&Sourced<Length>>) -> Sourced<Length> {
+    stored.cloned().unwrap_or(Sourced {
+        value: crate::defaults::BARN_LEAF_THICKNESS,
+        source: Source::Proposed,
+    })
 }
 
 impl OpeningStyle {

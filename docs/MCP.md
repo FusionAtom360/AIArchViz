@@ -16,7 +16,7 @@ claude mcp add archviz -- C:\Users\Joseph\Desktop\Code\AIArchViz\target\release\
 
 ## What it lists
 
-The 17 tools of spec 9.1 that have a backend, and get_proposal (T-380) and determining_dimensions (T-326, the minimal dimension set of T-325 as add_constraint arguments, optionally after a pending proposal): get_scene_summary, get_entity, find_entities, get_view_context, resolve_reference, resolve_direction, measure, list_violations, required_parameters, get_proposal, determining_dimensions (T0); propose_edit, discard_proposal, apply_operator (T1); commit_proposal, undo, redo, export_dxf, export_scene_package (T2); with `--max-tier T3` also search_assets and fetch_asset, and with `--max-tier T4` also request_purchase (T-504). push_to_ue, search_materials and fetch_material are in the tier table but not listed until their tasks land (T-514, Phase 4).
+The 17 tools of spec 9.1 that have a backend, and get_proposal (T-380) and determining_dimensions (T-326, the minimal dimension set of T-325 as add_constraint arguments, optionally after a pending proposal; placed items only with `items`, T-577): get_scene_summary, get_entity, find_entities, get_view_context, resolve_reference, resolve_direction, measure, list_violations, required_parameters, get_proposal, determining_dimensions (T0); propose_edit, discard_proposal, apply_operator (T1); commit_proposal, undo, redo, export_dxf, export_scene_package (T2); with `--max-tier T3` also search_assets and fetch_asset, and with `--max-tier T4` also request_purchase (T-504). push_to_ue, search_materials and fetch_material are in the tier table but not listed until their tasks land (T-514, Phase 4).
 
 ## Rules it enforces
 
