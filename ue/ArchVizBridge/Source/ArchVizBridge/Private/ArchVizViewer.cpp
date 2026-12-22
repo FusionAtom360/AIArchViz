@@ -2,6 +2,8 @@
 
 #include "ArchVizViewer.h"
 
+#include "ArchVizViewerLights.h"
+
 #include "ArchVizModel.h"
 #include "ArchVizRuntime.h"
 #include "Components/LightComponent.h"
@@ -51,60 +53,23 @@ namespace
 		return Scene.LightingPresets.FindByPredicate([&](const ArchViz::FLightingPreset& P) { return P.Id == Id; });
 	}
 
-	void SetLight(const ArchViz::FLoadResult& Loaded, const FString& Fixture, double Lumens, double Kelvin, bool bOn)
-	{
-		if (ULightComponent* Light = Loaded.Lights.FindRef(Fixture))
-		{
-			Light->SetIntensity(static_cast<float>(Lumens));
-			Light->SetTemperature(static_cast<float>(Kelvin));
-			Light->SetVisibility(bOn);
-		}
-		if (const ArchViz::FGlow* Glow = Loaded.Glows.Find(Fixture))
-		{
-			ArchViz::SetGlow(*Glow, Lumens, Kelvin, bOn);
-		}
-	}
-
-	/**
-	 * Sets the lights of the selected preset. Every light any option of the
-	 * slot sets first goes back to its own values from scene.json, so a light
-	 * the selected preset does not list shows those (Q-147).
-	 */
-	void ShowLighting(const ArchViz::FLoadResult& Loaded, const ArchViz::FVariantSlot& Slot)
-	{
-		for (const FString& Option : Slot.Options)
-		{
-			const ArchViz::FLightingPreset* Preset = FindPreset(Loaded.Scene, Option);
-			for (int32 I = 0; Preset && I < Preset->Entries.Num(); ++I)
-			{
-				const ArchViz::FLight* Own = Loaded.Scene.Lights.FindByPredicate(
-					[&](const ArchViz::FLight& L) { return L.Id == Preset->Entries[I].Fixture; });
-				if (Own)
-				{
-					SetLight(Loaded, Own->Id, Own->Lumens, Own->Kelvin, true);
-				}
-			}
-		}
-		if (const ArchViz::FLightingPreset* Selected = FindPreset(Loaded.Scene, Slot.Selected))
-		{
-			for (const ArchViz::FLightingEntry& Entry : Selected->Entries)
-			{
-				SetLight(Loaded, Entry.Fixture, Entry.Lumens, Entry.Kelvin, Entry.bOn);
-			}
-		}
-	}
-
 	/**
 	 * Recolors what a material slot owns, and swaps the mesh of what a model
 	 * slot owns to the file of the selected option; a lighting slot sets
-	 * the lights of the selected preset (Q-123, Q-147). A model option the
-	 * package has no file for leaves the mesh.
+	 * the lights of the selected preset (Q-123, Q-147), a color temperature
+	 * slot the color of its fixture (DEC-85). A model option the package has
+	 * no file for leaves the mesh.
 	 */
 	void Show(const ArchViz::FLoadResult& Loaded, const ArchViz::FVariantSlot& Slot)
 	{
 		if (Slot.Kind == TEXT("lighting"))
 		{
-			ShowLighting(Loaded, Slot);
+			ArchViz::ShowLighting(Loaded, Slot);
+			return;
+		}
+		if (Slot.Kind == TEXT("color_temperature"))
+		{
+			ArchViz::ShowColorTemperature(Loaded, Slot.Owner);
 			return;
 		}
 		const FString* File = Slot.Models.Find(Slot.Selected);
@@ -349,16 +314,33 @@ TArray<FString> AArchVizViewer::SlotsOf(const FString& ElementId) const
 	return Out;
 }
 
-bool AArchVizViewer::Cycle(const FString& SlotId, FString& Status)
+FString AArchVizViewer::Prompt(const FString& SlotId) const
 {
-	ArchViz::FVariantSlot* Slot = Result.Scene.VariantSlots.FindByPredicate(
+	const ArchViz::FVariantSlot* Slot = Result.Scene.VariantSlots.FindByPredicate(
 		[&](const ArchViz::FVariantSlot& S) { return S.Id == SlotId; });
-	if (!Slot)
+	return Slot && Slot->Kind == TEXT("color_temperature") ? TEXT("E: color temperature") : TEXT("");
+}
+
+bool AArchVizViewer::Cycle(const FString& SlotId, FString& Status, bool bOnlyThis)
+{
+	const int32 Index = Result.Scene.VariantSlots.IndexOfByPredicate(
+		[&](const ArchViz::FVariantSlot& S) { return S.Id == SlotId; });
+	if (Index == INDEX_NONE)
 	{
 		return false;
 	}
+	ArchViz::FVariantSlot* Slot = &Result.Scene.VariantSlots[Index];
 	Slot->Selected = Slot->Options[(Slot->Options.Find(Slot->Selected) + 1) % Slot->Options.Num()];
-	Show(Result, *Slot);
+	if (Slot->Kind == TEXT("color_temperature"))
+	{
+		const int32 Count = ArchViz::SpreadColorTemperature(Result, Index, bOnlyThis);
+		Status = FString::Printf(TEXT("Color temperature %d K, %d %s"), Slot->Kelvins.FindRef(Slot->Selected),
+			Count, Count == 1 ? TEXT("light") : TEXT("lights"));
+	}
+	else
+	{
+		Show(Result, *Slot);
+	}
 
 	// Written aside and moved over, so a reader never finds half a file.
 	const FString File = Dir / TEXT("selections.json");

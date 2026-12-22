@@ -21,6 +21,7 @@ mod asset;
 mod canonical;
 mod centered;
 mod clearance;
+mod color_temperature;
 mod command;
 mod create;
 mod defaults;
@@ -99,6 +100,9 @@ pub use canonical::{
     CanonicalError, document_schema_json, from_canonical_json, to_canonical_json, to_pretty_json,
 };
 pub use clearance::{ClearanceError, ClearanceRequest, clearance_resolve, wall_normal_axis};
+pub use color_temperature::{
+    color_temperature_group, color_temperature_id, color_temperature_kelvin,
+};
 pub use command::{
     Action, Command, CommandError, CreateNode, CreateOpening, DimensionTarget, Motion,
     MoveOccurrence, MoveOpening, MoveWall, NoArgs, RemoveConstraint, SetConstraintValue,
@@ -108,6 +112,7 @@ pub use create::{
     AddConstraint, CreateCeiling, CreateDatum, CreateElementType, CreateMaterial, CreateRoof,
     CreateSlab, CreateSpace, CreateWall, PlaceOccurrence, catalog_materials,
 };
+pub use defaults::fixtures::COLOR_TEMPERATURES;
 pub use defaults::opening_materials::{OpeningMaterial, opening_slot_material};
 pub use defaults::{
     CATALOG_VERSION, CEILING_HEIGHT, CEILING_THICKNESS, CLEARANCE, EAVE_OVERHANG, EYE_HEIGHT,

@@ -2,7 +2,7 @@
 
 use super::element::element;
 use super::*;
-use archviz_core::OpeningGenerator;
+use archviz_core::{OpeningGenerator, color_temperature_group, color_temperature_kelvin};
 
 /// The scene description and the element GLBs, by package path.
 pub(super) fn scene_and_assets(
@@ -111,6 +111,8 @@ pub(super) fn scene_and_assets(
                 selected: v.selected,
                 models: models.options(v.kind, &v.options)?,
                 reach: reach(doc, v),
+                kelvins: kelvins(v),
+                group: group(doc, v),
             })
         })
         .collect::<Result<_, SceneError>>()?;
@@ -162,6 +164,35 @@ pub(super) fn scene_and_assets(
         default_walk_start: doc.default_walk_start,
     };
     Ok((scene, assets))
+}
+
+/// What each option of a color temperature slot shows. Empty for any other
+/// slot.
+fn kelvins(slot: &archviz_core::VariantSlot) -> BTreeMap<Uuid, u32> {
+    if slot.kind != VariantKind::ColorTemperature {
+        return BTreeMap::new();
+    }
+    slot.options
+        .iter()
+        .filter_map(|o| Some((*o, color_temperature_kelvin(*o)?)))
+        .collect()
+}
+
+/// The fixtures of the owner's group that have a color temperature slot too.
+/// Empty for any other slot.
+fn group(doc: &Document, slot: &archviz_core::VariantSlot) -> Vec<Uuid> {
+    if slot.kind != VariantKind::ColorTemperature {
+        return Vec::new();
+    }
+    let slotted: BTreeSet<Uuid> = doc
+        .variant_slots
+        .values()
+        .filter(|s| s.kind == VariantKind::ColorTemperature)
+        .map(|s| s.owner)
+        .collect();
+    let mut group = color_temperature_group(doc, slot.owner);
+    group.retain(|id| slotted.contains(id));
+    group
 }
 
 /// The slabs and ceilings built from the space a lighting slot is on: what

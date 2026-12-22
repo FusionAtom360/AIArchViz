@@ -56,7 +56,7 @@ fn exists(doc: &Document, id: Uuid) -> bool {
 
 /// The refusal for an `id` that is not what was asked for: unknown when
 /// nothing has the id, otherwise an invalid argument saying `what`.
-fn wrong(doc: &Document, id: Uuid, what: &str) -> CommandError {
+pub(crate) fn wrong(doc: &Document, id: Uuid, what: &str) -> CommandError {
     if exists(doc, id) {
         invalid(what)
     } else {
@@ -108,7 +108,7 @@ pub(crate) fn create_lighting_preset(
 }
 
 /// Whether `p` is inside the polygon or on its edge (exact).
-fn in_or_on(polygon: &[Point], p: Point) -> bool {
+pub(crate) fn in_or_on(polygon: &[Point], p: Point) -> bool {
     let xy = |q: &Point| (i128::from(q.x.nanometers()), i128::from(q.y.nanometers()));
     let p = xy(&p);
     let corners: Vec<(i128, i128)> = polygon.iter().map(xy).collect();

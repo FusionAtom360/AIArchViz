@@ -8,6 +8,7 @@ use serde_json::{Value, json};
 const SCHEMA_FILE: &str = include_str!("../../../../schemas/scene.schema.json");
 
 mod catalog_fixtures;
+mod color_temperature;
 mod fixtures;
 mod lighting;
 mod proxies;

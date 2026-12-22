@@ -5250,10 +5250,10 @@
         "kind": {
           "$ref": "#/$defs/VariantKind",
           "default": "material",
-          "description": "Material (the default) or lighting; a replaced or removed slot has\nthis kind already."
+          "description": "Material (the default), lighting or color_temperature; a replaced or\nremoved slot has this kind already."
         },
         "options": {
-          "description": "Two or more materials, or lighting presets; empty removes the slot.",
+          "description": "Two or more materials, lighting presets or color temperature ids;\nempty removes the slot.",
           "items": {
             "$ref": "#/$defs/Uuid"
           },
@@ -5261,7 +5261,7 @@
         },
         "owner": {
           "$ref": "#/$defs/Uuid",
-          "description": "A material slot: the wall, slab, ceiling or roof its materials\ncover. A lighting slot: the space whose lights its presets set."
+          "description": "A material slot: the wall, slab, ceiling or roof its materials\ncover. A lighting slot: the space whose lights its presets set. A\ncolor temperature slot: the light fixture whose color it sets."
         },
         "selected": {
           "anyOf": [
@@ -5949,7 +5949,8 @@
       "enum": [
         "material",
         "model",
-        "lighting"
+        "lighting",
+        "color_temperature"
       ],
       "type": "string"
     },

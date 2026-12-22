@@ -91,6 +91,7 @@ pub enum VariantKind {
     Material,
     Model,
     Lighting,
+    ColorTemperature,
 }
 
 /// A set of interchangeable options on an owner entity.

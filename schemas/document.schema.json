@@ -2497,7 +2497,8 @@
       "enum": [
         "material",
         "model",
-        "lighting"
+        "lighting",
+        "color_temperature"
       ],
       "type": "string"
     },

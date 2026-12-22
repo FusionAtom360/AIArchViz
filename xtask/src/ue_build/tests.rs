@@ -307,6 +307,8 @@ fn ue_automation_tests_pass_on_the_l_room() -> Result<(), String> {
     crate::slice::slice(&root, &out)?;
     let fixtures = out.join("fixtures");
     super::fixtures::one_of_each_package(&root, &out.join("fixtures-work"), &fixtures)?;
+    let colors = out.join("colors");
+    super::color_temperature::package(&root, &out.join("colors-work"), &colors)?;
     let results = out.join("results");
     // Unreal reads the raw command line: quote the values, not the arguments.
     let ran = finish_within(
@@ -324,6 +326,7 @@ fn ue_automation_tests_pass_on_the_l_room() -> Result<(), String> {
             out.join("l-room").join("scene").display()
         ))
         .raw_arg(format!(r#"-ArchVizFixtureRoom="{}""#, fixtures.display()))
+        .raw_arg(format!(r#"-ArchVizColorRoom="{}""#, colors.display()))
         .args(["-unattended", "-nullrhi", "-nosound", "-nop4"]),
         Duration::from_secs(600),
     );

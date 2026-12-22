@@ -307,6 +307,7 @@ fn variant_kind(k: VariantKind) -> &'static str {
         VariantKind::Material => "material",
         VariantKind::Model => "model",
         VariantKind::Lighting => "lighting",
+        VariantKind::ColorTemperature => "color temperature",
     }
 }
 

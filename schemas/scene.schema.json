@@ -717,8 +717,24 @@
     "SceneVariantSlot": {
       "additionalProperties": false,
       "properties": {
+        "group": {
+          "description": "The fixtures with a color temperature slot that change together with\nthe owner, the owner among them, for such a slot. Sorted.",
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": "array"
+        },
         "id": {
           "$ref": "#/$defs/Uuid"
+        },
+        "kelvins": {
+          "additionalProperties": {
+            "format": "uint32",
+            "minimum": 0,
+            "type": "integer"
+          },
+          "description": "The color temperature in kelvin of each option, for a color\ntemperature slot (DEC-85).",
+          "type": "object"
         },
         "kind": {
           "$ref": "#/$defs/VariantKind"
@@ -836,7 +852,8 @@
       "enum": [
         "material",
         "model",
-        "lighting"
+        "lighting",
+        "color_temperature"
       ],
       "type": "string"
     }

@@ -32,8 +32,13 @@ public:
 	/** Goes to the bookmark `Number`, 1 being the first by name. */
 	bool GoToBookmark(int32 Number);
 
-	/** E: cycles the picked slot of the element looked at. */
+	/**
+	 * E: cycles the picked slot of the element looked at. With Shift, a color
+	 * temperature changes that light alone.
+	 */
 	void Interact();
+	/** Reads again what the screen offers for the element looked at. */
+	void UpdatePrompt();
 	/** Q: picks the next slot of the element looked at. */
 	void NextSlot();
 	/** R: loads the package again. */
@@ -43,6 +48,9 @@ public:
 
 	/** The line on screen for the last key; empty when there is nothing to say. */
 	const FString& GetStatus() const { return Status; }
+
+	/** The line on screen while a light with color temperatures is looked at. */
+	const FString& GetPrompt() const { return Prompt; }
 
 	FVector EyeLocation() const;
 
@@ -64,5 +72,8 @@ private:
 
 	FString Status;
 	FString Focused;
+	FString Prompt;
 	int32 Picked = 0;
+	/** Seconds until the prompt is read again. */
+	float PromptIn = 0;
 };

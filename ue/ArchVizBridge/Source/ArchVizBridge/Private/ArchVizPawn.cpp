@@ -189,9 +189,31 @@ void AArchVizPawn::Interact()
 	{
 		return;
 	}
-	FString Failed;
-	const bool Written = Viewer->Cycle(Slots[Picked], Failed);
-	Status = Written ? Line(*Viewer, Slots, Picked, Focused) : Failed;
+	const APlayerController* Player = Cast<APlayerController>(GetController());
+	const bool bOnlyThis = Player &&
+		(Player->IsInputKeyDown(EKeys::LeftShift) || Player->IsInputKeyDown(EKeys::RightShift));
+	FString Said;
+	const bool Written = Viewer->Cycle(Slots[Picked], Said, bOnlyThis);
+	Status = !Written || !Said.IsEmpty() ? Said : Line(*Viewer, Slots, Picked, Focused);
+}
+
+void AArchVizPawn::UpdatePrompt()
+{
+	Prompt.Empty();
+	// Looking through every mesh is for scenes that have something to offer.
+	if (!Viewer || !Viewer->Loaded().Scene.VariantSlots.ContainsByPredicate(
+			[](const ArchViz::FVariantSlot& S) { return S.Kind == TEXT("color_temperature"); }))
+	{
+		return;
+	}
+	const FVector Eye = EyeLocation();
+	const FString Element = Viewer->ElementAt(Eye, Eye + GetViewRotation().Vector() * 1e6);
+	const TArray<FString> Slots = Viewer->SlotsOf(Element);
+	if (!Slots.IsEmpty())
+	{
+		// The slot E would cycle: the one Q picked, on the element it was picked on.
+		Prompt = Viewer->Prompt(Slots[Element == Focused ? Picked % Slots.Num() : 0]);
+	}
 }
 
 void AArchVizPawn::NextSlot()
@@ -257,6 +279,12 @@ void AArchVizPawn::Tick(float DeltaSeconds)
 	if (!Player)
 	{
 		return;
+	}
+	PromptIn -= DeltaSeconds;
+	if (PromptIn <= 0)
+	{
+		PromptIn = 0.1f;
+		UpdatePrompt();
 	}
 	const FRotationMatrix Facing(FRotator(0, GetViewRotation().Yaw, 0));
 	const auto Down = [&](const FKey& Key) { return Player->IsInputKeyDown(Key) ? 1.0f : 0.0f; };

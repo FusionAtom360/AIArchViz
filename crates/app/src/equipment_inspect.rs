@@ -71,6 +71,7 @@ impl App {
             .map_or_else(|| o.label.to_string(), |item| crate::names::title(&item));
         header(ui, &title, &format!("Equipment, {storey}"));
         self.equipment_geometry(ui, &doc, id);
+        self.color_temperature_rows(ui, &doc, id);
         if !self.view3d {
             self.dimension_rows(ui, &doc, Entity::Occurrence(id), "Dimensions on this item");
         }
@@ -261,5 +262,8 @@ impl App {
     }
 }
 
+mod color_temperature;
+#[cfg(test)]
+mod color_temperature_tests;
 #[cfg(test)]
 mod tests;

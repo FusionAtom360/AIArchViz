@@ -2219,3 +2219,8 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (b) A later task that gives the sun and sky physical daylight values and checks the exposure of G-19's views again.
   (c) Weaken the fixtures' light. Not physical, and the plan asks for the lamps' lumens.
 - Recommendation: (b), as its own task. Nothing about the sun was changed here.
+
+## Q-175: Color temperature on E (T-562, gate G-21, status: answered by the owner 2026-12-21, DEC-85)
+- Context: spec 12.3 names materials, lighting presets and model variants only, so a color temperature choice on a fixture needs a new variant kind.
+- Questions and the recommendations given: (1) a new variant kind `color_temperature` owned by a fixture occurrence, its options Kelvin values (2700, 3000, 3500, 4000, 5000), not a preset per value; (2) E changes every fixture of the same ceiling grid, else of the same type in the room, Shift+E only the one looked at, and the HUD names the value and the number of lights; (3) the color temperature wins over a lighting preset's Kelvin, and the preset still sets lumens and on/off.
+- Answer: all three approved, and the "Offer color temperatures" toggle covers the group.

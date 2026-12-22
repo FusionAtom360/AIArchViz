@@ -28,6 +28,36 @@ namespace ArchViz
 			return Value->TryGetArray(At) && At->Num() == 2 && (*At)[0]->TryGetNumber(X) && (*At)[1]->TryGetNumber(Y);
 		}
 
+		/** `kelvins`, one for every option, and `group` of a color temperature slot (DEC-85). */
+		bool ParseColorTemperature(const FJsonObject& Object, FVariantSlot& Out)
+		{
+			const TSharedPtr<FJsonObject>* Kelvins = nullptr;
+			const TArray<TSharedPtr<FJsonValue>>* Group = nullptr;
+			if (!Object.TryGetObjectField(TEXT("kelvins"), Kelvins) || !Object.TryGetArrayField(TEXT("group"), Group))
+			{
+				return false;
+			}
+			for (const FString& Option : Out.Options)
+			{
+				double Kelvin = 0;
+				if (!(*Kelvins)->TryGetNumberField(Option, Kelvin) || !(Kelvin > 0))
+				{
+					return false;
+				}
+				Out.Kelvins.Add(Option, static_cast<int32>(Kelvin));
+			}
+			for (const TSharedPtr<FJsonValue>& Value : *Group)
+			{
+				FString Fixture;
+				if (!Value->TryGetString(Fixture))
+				{
+					return false;
+				}
+				Out.Group.Add(MoveTemp(Fixture));
+			}
+			return true;
+		}
+
 		/** `material_slots` and `collision` of an element; both may be absent. */
 		bool ParseSolids(const FJsonObject& Object, FElement& Out)
 		{
@@ -182,10 +212,16 @@ namespace ArchViz
 						Slot.Reach.Add(MoveTemp(Element));
 					}
 				}
-				if ((Slot.Kind != TEXT("material") && Slot.Kind != TEXT("model") && Slot.Kind != TEXT("lighting")) ||
+				const bool bColor = Slot.Kind == TEXT("color_temperature");
+				if ((!bColor && Slot.Kind != TEXT("material") && Slot.Kind != TEXT("model") &&
+						Slot.Kind != TEXT("lighting")) ||
 					!Slot.Options.Contains(Slot.Selected))
 				{
 					return Fail(Error, TEXT("scene.json: a variant slot's kind or selection is wrong"));
+				}
+				if (bColor && !ParseColorTemperature(*S, Slot))
+				{
+					return Fail(Error, TEXT("scene.json: a color temperature slot's kelvins or group are wrong"));
 				}
 				Out.VariantSlots.Add(MoveTemp(Slot));
 			}

@@ -44,6 +44,11 @@ void AArchVizHud::DrawHUD()
 	{
 		DrawLines({ Pawn->GetStatus() }, Edge, Canvas->SizeY - Line - 3 * Edge, Scale);
 	}
+	if (!Pawn->GetPrompt().IsEmpty())
+	{
+		// Above the status line.
+		DrawLines({ Pawn->GetPrompt() }, Edge, Canvas->SizeY - 2 * Line - 6 * Edge, Scale);
+	}
 
 	const TArray<FString>& Proposed = Pawn->GetViewer()->Loaded().Proposed;
 	if (Proposed.IsEmpty())

@@ -240,6 +240,13 @@ impl<'a> Names<'a> {
             return format!("Remove the {} options of {owner}", variant_kind(a.kind));
         };
         let options: Vec<String> = a.options.iter().map(|m| self.entity(*m, 0)).collect();
+        if a.kind == VariantKind::ColorTemperature {
+            return format!(
+                "Offer color temperatures {} on {owner}, showing {}",
+                options.join(", "),
+                self.entity(selected, 0)
+            );
+        }
         format!(
             "Offer {} on {owner}, showing {}",
             options.join(" or "),

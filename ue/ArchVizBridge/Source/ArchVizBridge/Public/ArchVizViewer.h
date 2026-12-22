@@ -32,9 +32,14 @@ public:
 
 	/**
 	 * Selects a slot's next option, shows it, and writes selections.json.
-	 * `Status` is the line for the screen.
+	 * `Status` is the line for the screen: why it failed, or the value and
+	 * number of lights of a color temperature, which the slots of its group
+	 * take too unless `bOnlyThis`; otherwise it is left empty.
 	 */
-	bool Cycle(const FString& SlotId, FString& Status);
+	bool Cycle(const FString& SlotId, FString& Status, bool bOnlyThis = false);
+
+	/** What the screen offers while a slot is looked at; empty for most. */
+	FString Prompt(const FString& SlotId) const;
 
 	/** "<element> <kind> option 2 of 3". */
 	FString Describe(const FString& SlotId, const FString& ElementId) const;
