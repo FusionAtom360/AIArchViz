@@ -2,6 +2,8 @@
 
 #include "ArchVizScenePackage.h"
 
+#include "ArchVizLoadCommon.h"
+
 #include "ArchVizPackageJson.h"
 #include "Misc/Paths.h"
 
@@ -164,7 +166,7 @@ namespace ArchViz
 					Out.Textures.Add(FString(Map.Key), Path);
 				}
 			}
-			return true;
+			return ParseTransparency(Object, Out, Error);
 		}
 
 		/** The variant slots, bookmarks and walk start; all may be absent. */

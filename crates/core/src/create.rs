@@ -217,6 +217,7 @@ pub(crate) fn insert_catalog_material(doc: &mut Document, id: Uuid) -> bool {
         tile_size: None,
         fidelity: Fidelity::Proxy,
         proxy: values,
+        transparency: None,
         properties: Properties::new(),
     });
     true

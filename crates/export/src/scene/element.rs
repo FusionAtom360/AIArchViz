@@ -108,7 +108,7 @@ pub(super) fn element(
     models: &mut Models<'_>,
     e: &Element,
 ) -> Result<Option<SceneElement>, SceneError> {
-    let slots = material_slots(doc, e.id, e.kind);
+    let mut slots = material_slots(doc, e.id, e.kind);
     let mut occurrence = None;
     let mut label = None;
     let (kind, storey) = match e.kind {
@@ -179,6 +179,14 @@ pub(super) fn element(
         }
         _ => return Ok(None),
     };
+    // A procedural door or window: the catalog material of each of its
+    // model's slots (T-557).
+    let style = doc.openings.get(&e.id).and_then(|o| o.style.as_ref());
+    if let (Some(opening), Some(style)) = (&e.opening, style) {
+        slots.extend(opening.model.slot_names().into_iter().filter_map(|name| {
+            opening_slot_material(style, name).map(|m| (name.to_string(), m.id()))
+        }));
+    }
     let placed = match (kind, &e.opening) {
         (ElementKind::Occurrence, _) => models.occurrence(e.id)?,
         (_, Some(opening)) => Some(models.opening(opening)?),

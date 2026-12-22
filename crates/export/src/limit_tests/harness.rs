@@ -38,6 +38,7 @@ pub(crate) fn base(mut doc: Document) -> History {
             tile_size: None,
             fidelity: archviz_core::Fidelity::Proxy,
             proxy: Default::default(),
+            transparency: None,
             properties: Properties::new(),
         },
     );

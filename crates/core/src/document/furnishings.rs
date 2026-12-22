@@ -24,6 +24,10 @@ pub struct Material {
     /// A document from before T-510 reads with the default values.
     #[serde(default)]
     pub proxy: ProxyValues,
+    /// Glass (T-557). Only catalog materials have it; no command sets it.
+    /// Absent from the stored form when the material is opaque.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transparency: Option<Transparency>,
     pub properties: Properties,
 }
 

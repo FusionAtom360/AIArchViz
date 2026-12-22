@@ -30,6 +30,7 @@ fn barn_doc(wall: u8, start: i64, slide: HostEnd, face: WallSide, overlap: i64) 
             tile_size: None,
             fidelity: Fidelity::Proxy,
             proxy: Default::default(),
+            transparency: None,
             properties: Default::default(),
         },
     );

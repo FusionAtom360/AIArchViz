@@ -74,6 +74,7 @@ fn a_material_no_slot_uses_is_still_written() {
             tile_size: None,
             fidelity: Fidelity::Proxy,
             proxy: ProxyValues::default(),
+            transparency: None,
             properties: Default::default(),
         },
     );

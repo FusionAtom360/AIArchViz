@@ -96,6 +96,7 @@ fn shop_wall(doc: &mut Document, labels: &mut LabelAllocator) {
                 tile_size: None,
                 fidelity: Fidelity::Proxy,
                 proxy: Default::default(),
+                transparency: None,
                 properties: BTreeMap::new(),
             },
         );

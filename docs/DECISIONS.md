@@ -795,6 +795,22 @@ MegaLights on
 - Decision: the barn door part sizes proposed by T-556 in `crates/core/src/defaults/doors.rs` (catalog version 10) are the catalog values.
 - Rationale: the plan names the parts but not their sizes.
 
+## DEC-67: Glass adds a transparency form, and styled openings take catalog materials
+- Date: 2026-12-21
+- Task or spike: T-557
+- Spec section: 11.3 (materials hold Proxy values or textures; glass adds a transparency form), 10.1 and 12.4. docs/SPEC.md is not edited; the owner edits it if wanted.
+- Status: the form and the values below were approved by the owner 2026-12-21; the choices marked Proposed wait for the owner.
+- Approved: (1) A material gains an optional Proxy transparency (opacity in thousandths, sRGB tint, roughness in thousandths) and no texture. Only catalog materials have it; there is no per-opening choice and no command sets it. scene.json `materials` carries it. (2) Catalog values: white vinyl frame 240,240,236, roughness 400, metallic 0; painted wood door 225,220,210, r500; steel garage panel 200,202,204, r450, m600; weathered wood barn leaf 130,112,94, r850; black steel hardware 30,30,32, r450, m900; clear glass tint 235,245,245, roughness 20, opacity near no tint or haze. (3) The glass must look clear with real glass properties (refraction, index of refraction) or be photorealistically equivalent: index of refraction 1.52 fixed in the plugin, Fresnel reflections, refraction on if UE renders it cleanly and otherwise a thin-glass equivalent. This replaces T-557's "no refraction". It reflects the room and the sky (Lumen), faint straight on and stronger at glancing angles. Glass casts no shadow and has no collision. (4) It is tested with a lit probe rendered off screen.
+- Proposed choices: glass opacity 0, no haze (rendered off screen, a 2% surface share lit by the sun was about five times as bright as the reflection and hid the dark room behind a grey-brown veil). The glass is a second master material, `M_ArchVizGlass`, with UE's thin translucent shading model, surface forward shading and no screen-space refraction: a flat pane shifts what is seen through it by less than its own thickness, and UE's index-of-refraction distortion treats the surface as the face of a solid, which bends the view behind a window. The host project turns on Lumen front-layer translucency reflections. Only one face of a pane is drawn, so the reflection straight on is that of one surface (4.3% at 1.52). Slots: a slider's frame and sash are white vinyl; a hinged door's frame, casing and leaf are painted wood; a garage door's panels and side tracks are steel garage panel; every `hardware` slot (lock, levers, hinges, the garage bottom seal, barn hangers and rail) is black steel; a barn leaf is weathered wood (its model is T-556). The catalog materials have fixed derived ids, are written only into packages that use them, and are not stored in documents. The defaults catalog is version 12 (10 is T-556's and 11 T-560's).
+- Rationale: request 2, "glass allows light in".
+
+## DEC-70: The T-553 AutoCAD 2018 gate passed
+- Date: 2026-12-21
+- Task or spike: T-553 (human gate)
+- Spec section: 11.1.
+- Status: passed (user, 2026-12-21).
+- Decision: the DXF with door swings opens in AutoCAD 2018 and the gate of T-553 is passed.
+
 ## DEC-69: Gate G-18 passed, and the follow-ups from it
 - Date: 2026-12-21
 - Task or spike: T-552
@@ -826,3 +842,13 @@ MegaLights on
 - Status: Proposed for the owner.
 - Decision: the owner's T-577 request supersedes the item dimension step of T-336 (F-6, USABILITY-2 G-2), which told the agent to call determining_dimensions after placing a floor item. (1) `determining_dimensions` leaves out a free class that moves only placed items, so a room drawn in a plan with furniture gets wall dimensions and none for the furniture. (2) A new optional argument `items` includes them, for when the user asks to dimension an item without giving a length; a stated length is added as an ordinary add_constraint. (3) The usability check "plan determined" ignores classes that hold only items. (4) `required_parameters`, the proposal's under-constrained list and the app still report a free item as under-dimensioned, as before.
 - Rationale: changing only the prompt would still hand the agent the items' dimensions the next time it dimensioned walls. Without (2) the agent could not dimension an item at its drawn position, since it computes no length.
+
+## DEC-71: How the viewer lights what the sun does not reach
+- Date: 2026-12-22
+- Task or spike: T-580
+- Spec section: none changed. It reads 12.3 and 12.4.
+- Status: Proposed. Waits for the owner, who was away while T-580 ran.
+- Decision: (1) The sky light gets real time capture through `SetRealTimeCapture(true)`; writing the field left the renderer's copy without it, so the sky lit nothing. (2) The host sets `r.Lumen.HardwareRayTracing=True` and `r.Lumen.HardwareRayTracing.LightingMode=1` (hit lighting for global illumination and reflections): meshes built at run time have no Lumen surface cache, so a ray that hit one returned black. (3) Exposure stays at the engine's default compensation, +1 EV. (4) The probe reads the main view of a running game (`-game`), because a scene capture never updates a real time sky light.
+- Proposed choices: hit lighting over a fill light or a raised minimum exposure (neither is physical). Exposure unchanged: measured on the L-room, 0 to 255, as +1 / +0.5 / 0 EV: shaded wall in the room 74.8 / 57.5 / 43.0, shaded outer wall 161 / 135 / 109, sunlit outer wall 189 / 167 / 141, sunlit floor 247.6 / 243.1 / 236.7. No pixel of the sun patch is clipped at any of them, but at +1 EV the floor's checker is faint inside it. If the owner finds that washed out, set `r.DefaultFeature.AutoExposure.Bias=0.5`. "Does not wash out" is tested as: the patch at most 250 and under 1% of the screen at 254 or more in every channel; the probe first asked for at most 245, which the sun patch exceeded, and that limit was changed after the measurement.
+- Proposed choice, the window's own wall: indirect light reaches one bounce, because later bounces come from the missing surface cache, so the wall that holds a window stays dim (24 of 255 under the sill in the probe's view, 2 to 8 in G-19 view 1). `r.Lumen.HardwareRayTracing.HitLighting.Skylight=1` raises the probe's spot to 109, and was not taken: it gives every ray hit the unshadowed sky, and the same room with no opening at all then reads 173 and 167 where it otherwise reads 0 and 4. See Q-163.
+- Limits: the indirect light needs a GPU with hardware ray tracing. Without it Lumen falls back to software tracing, which does not see the run-time meshes at all; that case was not tested. Hit lighting costs GPU time (see PROGRESS for the frame time).

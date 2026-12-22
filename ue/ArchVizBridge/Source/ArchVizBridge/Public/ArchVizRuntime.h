@@ -23,6 +23,9 @@ namespace ArchViz
 	/** The side of a master material tile until materials hold one (Q-122). */
 	constexpr float TileSizeCm = 30.48f;
 
+	/** The index of refraction of every glass material (T-557). */
+	constexpr float GlassIor = 1.52f;
+
 	/**
 	 * One hidden collision component per element that has collision prisms,
 	 * by element id: a triangle mesh of the prisms' faces, so a concave
@@ -86,6 +89,16 @@ namespace ArchViz
 		 */
 		bool Apply(UPrimitiveComponent& Component, const FString& MaterialId) const;
 
+		/**
+		 * As `Apply`, for one section of `Component`; a glass material gives an
+		 * instance of the glass master material. False for an id the scene has
+		 * no row for, which leaves the section as it is.
+		 */
+		bool ApplyAt(UPrimitiveComponent& Component, int32 Section, const FString& MaterialId) const;
+
+		/** Whether the scene's material `MaterialId` is glass. */
+		bool IsGlass(const FString& MaterialId) const;
+
 		/** Lines for the on-screen Proposed list (spec 12.4). */
 		const TArray<FString>& Notes() const { return NoteLines; }
 
@@ -98,6 +111,9 @@ namespace ArchViz
 			/** Whether to show the maps; false for a Proxy. */
 			bool bTextured = false;
 		};
+
+		/** A new instance showing `Look`, owned by `Outer`; null when its master material is missing. */
+		static UMaterialInstanceDynamic* MakeInstance(UObject& Outer, const FLook& Look);
 
 		TMap<FString, FLook> Looks;
 		TArray<FString> NoteLines;

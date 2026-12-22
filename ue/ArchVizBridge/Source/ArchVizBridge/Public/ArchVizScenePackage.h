@@ -138,6 +138,11 @@ namespace ArchViz
 		double TileHeightCm = 0;
 		/** Package paths of the texture files, by map kind ("base_color", "normal", ...). */
 		TMap<FString, FString> Textures;
+		/** Glass (T-557): the opacity and roughness in 0 to 1 and the sRGB tint; only when bTransparent. */
+		bool bTransparent = false;
+		float Opacity = 1;
+		FColor Tint = FColor::White;
+		float GlassRoughness = 0;
 	};
 
 	struct FScene

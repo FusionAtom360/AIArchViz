@@ -58,6 +58,7 @@ fn the_schema_validates_the_output() -> Result<(), serde_json::Error> {
             tile_size: None,
             fidelity: Fidelity::Proxy,
             proxy: Default::default(),
+            transparency: None,
             properties: Default::default(),
         },
     );

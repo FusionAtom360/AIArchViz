@@ -139,6 +139,7 @@ namespace ArchViz
 			{
 				return Fail(Error, TEXT("a material has no metallic-roughness set"));
 			}
+			Source.TryGetStringField(TEXT("name"), Out.Name);
 			const TArray<TSharedPtr<FJsonValue>>* Color = nullptr;
 			if ((*Pbr)->TryGetArrayField(TEXT("baseColorFactor"), Color))
 			{

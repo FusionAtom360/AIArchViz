@@ -7,7 +7,9 @@
 #include "ArchVizModel.h"
 #include "ArchVizRuntime.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
+#include "StaticMeshResources.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
@@ -38,6 +40,28 @@ namespace ArchViz
 				TArray<FVector2D>(), TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
 		}
 
+		/**
+		 * Shows each section whose slot the element gives a material in that
+		 * material (T-557). Glass sections cast no shadow, so sun and sky
+		 * light come through; the file's other users name the same slots.
+		 */
+		void ApplySlots(UStaticMeshComponent& Component, const FElement& Element, const FModelSet::FEntry& Entry,
+			const FMaterialSet& Materials)
+		{
+			FStaticMeshRenderData* Data = Entry.Mesh->GetRenderData();
+			for (int32 S = 0; S < Entry.Model.Sections.Num(); ++S)
+			{
+				const FString* Id =
+					Element.MaterialSlots.Find(Entry.Model.Materials[Entry.Model.Sections[S].Material].Name);
+				if (Id && Materials.ApplyAt(Component, S, *Id) && Materials.IsGlass(*Id) && Data &&
+					Data->LODResources.Num() > 0 && Data->LODResources[0].Sections.IsValidIndex(S))
+				{
+					Data->LODResources[0].Sections[S].bCastShadow = false;
+					Component.MarkRenderStateDirty();
+				}
+			}
+		}
+
 		/** A model file's element: a static mesh component sharing the file's mesh, turned in quarter turns. */
 		void PlaceModel(AActor& Actor, const FElement& Element, const FModelSet& Models, FLoadResult& Out)
 		{
@@ -47,7 +71,9 @@ namespace ArchViz
 			Component->SetWorldRotation(FRotator(0, -90.0 * Element.Rotation, 0));
 			// The footprints in scene.json are the collision (spec 12.1).
 			Component->SetCollisionEnabled(ECollisionEnabled::NoCollision);
-			FModelSet::Show(*Component, *Models.Find(Element.Mesh));
+			const FModelSet::FEntry& Entry = *Models.Find(Element.Mesh);
+			FModelSet::Show(*Component, Entry);
+			ApplySlots(*Component, Element, Entry, *Out.Materials);
 			Out.Elements.Add(Element.Id, Component);
 		}
 

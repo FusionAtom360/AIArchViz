@@ -15,6 +15,7 @@ pub(super) fn l_room(with_openings: bool) -> Document {
             tile_size: None,
             fidelity: archviz_core::Fidelity::Proxy,
             proxy: Default::default(),
+            transparency: None,
             properties: Default::default(),
         },
     );

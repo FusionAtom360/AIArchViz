@@ -80,10 +80,12 @@ pub(super) type Materials = (Vec<SceneMaterial>, BTreeMap<String, Vec<u8>>);
 
 /// The materials of the package and the texture files they need. A material
 /// whose texture set may be packaged carries its textures; any other is
-/// written in its Proxy form (10.4).
+/// written in its Proxy form (10.4). The catalog materials of the openings
+/// that `elements` name come with them, all sorted by id.
 pub(super) fn materials(
     doc: &Document,
     source: TextureSource<'_>,
+    elements: &[SceneElement],
 ) -> Result<Materials, SceneError> {
     let mut out = Vec::new();
     let mut files = BTreeMap::new();
@@ -111,8 +113,30 @@ pub(super) fn materials(
                 height: t.height,
             }),
             textures,
+            transparency: m.transparency,
         });
     }
+    let used: BTreeSet<OpeningMaterial> = elements
+        .iter()
+        .flat_map(|e| e.material_slots.values())
+        .filter(|id| !doc.materials.contains_key(id))
+        .filter_map(|id| OpeningMaterial::of_id(*id))
+        .collect();
+    out.extend(used.into_iter().map(|which| {
+        let m = which.material();
+        SceneMaterial {
+            id: which.id(),
+            name: m.name,
+            fidelity: m.fidelity,
+            base_color: m.proxy.base_color,
+            roughness: m.proxy.roughness,
+            metallic: m.proxy.metallic,
+            tile_size: None,
+            textures: BTreeMap::new(),
+            transparency: m.transparency,
+        }
+    }));
+    out.sort_by_key(|m| m.id);
     Ok((out, files))
 }
 

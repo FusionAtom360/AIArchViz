@@ -114,6 +114,7 @@ fn solved() -> Result<Document, String> {
             tile_size: None,
             fidelity: Fidelity::Proxy,
             proxy: ProxyValues::default(),
+            transparency: None,
             properties: Default::default(),
         },
     );

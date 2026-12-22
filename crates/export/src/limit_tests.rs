@@ -245,6 +245,7 @@ fn a_document_outside_the_limit_fails_each_export() {
             tile_size: None,
             fidelity: archviz_core::Fidelity::Proxy,
             proxy: Default::default(),
+            transparency: None,
             properties: Properties::new(),
         },
     );

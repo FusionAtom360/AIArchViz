@@ -84,6 +84,7 @@ pub(super) fn row(rooms: u16, openings: u16, items: u16, text: &str) -> Document
             tile_size: None,
             fidelity: Fidelity::Proxy,
             proxy: Default::default(),
+            transparency: None,
             properties: [(text.to_string(), PropertyValue::String(text.into()))].into(),
         },
     );

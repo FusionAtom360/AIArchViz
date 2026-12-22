@@ -400,6 +400,7 @@ pub(crate) fn items(
             tile_size: first.and_then(|m| m.tile_size),
             fidelity: a.fidelity,
             proxy: first.map(|m| m.proxy).unwrap_or_default(),
+            transparency: None,
             properties: Default::default(),
         };
         let thumb = material_request(&shown, Some(a), 0);
