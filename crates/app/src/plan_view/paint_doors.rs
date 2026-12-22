@@ -1,5 +1,5 @@
-//! Painting and hover of the door and window markings (T-552), one layer
-//! the "Door clearances" toggle hides.
+//! Painting of the door and window markings (T-552), one layer the "Door
+//! clearances" toggle hides; hover.rs names them.
 
 use super::canvas::{Canvas, rect_of};
 use super::*;
@@ -60,57 +60,6 @@ impl PlanView {
                     c.painter.circle(hinge, DOT, color, Stroke::new(1.0, color));
                 }
             }
-        }
-    }
-
-    /// The words of the marking within [`PICK_PX`] of `p`, the first in the
-    /// scene's order.
-    pub(super) fn marking_at(&self, scene: &Scene, v: &Viewport, p: Pos2) -> Option<String> {
-        let at = |w: World| pos(v.to_screen(w));
-        let near = |[a, b]: [World; 2]| {
-            let (a, b) = (at(a), at(b));
-            let d = b - a;
-            let t = if d.length_sq() > 0.0 {
-                ((p - a).dot(d) / d.length_sq()).clamp(0.0, 1.0)
-            } else {
-                0.0
-            };
-            (p - (a + d * t)).length() <= PICK_PX as f32
-        };
-        scene
-            .doors
-            .iter()
-            .find(|m| {
-                m.lines().iter().any(|(l, _)| near(*l))
-                    || m.dashed().is_some_and(|r| sides(r).into_iter().any(near))
-                    || m.area()
-                        .is_some_and(|(a, b)| egui::Rect::from_two_pos(at(a), at(b)).contains(p))
-            })
-            .map(|m| m.words.clone())
-    }
-
-    /// Hover on a marking, in select mode only: the drawn scene's.
-    pub(super) fn hover_marking(&mut self, response: &egui::Response, scene: &Scene, v: &Viewport) {
-        let idle = self.walls.is_none()
-            && self.openings.is_none()
-            && self.dimensions.is_none()
-            && self.split.is_none()
-            && self.measure.is_none()
-            && !self.equipment
-            && !self.room
-            && !self.calibrating
-            && self.drag.is_none();
-        let scene = self
-            .proposal
-            .as_ref()
-            .or(self.draft.as_ref())
-            .map_or(scene, |p| &p.after);
-        self.hint = response
-            .hover_pos()
-            .filter(|_| idle && self.markings)
-            .and_then(|p| self.marking_at(scene, v, p));
-        if let Some(words) = &self.hint {
-            response.clone().on_hover_text_at_pointer(words);
         }
     }
 }

@@ -39,6 +39,7 @@ use crate::split::{SplitPoint, split_point};
 use crate::viewport::{Screen, Viewport, World, clip_polygon, clip_segment};
 
 mod canvas;
+mod hover;
 mod input;
 mod paint;
 mod paint_coverings;
@@ -245,7 +246,7 @@ pub struct PlanView {
     pub proposal: Option<Proposed>,
     /// The "Door clearances" toggle: door and window markings (T-552).
     pub markings: bool,
-    /// The words of the marking under the pointer, as of the last frame.
+    /// The words for what is under the pointer, as of the last frame.
     pub hint: Option<String>,
 }
 
