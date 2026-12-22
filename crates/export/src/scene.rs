@@ -18,8 +18,8 @@ use std::path::Path;
 
 use archviz_core::{
     Boundary, CanonicalError, ContentHash, Document, Fidelity, Length, LightKind, MapKind,
-    MaterialProblem, PackageForm, RequiredParameter, SlotProblem, Source, TextureProblem,
-    Thousandths, Uuid, VariantKind, footprint, height_range, material_package_form,
+    MaterialProblem, OPENING_GENERATORS, PackageForm, RequiredParameter, SlotProblem, Source,
+    TextureProblem, Thousandths, Uuid, VariantKind, footprint, height_range, material_package_form,
     material_problems, model_slot_problems, package_form, proposed_items, texture_set_problems,
     to_canonical_json, to_pretty_json,
 };
@@ -196,7 +196,7 @@ use materials::{lights, materials, package_proposed_items, texture_file};
 /// A material that would carry textures is an error here, as in
 /// [`write_scene_package`].
 pub fn scene(document: &Document) -> Result<Scene, SceneError> {
-    Ok(scene_and_assets(document, &|_| None)?.0)
+    Ok(scene_and_assets(document, &|_| None, OPENING_GENERATORS)?.0)
 }
 
 /// Lowercase hex SHA-256 of `bytes`.
@@ -222,7 +222,7 @@ pub fn write_scene_package_with(
     document: &Document,
     textures: TextureSource<'_>,
 ) -> Result<BTreeMap<String, Vec<u8>>, SceneError> {
-    let (scene, mut files) = scene_and_assets(document, textures)?;
+    let (scene, mut files) = scene_and_assets(document, textures, OPENING_GENERATORS)?;
     files.insert(
         SCENE_FILE.to_string(),
         to_canonical_json(&scene)?.into_bytes(),
@@ -267,5 +267,7 @@ pub fn write_scene_package_dir_with(
 
 #[cfg(test)]
 mod model_tests;
+#[cfg(test)]
+mod opening_tests;
 #[cfg(test)]
 mod tests;

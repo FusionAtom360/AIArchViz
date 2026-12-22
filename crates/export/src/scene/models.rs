@@ -16,9 +16,10 @@ use archviz_core::{
     template_model,
 };
 
+use super::element::point3;
 use super::{SceneError, TextureSource, sha256_hex, texture_file};
-use crate::gltf::GltfError;
-use crate::model_glb::{read_model_glb, write_model_glb};
+use crate::gltf::{GltfError, PlacedOpening};
+use crate::model_glb::{read_model_glb, write_model_glb, write_named_model_glb};
 
 /// Why a model file cannot go into the package.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -143,6 +144,17 @@ impl<'a> Models<'a> {
         let path = format!("assets/{}.glb", sha256_hex(&bytes));
         self.files.insert(path.clone(), bytes);
         path
+    }
+
+    /// Where a styled door or window is drawn from its procedural model:
+    /// openings with the same parameters name one file.
+    pub(super) fn opening(&mut self, placed: &PlacedOpening) -> Result<Placed, SceneError> {
+        let bytes = write_named_model_glb(&placed.model.stored(), &placed.model.slot_names())?;
+        Ok(Placed {
+            path: self.add(bytes),
+            translation: point3(placed.at)?,
+            rotation: placed.turns,
+        })
     }
 
     fn template(&mut self, t: &ElementType, template: &Template) -> Result<String, SceneError> {

@@ -178,8 +178,9 @@ pub(super) fn element(
         }
         _ => return Ok(None),
     };
-    let placed = match kind {
-        ElementKind::Occurrence => models.occurrence(e.id)?,
+    let placed = match (kind, &e.opening) {
+        (ElementKind::Occurrence, _) => models.occurrence(e.id)?,
+        (_, Some(opening)) => Some(models.opening(opening)?),
         _ => None,
     };
     let (mesh, translation, rotation) = match placed {

@@ -47,6 +47,7 @@ mod measure;
 mod mesh_import;
 mod model_mesh;
 mod model_template;
+mod opening_model;
 mod opening_size;
 mod opening_style;
 mod operator;
@@ -111,6 +112,11 @@ pub use defaults::{
     ROOF_THICKNESS, SLAB_THICKNESS, TILE_SIDE, WALL_BASE_OFFSET, interior_wall, opening_size,
     proposed,
 };
+pub use defaults::{
+    GLASS_THICKNESS, LOCK_HEIGHT, LOCK_PROJECTION, LOCK_WIDTH, SASH_DEPTH, SASH_WIDTH,
+    SLIDER_SLIDING_END, SLIDER_SLIDING_FACE, WINDOW_FRAME_DEPTH, WINDOW_FRAME_WIDTH,
+    WINDOW_SILL_HEIGHT,
+};
 pub use delete::{DeleteEntity, EntitySet, Undeletable};
 pub use determine::{MinimalSet, introduced, minimal_determining_set};
 pub use document::*;
@@ -143,6 +149,10 @@ pub use model_mesh::{
     StoredPrimitive, parse_model_text,
 };
 pub use model_template::{quarter_turns, template_model};
+pub use opening_model::{
+    ModelFace, ModelPoint, ModelSolid, OPENING_GENERATORS, OpeningGenerator, OpeningInput,
+    OpeningModel, OpeningModelError, OpeningSlot, cuboid, opening_model,
+};
 pub use opening_size::SetOpeningSize;
 pub use opening_style::{
     PANEL_COUNTS, SWING_ANGLES, SetOpeningStyle, SetOpeningSwing, StyleRequest, hinge_words,

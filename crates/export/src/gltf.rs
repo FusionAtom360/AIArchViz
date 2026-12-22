@@ -11,8 +11,10 @@
 //!   edge (sloped or level under a roof it follows, DEC-6), less each
 //!   opening's void (below the sill and above the head stay solid), end
 //!   cuts kept;
-//! - doors and windows: a 1 3/4 in panel or a 1/4 in pane filling the void,
-//!   centered in the wall's thickness; plain openings have no node;
+//! - doors and windows: a style with a procedural model draws its solids
+//!   (several closed solids, T-554); any other a 1 3/4 in panel or a 1/4 in
+//!   pane filling the void, centered in the wall's thickness; plain openings
+//!   have no node;
 //! - slabs: the outline extruded down from the storey elevation plus the slab
 //!   elevation by its thickness; ceilings: extruded up from theirs;
 //! - roofs: the footprint grown by the overhangs (none on a ledger edge), an
@@ -37,9 +39,9 @@ use std::fmt;
 
 use archviz_core::{
     Axis, CanonicalError, DatumGeometry, Direction, Document, Function, GeometryError, Length,
-    LimitError, OpeningKind, Point, RoofProblem, SpaceError, Uuid, boundary_outline,
-    check_document_limit, footprint, height_range, proposed_items, roof_geometry, roof_outline,
-    wall_geometry, wall_profiles,
+    LimitError, OpeningKind, OpeningModelError, Point, RoofProblem, SpaceError, Uuid,
+    boundary_outline, check_document_limit, footprint, height_range, proposed_items, roof_geometry,
+    roof_outline, wall_geometry, wall_profiles,
 };
 use serde_json::{Map, Value, json};
 
@@ -64,6 +66,8 @@ pub enum GltfError {
     Triangulation(Uuid),
     Overflow,
     Canonical(CanonicalError),
+    /// A styled door or window has no model.
+    OpeningModel(Uuid, OpeningModelError),
 }
 
 impl fmt::Display for GltfError {
@@ -80,6 +84,7 @@ impl fmt::Display for GltfError {
             GltfError::Triangulation(id) => write!(f, "a face of {id} cannot be triangulated"),
             GltfError::Overflow => f.write_str("a coordinate is out of range"),
             GltfError::Canonical(e) => write!(f, "{e}"),
+            GltfError::OpeningModel(id, e) => write!(f, "opening {id}: {e}"),
         }
     }
 }
@@ -110,6 +115,8 @@ pub(crate) struct Element {
     pub(super) at: P3,
     /// The solids that make up the element, for collision.
     pub(crate) prisms: Vec<Prism>,
+    /// The procedural model of a styled door or window.
+    pub(crate) opening: Option<openings::PlacedOpening>,
 }
 
 impl Element {
@@ -122,6 +129,7 @@ impl Element {
             faces: Vec::new(),
             at: [0, 0, 0],
             prisms: Vec::new(),
+            opening: None,
         }
     }
 
@@ -153,13 +161,17 @@ impl Element {
 mod coverings;
 mod encode;
 mod geometry;
+mod openings;
 mod others;
 mod walls;
 
 pub use coverings::covering_solids;
+#[cfg(test)]
+pub(crate) use encode::elements;
 pub use encode::{Face, Solid, solids, write_glb};
-pub(crate) use encode::{element_glb, elements};
+pub(crate) use encode::{element_glb, elements_with};
 use geometry::*;
+pub(crate) use openings::PlacedOpening;
 use others::*;
 use walls::*;
 

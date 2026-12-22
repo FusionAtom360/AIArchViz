@@ -1,6 +1,7 @@
 //! The GLB encoding and the public entry points.
 
 use super::*;
+use archviz_core::{OPENING_GENERATORS, OpeningGenerator};
 
 /// World nanometers to glTF meters: (x, z, -y).
 fn to_gltf(p: P3) -> Result<[f64; 3], GltfError> {
@@ -89,9 +90,17 @@ pub(super) fn to_solids(elements: Vec<Element>) -> Result<Vec<Solid>, GltfError>
 }
 
 pub(crate) fn elements(document: &Document) -> Result<Vec<Element>, GltfError> {
+    elements_with(document, OPENING_GENERATORS)
+}
+
+/// [`elements`] with the generators of styled openings.
+pub(crate) fn elements_with(
+    document: &Document,
+    generators: &[OpeningGenerator],
+) -> Result<Vec<Element>, GltfError> {
     check_document_limit(document).map_err(GltfError::Limit)?;
     let mut elements = fiducials(document);
-    let (walls, openings) = walls_and_openings(document)?;
+    let (walls, openings) = walls_and_openings(document, generators)?;
     elements.extend(walls);
     elements.extend(openings);
     elements.extend(slabs_and_ceilings(document)?);

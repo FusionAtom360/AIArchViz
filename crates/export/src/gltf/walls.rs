@@ -191,6 +191,7 @@ pub(super) fn wall_faces(
 
 pub(super) fn walls_and_openings(
     doc: &Document,
+    generators: &[archviz_core::OpeningGenerator],
 ) -> Result<(Vec<Element>, Vec<Element>), GltfError> {
     let geometry = wall_geometry(doc).map_err(GltfError::Geometry)?;
     let profiles = wall_profiles(doc).map_err(GltfError::Geometry)?;
@@ -244,6 +245,7 @@ pub(super) fn walls_and_openings(
         };
         let mut from = None;
         for &(a, b, sill, head, opening) in &voids {
+            let at_sill = sill;
             let z_top = highest(Some(a), Some(b));
             let sill = sill.max(base).min(z_top);
             let head = head.max(base).min(z_top);
@@ -268,7 +270,17 @@ pub(super) fn walls_and_openings(
             };
             let mut d = Element::new(opening, kind, format!("{kind} {opening}"));
             d.extras.insert("host".into(), json!(id.to_string()));
-            d.faces = extrude(&panel, sill, head);
+            let void = openings::Void {
+                direction: w.direction,
+                along: (a, b),
+                across: (lo, hi),
+                sill: at_sill,
+            };
+            d.opening = openings::place(doc, generators, opening, &void)?;
+            d.faces = match &d.opening {
+                Some(model) => model.faces(),
+                None => extrude(&panel, sill, head),
+            };
             openings.push(d);
         }
         piece(&mut e, from, None, base, highest(from, None));

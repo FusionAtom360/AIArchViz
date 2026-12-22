@@ -122,6 +122,15 @@ fn material(m: &ModelMaterial, textures: &mut Textures) -> Value {
 
 /// The GLB of `model`.
 pub fn write_model_glb(model: &StoredModel) -> Result<Vec<u8>, GltfError> {
+    write_named_model_glb(model, &[])
+}
+
+/// [`write_model_glb`] with a name on each material, in primitive order: the
+/// material slots of a procedural model (T-554).
+pub(crate) fn write_named_model_glb(
+    model: &StoredModel,
+    names: &[&str],
+) -> Result<Vec<u8>, GltfError> {
     let mut buffer = Buffer::default();
     let mut textures = Textures(Vec::new());
     let mut primitives = Vec::new();
@@ -144,7 +153,11 @@ pub fn write_model_glb(model: &StoredModel) -> Result<Vec<u8>, GltfError> {
         primitives.push(json!({
             "attributes": attributes, "indices": indices, "material": materials.len(),
         }));
-        materials.push(material(&p.material, &mut textures));
+        let mut drawn = material(&p.material, &mut textures);
+        if let Some(name) = names.get(materials.len()) {
+            drawn["name"] = json!(name);
+        }
+        materials.push(drawn);
     }
     let mut root = json!({
         "asset": { "version": "2.0", "generator": "ArchViz" },

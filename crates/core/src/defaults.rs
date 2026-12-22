@@ -14,7 +14,7 @@ use crate::length::Length;
 ///
 /// Version 5 adds the Proxy values of the catalog materials and the default
 /// for a material with none (Q-140; see `proxy.rs`).
-pub const CATALOG_VERSION: u32 = 7;
+pub const CATALOG_VERSION: u32 = 8;
 
 const IN: i64 = 25_400_000;
 
@@ -49,6 +49,34 @@ pub const GARAGE_OPEN_TO: WallSide = WallSide::Left;
 pub const GARAGE_TRACK_ALLOWANCE: Length = Length::from_nanometers(12 * IN);
 /// See [`GARAGE_OPEN_TO`].
 pub const BARN_LEAF_THICKNESS: Length = Length::from_nanometers(7 * IN / 4);
+
+/// Version 8 adds the `slider_2` window's sizes (T-554), all Proposed: a
+/// frame 3 1/4 in deep (no deeper than the wall) and 1 1/2 in wide with a
+/// 2 in sill; sashes 1 1/2 in wide in tracks 1 in deep (at most a third of
+/// the frame depth) holding 1/4 in glass; a lock 3/4 in wide, 3 in high,
+/// standing 1/2 in off its sash; the pane nearer node_b slides, in the track
+/// toward the wall's left face.
+pub const WINDOW_FRAME_DEPTH: Length = Length::from_nanometers(3 * IN + IN / 4);
+/// See [`WINDOW_FRAME_DEPTH`].
+pub const WINDOW_FRAME_WIDTH: Length = Length::from_nanometers(IN + IN / 2);
+/// See [`WINDOW_FRAME_DEPTH`].
+pub const WINDOW_SILL_HEIGHT: Length = Length::from_nanometers(2 * IN);
+/// See [`WINDOW_FRAME_DEPTH`].
+pub const SASH_WIDTH: Length = Length::from_nanometers(IN + IN / 2);
+/// See [`WINDOW_FRAME_DEPTH`].
+pub const SASH_DEPTH: Length = Length::from_nanometers(IN);
+/// See [`WINDOW_FRAME_DEPTH`].
+pub const GLASS_THICKNESS: Length = Length::from_nanometers(IN / 4);
+/// See [`WINDOW_FRAME_DEPTH`].
+pub const LOCK_WIDTH: Length = Length::from_nanometers(IN * 3 / 4);
+/// See [`WINDOW_FRAME_DEPTH`].
+pub const LOCK_HEIGHT: Length = Length::from_nanometers(3 * IN);
+/// See [`WINDOW_FRAME_DEPTH`].
+pub const LOCK_PROJECTION: Length = Length::from_nanometers(IN / 2);
+/// See [`WINDOW_FRAME_DEPTH`].
+pub const SLIDER_SLIDING_END: HostEnd = HostEnd::NodeB;
+/// See [`WINDOW_FRAME_DEPTH`].
+pub const SLIDER_SLIDING_FACE: WallSide = WallSide::Left;
 
 /// Minimum distance from an opening to the ends of its host's
 /// full-thickness stretch (7.7): 4 in.
@@ -150,7 +178,7 @@ mod tests {
 
     #[test]
     fn catalog_v1_values() {
-        assert_eq!(CATALOG_VERSION, 7);
+        assert_eq!(CATALOG_VERSION, 8);
         assert_eq!(format_length(TILE_SIDE), "2'-0\"");
         assert_eq!(ROOF_PITCH, Pitch { rise: 3, run: 12 });
         assert_eq!(

@@ -2,11 +2,13 @@
 
 use super::element::element;
 use super::*;
+use archviz_core::OpeningGenerator;
 
 /// The scene description and the element GLBs, by package path.
 pub(super) fn scene_and_assets(
     doc: &Document,
     source: TextureSource<'_>,
+    generators: &[OpeningGenerator],
 ) -> Result<(Scene, BTreeMap<String, Vec<u8>>), SceneError> {
     if let Some(problem) = model_slot_problems(doc).into_iter().next() {
         return Err(SceneError::ModelSlot(problem));
@@ -25,7 +27,7 @@ pub(super) fn scene_and_assets(
             return Err(SceneError::TextureSet { asset: id, problem });
         }
     }
-    let all = gltf::elements(doc)?;
+    let all = gltf::elements_with(doc, generators)?;
     let mut fiducials = Vec::new();
     let mut elements = Vec::new();
     let mut assets = BTreeMap::new();
