@@ -18,22 +18,6 @@ pub(super) const GENERATOR: OpeningGenerator = OpeningGenerator {
     build,
 };
 
-/// The values a slot is drawn with until it has a material (10.1).
-fn material(base_color: [u32; 3], metallic: u32, roughness: u32) -> ModelMaterial {
-    ModelMaterial {
-        base_color,
-        metallic,
-        roughness,
-        textures: BTreeMap::new(),
-    }
-}
-
-/// A box from x, y and z ranges in nanometers.
-fn block(x: [i64; 2], y: [i64; 2], z: [i64; 2]) -> ModelSolid {
-    let n = Length::from_nanometers;
-    cuboid([n(x[0]), n(y[0]), n(z[0])], [n(x[1]), n(y[1]), n(z[1])])
-}
-
 fn build(input: &OpeningInput) -> Result<Vec<OpeningSlot>, OpeningModelError> {
     // Sizes are positive and within the coordinate limit, so no sum or
     // difference below overflows.

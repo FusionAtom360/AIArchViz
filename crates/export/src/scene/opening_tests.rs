@@ -305,3 +305,66 @@ fn the_whole_model_glb_holds_the_window_as_closed_solids() {
     assert!(solid.faces.len() > 6);
     assert_eq!(write_glb(&doc).unwrap(), write_glb(&doc).unwrap());
 }
+
+/// [`room`] with its door in `style`.
+fn door_doc(style: Value) -> Document {
+    let mut doc = room();
+    let id = opening_of(&doc, OpeningKind::Door);
+    doc.openings.get_mut(&id).unwrap().style = Some(serde_json::from_value(style).unwrap());
+    doc
+}
+
+fn hinged(swing_angle: u32) -> Value {
+    let proposed = |value: Value| json!({ "value": value, "source": "proposed" });
+    json!({
+        "kind": "hinged",
+        "hinge": proposed(json!("node_a")),
+        "swing_to": proposed(json!("left")),
+        "swing_angle": proposed(json!(swing_angle)),
+    })
+}
+
+/// A hinged and a garage door are model files the validator accepts, the
+/// same on every export (T-555).
+#[test]
+fn a_styled_door_is_a_model_file_the_validator_accepts() {
+    let garage = json!({
+        "kind": "garage",
+        "panel_count": { "value": 4, "source": "proposed" },
+    });
+    let schema: Value = serde_json::from_str(SCHEMA_FILE).unwrap();
+    let validator = jsonschema::validator_for(&schema).unwrap();
+    for (style, names) in [
+        (hinged(90), ["frame", "leaf", "hardware"]),
+        (garage, ["panel", "track", "hardware"]),
+    ] {
+        let doc = door_doc(style);
+        let id = opening_of(&doc, OpeningKind::Door);
+        let files = package(&doc);
+        assert_eq!(files, package(&doc));
+        let scene = scene_json(&files);
+        assert!(validator.is_valid(&scene));
+        let e = element(&scene, id);
+        let path = e["mesh"].as_str().unwrap();
+        let bytes = &files[path];
+        assert_eq!(path, format!("assets/{}.glb", sha256_hex(bytes)));
+        assert!(read_model_glb(bytes).is_some());
+        let materials = glb_json(bytes)["materials"].as_array().unwrap().clone();
+        let found: Vec<&str> = materials
+            .iter()
+            .map(|m| m["name"].as_str().unwrap())
+            .collect();
+        assert_eq!(found, names);
+        assert_eq!(write_glb(&doc).unwrap(), write_glb(&doc).unwrap());
+    }
+}
+
+#[test]
+fn the_swing_angle_changes_no_packaged_mesh() {
+    let meshes = |angle| -> BTreeMap<String, Vec<u8>> {
+        let mut files = package(&door_doc(hinged(angle)));
+        files.retain(|path, _| path.ends_with(".glb"));
+        files
+    };
+    assert_eq!(meshes(90), meshes(135));
+}

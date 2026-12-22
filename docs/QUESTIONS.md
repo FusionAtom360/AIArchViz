@@ -2173,3 +2173,21 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - (a) As listed. (b) Change what you name.
   - Recommendation: (a).
 - Answer: all recommendations taken (owner, 2026-12-21, "Proceed as recommended"): 1 (a), 2 (a), 3 (c), 4 (a), 5 (a), 6 (a). Recorded as DEC-62 (approved).
+
+## Q-156: T-555 door casing and handle cannot lie inside the opening; panel profile and garage details (T-555, status: answered)
+
+- Context: I read CLAUDE.md, T-554 and T-555 in docs/PLAN.md, spec 10.1, DEC-61, Q-154 and crates/core/src/opening_model*.rs. T-554 is in docs/PROGRESS.md. T-555 is "Done when: as T-554, for both styles", and T-554 says "the frame's outer box equals the opening's width and height exactly (0 nm); every vertex lies inside it". T-555 Build requires a hinged door's "frame and casing (jambs and head)" and "a lever handle", with slots frame, leaf, hardware only. Casing is trim on the wall faces around the opening, so it lies outside the opening's width and height, and a lever projects past the leaf face and, on the swing side, past the wall face. Both lines cannot be met as written. I wrote no code and no tests. (opening_model.rs already says "A part may lie outside the opening or the wall".)
+- 1. What must stay inside the opening for a hinged door?
+  (a) The frame's jambs and head (the lining, as deep as the wall) have an outer box exactly the opening's width and height (0 nm), and the leaf, hinges and lever lie inside that width and height. Casing is the one part outside it: flat boards on both wall faces, lying on the face, reaching the catalog casing width beyond each jamb and above the head, in the `frame` slot. Depth (across the wall) is not limited for casing, hinges and lever. Recommended.
+  (b) No casing in T-555; it becomes a later task. The lever still projects in depth, so "inside" is read as width and height only.
+  (c) The "casing" is a trim inside the jambs, so every vertex stays inside. This is not real casing and narrows the leaf.
+  - Recommendation: (a). Proposed catalog values to confirm with it: casing width 2 1/4 in, casing thickness 11/16 in, jamb thickness 3/4 in, leaf thickness 1 3/8 in, gap between leaf and jamb 1/8 in, leaf undercut 1/2 in; leaf flush with the swing face.
+- 2. Garage: it has no `frame` slot (panel, track, hardware). How does "as T-554" read?
+  (a) The box of the whole model in width and height equals the opening exactly (0 nm), the side tracks stand inside the opening width against the jambs, the panels run between them, and the bottom seal sits at the floor in the `hardware` slot. Recommended; it is what "fills the opening exactly" says.
+  (b) Panels fill the opening and the tracks sit outside it, behind the wall face, as installed hardware does.
+  - Recommendation: (a). Whichever wall face the tracks are on will follow T-551's `open_to` (Q-155).
+- 3. "An optional panel profile (flat and six-panel, a Proposed choice)": DEC-61 gives a hinged door no profile field.
+  (a) Both profiles are built and tested in core; a catalog constant picks the one used, default six-panel. No document field, command or schema change. A field can be added by a later task. Recommended.
+  (b) Add `panel_profile` (flat, six_panel) to the hinged style, SetOpeningStyle, echo, CLI and MCP schemas, with a DECISIONS.md entry.
+  - Recommendation: (a). Say "flat" if you want the plain slab as the default.
+- Answer: all recommendations taken (owner, 2026-12-21, "Take recommendations"): 1 (a) with the Proposed sizes, 2 (a), 3 (a), default six-panel. Recorded as DEC-63.

@@ -8,6 +8,8 @@ use super::*;
 use crate::document::{Building, Project, Sourced};
 use crate::units::{ProjectUnit, format_length};
 
+mod doors;
+
 const IN: i64 = 25_400_000;
 
 fn len(nm: i64) -> Length {
@@ -210,7 +212,7 @@ fn the_window_is_within_the_triangle_budget() {
 
 /// A second style, as a later task adds one: an entry in a table.
 const SECOND: OpeningGenerator = OpeningGenerator {
-    handles: |style| matches!(style, OpeningStyle::Garage { .. }),
+    handles: |style| matches!(style, OpeningStyle::Barn { .. }),
     build: |input| {
         let h = input.height;
         Ok(vec![OpeningSlot {
@@ -224,24 +226,28 @@ const SECOND: OpeningGenerator = OpeningGenerator {
     },
 };
 
-fn garage() -> OpeningStyle {
-    OpeningStyle::Garage {
-        panel_count: Sourced {
-            value: 4,
+/// A style with no model of its own yet (T-556).
+fn barn() -> OpeningStyle {
+    fn proposed<T>(value: T) -> Sourced<T> {
+        Sourced {
+            value,
             source: crate::document::Source::Proposed,
-        },
-        open_to: Sourced {
-            value: crate::document::WallSide::Left,
-            source: crate::document::Source::Proposed,
-        },
+        }
+    }
+    OpeningStyle::Barn {
+        slide_toward: proposed(crate::document::HostEnd::NodeB),
+        mount_face: proposed(crate::document::WallSide::Left),
+        overlap: proposed(len(IN)),
+        standoff: proposed(len(IN)),
+        rail_height: proposed(len(IN)),
     }
 }
 
 #[test]
 fn a_second_style_needs_only_a_table_entry() {
-    assert_eq!(make(OPENING_GENERATORS, &garage(), IN, IN, IN), None);
+    assert_eq!(make(OPENING_GENERATORS, &barn(), IN, IN, IN), None);
     let table = [OPENING_GENERATORS[0], SECOND];
-    let model = make(&table, &garage(), IN, IN, IN).unwrap().unwrap();
+    let model = make(&table, &barn(), IN, IN, IN).unwrap().unwrap();
     assert_eq!(model.slot_names(), ["panel"]);
     assert_eq!(model.stored().primitives.len(), 1);
     assert_closed_and_outward(&model);
@@ -263,16 +269,15 @@ fn a_model_over_the_budget_is_refused() {
         },
     }];
     assert_eq!(
-        make(&table, &garage(), IN, IN, IN),
+        make(&table, &barn(), IN, IN, IN),
         Some(Err(OpeningModelError::TooManyTriangles))
     );
 }
 
-/// The whole mesh of the usual window, a face per line, in the local frame.
-#[test]
-fn golden_slider_2() {
+/// The whole mesh of a model, a face per line, in the local frame.
+fn listing(model: &OpeningModel) -> String {
     let mut text = String::new();
-    for s in &usual().slots {
+    for s in &model.slots {
         for (n, solid) in s.solids.iter().enumerate() {
             text.push_str(&format!("{} {n}\n", s.name));
             for face in solid {
@@ -288,6 +293,12 @@ fn golden_slider_2() {
         }
     }
     assert!(!text.contains('~'), "a value is off the 1/16 in grid");
+    text
+}
+
+#[test]
+fn golden_slider_2() {
+    let text = listing(&usual());
     insta::assert_snapshot!(text);
 }
 

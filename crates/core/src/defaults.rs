@@ -10,11 +10,14 @@ use crate::document::{HostEnd, Layer, OpeningKind, Pitch, Source, Sourced, WallS
 use crate::identity::Uuid;
 use crate::length::Length;
 
+pub mod doors;
+
 /// The catalog version; bump it whenever a default changes.
 ///
 /// Version 5 adds the Proxy values of the catalog materials and the default
-/// for a material with none (Q-140; see `proxy.rs`).
-pub const CATALOG_VERSION: u32 = 8;
+/// for a material with none (Q-140; see `proxy.rs`). Version 9 adds the
+/// hinged and garage door sizes (T-555; see `defaults/doors.rs`).
+pub const CATALOG_VERSION: u32 = 9;
 
 const IN: i64 = 25_400_000;
 
@@ -178,7 +181,7 @@ mod tests {
 
     #[test]
     fn catalog_v1_values() {
-        assert_eq!(CATALOG_VERSION, 8);
+        assert_eq!(CATALOG_VERSION, 9);
         assert_eq!(format_length(TILE_SIDE), "2'-0\"");
         assert_eq!(ROOF_PITCH, Pitch { rise: 3, run: 12 });
         assert_eq!(

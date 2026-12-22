@@ -20,6 +20,8 @@ use crate::limit::COORDINATE_LIMIT;
 use crate::mesh_import::TRIANGLE_BUDGET;
 use crate::model_mesh::{MODEL_UNIT, ModelMaterial, StoredModel, StoredPrimitive, box_uv};
 
+mod garage;
+mod hinged;
 mod slider;
 
 /// A point of an opening model, in its local frame.
@@ -90,7 +92,8 @@ pub struct OpeningGenerator {
 }
 
 /// The styles that have a procedural model.
-pub const OPENING_GENERATORS: &[OpeningGenerator] = &[slider::GENERATOR];
+pub const OPENING_GENERATORS: &[OpeningGenerator] =
+    &[slider::GENERATOR, hinged::GENERATOR, garage::GENERATOR];
 
 /// The model of an opening, from the first generator in `table` that handles
 /// its style; None when none does, so the opening is drawn as a plain panel.
@@ -137,6 +140,22 @@ pub fn cuboid(min: ModelPoint, max: ModelPoint) -> ModelSolid {
         vec![[x0, y0, z0], [x0, y1, z0], [x1, y1, z0], [x1, y0, z0]],
         vec![[x0, y0, z1], [x1, y0, z1], [x1, y1, z1], [x0, y1, z1]],
     ]
+}
+
+/// A box from x, y and z ranges in nanometers.
+fn block(x: [i64; 2], y: [i64; 2], z: [i64; 2]) -> ModelSolid {
+    let n = Length::from_nanometers;
+    cuboid([n(x[0]), n(y[0]), n(z[0])], [n(x[1]), n(y[1]), n(z[1])])
+}
+
+/// The values a slot is drawn with until it has a material (10.1).
+fn material(base_color: [u32; 3], metallic: u32, roughness: u32) -> ModelMaterial {
+    ModelMaterial {
+        base_color,
+        metallic,
+        roughness,
+        textures: BTreeMap::new(),
+    }
 }
 
 /// The area vector of a planar face, shrunk until its squares fit.
