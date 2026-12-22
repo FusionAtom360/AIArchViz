@@ -14,6 +14,7 @@
 #include "Components/VolumetricCloudComponent.h"
 #include "Engine/DirectionalLight.h"
 #include "Engine/ExponentialHeightFog.h"
+#include "Engine/PostProcessVolume.h"
 #include "Engine/SkyLight.h"
 #include "Engine/World.h"
 #include "Misc/CommandLine.h"
@@ -57,6 +58,10 @@ namespace
 			Light->SetIntensity(static_cast<float>(Lumens));
 			Light->SetTemperature(static_cast<float>(Kelvin));
 			Light->SetVisibility(bOn);
+		}
+		if (const ArchViz::FGlow* Glow = Loaded.Glows.Find(Fixture))
+		{
+			ArchViz::SetGlow(*Glow, Lumens, Kelvin, bOn);
 		}
 	}
 
@@ -202,7 +207,29 @@ bool AArchVizViewer::Reload(FString& Error)
 		Show(Result, Slot);
 	}
 	EnsureSky();
+	EnsureExposure();
 	return true;
+}
+
+void AArchVizViewer::EnsureExposure()
+{
+	APostProcessVolume* Volume = Cast<APostProcessVolume>(Exposure);
+	if (!Volume)
+	{
+		// The engine's automatic exposure stops at 8 candelas per square meter,
+		// which a few fixtures pass: the room would draw white. Only the ceiling
+		// is raised, so what is dimmer looks as it did.
+		Volume = GetWorld()->SpawnActor<APostProcessVolume>();
+		Volume->bUnbound = true;
+		Volume->Settings.bOverride_AutoExposureMaxBrightness = true;
+		Volume->Settings.AutoExposureMaxBrightness = 100000;
+		Exposure = Volume;
+	}
+	// A trace of the screen finds a lit lens or tube in view and lights the
+	// room with it a second time, by an amount that changes with where one
+	// looks. Rooms without fixtures keep the engine's traces.
+	Volume->Settings.bOverride_LumenFinalGatherScreenTraces = !Result.Glows.IsEmpty();
+	Volume->Settings.LumenFinalGatherScreenTraces = false;
 }
 
 void AArchVizViewer::EnsureSky()

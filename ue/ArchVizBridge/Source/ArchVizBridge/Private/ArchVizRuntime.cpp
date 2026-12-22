@@ -135,6 +135,7 @@ namespace ArchViz
 			Component->Intensity = static_cast<float>(Light.Lumens);
 			Component->bUseTemperature = true;
 			Component->Temperature = static_cast<float>(Light.Kelvin);
+			ShapeLight(*Component, Light);
 			Attach(Actor, *Component, Light.Position);
 			Out.Add(Light.Id, Component);
 		}

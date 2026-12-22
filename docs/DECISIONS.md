@@ -844,3 +844,57 @@ MegaLights on
 - Status: Proposed for the owner.
 - Decision: in the agent's `propose_edit` arguments only, `create_space` may leave `seed` out. Core then takes the one area of that storey that the walls enclose and that has no room, and puts the seed on the 1/16 in grid inside it. With no such area or several, the command is refused; the refusal lists each area by its wall labels (walls have no names) and the rooms that share a wall with it, and the assistant asks with ask_user. A new optional argument `walls` (labels or ids) picks an area. No new tool. An area that already has a room is not offered, so a plan with one free area among several is not asked about. A floor and ceiling stay separate create_slab and create_ceiling proposals queued after the room, so "one turn" is one request with one "Confirm all". The stored command and the log are unchanged.
 - Rationale: the agent computes no coordinate, and the user can say walls and room names but not points.
+
+## DEC-74: How bright a fixture's lens and tubes are drawn
+- Date: 2026-12-22
+- Task or spike: T-561
+- Spec section: none changed. It reads 12.3 and 12.4.
+- Status: Proposed. The owner was away. Gate G-20 judges the look.
+- Decision: the sections named `lens` and `tube` of a catalog fixture use `M_ArchVizEmissive`. Their luminance is the lamp's lumens / (pi x area), where the area is that of the faces that do not point up, in cd/m2. The color is UE's `MakeFromColorTemperature(kelvin)`. Off is luminance 0, and the model's own color stays. Only elements that are catalog fixtures (`casts_shadow: false`) glow: a light declared on another type gets no emissive surface, and a model variant swapped onto a fixture would not glow.
+- Rationale: it is the luminance a surface must have to give out those lumens, so nothing is tuned by eye. A can lens is then pure white on screen, as a lamp is in a photograph.
+
+## DEC-75: A lit lens is seen, but lights nothing
+- Date: 2026-12-22
+- Task or spike: T-561
+- Spec section: none changed.
+- Status: Proposed.
+- Decision: the light component is the only thing that lights the room. The emissive material gives 0 to ray hits (a ray tracing quality switch), and a scene that has fixtures turns off Lumen's screen probe screen traces in an unbound post process volume. Scenes without fixtures keep the engine's traces.
+- Rationale: without both, the glow was counted a second time. Measured before: wall beside a strip 214.9 of 255 with the glow and 204.8 without; floor under a can 137.9 and 129.0. After: equal in every view (200.2/200.2, 122.4/122.4). The screen traces also made the amount change with where one looked.
+- Limit: a reflection traced by rays (window glass) shows a lit lens without its glow.
+
+## DEC-76: The automatic exposure may go higher than the engine's ceiling
+- Date: 2026-12-22
+- Task or spike: T-561
+- Spec section: none changed.
+- Status: Proposed.
+- Decision: the viewer adds an unbound post process volume with `AutoExposureMaxBrightness` 100000. The floor and the +1 EV compensation of DEC-71 are unchanged.
+- Rationale: the engine stops at 8 cd/m2, which a few fixtures pass, and the whole room drew white (every measured view at 255). `r.DefaultFeature.AutoExposure.ExtendDefaultLuminanceRange` was not taken: it changes the units of every exposure setting. The indirect probe's sunlit views are unchanged.
+
+## DEC-77: Cone and size of a fixture's light
+- Date: 2026-12-22
+- Task or spike: T-561
+- Spec section: none changed. It reads DEC-65.
+- Status: Proposed.
+- Decision: a spot light with no `cone_degrees` takes 90 degrees (UE half angle 45); the half angle stops at UE's 80. The inner cone is left at UE's 0, so the pool fades from its middle. A rect light takes `size` x as `SourceHeight` and y as `SourceWidth`, which the automation test checks against the turned fixtures.
+- Rationale: DEC-65 sets the full angle; the other values are the smallest choice.
+
+## DEC-78: MegaLights was evaluated and stays off
+- Date: 2026-12-22
+- Task or spike: T-561
+- Spec section: 12.2 ("MegaLights ... SHOULD be evaluated").
+- Status: Proposed.
+- Decision: MegaLights stays off. The host raises `r.Shadow.Virtual.OnePassProjection.MaxLightsPerPixel` from 16 to 32, because at 16 the room of 24 fixtures shows "[VSM] One Pass Projection max lights overflow" on screen.
+- Measured, MegaLights off and on: packaged Development build, 1920x1080 window, no vsync, sky on, start view, RTX 4050 Laptop, median of 1200 frames after 1200 of warm-up, two runs each, MegaLights set on the command line.
+
+| Room | MegaLights | Frame ms (median) | Frame ms (p99) | GPU ms (median) |
+|---|---|---|---|---|
+| 24 fixtures (18 cans, 6 strips) | off | 23.56, 23.27 | 37.77, 30.99 | 22.99, 22.56 |
+| 24 fixtures | on | 17.83, 18.05 | 19.86, 23.66 | 17.40, 17.62 |
+| 6 fixtures | off | 15.86, 17.16 | 17.83, 46.05 | 15.45, 15.19 |
+| 6 fixtures | on | 17.32, 16.01 | 51.44, 40.16 | 14.53, 15.06 |
+
+
+As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.17 ms (p99 34.87, 38.47; GPU 24.33, 24.49); 6 fixtures 15.93 and 17.60 ms. The higher limit costs about 1.6 ms with 24 fixtures.
+
+- Rationale: with 24 fixtures MegaLights is about a quarter faster than the table's "off" rows, and the pictures look alike (slightly grainier). With 6 the two are the same within the runs' noise. It is not taken because the one editor probe run made with it on ended in an access violation in the renderer (`UnrealEditor-Renderer`, no engine symbols here, so the cause is not known). The packaged runs with it on did not crash. The owner may prefer the speed.
+- To try it: `-dpcvars=r.MegaLights.EnableForProject=1`.

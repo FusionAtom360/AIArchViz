@@ -43,6 +43,12 @@ private:
 	/** The template's sky, once, unless `-ArchVizNoSky` (T-405b, DEC-44). */
 	void EnsureSky();
 
+	/** The exposure and indirect light settings a scene with lamps needs (T-561). */
+	void EnsureExposure();
+
+	UPROPERTY()
+	TObjectPtr<AActor> Exposure;
+
 	UPROPERTY()
 	TObjectPtr<AActor> SceneOwner;
 

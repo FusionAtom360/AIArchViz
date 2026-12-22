@@ -305,6 +305,8 @@ fn ue_automation_tests_pass_on_the_l_room() -> Result<(), String> {
     let out = std::env::temp_dir().join(format!("archviz-ue-auto-{}", std::process::id()));
     let _ = std::fs::remove_dir_all(&out);
     crate::slice::slice(&root, &out)?;
+    let fixtures = out.join("fixtures");
+    super::fixtures::one_of_each_package(&root, &out.join("fixtures-work"), &fixtures)?;
     let results = out.join("results");
     // Unreal reads the raw command line: quote the values, not the arguments.
     let ran = finish_within(
@@ -321,6 +323,7 @@ fn ue_automation_tests_pass_on_the_l_room() -> Result<(), String> {
             r#"-ArchVizLRoom="{}""#,
             out.join("l-room").join("scene").display()
         ))
+        .raw_arg(format!(r#"-ArchVizFixtureRoom="{}""#, fixtures.display()))
         .args(["-unattended", "-nullrhi", "-nosound", "-nop4"]),
         Duration::from_secs(600),
     );

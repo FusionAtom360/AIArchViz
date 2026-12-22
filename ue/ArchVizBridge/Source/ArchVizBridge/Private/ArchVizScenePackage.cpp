@@ -76,42 +76,6 @@ namespace ArchViz
 			return true;
 		}
 
-		bool ParseLight(const FJsonObject& Object, FLight& Out)
-		{
-			FString Kind;
-			const TArray<TSharedPtr<FJsonValue>>* At = nullptr;
-			double X = 0, Y = 0, Z = 0;
-			if (!Object.TryGetStringField(TEXT("id"), Out.Id) || !Object.TryGetStringField(TEXT("kind"), Kind) ||
-				!Object.TryGetNumberField(TEXT("lumens"), Out.Lumens) ||
-				!Object.TryGetNumberField(TEXT("kelvin"), Out.Kelvin) ||
-				!Object.TryGetArrayField(TEXT("position"), At) || At->Num() != 3 || !(*At)[0]->TryGetNumber(X) ||
-				!(*At)[1]->TryGetNumber(Y) || !(*At)[2]->TryGetNumber(Z))
-			{
-				return false;
-			}
-			if (Kind == TEXT("point"))
-			{
-				Out.Kind = ELight::Point;
-			}
-			else if (Kind == TEXT("spot"))
-			{
-				Out.Kind = ELight::Spot;
-			}
-			else if (Kind == TEXT("rect"))
-			{
-				Out.Kind = ELight::Rect;
-			}
-			else
-			{
-				return false;
-			}
-			Out.Position = WorldNmToUe(X, Y, Z);
-			// null without a profile.
-			const TSharedPtr<FJsonObject>* Ies = nullptr;
-			Out.bIes = Object.TryGetObjectField(TEXT("ies"), Ies);
-			return true;
-		}
-
 		/** One row of `materials`. */
 		bool ParseMaterial(const FJsonObject& Object, FMaterial& Out, FString& Error)
 		{
@@ -360,6 +324,8 @@ namespace ArchViz
 			Element.Translation = WorldNmToUe(X, Y, Z);
 			// Both null for most elements.
 			E->TryGetStringField(TEXT("label"), Element.Label);
+			bool bCastsShadow = true;
+			Element.bFixture = E->TryGetBoolField(TEXT("casts_shadow"), bCastsShadow) && !bCastsShadow;
 			const TSharedPtr<FJsonObject>* Occurrence = nullptr;
 			FString Fidelity;
 			if (E->TryGetObjectField(TEXT("occurrence"), Occurrence))

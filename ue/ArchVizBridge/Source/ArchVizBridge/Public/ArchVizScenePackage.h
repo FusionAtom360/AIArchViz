@@ -31,6 +31,8 @@ namespace ArchViz
 		FString Label;
 		/** An occurrence's model is Generated (spec 12.4). */
 		bool bGenerated = false;
+		/** A catalog light fixture: scene.json's `casts_shadow` is false (T-560). */
+		bool bFixture = false;
 		/** Path of the element's GLB in the package; empty without a mesh. */
 		FString Mesh;
 		/** An occurrence's element type id; empty otherwise. */
@@ -62,6 +64,10 @@ namespace ArchViz
 		FVector Position = FVector::ZeroVector;
 		/** The light names an IES profile; the package holds none (Q-122). */
 		bool bIes = false;
+		/** The whole beam angle of a spot light, when scene.json gives one. */
+		TOptional<double> ConeDegrees;
+		/** A rect light's extent along world X and Y, when scene.json gives it. */
+		TOptional<FVector2D> SizeCm;
 	};
 
 	/** A value of scene.json still at its Proposed default, or missing. */

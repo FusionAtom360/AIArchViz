@@ -8,11 +8,26 @@
 
 class AActor;
 class ULightComponent;
+class UMaterialInstanceDynamic;
 class UPrimitiveComponent;
 class USceneComponent;
 
 namespace ArchViz
 {
+	/** A fixture's lens or tubes (T-561): its own materials, held by its mesh. */
+	struct FGlow
+	{
+		TArray<UMaterialInstanceDynamic*> Materials;
+		/** What gives off light, in square meters. */
+		double Area = 0;
+	};
+
+	/**
+	 * Shows the lens or tubes in the Kelvin's color at the luminance that gives
+	 * off `Lumens`, or dark when not on.
+	 */
+	ARCHVIZBRIDGE_API void SetGlow(const FGlow& Glow, double Lumens, double Kelvin, bool bOn);
+
 	/**
 	 * What a load made: the fiducials on the owner actor, and an actor per
 	 * element, attached to it and tagged with the element's id, that holds the
@@ -30,6 +45,8 @@ namespace ArchViz
 		TMap<FString, UPrimitiveComponent*> Solids;
 		/** One light component per light, by fixture id. */
 		TMap<FString, ULightComponent*> Lights;
+		/** One entry per catalog fixture with a light, by fixture id. */
+		TMap<FString, FGlow> Glows;
 		/** The lines of the on-screen Proposed list (spec 12.4). */
 		TArray<FString> Proposed;
 		/** The scene.json the load read. */
