@@ -116,3 +116,16 @@ One window, opened by "Library" in the left rail (under an "Assets" group) or "O
 | Remove from project | Detail pane of an unused item only. A proposal; a used item says what uses it instead |
 
 Lengths are feet-inches-fractions at 1/16 in, `~` off the grid. Thumbnails are drawn on their own thread (T-570); until one arrives its cell is blank.
+
+## Material popup (T-572; 18-material-popup.svg)
+
+It takes the place of every material combo box: the wall's faces and inner layers, a room's floor and ceiling finishes, the roof, and an operator's material parameter.
+
+| Built (combo box) | In the popup |
+| --- | --- |
+| "None" first, except for a wall layer | "None" first; hidden while searching or with a chip on |
+| Names, sorted | Thumbnails in "Used in this project", "Recent" (8 at most) and "Library" |
+| "New material…", "Import texture folder…" | The bottom row, with "Find online…" greyed until T-574 |
+| Operator parameter: "(default)" and the project's materials | The same entries, without the bottom row |
+
+New: a search box (name or category), category chips, a larger picture with name, tile size and license for the pointed swatch, a preview in the 3D view that proposes nothing, and arrows, Enter and Esc. The "Offer {name}" ticks and "Show {name}" radios of the variant selector keep their words and gain a small thumbnail.

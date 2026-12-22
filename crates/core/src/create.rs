@@ -200,26 +200,32 @@ pub fn catalog_materials(project: Uuid) -> [(Uuid, &'static str); 2] {
     ]
 }
 
-/// Inserts the row of catalog material `id` if the document has none, with
-/// its catalog Proxy values (Q-140). True if `id` is a catalog material.
+/// The catalog materials' rows with their Proxy values (Q-140), as a command
+/// that names one inserts it.
+pub fn catalog_material_rows(project: Uuid) -> [(Uuid, Material); 2] {
+    let [gypsum, stud] = catalog_materials(project);
+    [(gypsum, GYPSUM_BOARD), (stud, WOOD_STUD)].map(|((id, name), values)| {
+        let row = Material {
+            name: name.to_string(),
+            asset: None,
+            tile_size: None,
+            fidelity: Fidelity::Proxy,
+            proxy: values,
+            transparency: None,
+            properties: Properties::new(),
+        };
+        (id, row)
+    })
+}
+
+/// Inserts the row of catalog material `id` if the document has none. True if
+/// `id` is a catalog material.
 pub(crate) fn insert_catalog_material(doc: &mut Document, id: Uuid) -> bool {
-    let catalog = catalog_materials(doc.project.id);
-    let Some(((_, name), values)) = catalog
-        .into_iter()
-        .zip([GYPSUM_BOARD, WOOD_STUD])
-        .find(|((catalog_id, _), _)| *catalog_id == id)
-    else {
+    let rows = catalog_material_rows(doc.project.id);
+    let Some((_, row)) = rows.into_iter().find(|(c, _)| *c == id) else {
         return false;
     };
-    doc.materials.entry(id).or_insert_with(|| Material {
-        name: name.to_string(),
-        asset: None,
-        tile_size: None,
-        fidelity: Fidelity::Proxy,
-        proxy: values,
-        transparency: None,
-        properties: Properties::new(),
-    });
+    doc.materials.entry(id).or_insert(row);
     true
 }
 

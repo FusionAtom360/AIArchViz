@@ -115,7 +115,12 @@ impl App {
                         }
                         Some(p) => {
                             let mut text = raw(value);
-                            choose(ui, doc, p, &mut text);
+                            let preview = |value: String| {
+                                schema.as_ref().map_or_else(Vec::new, |s| {
+                                    edit_actions(doc, id, s, name, &value)
+                                })
+                            };
+                            choose(ui, &mut self.swatches, doc, p, &mut text, &preview);
                             if text != raw(value) {
                                 asked = Some((name.clone(), text));
                             }
@@ -156,24 +161,12 @@ impl App {
             return;
         };
         let unit = doc.project.default_unit;
-        let new = match parse_param(p, text, unit) {
-            Ok(new) => new,
-            Err(e) => {
-                self.refuse(format!(
-                    "Edit {}: {e}",
-                    crate::operator_ui::spoken(&feature.operator)
-                ));
-                return;
-            }
-        };
-        let mut parameters = Properties::new();
-        for (n, v) in &feature.parameters {
-            if n != name && !feature.proposed.contains(n) {
-                parameters.insert(n.clone(), v.clone());
-            }
-        }
-        if let Some(value) = new {
-            parameters.insert(name.to_string(), value);
+        if let Err(e) = parse_param(p, text, unit) {
+            self.refuse(format!(
+                "Edit {}: {e}",
+                crate::operator_ui::spoken(&feature.operator)
+            ));
+            return;
         }
         let what = format!(
             "Edit {} on {}",
@@ -184,19 +177,46 @@ impl App {
             return;
         }
         self.typed.remove(&format!("{id}/{name}"));
-        self.propose_actions(
-            &what,
-            vec![
-                Action::RemoveOperator(RemoveOperator { feature: id }),
-                Action::ApplyOperator(ApplyOperator {
-                    operator: schema.operator.clone(),
-                    version: schema.version,
-                    parameters,
-                    targets: feature.targets.clone(),
-                }),
-            ],
-        );
+        self.propose_actions(&what, edit_actions(doc, id, schema, name, text));
     }
+}
+
+/// RemoveOperator and ApplyOperator of feature `id` with its stated
+/// parameters and `text` for `name`; none when the text does not read.
+fn edit_actions(
+    doc: &Document,
+    id: Uuid,
+    schema: &archviz_core::OperatorSchema,
+    name: &str,
+    text: &str,
+) -> Vec<Action> {
+    let (Some(feature), Some(p)) = (
+        doc.features.get(&id),
+        schema.parameters.iter().find(|p| p.name == name),
+    ) else {
+        return Vec::new();
+    };
+    let Ok(new) = parse_param(p, text, doc.project.default_unit) else {
+        return Vec::new();
+    };
+    let mut parameters = Properties::new();
+    for (n, v) in &feature.parameters {
+        if n != name && !feature.proposed.contains(n) {
+            parameters.insert(n.clone(), v.clone());
+        }
+    }
+    if let Some(value) = new {
+        parameters.insert(name.to_string(), value);
+    }
+    vec![
+        Action::RemoveOperator(RemoveOperator { feature: id }),
+        Action::ApplyOperator(ApplyOperator {
+            operator: schema.operator.clone(),
+            version: schema.version,
+            parameters,
+            targets: feature.targets.clone(),
+        }),
+    ]
 }
 
 /// The selectable entity an operator's target is.

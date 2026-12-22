@@ -1,12 +1,13 @@
 //! Materials and variants of the selected wall, space, slab, ceiling or roof
 //! (T-510b; spec 6, 10.1, 12.3; DEC-50): material pickers, a form for a new
 //! Proxy material and the variant selector, each proposing through the
-//! review panel.
+//! review panel. The pickers are the popup of `material_popup` (T-572).
 
 use std::collections::BTreeSet;
 
 use crate::App;
 use crate::info_ui::entity_id;
+use crate::material_popup::{self, Picked};
 use crate::scene::Entity;
 use crate::texture_import_ui;
 use archviz_core::{
@@ -159,68 +160,54 @@ pub(crate) fn assign(doc: &Document, target: Target, material: Option<Uuid>) -> 
     }
 }
 
-/// A combo box over the materials for one target.
+/// The material field of one target.
 fn picker(
     ui: &mut egui::Ui,
+    swatches: &mut material_popup::State,
     doc: &Document,
-    list: &[(Uuid, String)],
     label: &str,
     target: Target,
     current: Option<Uuid>,
     ask: &mut Option<Ask>,
 ) {
-    picker_hinted(ui, doc, list, (label, ""), target, current, ask);
+    picker_hinted(ui, swatches, doc, (label, ""), target, current, ask);
 }
 
 /// `picker` with a tooltip on its label.
 fn picker_hinted(
     ui: &mut egui::Ui,
+    swatches: &mut material_popup::State,
     doc: &Document,
-    list: &[(Uuid, String)],
     (label, hint): (&str, &str),
     target: Target,
     current: Option<Uuid>,
     ask: &mut Option<Ask>,
 ) {
-    // A wall layer always has a material.
-    let can_clear = !matches!(target, Target::Layer { .. });
     ui.horizontal(|ui| {
         let caption = ui.label(label);
         if !hint.is_empty() {
             caption.on_hover_text(hint);
         }
-        let selected = current.map_or_else(|| "None".to_string(), |id| name_of(list, id));
-        // A long name is cut, with the whole name in the tooltip (T-333i).
-        let full = selected.clone();
-        let combo = egui::ComboBox::from_id_salt(("material", label))
-            .selected_text(selected)
-            .truncate()
-            .show_ui(ui, |ui| {
-                let mut chosen = None;
-                if can_clear && ui.selectable_label(current.is_none(), "None").clicked() {
-                    chosen = Some(None);
-                }
-                for (id, name) in list {
-                    if ui.selectable_label(current == Some(*id), name).clicked() {
-                        chosen = Some(Some(*id));
-                    }
-                }
-                if let Some(chosen) = chosen.filter(|c| *c != current)
-                    && let Some(action) = assign(doc, target, chosen)
-                {
+        let field = material_popup::Field {
+            salt: label,
+            current,
+            blank: "None",
+            // A wall layer always has a material.
+            none: (!matches!(target, Target::Layer { .. })).then_some("None"),
+            project_only: false,
+            footer: true,
+        };
+        let actions = |m| assign(doc, target, m).into_iter().collect();
+        match swatches.field(ui, doc, &field, &actions) {
+            Some(Picked::Material(chosen)) if chosen != current => {
+                if let Some(action) = assign(doc, target, chosen) {
                     *ask = Some(Ask::Propose(label.to_string(), Box::new(action)));
                 }
-                if ui.selectable_label(false, "New material…").clicked() {
-                    *ask = Some(Ask::New(target));
-                }
-                if ui
-                    .selectable_label(false, "Import texture folder…")
-                    .clicked()
-                {
-                    *ask = Some(Ask::Import(target));
-                }
-            });
-        combo.response.on_hover_text(full);
+            }
+            Some(Picked::New) => *ask = Some(Ask::New(target)),
+            Some(Picked::Import) => *ask = Some(Ask::Import(target)),
+            Some(Picked::Material(_)) | None => {}
+        }
     });
 }
 
@@ -228,6 +215,7 @@ fn picker_hinted(
 /// one.
 fn variants(
     ui: &mut egui::Ui,
+    swatches: &mut material_popup::State,
     doc: &Document,
     list: &[(Uuid, String)],
     owner: Uuid,
@@ -245,7 +233,11 @@ fn variants(
                 ui.label("Tick two or more materials the viewer can switch between.");
                 for (id, name) in list {
                     let mut ticked = offered.contains(id);
-                    if ui.checkbox(&mut ticked, format!("Offer {name}")).changed() {
+                    let changed = ui.horizontal(|ui| {
+                        swatches.thumbnail(ui, doc, *id);
+                        ui.checkbox(&mut ticked, format!("Offer {name}")).changed()
+                    });
+                    if changed.inner {
                         if ticked {
                             offered.insert(*id);
                         } else {
@@ -278,7 +270,11 @@ fn variants(
     for option in &slot.options {
         let shown = slot.selected == *option;
         let text = format!("Show {}", name_of(list, *option));
-        if ui.radio(shown, text).clicked() && !shown {
+        let picked = ui.horizontal(|ui| {
+            swatches.thumbnail(ui, doc, *option);
+            ui.radio(shown, text).clicked()
+        });
+        if picked.inner && !shown {
             let action = Action::SetVariantSelection(SetVariantSelection {
                 slot: *id,
                 selected: *option,
@@ -369,7 +365,8 @@ impl App {
                             finishes.ceiling,
                         ),
                     ] {
-                        picker(ui, &doc, &list, label, target, now, &mut ask);
+                        let swatches = &mut self.swatches;
+                        picker(ui, swatches, &doc, label, target, now, &mut ask);
                     }
                 }
             }
@@ -377,7 +374,8 @@ impl App {
                 if let Some(r) = doc.roofs.get(&roof) {
                     let now = r.material_slots.get(ROOF_SLOT).copied();
                     let target = Target::Roof { roof };
-                    picker(ui, &doc, &list, "Roof material", target, now, &mut ask);
+                    let swatches = &mut self.swatches;
+                    picker(ui, swatches, &doc, "Roof material", target, now, &mut ask);
                 }
             }
             Entity::Slab(_) => {
@@ -404,7 +402,8 @@ impl App {
         with_variants: bool,
     ) {
         if with_variants {
-            variants(ui, doc, list, id, &mut self.materials.offered, &mut ask);
+            let offered = &mut self.materials.offered;
+            variants(ui, &mut self.swatches, doc, list, id, offered, &mut ask);
         }
         let (mut create, mut cancel) = (false, false);
         if let Some(new) = &mut self.materials.new {
@@ -484,4 +483,6 @@ impl App {
 mod wall;
 
 #[cfg(test)]
-mod tests;
+mod golden_tests;
+#[cfg(test)]
+pub(crate) mod tests;

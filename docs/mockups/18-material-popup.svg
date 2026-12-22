@@ -1,0 +1,62 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 760 520" width="760" height="520" font-family="Segoe UI, sans-serif" font-size="12" fill="#222">
+  <rect width="760" height="520" fill="#f8f8f8"/>
+  <text x="20" y="24" font-size="14" font-weight="bold">T-572 material popup: opened from a material field in the Inspect tab</text>
+
+  <!-- the field -->
+  <text x="20" y="58">Floor finish</text>
+  <rect x="100" y="44" width="180" height="22" rx="3" fill="#e6e6e6" stroke="#999"/>
+  <text x="108" y="59">Oak planks</text>
+  <path d="M262 53 L270 53 L266 58 Z"/>
+
+  <!-- the popup -->
+  <rect x="20" y="76" width="470" height="424" rx="6" fill="#fff" stroke="#888"/>
+  <rect x="32" y="88" width="446" height="22" rx="3" fill="#fff" stroke="#3a7bd5"/>
+  <text x="40" y="103" fill="#888">Type to filter</text>
+  <rect x="32" y="116" width="30" height="20" rx="3" fill="#cfe0f7"/><text x="40" y="130">All</text>
+  <text x="74" y="130">stone</text><text x="120" y="130">wood</text><text x="166" y="130">Uncategorized</text>
+
+  <rect x="32" y="144" width="84" height="20" fill="none"/><text x="62" y="158">None</text>
+  <text x="32" y="182" font-weight="bold">Used in this project</text>
+  <g stroke="#888" fill="#c89a63"><rect x="42" y="190" width="64" height="64"/></g>
+  <rect x="32" y="185" width="84" height="90" fill="none" stroke="#3a7bd5" stroke-width="2"/>
+  <text x="46" y="268">Oak planks</text>
+  <rect x="130" y="190" width="64" height="64" fill="#d9d7d2" stroke="#888"/><text x="126" y="268">Gypsum boa…</text>
+  <text x="32" y="294" font-weight="bold">Recent</text>
+  <rect x="42" y="302" width="64" height="64" fill="#9a6042" stroke="#888"/><text x="48" y="380">Red brick</text>
+  <text x="32" y="406" font-weight="bold">Library</text>
+  <rect x="42" y="414" width="64" height="30" fill="#c8b48c" stroke="#888"/><text x="44" y="460">Wood stud</text>
+
+  <line x1="306" y1="142" x2="306" y2="462" stroke="#ccc"/>
+  <rect x="314" y="144" width="160" height="160" fill="#c89a63" stroke="#888"/>
+  <text x="314" y="322" font-weight="bold">Oak planks</text>
+  <text x="314" y="340">Tile size: 4'-0" by 4'-0"</text>
+  <text x="314" y="358">License: CC0 1.0</text>
+  <text x="314" y="374">(Public domain (CC0))</text>
+
+  <line x1="32" y1="466" x2="478" y2="466" stroke="#ccc"/>
+  <text x="36" y="486">New material…</text>
+  <text x="142" y="486">Import texture folder…</text>
+  <text x="300" y="486" fill="#aaa">Find online…</text>
+
+  <!-- notes -->
+  <g font-size="11">
+    <text x="510" y="100">Sections: used, recent (8 at</text>
+    <text x="510" y="114">most), then the library with</text>
+    <text x="510" y="128">the catalog's materials.</text>
+    <text x="510" y="160">Pointing at a swatch: the</text>
+    <text x="510" y="174">larger picture at the right, and</text>
+    <text x="510" y="188">the 3D view shows the choice.</text>
+    <text x="510" y="202">Nothing is proposed. Leaving</text>
+    <text x="510" y="216">puts the model back.</text>
+    <text x="510" y="248">A click proposes it in the</text>
+    <text x="510" y="262">review panel, as the combo did.</text>
+    <text x="510" y="294">Arrows move, Enter picks,</text>
+    <text x="510" y="308">Esc closes.</text>
+    <text x="510" y="340">Operator parameters: the same</text>
+    <text x="510" y="354">popup with the project's</text>
+    <text x="510" y="368">materials and "(default)", and</text>
+    <text x="510" y="382">no bottom row.</text>
+    <text x="510" y="486">Find online… is greyed until</text>
+    <text x="510" y="500">the Online tab (T-574).</text>
+  </g>
+</svg>

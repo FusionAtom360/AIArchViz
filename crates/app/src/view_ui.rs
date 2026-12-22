@@ -106,11 +106,14 @@ impl App {
             return;
         };
         let (version, unit) = (session.version(), session.document().project.default_unit);
-        let event = self
-            .viewer
-            .show(ui, self.render.as_ref(), version, unit, || {
-                session.document()
-            });
+        // A material pointed at in a popup is shown in place of the
+        // project's model, under a version no commit has (T-572).
+        let previewed = self.swatches.previewed(ui.ctx().cumulative_frame_nr());
+        let version = previewed.map_or(version, |(serial, _)| u64::MAX - serial);
+        let render = self.render.as_ref();
+        let event = self.viewer.show(ui, render, version, unit, || {
+            previewed.map_or_else(|| session.document(), |(_, d)| d.clone())
+        });
         if let viewer::Event::Select(picked) = event {
             self.plan.selected_dimension = None;
             let doc = session.document();

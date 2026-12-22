@@ -106,7 +106,7 @@ pub use command::{
 };
 pub use create::{
     AddConstraint, CreateCeiling, CreateDatum, CreateElementType, CreateMaterial, CreateRoof,
-    CreateSlab, CreateSpace, CreateWall, PlaceOccurrence, catalog_materials,
+    CreateSlab, CreateSpace, CreateWall, PlaceOccurrence, catalog_material_rows, catalog_materials,
 };
 pub use defaults::opening_materials::{OpeningMaterial, opening_slot_material};
 pub use defaults::{
