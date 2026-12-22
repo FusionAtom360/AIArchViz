@@ -818,3 +818,11 @@ MegaLights on
 - Status: Proposed for the owner.
 - Decision: in the agent's `propose_edit` arguments only, `create_space` may leave `seed` out. Core then takes the one area of that storey that the walls enclose and that has no room, and puts the seed on the 1/16 in grid inside it. With no such area or several, the command is refused; the refusal lists each area by its wall labels (walls have no names) and the rooms that share a wall with it, and the assistant asks with ask_user. A new optional argument `walls` (labels or ids) picks an area. No new tool. An area that already has a room is not offered, so a plan with one free area among several is not asked about. A floor and ceiling stay separate create_slab and create_ceiling proposals queued after the room, so "one turn" is one request with one "Confirm all". The stored command and the log are unchanged.
 - Rationale: the agent computes no coordinate, and the user can say walls and room names but not points.
+
+## DEC-73: A placed item is dimensioned only when the user asks
+- Date: 2026-12-22
+- Task or spike: T-577
+- Spec section: none changed. It reads 9.1 and 7.3. docs/SPEC.md is not edited.
+- Status: Proposed for the owner.
+- Decision: the owner's T-577 request supersedes the item dimension step of T-336 (F-6, USABILITY-2 G-2), which told the agent to call determining_dimensions after placing a floor item. (1) `determining_dimensions` leaves out a free class that moves only placed items, so a room drawn in a plan with furniture gets wall dimensions and none for the furniture. (2) A new optional argument `items` includes them, for when the user asks to dimension an item without giving a length; a stated length is added as an ordinary add_constraint. (3) The usability check "plan determined" ignores classes that hold only items. (4) `required_parameters`, the proposal's under-constrained list and the app still report a free item as under-dimensioned, as before.
+- Rationale: changing only the prompt would still hand the agent the items' dimensions the next time it dimensioned walls. Without (2) the agent could not dimension an item at its drawn position, since it computes no length.

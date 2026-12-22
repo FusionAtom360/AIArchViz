@@ -1,10 +1,9 @@
 //! T-336 (spec 9.2, P6; USABILITY-1 F-3, F-4, F-6, F-7; USABILITY-2 G-2,
 //! G-4): the prompt asks only what the user's words leave open, in words the
-//! user can answer, and leaves floor items determined. One test per rule.
+//! user can answer. One test per rule. T-336's dimension step for floor items
+//! was withdrawn by T-577 (`item_dimensions.rs`).
 
-use crate::common;
-
-use archviz_agent::{HostTools, SYSTEM_PROMPT, Tools};
+use archviz_agent::SYSTEM_PROMPT;
 
 fn needs(rule: &str, phrases: &[&str]) {
     for p in phrases {
@@ -48,27 +47,6 @@ fn a_size_side_or_spacing_the_user_gave_is_never_asked_again() {
     needs(
         "G-4",
         &["Never ask again for a size, side, direction or spacing the user already gave"],
-    );
-}
-
-#[test]
-fn a_floor_item_gets_the_dimension_step_and_propose_edit_says_so() {
-    needs(
-        "F-6 prompt",
-        &["After you place a floor item (a bed, a bench, a table), call determining_dimensions"],
-    );
-    let shared = common::project(&common::temp("t336-items"), "blank", None);
-    let tools = HostTools::new(&shared).definitions();
-    let propose = tools
-        .iter()
-        .find(|t| t.name == "propose_edit")
-        .unwrap_or_else(|| panic!("propose_edit missing"));
-    assert!(
-        propose
-            .description
-            .contains("After place_occurrence, as after geometry, call determining_dimensions"),
-        "{}",
-        propose.description
     );
 }
 

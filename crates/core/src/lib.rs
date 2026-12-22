@@ -120,7 +120,7 @@ pub use defaults::{
     WINDOW_SILL_HEIGHT,
 };
 pub use delete::{DeleteEntity, EntitySet, Undeletable};
-pub use determine::{MinimalSet, introduced, minimal_determining_set};
+pub use determine::{MinimalSet, introduced, minimal_determining_set, structural_determining_set};
 pub use document::*;
 pub use door_zone::{
     BarnZone, DoorZone, SwingZone, WindowPanes, ZoneShape, door_zone, door_zones, window_panes,

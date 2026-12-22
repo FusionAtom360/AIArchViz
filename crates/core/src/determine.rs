@@ -73,6 +73,16 @@ impl MinimalSet {
     }
 }
 
+impl FreeClass {
+    /// Whether only placed items move with this class. Such an item is not
+    /// left to be dimensioned unless the user asks (T-577).
+    pub fn holds_only_items(&self) -> bool {
+        self.members
+            .iter()
+            .all(|m| matches!(m, Member::Occurrence(_)))
+    }
+}
+
 /// The classes of `after` that `before` did not have: one that shares no
 /// member with a free class of `before` on its axis, and every part but the
 /// first of a class of `before` that split. A class that only grew, merged
@@ -177,7 +187,20 @@ fn locate(
 ///
 /// Nothing in it depends on the order constraints were added.
 pub fn minimal_determining_set(doc: &Document) -> Result<MinimalSet, SolveError> {
-    let solution = LayerA::default().solve(doc)?;
+    determining_set(doc, true)
+}
+
+/// The same set for the building alone: a class that moves only placed items
+/// is left free (T-577).
+pub fn structural_determining_set(doc: &Document) -> Result<MinimalSet, SolveError> {
+    determining_set(doc, false)
+}
+
+fn determining_set(doc: &Document, items: bool) -> Result<MinimalSet, SolveError> {
+    let mut solution = LayerA::default().solve(doc)?;
+    if !items {
+        solution.underconstrained.retain(|c| !c.holds_only_items());
+    }
     let mut dimensions = Vec::new();
     let mut anchors = Vec::new();
     let axes = [Axis::X, Axis::Y];

@@ -308,9 +308,7 @@ pub(super) fn script(scenario: &Scenario) -> Playback {
                         "propose_edit",
                         json!({"commands": [ty, first, second, third]}),
                     ),
-                    Step::Call("determining_dimensions", json!({"after": "$LAST"})),
-                    Step::Constrain("proposed"),
-                    Step::Say("Press Confirm all."),
+                    Step::Say("Press Confirm."),
                 ],
                 vec![Step::Say("The benches are in.")],
             ]
@@ -337,9 +335,7 @@ pub(super) fn script(scenario: &Scenario) -> Playback {
                 vec![Step::Ask("magnitude", "How big is the workbench?")],
                 vec![
                     Step::Call("propose_edit", json!({"commands": [ty, place]})),
-                    Step::Call("determining_dimensions", json!({"after": "$LAST"})),
-                    Step::Constrain("proposed"),
-                    Step::Say("Press Confirm all."),
+                    Step::Say("Press Confirm."),
                 ],
                 vec![Step::Say("The workbench is in.")],
             ]
