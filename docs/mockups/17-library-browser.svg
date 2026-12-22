@@ -1,0 +1,82 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 800" width="1280" height="800">
+<title>Library browser: Materials tab, grid view, one material selected</title>
+<style>
+text{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
+.s{fill:#fff}.m{fill:#808080}.sm{font-size:11px}.am{fill:#d77d00}.c{text-anchor:middle}
+.btn{fill:#3c3c3c}.sel{fill:#005c80}.fld{fill:#0a0a0a}.win{fill:#1b1b1b;stroke:#4a4a4a}.ln{stroke:#333;stroke-width:1;fill:none}
+.tile{fill:#242424}.on{fill:#242424;stroke:#008cff;stroke-width:2}
+</style>
+<rect width="1280" height="800" fill="#151515"/>
+<!-- the rail keeps its place; Library is a new entry at its foot -->
+<rect width="104" height="772" fill="#1b1b1b"/>
+<line x1="104" y1="0" x2="104" y2="772" class="ln"/>
+<text x="12" y="52" class="m sm">Select</text><text x="14" y="75">Select</text>
+<text x="12" y="112" class="m sm">Draw</text><text x="14" y="136">Walls</text><text x="14" y="162">Opening</text><text x="14" y="188">Equipment</text>
+<line x1="6" y1="356" x2="98" y2="356" class="ln"/><text x="12" y="376" class="m sm">Project</text>
+<rect x="6" y="384" width="92" height="24" rx="2" class="sel"/><text x="14" y="401" class="s">Library (1)</text>
+
+<rect x="130.5" y="40.5" width="1100" height="716" class="win"/>
+<text x="144" y="59" class="s">Library</text>
+<line x1="130" y1="68" x2="1230" y2="68" class="ln"/>
+
+<text x="146" y="90" class="s">Waiting for you (1)</text>
+<text x="146" y="112" class="sm">Download: https://polyhaven.com/... (2 MB)</text>
+<rect x="520" y="98" width="70" height="20" rx="2" class="btn"/><text x="555" y="112" class="c">Review…</text>
+<rect x="596" y="98" width="60" height="20" rx="2" class="btn"/><text x="626" y="112" class="c">Reject</text>
+<line x1="130" y1="128" x2="1230" y2="128" class="ln"/>
+
+<!-- tabs, view, add -->
+<rect x="146" y="138" width="80" height="22" rx="2" class="sel"/><text x="186" y="153" class="c s">Materials</text>
+<rect x="230" y="138" width="66" height="22" rx="2" class="btn"/><text x="263" y="153" class="c">Models</text>
+<rect x="300" y="138" width="74" height="22" rx="2" class="btn"/><text x="337" y="153" class="c">Textures</text>
+<rect x="378" y="138" width="54" height="22" rx="2" class="btn"/><text x="405" y="153" class="c">Rules</text>
+<rect x="640" y="138" width="54" height="22" rx="2" class="btn"/><text x="667" y="153" class="c">Small</text>
+<rect x="698" y="138" width="66" height="22" rx="2" class="sel"/><text x="731" y="153" class="c s">Medium</text>
+<rect x="768" y="138" width="54" height="22" rx="2" class="btn"/><text x="795" y="153" class="c">Large</text>
+<rect x="826" y="138" width="44" height="22" rx="2" class="btn"/><text x="848" y="153" class="c">List</text>
+<rect x="1052" y="138" width="166" height="22" rx="2" class="btn"/><text x="1135" y="153" class="c">Import texture folder…</text>
+
+<!-- search, sort, filters -->
+<rect x="146" y="168" width="220" height="22" class="fld"/><text x="154" y="183" class="m">Search</text>
+<text x="380" y="183">Sort by</text><rect x="430" y="168" width="120" height="22" rx="2" class="btn"/><text x="440" y="183">Name ▾</text>
+<text x="146" y="211" class="sm">Fidelity</text><rect x="194" y="197" width="90" height="20" rx="2" class="btn"/><text x="202" y="211" class="sm">Any ▾</text>
+<text x="296" y="211" class="sm">License</text><rect x="342" y="197" width="90" height="20" rx="2" class="btn"/><text x="350" y="211" class="sm">Any ▾</text>
+<text x="444" y="211" class="sm">Packaging</text><rect x="508" y="197" width="90" height="20" rx="2" class="btn"/><text x="516" y="211" class="sm">Any ▾</text>
+<text x="610" y="211" class="sm">Tile size</text><rect x="662" y="197" width="90" height="20" rx="2" class="btn"/><text x="670" y="211" class="sm">Any ▾</text>
+<text x="764" y="211" class="sm">Use</text><rect x="790" y="197" width="90" height="20" rx="2" class="btn"/><text x="798" y="211" class="sm">Any ▾</text>
+<text x="146" y="235" class="sm">Category</text><rect x="204" y="221" width="110" height="20" rx="2" class="btn"/><text x="212" y="235" class="sm">Any ▾</text>
+<text x="330" y="235" class="m sm">6 of 6</text>
+<line x1="130" y1="250" x2="1230" y2="250" class="ln"/>
+<line x1="880" y1="250" x2="880" y2="756" class="ln"/>
+
+<!-- grid: 96 px thumbnails, name under each -->
+<rect x="146" y="262" width="112" height="134" class="on"/><rect x="154" y="268" width="96" height="96" fill="#2e2e2e"/><circle cx="180" cy="316" r="22" fill="#a9825a"/><g fill="#a9825a"><rect x="208" y="292" width="20" height="23"/><rect x="229" y="292" width="20" height="23"/><rect x="208" y="316" width="20" height="23"/><rect x="229" y="316" width="20" height="23"/></g><text x="158" y="279" class="s sm">L</text><text x="202" y="380" class="c s sm">Oak planks 02</text>
+<rect x="266" y="262" width="112" height="134" class="tile"/><circle cx="322" cy="316" r="34" fill="#8d9096"/><text x="278" y="279" class="s sm">E</text><text x="322" y="380" class="c sm">Brushed steel</text>
+<rect x="386" y="262" width="112" height="134" class="tile"/><circle cx="442" cy="316" r="34" fill="#d8d5cd"/><text x="398" y="279" class="s sm">P</text><text x="442" y="380" class="c sm">Painted drywall</text>
+<rect x="506" y="262" width="112" height="134" class="tile"/><circle cx="562" cy="316" r="34" fill="#6f6f6c"/><text x="518" y="279" class="s sm">G</text><text x="602" y="279" class="am sm">?</text><text x="562" y="380" class="c sm">Concrete, poured</text>
+<rect x="626" y="262" width="112" height="134" class="tile"/><circle cx="682" cy="316" r="34" fill="#9a4c38"/><text x="638" y="279" class="s sm">L</text><text x="682" y="380" class="c sm">Red brick</text>
+<rect x="746" y="262" width="112" height="134" class="tile"/><circle cx="802" cy="316" r="34" fill="#c9bfae"/><text x="758" y="279" class="s sm">P</text><text x="802" y="380" class="c sm">Plywood</text>
+<text x="146" y="424" class="m sm">List view shows the same items as rows: picture, name, category, fidelity, license, packaging, size, used.</text>
+
+<!-- detail pane -->
+<rect x="896" y="262" width="200" height="200" fill="#2e2e2e"/><circle cx="946" cy="362" r="46" fill="#a9825a"/><g fill="#a9825a"><rect x="1000" y="314" width="43" height="47"/><rect x="1045" y="314" width="43" height="47"/><rect x="1000" y="363" width="43" height="47"/><rect x="1045" y="363" width="43" height="47"/></g>
+<text x="896" y="482" class="s">Oak planks 02</text>
+<text x="896" y="502" class="sm">Tile size 3'-3" by 3'-3"</text>
+<text x="896" y="518" class="m sm">Source: published by the maker</text>
+<text x="896" y="538" class="sm">Fidelity Library. License CC0 1.0 (Public domain / CC0).</text>
+<text x="896" y="554" class="sm">In a delivered package: yes</text>
+<text x="896" y="570" class="m sm">Source URL: https://polyhaven.com/a/oak_planks_02</text>
+<text x="896" y="586" class="m sm">Provenance: 2 lines of the converter log</text>
+<text x="896" y="612" class="sm">Width</text><rect x="936" y="598" width="90" height="20" class="fld"/><text x="942" y="612" class="sm">3'-3"</text>
+<text x="1036" y="612" class="sm">Height</text><rect x="1078" y="598" width="90" height="20" class="fld"/><text x="1084" y="612" class="sm">3'-3"</text>
+<rect x="896" y="624" width="100" height="20" rx="2" class="btn"/><text x="946" y="638" class="c sm">Edit tile size</text>
+<text x="896" y="668" class="sm">Category</text><rect x="954" y="654" width="110" height="20" class="fld"/><text x="960" y="668" class="sm">wood</text>
+<rect x="1070" y="654" width="90" height="20" rx="2" class="btn"/><text x="1115" y="668" class="c sm">Set category</text>
+<text x="896" y="696" class="s sm">Used by (2)</text>
+<rect x="896" y="704" width="52" height="18" rx="2" class="btn"/><text x="922" y="717" class="c sm">Select</text><text x="956" y="717" class="sm">W-001</text>
+<rect x="896" y="726" width="52" height="18" rx="2" class="btn"/><text x="922" y="739" class="c sm">Select</text><text x="956" y="739" class="sm">space "Workshop"</text>
+<text x="896" y="752" class="m sm">An unused one has "Remove from project" here.</text>
+
+<line x1="0" y1="772" x2="1280" y2="772" class="ln"/>
+<text x="12" y="791" class="sm">Library: the changes made here are proposals. Confirm or Discard them in the bar.</text>
+</svg>
