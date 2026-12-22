@@ -43,7 +43,12 @@ fn id(n: u8) -> Uuid {
 
 /// The L-room with `fixtures` of one type on its ceiling, numbered from
 /// `first`, each with its catalog light and every color temperature offered.
-fn add(doc: &mut Document, fixture: Fixture, first: u8, at: &[(i64, i64)]) -> Result<(), String> {
+pub(super) fn add(
+    doc: &mut Document,
+    fixture: Fixture,
+    first: u8,
+    at: &[(i64, i64)],
+) -> Result<(), String> {
     let template = doc
         .occurrences
         .values()
@@ -86,7 +91,12 @@ fn add(doc: &mut Document, fixture: Fixture, first: u8, at: &[(i64, i64)]) -> Re
 }
 
 /// A preset that sets every fixture to `percent` of its lumens at `kelvin`.
-fn preset(doc: &Document, name: &str, percent: u32, kelvin: Option<u32>) -> LightingPreset {
+pub(super) fn preset(
+    doc: &Document,
+    name: &str,
+    percent: u32,
+    kelvin: Option<u32>,
+) -> LightingPreset {
     let proposed = |value| Sourced {
         value,
         source: Source::Proposed,

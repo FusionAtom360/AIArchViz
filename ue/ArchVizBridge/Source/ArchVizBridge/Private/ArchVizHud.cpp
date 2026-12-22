@@ -49,6 +49,11 @@ void AArchVizHud::DrawHUD()
 		// Above the status line.
 		DrawLines({ Pawn->GetPrompt() }, Edge, Canvas->SizeY - 2 * Line - 6 * Edge, Scale);
 	}
+	if (!Pawn->GetSunLine().IsEmpty())
+	{
+		// Above both.
+		DrawLines({ Pawn->GetSunLine() }, Edge, Canvas->SizeY - 3 * Line - 9 * Edge, Scale);
+	}
 
 	const TArray<FString>& Proposed = Pawn->GetViewer()->Loaded().Proposed;
 	if (Proposed.IsEmpty())
@@ -56,8 +61,8 @@ void AArchVizHud::DrawHUD()
 		return;
 	}
 	// A list too long for the screen ends with how many are left out; the
-	// status line keeps the bottom.
-	const int32 Room = FMath::Max(1, FMath::FloorToInt32((Canvas->SizeY - 8 * Edge) / Line) - 3);
+	// status, prompt and sun lines keep the bottom.
+	const int32 Room = FMath::Max(1, FMath::FloorToInt32((Canvas->SizeY - 11 * Edge) / Line) - 4);
 	const int32 Shown = Proposed.Num() <= Room ? Proposed.Num() : Room - 1;
 	TArray<FString> Lines = { FString::Printf(TEXT("Proposed (%d)"), Proposed.Num()) };
 	Lines.Append(Proposed.GetData(), Shown);

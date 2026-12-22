@@ -244,11 +244,24 @@ void AArchVizPawn::TakeScreenshot()
 
 void AArchVizPawn::Turn(float Value)
 {
+	// With a sun to move, T takes the mouse from the view (T-565).
+	if (SunHeld() && Viewer && Viewer->HasSun())
+	{
+		const APlayerController* Player = Cast<APlayerController>(GetController());
+		SunMouse(Value, 0, Player->IsInputKeyDown(EKeys::LeftShift) || Player->IsInputKeyDown(EKeys::RightShift));
+		return;
+	}
 	AddControllerYawInput(Value);
 }
 
 void AArchVizPawn::LookUp(float Value)
 {
+	if (SunHeld() && Viewer && Viewer->HasSun())
+	{
+		const APlayerController* Player = Cast<APlayerController>(GetController());
+		SunMouse(0, Value, Player->IsInputKeyDown(EKeys::LeftShift) || Player->IsInputKeyDown(EKeys::RightShift));
+		return;
+	}
 	// The player controller's pitch scale is negative.
 	AddControllerPitchInput(-Value);
 }
@@ -268,6 +281,20 @@ void AArchVizPawn::SetupPlayerInputComponent(UInputComponent* Input)
 		Binding.KeyDelegate.GetDelegateForManualSet().BindWeakLambda(this, [this, I]() { GoToBookmark(I + 1); });
 		Input->KeyBindings.Add(MoveTemp(Binding));
 	}
+	// The wheel and Backspace do something only while T is held.
+	const auto WhileSunHeld = [this, Input](const FKey& Key, TFunction<void()> Act) {
+		FInputKeyBinding Binding(Key, IE_Pressed);
+		Binding.KeyDelegate.GetDelegateForManualSet().BindWeakLambda(this, [this, Act]() {
+			if (SunHeld())
+			{
+				Act();
+			}
+		});
+		Input->KeyBindings.Add(MoveTemp(Binding));
+	};
+	WhileSunHeld(EKeys::MouseScrollUp, [this]() { SunWheel(1); });
+	WhileSunHeld(EKeys::MouseScrollDown, [this]() { SunWheel(-1); });
+	WhileSunHeld(EKeys::BackSpace, [this]() { SunReset(); });
 	Input->BindAxisKey(EKeys::MouseX, this, &AArchVizPawn::Turn);
 	Input->BindAxisKey(EKeys::MouseY, this, &AArchVizPawn::LookUp);
 }
@@ -280,6 +307,7 @@ void AArchVizPawn::Tick(float DeltaSeconds)
 	{
 		return;
 	}
+	UpdateSunLine(SunHeld(), DeltaSeconds);
 	PromptIn -= DeltaSeconds;
 	if (PromptIn <= 0)
 	{

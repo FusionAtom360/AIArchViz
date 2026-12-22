@@ -206,8 +206,8 @@ void AArchVizViewer::EnsureSky()
 	// Engine defaults, as the default template has them; the sun feeds the
 	// atmosphere and the sky light captures what the atmosphere draws.
 	// The values are those of the template's actors, as copied from the editor.
-	ADirectionalLight* Sun = GetWorld()->SpawnActor<ADirectionalLight>();
-	UDirectionalLightComponent* SunLight = CastChecked<UDirectionalLightComponent>(Sun->GetLightComponent());
+	ADirectionalLight* SunActor = GetWorld()->SpawnActor<ADirectionalLight>();
+	UDirectionalLightComponent* SunLight = CastChecked<UDirectionalLightComponent>(SunActor->GetLightComponent());
 	SunLight->SetMobility(EComponentMobility::Movable);
 	SunLight->SetAtmosphereSunLight(true);
 	SunLight->SetIntensity(6);
@@ -221,7 +221,6 @@ void AArchVizViewer::EnsureSky()
 	SunLight->SetLightFunctionScale(FVector(4235.453613, 4235.453613, 4235.453613));
 	SunLight->SetLightFunctionFadeDistance(77466.1875f);
 	SunLight->SetLightFunctionDisabledBrightness(0.696f);
-	Sun->SetActorRotation(FRotator(-16.285559, 43.731944, 112.360672));
 	AExponentialHeightFog* Fog =
 		GetWorld()->SpawnActor<AExponentialHeightFog>(FVector(-5600, -50, -6850), FRotator::ZeroRotator);
 	Fog->GetComponent()->SetFogDensity(0.0436f);
@@ -230,7 +229,9 @@ void AArchVizViewer::EnsureSky()
 	// The setter, not the field: the field leaves the renderer's copy of the
 	// light without real time capture, and the sky then lights nothing (T-580).
 	Light->GetLightComponent()->SetRealTimeCapture(true);
-	Sky.Add(Sun);
+	// The sun is the first of them: StartSun and SetSun turn it.
+	Sky.Add(SunActor);
+	StartSun();
 	Sky.Add(GetWorld()->SpawnActor<ASkyAtmosphere>());
 	Sky.Add(Light);
 	Sky.Add(Fog);

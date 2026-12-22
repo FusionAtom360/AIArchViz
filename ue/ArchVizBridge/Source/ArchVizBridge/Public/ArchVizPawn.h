@@ -46,6 +46,16 @@ public:
 	/** P: saves a screenshot under Saved/Screenshots. */
 	void TakeScreenshot();
 
+	/** Mouse movement while T is held: 0.5 degree a unit, a fifth of that slow. */
+	void SunMouse(float Right, float Up, bool bSlow);
+	/** Wheel clicks while T is held: a degree of elevation each. */
+	void SunWheel(int32 Clicks);
+	/** Backspace while T is held: the default sun. */
+	void SunReset();
+	/** Keeps the sun's line while T is held and for two seconds after. */
+	void UpdateSunLine(bool bHeld, float DeltaSeconds);
+	const FString& GetSunLine() const { return SunLine; }
+
 	/** The line on screen for the last key; empty when there is nothing to say. */
 	const FString& GetStatus() const { return Status; }
 
@@ -61,8 +71,11 @@ private:
 	/** Picks the element looked at; false when it has no slot. */
 	bool Focus(TArray<FString>& Slots);
 
+	/** Turns the view, or the sun while T is held. */
 	void Turn(float Value);
 	void LookUp(float Value);
+	/** Whether T is held, which gives the mouse, wheel and Backspace to the sun. */
+	bool SunHeld() const;
 
 	UPROPERTY()
 	TObjectPtr<UCameraComponent> Camera;
@@ -76,4 +89,7 @@ private:
 	int32 Picked = 0;
 	/** Seconds until the prompt is read again. */
 	float PromptIn = 0;
+	FString SunLine;
+	/** Seconds the sun's line stays after T is let go. */
+	float SunLineFor = 0;
 };

@@ -5,6 +5,7 @@
 #pragma once
 
 #include "ArchVizSceneLoader.h"
+#include "ArchVizSun.h"
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 
@@ -44,9 +45,20 @@ public:
 	/** "<element> <kind> option 2 of 3". */
 	FString Describe(const FString& SlotId, const FString& ElementId) const;
 
+	/** False with `-ArchVizNoSky`: there is no sun to move. */
+	bool HasSun() const;
+
+	const ArchViz::FSun& Sun() const { return SunAt; }
+
+	/** Turns the sun there, the bearing wrapped and the elevation clamped (T-565). */
+	void SetSun(double Bearing, double Elevation);
+
 private:
 	/** The template's sky, once, unless `-ArchVizNoSky` (T-405b, DEC-44). */
 	void EnsureSky();
+
+	/** Turns the new sun to `-ArchVizSun=<bearing>,<elevation>`, or the default. */
+	void StartSun();
 
 	/** The exposure and indirect light settings a scene with lamps needs (T-561). */
 	void EnsureExposure();
@@ -59,6 +71,9 @@ private:
 
 	UPROPERTY()
 	TArray<TObjectPtr<AActor>> Sky;
+
+	/** Kept while the viewer is: over a reload, not over a restart. */
+	ArchViz::FSun SunAt;
 
 	ArchViz::FLoadResult Result;
 	FString Dir;
