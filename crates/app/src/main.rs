@@ -97,6 +97,7 @@ mod agent_ui;
 mod assertion;
 mod assets_ui;
 mod bar_ui;
+mod browser;
 mod camera;
 mod chat_ui;
 mod deletion;
@@ -304,6 +305,8 @@ struct App {
     chat: chat_ui::Chat,
     /// What the user types in the assets panel (T-504).
     assets: assets_ui::AssetsUi,
+    /// The library browser (T-571).
+    browser: browser::State,
     /// The material form and the options ticked (T-510b).
     materials: materials_ui::Panel,
     /// The texture folder being converted, if one is (T-513b).
@@ -382,6 +385,7 @@ impl App {
             assertions: assertion::State::default(),
             chat: chat_ui::Chat::default(),
             assets: assets_ui::AssetsUi::default(),
+            browser: browser::State::default(),
             materials: materials_ui::Panel::default(),
             texture_job: None,
             texture_config: None,
@@ -422,6 +426,7 @@ impl App {
         self.draft_preview = None;
         self.equipment = equipment::Panel::default();
         self.room = room::Panel::default();
+        self.browser = browser::State::default();
         self.materials = materials_ui::Panel::default();
         self.roof = None;
         self.operators = operator_ui::State::default();

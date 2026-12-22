@@ -55,6 +55,38 @@ impl App {
     /// A proposal already waiting is never replaced (T-250). False when it
     /// was neither held nor committed; why is then shown (T-575).
     pub(crate) fn hold(&mut self, what: &str, pending: Pending) -> bool {
+        self.hold_at(what, pending, true)
+    }
+
+    /// Proposes `actions` and waits for Confirm whatever the auto-commit
+    /// level: a removal is never silent (T-571).
+    pub(crate) fn propose_for_review(&mut self, what: &str, actions: Vec<Action>) {
+        if self.refused_by_pending(what) {
+            return;
+        }
+        let Some(session) = &self.session else {
+            return;
+        };
+        let commands = actions
+            .into_iter()
+            .map(|action| {
+                let (id, idempotency_key) = session.ids();
+                archviz_core::Command {
+                    id,
+                    idempotency_key,
+                    action,
+                }
+            })
+            .collect();
+        match session.propose_commands(commands) {
+            Ok(pending) => {
+                self.hold_at(what, pending, false);
+            }
+            Err(e) => self.refuse(format!("{what}: {e}")),
+        }
+    }
+
+    fn hold_at(&mut self, what: &str, pending: Pending, may_commit: bool) -> bool {
         if self.refused_by_pending(what) {
             return false;
         }
@@ -63,7 +95,7 @@ impl App {
         };
         self.refusal = None;
         let review = Review::new(&session.document(), pending);
-        if let Some(confirmed) = review.auto(&self.settings) {
+        if may_commit && let Some(confirmed) = review.auto(&self.settings) {
             let done = match session.commit(&confirmed) {
                 Ok(version) => {
                     // Logged as the user's, with what the review listed as

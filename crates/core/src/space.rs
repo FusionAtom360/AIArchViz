@@ -375,8 +375,10 @@ pub fn boundary_outline(
     }
 }
 
+mod areas;
 mod grid;
 
+pub use areas::{EnclosedArea, enclosed_areas};
 use grid::Grid;
 
 #[cfg(test)]

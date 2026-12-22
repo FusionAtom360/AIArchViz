@@ -54,6 +54,7 @@ pub enum Action {
     CreateLightingPreset(CreateLightingPreset),
     ImportMaterial(Box<ImportMaterial>),
     ImportModel(Box<ImportModel>),
+    SetMaterial(SetMaterial),
 }
 
 impl Action {
@@ -103,6 +104,7 @@ impl Action {
             Action::CreateLightingPreset(_) => "create_lighting_preset",
             Action::ImportMaterial(_) => "import_material",
             Action::ImportModel(_) => "import_model",
+            Action::SetMaterial(_) => "set_material",
         }
     }
 }

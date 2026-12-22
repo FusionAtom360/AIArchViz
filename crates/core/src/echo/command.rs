@@ -163,8 +163,12 @@ impl<'a> Names<'a> {
             Action::ImportMaterial(a) => {
                 let carried = a.asset.may_package == Some(true)
                     && package_form(Some(&a.asset)) == PackageForm::Model;
+                let category = match a.category.as_deref().map(str::trim) {
+                    Some(c) if !c.is_empty() => format!(", category {c:?}"),
+                    _ => String::new(),
+                };
                 format!(
-                    "Import material {:?} with its textures, fidelity {}, tile size {}, license {:?} ({}); {}",
+                    "Import material {:?} with its textures, fidelity {}, tile size {}, license {:?} ({}){category}; {}",
                     a.name,
                     fidelity_word(a.asset.fidelity),
                     tile(&a.tile_size),
@@ -177,6 +181,7 @@ impl<'a> Names<'a> {
                     }
                 )
             }
+            Action::SetMaterial(a) => self.set_material(a),
             Action::ImportModel(a) => {
                 let carried = a.asset.may_package == Some(true)
                     && package_form(Some(&a.asset)) == PackageForm::Model;

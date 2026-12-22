@@ -43,6 +43,7 @@ use crate::operator::{ApplyOperator, RemoveOperator};
 use crate::roof_edit::SetRoof;
 use crate::room_edit::{SetCeiling, SetSlab, SetSpace};
 use crate::rotate::{RotateOccurrence, RotateRefusal};
+use crate::set_material::SetMaterial;
 use crate::solver::{LayerA, SolveError, Solver};
 use crate::split::{MergeRefusal, MergeWalls, SplitRefusal, SplitWall};
 use crate::underlay::{self, CreateUnderlay, SetUnderlayCalibration};

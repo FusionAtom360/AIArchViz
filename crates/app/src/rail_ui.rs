@@ -270,7 +270,25 @@ impl App {
                 } else {
                     self.rail_groups(ui, &PLAN_GROUPS, Some(&SELECT));
                 }
+                self.library_row(ui);
             });
+    }
+
+    /// The Assets group: what belongs to the project rather than to a view.
+    fn library_row(&mut self, ui: &mut egui::Ui) {
+        ui.add_space(4.0);
+        ui.label(egui::RichText::new("Assets").weak().small());
+        let waiting = self.assets_waiting();
+        let label = if waiting == 0 {
+            "Library…".to_string()
+        } else {
+            format!("Library… ({waiting})")
+        };
+        let button = egui::Button::new(label).min_size(egui::vec2(ui.available_width(), 0.0));
+        let tip = "Materials, models and textures of the project";
+        if ui.add(button).on_hover_text(tip).clicked() {
+            self.import_ui.library.open = true;
+        }
     }
 
     /// Plan and 3D, Undo and Redo, each pair on a row, then ?.

@@ -36,13 +36,19 @@ pub fn agent_propose_schema() -> Value {
 /// Replaces every definition that holds a coordinate or an integer length.
 fn patch(defs: &mut Map<String, Value>) {
     // The user imports textures, with their license and packaging permission
-    // (10.4, T-513b); the agent is not offered that command.
+    // (10.4, T-513b), and states tile sizes (10.2, T-571); the agent is not
+    // offered those commands.
     if let Some(all) = defs
         .get_mut("Command")
         .and_then(|d| d.get_mut("oneOf"))
         .and_then(Value::as_array_mut)
     {
-        all.retain(|b| !matches!(kind_of(b), Some("import_material" | "import_model")));
+        all.retain(|b| {
+            !matches!(
+                kind_of(b),
+                Some("import_material" | "import_model" | "set_material")
+            )
+        });
     }
     defs.insert(
         "Length".into(),
@@ -59,6 +65,7 @@ fn patch(defs: &mut Map<String, Value>) {
             object(json!({"from": uuid(), "east": length(), "north": length()}), &["from"]),
         ]}),
     );
+    super::area::patch(defs);
     defs.insert(
         "CreateNode".into(),
         object(

@@ -108,6 +108,12 @@ coordinates: a room 12 ft wide and 14 ft deep from the origin has corners (0, 0)
 Then walls, queued with `after`, with node_a and node_b taken from the `id`s in the \
 `created` list of that proposal's result, never from your own command ids; do the same for \
 anything else a queued proposal names that an earlier one creates.
+- For a room inside walls that exist, call create_space with `seed` left out: core finds the \
+enclosed area. Never ask for coordinates, a corner node or a wall's thickness. If core refuses \
+because more than one area could be meant, ask with ask_user which, by the walls and rooms it \
+lists, then send `walls` with labels of that area. Propose it `after` walls still pending. A floor \
+and ceiling are create_slab and create_ceiling, queued `after` the room, with `boundary` \
+{\"kind\": \"from_space\", \"space\": the room's id in `created`}.
 - Find a wall by its nodes: the south wall is the one whose nodes have the least y, the north \
 wall the greatest y, the west wall the least x and the east wall the greatest x (get_entity on \
 its node_a and node_b gives their positions); never ask which wall is the south, north, east \

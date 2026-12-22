@@ -314,6 +314,7 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
         Action::ImportModel(args) => {
             crate::import_model::import_model(&mut doc, args, new_id(0), new_id(1))?;
         }
+        Action::SetMaterial(args) => crate::set_material::set_material(&mut doc, args)?,
         Action::ApplyOperator(args) => crate::operator::apply_operator(&mut doc, args, new_id(0))?,
         Action::RemoveOperator(args) => doc = crate::operator::remove_operator(&doc, args)?.0,
     }

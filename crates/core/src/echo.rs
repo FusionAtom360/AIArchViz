@@ -35,6 +35,7 @@ use crate::operator::{ApplyOperator, RemoveOperator};
 use crate::roof_edit::SetRoof;
 use crate::room_edit::SetSpace;
 use crate::rotate::RotateOccurrence;
+use crate::set_material::{SetMaterial, material_category};
 use crate::split::{MergeWalls, SplitWall, WallEnd};
 use crate::units::{ProjectUnit, format_length};
 use crate::variant_slot::SetVariantSlot;

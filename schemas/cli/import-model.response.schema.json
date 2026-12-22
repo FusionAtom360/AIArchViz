@@ -1558,6 +1558,31 @@
             "idempotency_key"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetMaterial"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_material",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -3209,6 +3234,13 @@
           "minItems": 3,
           "type": "array"
         },
+        "category": {
+          "description": "The material's category, e.g. \"wood\" (T-571).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "name": {
           "type": "string"
         },
@@ -4761,6 +4793,37 @@
       "required": [
         "target",
         "value"
+      ],
+      "type": "object"
+    },
+    "SetMaterial": {
+      "additionalProperties": false,
+      "description": "Sets a material's tile size, its category or both.",
+      "properties": {
+        "category": {
+          "description": "The new category; blank removes it, absent leaves it as is.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "material": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "tile_size": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/TileSize"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The new size of one texture repeat; absent leaves it as is."
+        }
+      },
+      "required": [
+        "material"
       ],
       "type": "object"
     },

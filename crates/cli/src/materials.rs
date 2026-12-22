@@ -40,6 +40,8 @@ pub struct TextureFolder {
     pub may_package: Option<bool>,
     pub source_note: String,
     pub normal_map: NormalMap,
+    /// The material's category, e.g. "wood" (T-571).
+    pub category: Option<String>,
 }
 
 /// `import-material`: imports a folder of PNG and JPEG maps as a material.
@@ -61,6 +63,8 @@ pub struct ImportMaterialRequest {
     pub source_note: String,
     #[serde(default)]
     pub normal_map: NormalMap,
+    #[serde(default)]
+    pub category: Option<String>,
     #[serde(default)]
     pub timestamp_ms: Option<i64>,
     #[serde(default)]
@@ -136,6 +140,7 @@ pub fn prepare_material(
                     tile_size: given.tile_size,
                     asset,
                     base_color: set.base_color,
+                    category: given.category.clone(),
                 },
                 seam_warnings: set
                     .seam_warnings

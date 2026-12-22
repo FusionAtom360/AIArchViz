@@ -3,7 +3,6 @@ use archviz_cli::host::Attached;
 use eframe::egui::Context;
 use serde_json::{Value, json};
 
-use super::list;
 use crate::App;
 use crate::assets_ui::TIER_LABELS;
 use crate::import_ui::Field;
@@ -304,54 +303,5 @@ fn every_function_of_the_built_assets_and_import_panels_is_reachable() {
             place.built,
             place.path
         );
-    }
-}
-
-#[test]
-fn the_library_list_says_fidelity_license_and_whether_it_is_packaged() {
-    use archviz_cli::acquire::LibraryEntry;
-    use archviz_core::{Asset, AssetKind, AssetProvenance, ContentHash, Fidelity, LicenseClass};
-    let entry = |name: &str, may_package| LibraryEntry {
-        name: name.to_string(),
-        asset: Asset {
-            content_hash: ContentHash::from_digest([1; 32]),
-            source_url: None,
-            license: "CC0 1.0".into(),
-            fidelity: Fidelity::Library,
-            converter_log: Vec::new(),
-            license_class: LicenseClass::PublicDomainCc0,
-            license_override_note: None,
-            may_package,
-            provenance: AssetProvenance::default(),
-            kind: AssetKind::Model,
-            maps: Default::default(),
-        },
-        declared: [archviz_core::Length::from_nanometers(0); 3],
-    };
-    let packaged = ("a".to_string(), entry("Bench", Some(true)));
-    let held = ("b".to_string(), entry("Stool", None));
-    let ctx = context();
-    let mut out = Vec::new();
-    let mut output = ctx.run_ui(input(eframe::egui::Pos2::new(10.0, 10.0)), |ui| {
-        list(ui, &[&packaged, &held], "test");
-    });
-    output.textures_delta.clear();
-    for clipped in output.shapes {
-        collect(&clipped.shape, &mut out);
-    }
-    let text: Vec<&str> = out.iter().map(|(t, _)| t.as_str()).collect();
-    for want in [
-        "Name",
-        "Fidelity",
-        "License",
-        "In a delivered package",
-        "Bench",
-        "Library",
-        "Public domain / CC0",
-        "yes",
-        "Stool",
-        "unknown: exports as Proxy",
-    ] {
-        assert!(text.contains(&want), "{want}: {text:?}");
     }
 }

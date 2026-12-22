@@ -73,3 +73,27 @@ Hover on a marking: the door or window in the echo's words (it has no label), th
 3D view: the swept sector of each hinged door, a flat translucent decal on the floor.
 
 Inspect, selected door or window: a "Door" or "Window" section after Geometry. Type (Plain and the styles of the kind); hinged: Hinge, Swings toward, Swing angle; barn: Slides toward, Mounted on, Overlap, Standoff, Rail height. A drop-down proposes on pick, a field on Enter.
+
+## Library browser (T-571; 17-library-browser.svg)
+
+One window, opened by "Library" in the left rail (under an "Assets" group) or "Open library…" in Project, Assets and spending. It takes the place of the T-333f Library window (08-library.svg); what that did is kept.
+
+| Built (library_ui, assets_ui) | In the browser |
+| --- | --- |
+| "Waiting for you (n)": domains, downloads, materials, purchases | Unchanged, at the top, above every tab |
+| Tabs Models, Materials, Rules | Tabs Materials, Models, Textures, Rules |
+| Library list (name, fidelity, license, packaged) | Grid at Small, Medium or Large, or List; a row also shows category, size and whether it is used |
+| "Import model file…" | Models tab (the Add to project action) |
+| "Import texture folder…" | Materials and Textures tabs |
+| Rules: cap, assistant tier, domains, converter tools | Rules tab, unchanged |
+
+| New | Where |
+| --- | --- |
+| Search box, sort (name, recently used, size) | Above the items |
+| Filters: fidelity, license class, packaging permission, tile size known or Proposed, used or unused, category | Above the items. Tile size and category apply to Materials and Textures only |
+| Detail pane: larger preview, name, tile size or declared dimensions with their source, license, source URL, provenance | Right side, for the selected item |
+| "Used by", one Select button per user | Detail pane. Select closes the window and selects the user (from the Constraints tab it opens Inspect, as a row there does) |
+| Edit tile size, Set category | Detail pane of a material. Each is a proposal |
+| Remove from project | Detail pane of an unused item only. A proposal; a used item says what uses it instead |
+
+Lengths are feet-inches-fractions at 1/16 in, `~` off the grid. Thumbnails are drawn on their own thread (T-570); until one arrives its cell is blank.

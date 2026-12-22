@@ -13,6 +13,7 @@ use crate::edit::tests::{EAST, IN, STOREY, center, chain, datum, uid};
 use crate::import_material::ImportMaterial;
 use crate::import_model::ImportModel;
 use crate::room_edit::{SetCeiling, SetSlab};
+use crate::set_material::SetMaterial;
 use crate::underlay::{CreateUnderlay, SetUnderlayCalibration};
 use crate::variant_slot::SetVariantSlot;
 
@@ -385,7 +386,7 @@ fn one_rendering_per_command_kind() {
     rows.extend(table_c(walls, window));
     let covered: BTreeSet<String> = rows.iter().map(|(a, _)| a.kind().to_string()).collect();
     assert_eq!(covered, all_kinds());
-    assert_eq!(covered.len(), 43);
+    assert_eq!(covered.len(), 44);
     for (action, expected) in rows {
         let (text, c, after) = echo(&doc, action);
         assert_eq!(text, expected, "{}", c.action.kind());

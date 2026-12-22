@@ -19,5 +19,6 @@ mod openai;
 mod placement;
 mod proposals;
 mod questions;
+mod rooms;
 mod scripted;
 mod usability;

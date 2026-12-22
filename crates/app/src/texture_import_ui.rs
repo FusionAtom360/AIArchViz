@@ -60,6 +60,8 @@ pub(crate) struct Form {
     pub(crate) may_package: bool,
     pub(crate) source_note: String,
     pub(crate) normal_map: NormalMap,
+    /// Wood, tile, stone and so on; blank is Uncategorized (T-571).
+    pub(crate) category: String,
 }
 
 impl Form {
@@ -77,6 +79,7 @@ impl Form {
             may_package: false,
             source_note: String::new(),
             normal_map: NormalMap::Opengl,
+            category: String::new(),
         }
     }
 
@@ -136,6 +139,7 @@ impl Form {
             may_package: self.may_package.then_some(true),
             source_note: text(Field::SourceNote, "where it is from", &self.source_note)?,
             normal_map: self.normal_map,
+            category: Some(self.category.trim().to_string()).filter(|c| !c.is_empty()),
         };
         Ok((folder, given))
     }
@@ -165,6 +169,13 @@ pub(crate) fn body(ui: &mut egui::Ui, f: &mut Form, error: Option<&FieldError>) 
             }
         });
         text_row(ui, error, Field::Name, "Name", &mut f.name);
+        ui.label("Category");
+        ui.add(
+            egui::TextEdit::singleline(&mut f.category)
+                .hint_text("wood, tile, stone… (optional)")
+                .desired_width(300.0),
+        );
+        ui.end_row();
     });
     section(ui, "Size", |ui| {
         text_row(ui, error, Field::Width, "Width of one repeat", &mut f.width);

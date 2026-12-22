@@ -390,6 +390,7 @@ fn import_material(
         may_package: req.may_package,
         source_note: req.source_note,
         normal_map: req.normal_map,
+        category: req.category,
     };
     let prepared = materials::prepare_material(
         project.dir(),

@@ -102,6 +102,7 @@ impl Step {
 mod materials;
 
 mod assets;
+mod recent_use;
 mod steps;
 use steps::step_extents;
 
