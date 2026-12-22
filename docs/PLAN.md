@@ -1479,7 +1479,7 @@ The tasks T-584 to T-593 come from the owner's feedback of 2026-12-22 on project
 
 **T-590 Shorter import forms, with sizes read from the model.** Spec 10.2, 10.4.
 
-- Build: choosing a model file fills width, depth and height from its extents, editable, with the unit and up axis shown where the file does not state them. Remove "Where the size is from" (recorded automatically), the License text box (the license class stays) and "Why use it anyway". The rule that an Unknown license needs a note is settled with the owner first.
+- Build: choosing a model file fills width, depth and height from its extents, editable, with the unit and up axis shown where the file does not state them. Remove "Where the size is from" (recorded automatically), the License text box (the license class stays) and "Why use it anyway". The owner settled (2026-12-22) that an Unknown license is allowed without a note: it is no longer blocked, and it stays marked Unknown wherever licenses and Proposed items are listed. Record this deviation from spec 10.4 in DECISIONS.md as approved.
 - Done when: app tests for the filled and edited sizes and for both import forms.
 
 **T-591 Remove the list and plan marks of commits without review.** Spec 8, DEC-42.
