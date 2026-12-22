@@ -167,6 +167,11 @@
           "type": "string"
         },
         {
+          "const": "degrees",
+          "description": "Whole degrees of a light's cone.",
+          "type": "string"
+        },
+        {
           "const": "pitch",
           "description": "Rise over run.",
           "type": "string"

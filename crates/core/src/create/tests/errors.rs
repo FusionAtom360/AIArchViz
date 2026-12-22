@@ -111,6 +111,7 @@ fn bad_arguments_are_errors_not_panics() -> Result<(), String> {
         placement: Placement::CeilingMounted {
             x: user(1),
             y: user(1),
+            rotation: Default::default(),
         },
         clearance: None,
         fixed: false,

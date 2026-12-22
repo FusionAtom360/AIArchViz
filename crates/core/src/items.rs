@@ -89,12 +89,13 @@ fn occurrence(
         .ok_or(GeometryError::UnknownEntity { id })
 }
 
-/// The item's quarter turns: stored for floor items, 0 for ceiling items,
-/// and facing away from the wall face for wall-mounted items.
+/// The item's quarter turns: stored for floor and ceiling items, and facing
+/// away from the wall face for wall-mounted items.
 pub(crate) fn rotation(document: &Document, id: Uuid) -> Result<u8, GeometryError> {
     match &occurrence(document, id)?.placement {
-        Placement::Floor { rotation, .. } => Ok(rotation.turns()),
-        Placement::CeilingMounted { .. } => Ok(0),
+        Placement::Floor { rotation, .. } | Placement::CeilingMounted { rotation, .. } => {
+            Ok(rotation.turns())
+        }
         Placement::WallMounted { wall, side, .. } => {
             let w = document
                 .walls

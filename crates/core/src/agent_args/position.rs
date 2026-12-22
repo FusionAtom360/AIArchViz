@@ -65,7 +65,7 @@ fn anchor(doc: &Document, id: Uuid) -> Option<(Option<i64>, Option<i64>)> {
         });
     }
     match &doc.occurrences.get(&id)?.placement {
-        Placement::Floor { x, y, .. } | Placement::CeilingMounted { x, y } => {
+        Placement::Floor { x, y, .. } | Placement::CeilingMounted { x, y, .. } => {
             Some((Some(nm(x.value)), Some(nm(y.value))))
         }
         Placement::WallMounted { .. } => None,

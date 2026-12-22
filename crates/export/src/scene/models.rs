@@ -1,7 +1,8 @@
 //! The model files of the Scene Package (spec 11.3, 12.3; Q-146).
 //!
 //! An occurrence is drawn from a stored model file when its type has a model
-//! that may be packaged, when its type is a template, or when a model variant
+//! that may be packaged, when its type is a template or a light fixture
+//! (T-560), or when a model variant
 //! slot covers it (then a type with neither draws a plain box file). Such a
 //! file has its origin at the center of the footprint on the floor, and the
 //! element is placed by translation and rotation. Every other occurrence
@@ -11,8 +12,8 @@
 use std::collections::BTreeMap;
 
 use archviz_core::{
-    ContentHash, Document, ElementType, Length, PackageForm, Template, TemplateError, Uuid,
-    VariantKind, footprint, format_length, height_range, package_form, quarter_turns,
+    ContentHash, Document, ElementType, Fixture, Length, PackageForm, Template, TemplateError,
+    Uuid, VariantKind, footprint, format_length, height_range, package_form, quarter_turns,
     template_model,
 };
 
@@ -164,6 +165,14 @@ impl<'a> Models<'a> {
         Ok(self.add(write_model_glb(&template_model(&mesh))?))
     }
 
+    fn fixture(&mut self, t: &ElementType, fixture: &Fixture) -> Result<String, SceneError> {
+        let model = fixture
+            .model()
+            .map_err(|e| fail(t, ModelFileProblem::Template(e)))?;
+        let bytes = write_named_model_glb(&model.stored(), &model.slot_names())?;
+        Ok(self.add(bytes))
+    }
+
     /// The library model of `t`, checked, with its textures.
     fn library(&mut self, t: &ElementType, hash: &ContentHash) -> Result<String, SceneError> {
         let bytes = (self.source)(hash).ok_or_else(|| fail(t, ModelFileProblem::Missing))?;
@@ -197,9 +206,13 @@ impl<'a> Models<'a> {
                     self.library(t, &a.content_hash)
                         .map_err(|e| named_file(e, &a.content_hash))?,
                 ),
-                _ => match Template::from_element_type(t) {
-                    Some(template) => Some(self.template(t, &template)?),
-                    None => None,
+                _ => match (
+                    Template::from_element_type(t),
+                    Fixture::from_element_type(t),
+                ) {
+                    (Some(template), _) => Some(self.template(t, &template)?),
+                    (None, Some(fixture)) => Some(self.fixture(t, &fixture)?),
+                    (None, None) => None,
                 },
             },
         };

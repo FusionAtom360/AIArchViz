@@ -52,6 +52,8 @@ pub enum Unit {
     Length,
     Lumens,
     Kelvin,
+    /// Whole degrees of a light's cone.
+    Degrees,
     /// Rise over run.
     Pitch,
     None,
@@ -259,6 +261,8 @@ fn unit_of(path: &str, value: &Value) -> Unit {
         Unit::Lumens
     } else if path.ends_with("/kelvin") {
         Unit::Kelvin
+    } else if path.ends_with("/light/cone") {
+        Unit::Degrees
     } else if value.get("rise").is_some() && value.get("run").is_some() {
         Unit::Pitch
     } else if value.is_i64() || value.is_u64() {

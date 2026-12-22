@@ -293,6 +293,7 @@ fn a_door_interrupts_the_baseboard_and_a_window_does_not() -> Res {
     Ok(())
 }
 
+mod fixtures;
 mod invariants;
 mod params;
 mod removal;

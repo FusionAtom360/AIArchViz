@@ -224,6 +224,7 @@ fn heights_by_placement() -> Result<(), GeometryError> {
         Placement::CeilingMounted {
             x: sourced(100 * IN),
             y: sourced(60 * IN),
+            rotation: Default::default(),
         },
         (100, 60),
     );

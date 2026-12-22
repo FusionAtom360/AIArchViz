@@ -3358,6 +3358,17 @@
       "additionalProperties": false,
       "description": "Light data of a light-fixture occurrence (Q-6, 11.3, 12.4).",
       "properties": {
+        "cone": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced2"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The full beam angle of a Spot, whole degrees from 1 to 180 (T-560).\nAbsent for other kinds and in documents from before it."
+        },
         "ies": {
           "anyOf": [
             {
@@ -4035,6 +4046,10 @@
             "kind": {
               "const": "ceiling_mounted",
               "type": "string"
+            },
+            "rotation": {
+              "$ref": "#/$defs/QuarterTurns",
+              "description": "Turns the item in plan (T-560). Absent while 0."
             },
             "x": {
               "$ref": "#/$defs/Sourced"

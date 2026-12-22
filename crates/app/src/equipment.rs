@@ -131,7 +131,11 @@ impl Draft {
             proposed(Length::from_nanometers(self.center.1)),
         );
         let placement = if self.ceiling {
-            Placement::CeilingMounted { x, y }
+            Placement::CeilingMounted {
+                x,
+                y,
+                rotation: Default::default(),
+            }
         } else {
             let elevation = if self.elevation.trim().is_empty() {
                 proposed(Length::from_nanometers(0))
@@ -155,6 +159,7 @@ impl Draft {
                     kind: self.light_kind,
                     lumens: count("lumens", &self.lumens, LIGHT_LUMENS)?,
                     kelvin: count("kelvin", &self.kelvin, LIGHT_KELVIN)?,
+                    cone: None,
                     ies: None,
                 })
             })

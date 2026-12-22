@@ -777,3 +777,20 @@ MegaLights on
 - Status: measurement recorded; the choices are Proposed for the owner.
 - Measurement: 500 thumbnails on the background thread (480 Proxy spheres at 128 px, 10 textured from a 1024 px map, 10 models) finished in 3.5 to 8 s over five runs. The calling thread spent 50 to 107 microseconds submitting all 500. The longest frame that took up to 8 results was 0.4, 1.2, 4.7, 6.2 and 21.4 ms (a frame at 60 Hz is 16.7 ms); the one run over it is taken to be the thread being preempted, since the calls are non-blocking channel reads, but that was not proven. Test profile, on the development machine while other builds ran. The app does not show thumbnails yet (T-571).
 - Proposed choices: a cache file is named `<sha256>-<size>.png`, the hash taken over everything that shows (the asset's content hash, the Proxy values, the tile, the badge and mark), so two materials on one texture set cannot share a wrong image; sides are 48 to 512 px; a preview image is at most 2 MiB; a textured material is its sphere on the left and the 2 by 2 tile on the right, from the base color map only; the badge is E, L, G or P at the top left and the license mark `?` (Unknown) or `!` (Restricted) at the top right; a model is seen from its front right and above without perspective.
+
+## DEC-65: How a light fixture is modeled, and its Proposed light values
+- Date: 2026-12-21
+- Task or spike: T-560
+- Spec section: none changed. It reads docs/PLAN.md T-560.
+- Status: approved by the owner, 2026-12-21. Placed strips stay non-rotatable.
+- Decision: the ceiling has no hole cut in it, so a recessed can light is only its trim: an assembly 1/4 in deep hanging on the ceiling underside, with the baffle stepped up 1/16 in and the lens face 1/16 in below the ceiling. A cone angle is the full beam angle (UE's cone half angle is half of it). A ceiling-mounted item gains a rotation in quarter turns, set when it is placed; RotateOccurrence still turns Floor items only (Q-85 (6)(a)). A fixture's element type has source `parametric fixture: <kind>`; a hung strip's drop is what its height holds above the 2 1/2 in body, on one 1/2 in stem. scene.json marks only these fixtures `casts_shadow: false`. A light grid of a catalog fixture takes its lumens and Kelvin by size where the command states none.
+- Proposed values (catalog version 11, `defaults/fixtures.rs`): can lights of 4, 5 and 6 in aperture at 600, 700 and 800 lm, 3000 K, 90 degrees; trim 1 1/4 in wider than the aperture. Fluorescent strips 24, 48 and 96 in long overall, 1250 lm for each tube for each 2 ft (a 4 ft two-tube strip is 5000 lm), 4000 K; tubes 1 in across at 2 in centers; sockets 1/2 in; housing 1 1/2 in high; widths 3, 5 and 9 in for 1, 2 and 4 tubes.
+- Rationale: cutting ceilings is not part of the task, and geometry above the underside would be hidden.
+
+## DEC-66: Barn door part sizes
+- Date: 2026-12-21
+- Task or spike: T-556
+- Spec section: none changed. It reads docs/PLAN.md T-556.
+- Status: approved by the owner, 2026-12-21.
+- Decision: the barn door part sizes proposed by T-556 in `crates/core/src/defaults/doors.rs` (catalog version 10) are the catalog values.
+- Rationale: the plan names the parts but not their sizes.

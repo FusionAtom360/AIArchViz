@@ -109,7 +109,7 @@ impl App {
             Placement::WallMounted { elevation, .. } => {
                 ("Derived", "Derived", Some(elevation), None)
             }
-            Placement::CeilingMounted { x, y } => {
+            Placement::CeilingMounted { x, y, .. } => {
                 (source_tag(x.source), source_tag(y.source), None, None)
             }
         };

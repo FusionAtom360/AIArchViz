@@ -28,7 +28,7 @@ pub struct Sourced<T> {
 
 /// A rotation in plan: a whole number of quarter turns counterclockwise
 /// (D-5, Q-5). Serialized as the integer 0, 1, 2 or 3.
-#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, Deserialize)]
+#[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(try_from = "u8", into = "u8")]
 pub struct QuarterTurns(u8);
 
@@ -44,6 +44,10 @@ impl QuarterTurns {
 
     pub const fn turns(self) -> u8 {
         self.0
+    }
+
+    pub(crate) fn is_zero(&self) -> bool {
+        self.0 == 0
     }
 }
 

@@ -73,6 +73,17 @@ pub fn fill_occurrence(o: &mut PlaceOccurrence) {
             right: proposed(CLEARANCE),
         },
     );
+    if let Some(light) = &mut o.light
+        && light.kind == LightKind::Spot
+    {
+        fill(
+            &mut light.cone,
+            Sourced {
+                value: crate::defaults::fixtures::CAN_CONE,
+                source: Source::Proposed,
+            },
+        );
+    }
 }
 
 pub fn fill_slab(s: &mut CreateSlab) {

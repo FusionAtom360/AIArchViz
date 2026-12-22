@@ -214,6 +214,7 @@ pub(super) fn space_assets_and_items(doc: &mut Document, labels: &mut LabelAlloc
             placement: Placement::CeilingMounted {
                 x: user(10 * FT),
                 y: user(6 * FT),
+                rotation: Default::default(),
             },
             clearance: clearance(0),
             fixed: false,
@@ -226,6 +227,7 @@ pub(super) fn space_assets_and_items(doc: &mut Document, labels: &mut LabelAlloc
                 kind: LightKind::Rect,
                 lumens: src(5000, Source::Imported),
                 kelvin: src(4000, Source::Imported),
+                cone: None,
                 ies: Some(ies),
             }),
         },

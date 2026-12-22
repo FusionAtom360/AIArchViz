@@ -92,6 +92,7 @@ fn a_swing_ignores_what_it_cannot_hit() {
         o.placement = Placement::CeilingMounted {
             x: sourced(84 * IN),
             y: sourced(22 * IN),
+            rotation: Default::default(),
         };
     }
     small_box(&mut doc, c);
@@ -280,6 +281,7 @@ fn a_garage_strip_reports_ceiling_items_and_fixed_items_its_panels_reach() {
             o.placement = Placement::CeilingMounted {
                 x: sourced(104 * IN),
                 y: sourced(32 * IN),
+                rotation: Default::default(),
             };
         }
         id

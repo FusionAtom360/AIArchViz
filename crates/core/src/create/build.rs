@@ -174,8 +174,21 @@ pub fn place_occurrence(
     fill_occurrence(&mut a);
     need(&doc.storeys, a.storey)?;
     need(&doc.element_types, a.element_type)?;
+    if let Some(Light {
+        kind,
+        cone: Some(cone),
+        ..
+    }) = &a.light
+    {
+        if *kind != LightKind::Spot {
+            return Err(invalid("only a spot light has a cone angle"));
+        }
+        if !(1..=180).contains(&cone.value) {
+            return Err(invalid("a cone angle is 1 to 180 degrees"));
+        }
+    }
     let initial = match &a.placement {
-        Placement::Floor { x, y, .. } | Placement::CeilingMounted { x, y } => Point {
+        Placement::Floor { x, y, .. } | Placement::CeilingMounted { x, y, .. } => Point {
             x: x.value,
             y: y.value,
         },

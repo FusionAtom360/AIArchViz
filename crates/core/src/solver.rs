@@ -161,7 +161,7 @@ impl Solution {
                 o.center = *center;
                 match &mut o.placement {
                     crate::document::Placement::Floor { x, y, .. }
-                    | crate::document::Placement::CeilingMounted { x, y } => {
+                    | crate::document::Placement::CeilingMounted { x, y, .. } => {
                         x.value = center.x;
                         y.value = center.y;
                     }

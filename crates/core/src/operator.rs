@@ -33,6 +33,7 @@ use crate::document::{
     Clearance, Covering, CoveringHost, CoveringKind, Direction, Document, Feature, Light,
     LightKind, Occurrence, Placement, Point, Properties, PropertyValue, Source, Sourced, WallSide,
 };
+use crate::fixture_model::Fixture;
 use crate::geometry::{WallGeometry, WallProfile, wall_geometry, wall_profiles};
 use crate::identity::Uuid;
 use crate::length::Length;
@@ -236,6 +237,32 @@ pub fn operator_schemas() -> Vec<OperatorSchema> {
     ]
 }
 
+/// The light of element type `id` when it is a catalog fixture (T-560).
+fn catalog_light(doc: &Document, id: Uuid) -> Option<Light> {
+    let t = doc.element_types.get(&id)?;
+    Some(Fixture::from_element_type(t)?.default_light())
+}
+
+/// A light grid of a catalog fixture takes that fixture's lumens and Kelvin,
+/// by size, where the command states none.
+fn catalog_values(doc: &Document, parameters: &mut Properties, proposed: &[String]) {
+    let fixture = match parameters.get("fixture") {
+        Some(PropertyValue::String(s)) => uuid_of(s),
+        _ => None,
+    };
+    let Some(light) = fixture.and_then(|id| catalog_light(doc, id)) else {
+        return;
+    };
+    for (name, value) in [
+        ("lumens", light.lumens.value),
+        ("kelvin", light.kelvin.value),
+    ] {
+        if proposed.iter().any(|p| p == name) {
+            parameters.insert(name.into(), PropertyValue::Integer(value.into()));
+        }
+    }
+}
+
 fn schema_of(operator: &str) -> Option<OperatorSchema> {
     operator_schemas()
         .into_iter()
@@ -294,7 +321,10 @@ pub(crate) fn apply_operator(
             schema.operator, schema.version, args.version
         )));
     }
-    let (parameters, proposed) = resolve(doc, &schema, &args.parameters)?;
+    let (mut parameters, proposed) = resolve(doc, &schema, &args.parameters)?;
+    if schema.operator == "ceiling_light_grid" {
+        catalog_values(doc, &mut parameters, &proposed);
+    }
     let targets: Vec<Uuid> = args
         .targets
         .iter()

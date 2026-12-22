@@ -266,9 +266,14 @@ pub fn document(changed: bool) -> Result<Document, String> {
             kind: kinds[(i % 3) as usize],
             lumens: proposed(800),
             kelvin: proposed(3500),
+            cone: None,
             ies: None,
         };
-        let placement = Placement::CeilingMounted { x: at(x), y: at(y) };
+        let placement = Placement::CeilingMounted {
+            x: at(x),
+            y: at(y),
+            rotation: Default::default(),
+        };
         b.place(storey, fixture, placement, Some(light))?;
     }
 

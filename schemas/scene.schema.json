@@ -340,6 +340,13 @@
     "SceneElement": {
       "additionalProperties": false,
       "properties": {
+        "casts_shadow": {
+          "description": "False for a light fixture, whose light sits on its face and would\notherwise be shadowed by it (DEC-40, T-560). Absent for everything\nelse.",
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
         "collision": {
           "description": "Solids the runtime builds collision from (12.1). Empty for doors and\nwindows, so their openings stay passable.",
           "items": {
@@ -425,6 +432,15 @@
       "additionalProperties": false,
       "description": "A physical light (12.4) at its fixture's footprint center and bottom.",
       "properties": {
+        "cone_degrees": {
+          "description": "The full beam angle of a spot light, when the document gives one.",
+          "format": "uint32",
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "direction": {
           "anyOf": [
             {
@@ -470,6 +486,18 @@
           "maxItems": 3,
           "minItems": 3,
           "type": "array"
+        },
+        "size": {
+          "description": "The extent of a fluorescent fixture's tube array along world X and Y:\nthe size of its rect light.",
+          "items": {
+            "$ref": "#/$defs/Length"
+          },
+          "maxItems": 2,
+          "minItems": 2,
+          "type": [
+            "array",
+            "null"
+          ]
         }
       },
       "required": [
@@ -742,6 +770,11 @@
             "kelvin",
             "none"
           ],
+          "type": "string"
+        },
+        {
+          "const": "degrees",
+          "description": "Whole degrees of a light's cone.",
           "type": "string"
         },
         {

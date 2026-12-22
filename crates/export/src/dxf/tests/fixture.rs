@@ -202,6 +202,7 @@ pub(super) fn plan() -> Document {
             Placement::CeilingMounted {
                 x: user(60 * IN),
                 y: user(100 * IN),
+                rotation: Default::default(),
             },
             (60, 100),
         ),

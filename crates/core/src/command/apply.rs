@@ -94,7 +94,7 @@ fn set_dimension(doc: &mut Document, args: &SetConstraintValue) -> Result<(), Co
                 Axis::Y => o.center.y = value,
             }
             match &mut o.placement {
-                Placement::Floor { x, y, .. } | Placement::CeilingMounted { x, y } => {
+                Placement::Floor { x, y, .. } | Placement::CeilingMounted { x, y, .. } => {
                     let coordinate = match axis {
                         Axis::X => x,
                         Axis::Y => y,
