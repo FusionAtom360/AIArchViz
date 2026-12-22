@@ -10,6 +10,7 @@ use crate::create::fresh;
 use crate::document::{Asset, Document, Fidelity, LicenseClass, Material, Properties, TileSize};
 use crate::identity::Uuid;
 use crate::proxy::ProxyValues;
+use crate::set_material::set_category;
 
 /// Adds an imported texture set and its material.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -23,6 +24,9 @@ pub struct ImportMaterial {
     pub asset: Asset,
     /// The mean of the base color map, kept as the Proxy color (10.2), sRGB.
     pub base_color: [u8; 3],
+    /// The material's category, e.g. "wood" (T-571).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
 }
 
 fn invalid(text: impl Into<String>) -> CommandError {
@@ -56,6 +60,10 @@ pub(crate) fn import_material(
     let material = fresh(&doc.materials, material)?;
     let asset = fresh(&doc.assets, asset)?;
     doc.assets.insert(asset, set.clone());
+    let mut properties = Properties::new();
+    if let Some(category) = &args.category {
+        set_category(&mut properties, category);
+    }
     doc.materials.insert(
         material,
         Material {
@@ -64,7 +72,7 @@ pub(crate) fn import_material(
             tile_size: Some(tile),
             fidelity: set.fidelity,
             proxy: ProxyValues::default().with_base_color(args.base_color),
-            properties: Properties::new(),
+            properties,
         },
     );
     Ok(())
@@ -122,6 +130,7 @@ mod tests {
             },
             asset,
             base_color: [120, 80, 40],
+            category: None,
         }
     }
 

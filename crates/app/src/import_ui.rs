@@ -64,8 +64,9 @@ pub(crate) enum Kind {
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq)]
 pub(crate) enum LibraryTab {
     #[default]
-    Models,
     Materials,
+    Models,
+    Textures,
     Rules,
 }
 

@@ -23,6 +23,7 @@ fn material(asset: Asset) -> Action {
         tile_size: TileSize::square(l(24 * IN), Authority::ManufacturerSpec),
         asset,
         base_color: [200, 180, 150],
+        category: None,
     }))
 }
 

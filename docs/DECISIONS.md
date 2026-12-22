@@ -801,3 +801,12 @@ MegaLights on
 - Spec section: none changed.
 - Status: recorded from the owner.
 - Decision: gate G-18 and the T-552 mockup review passed. No slider door was asked for (Slider is a window type). The owner asked for hover text on other objects (T-578), reported that the Room tool did not propose (T-575) and that the assistant asked for coordinates and nodes to make a room (T-576), and asked that the assistant add no equipment dimensions by default (T-577).
+
+## DEC-68: The library browser's SetMaterial command, category and conventions
+- Date: 2026-12-21
+- Task or spike: T-571
+- Spec section: 8.2 (one command added), 10.2. docs/SPEC.md is not edited.
+- Status: Proposed for the owner.
+- Decision: a new command `set_material` changes a material's tile size, its category or both; the agent is not offered it, since it may not state a tile size. A new tile size on a textured material follows the 10.2 rule: a pixel aspect up to 2% off is logged, beyond that the command is refused (not downgraded). The category is the material property `category`, any text; wood, tile, stone, metal, fabric and paint are only suggestions, and blank removes it. `import_material` takes an optional category, at most once, at import.
+- Browser conventions: "size" sorts by tile area or by the model's declared volume, largest first; "recently used" is the last commit that named the item's id or content hash, so an item nothing has named since it was made sorts last; a tile size is "known" when it is set and not Proposed. Removing an item deletes, in one DeleteEntity, the material or element type, its asset when nothing else names it, and any layer set no wall has that holds the material; it waits for Confirm at every auto-commit level. Library files stay on disk. An accepted download that the document does not hold is listed under Models, without preview, use or removal.
+- Rationale: the plan names "Edit tile size", "Remove" and an editable category, and no command did the first or the third.

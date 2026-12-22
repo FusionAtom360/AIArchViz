@@ -314,6 +314,14 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
         }
         Action::CreateElementType(t) => s.declared(&t.declared_dimensions),
         Action::ImportModel(m) => s.declared(&m.declared_dimensions),
+        Action::SetMaterial(m) => {
+            if let Some(t) = &m.tile_size
+                && t.authority == Authority::UserStatedExact
+            {
+                s.always("/args/tile_size/width", t.width);
+                s.always("/args/tile_size/height", t.height);
+            }
+        }
     }
     s.0
 }

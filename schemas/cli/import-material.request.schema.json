@@ -123,6 +123,13 @@
         "null"
       ]
     },
+    "category": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
     "folder": {
       "description": "The folder that holds the maps.",
       "type": "string"

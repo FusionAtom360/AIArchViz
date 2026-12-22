@@ -1,0 +1,183 @@
+//! The detail pane: the larger picture, what the item is and where it is
+//! from, the actions on it and what uses it.
+
+use archviz_core::{Authority, format_length};
+use eframe::egui;
+
+use super::items::{Item, Key, Size};
+use super::thumbs::Pictures;
+use super::view::{UNCATEGORIZED, fidelity_name, size_words};
+use super::{Browse, CATEGORIES, Edit};
+use crate::assets_ui::class_name;
+
+/// The side of the larger preview.
+const PREVIEW: u32 = 160;
+/// The height kept for the remove button under the scrolled text.
+const REMOVE_ROW: f32 = 36.0;
+
+/// Where a size came from (10.2, D-11).
+fn authority_words(authority: Authority) -> &'static str {
+    match authority {
+        Authority::UserStatedExact => "stated by you",
+        Authority::ManufacturerSpec => "published by the maker",
+        Authority::CadDerived => "from CAD",
+        Authority::MeasuredWithTolerance => "measured",
+        Authority::ProposedDefault => "Proposed",
+        Authority::MeshDerived => "taken from the mesh",
+    }
+}
+
+fn facts(ui: &mut egui::Ui, item: &Item) {
+    match &item.size {
+        Some(Size::Tile(t)) => {
+            ui.label(format!("Tile size {}", size_words(item.size.as_ref())));
+            ui.label(format!("Size from: {}", authority_words(t.authority)));
+        }
+        Some(Size::Declared(d)) => {
+            ui.label(format!(
+                "Declared size {} wide, {} deep, {} high",
+                format_length(d.width),
+                format_length(d.depth),
+                format_length(d.height)
+            ));
+            let from = authority_words(d.authority);
+            ui.label(match &item.size_source {
+                Some(source) => format!("Size from: {from}, {source}"),
+                None => format!("Size from: {from}"),
+            });
+        }
+        None => {
+            ui.label("Tile size: not set");
+        }
+    }
+    ui.label(format!("Fidelity: {}", fidelity_name(item.fidelity)));
+    ui.label(match (&item.license, item.class) {
+        (Some(license), Some(class)) => {
+            format!("License: {license} ({})", class_name(class))
+        }
+        _ => "License: none (a Proxy material)".to_string(),
+    });
+    ui.label(format!(
+        "In a delivered package: {}",
+        item.packaging.words()
+    ));
+    ui.label(format!(
+        "Source URL: {}",
+        item.source_url.as_deref().unwrap_or("none recorded")
+    ));
+    if !item.provenance.is_empty() {
+        ui.label("Provenance:");
+        for line in &item.provenance {
+            ui.weak(line);
+        }
+    }
+}
+
+/// The boxes that change a material; each button makes a proposal.
+fn editing(ui: &mut egui::Ui, item: &Item, edit: &mut Edit, acts: &mut Vec<Browse>) {
+    let Key::Material(id) = item.key else {
+        return;
+    };
+    ui.separator();
+    ui.horizontal(|ui| {
+        ui.label("Width");
+        ui.add(egui::TextEdit::singleline(&mut edit.width).desired_width(90.0));
+        ui.label("Height");
+        ui.add(egui::TextEdit::singleline(&mut edit.height).desired_width(90.0));
+    });
+    if ui.button("Edit tile size").clicked() {
+        acts.push(Browse::TileSize(id));
+    }
+    ui.horizontal(|ui| {
+        ui.label("Category");
+        ui.add(
+            egui::TextEdit::singleline(&mut edit.category)
+                .hint_text(UNCATEGORIZED)
+                .desired_width(110.0),
+        );
+        egui::ComboBox::from_id_salt("browser-category-suggestions")
+            .selected_text("…")
+            .width(20.0)
+            .show_ui(ui, |ui| {
+                for c in CATEGORIES {
+                    ui.selectable_value(&mut edit.category, c.to_string(), c);
+                }
+            });
+        if ui.button("Set category").clicked() {
+            acts.push(Browse::Category(id));
+        }
+    });
+}
+
+pub(super) fn show(
+    ui: &mut egui::Ui,
+    item: &Item,
+    edit: &mut Edit,
+    pictures: &mut Pictures,
+    acts: &mut Vec<Browse>,
+) {
+    // The last row stays below the scrolled text, so it is always in view.
+    egui::ScrollArea::vertical()
+        .id_salt("browser-detail")
+        .max_height(ui.available_height() - REMOVE_ROW)
+        .auto_shrink(false)
+        .show(ui, |ui| {
+            let picture = pictures.get(&item.key, PREVIEW, &item.thumb);
+            let side = egui::vec2(PREVIEW as f32, PREVIEW as f32);
+            // The same room before and after the picture arrives, so nothing
+            // below it moves under the pointer.
+            let (rect, _) = ui.allocate_exact_size(side, egui::Sense::hover());
+            match &picture.texture {
+                Some(texture) => {
+                    egui::Image::new(egui::load::SizedTexture::new(texture.id(), side))
+                        .paint_at(ui, rect);
+                }
+                None => {
+                    ui.painter()
+                        .rect_filled(rect, 2.0, ui.visuals().extreme_bg_color);
+                }
+            }
+            if let Some(why) = &picture.reason {
+                let mut over = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(4.0)));
+                over.shrink_clip_rect(rect);
+                over.label(format!("No preview: {why}"));
+            }
+            ui.strong(&item.name);
+            if item.section != super::Section::Models {
+                ui.label(format!(
+                    "Category: {}",
+                    item.category.as_deref().unwrap_or(UNCATEGORIZED)
+                ));
+            }
+            facts(ui, item);
+            if let Some(note) = item.note {
+                ui.weak(note);
+            }
+            editing(ui, item, edit, acts);
+            ui.separator();
+            ui.strong(format!("Used by ({})", item.users.len()));
+            for user in &item.users {
+                ui.horizontal(|ui| {
+                    let button = egui::Button::new("Select");
+                    if ui.add_enabled(user.entity.is_some(), button).clicked()
+                        && let Some(entity) = user.entity
+                    {
+                        acts.push(Browse::Select(entity));
+                    }
+                    ui.label(&user.label);
+                });
+            }
+        });
+    ui.separator();
+    match &item.remove {
+        Some(ids) => {
+            if ui.button("Remove from project").clicked() {
+                acts.push(Browse::Remove(ids.clone()));
+            }
+        }
+        None if item.used() => {
+            ui.weak("In use: it cannot be removed.");
+        }
+        None => {}
+    }
+}

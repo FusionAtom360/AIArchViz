@@ -76,7 +76,7 @@ Inspect, selected door or window: a "Door" or "Window" section after Geometry. T
 
 ## Library browser (T-571; 17-library-browser.svg)
 
-One window, opened by "Library" in the left rail (under a "Project" group) or "Open library…" in Project, Assets and spending. It takes the place of the T-333f Library window (08-library.svg); what that did is kept.
+One window, opened by "Library" in the left rail (under an "Assets" group) or "Open library…" in Project, Assets and spending. It takes the place of the T-333f Library window (08-library.svg); what that did is kept.
 
 | Built (library_ui, assets_ui) | In the browser |
 | --- | --- |
@@ -92,7 +92,7 @@ One window, opened by "Library" in the left rail (under a "Project" group) or "O
 | Search box, sort (name, recently used, size) | Above the items |
 | Filters: fidelity, license class, packaging permission, tile size known or Proposed, used or unused, category | Above the items. Tile size and category apply to Materials and Textures only |
 | Detail pane: larger preview, name, tile size or declared dimensions with their source, license, source URL, provenance | Right side, for the selected item |
-| "Used by", one Select button per user | Detail pane. Select closes the window, selects the user and shows Inspect |
+| "Used by", one Select button per user | Detail pane. Select closes the window and selects the user (from the Constraints tab it opens Inspect, as a row there does) |
 | Edit tile size, Set category | Detail pane of a material. Each is a proposal |
 | Remove from project | Detail pane of an unused item only. A proposal; a used item says what uses it instead |
 

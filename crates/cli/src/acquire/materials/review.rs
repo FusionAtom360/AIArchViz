@@ -112,6 +112,7 @@ impl Shared {
             may_package: Some(true),
             source_note: format!("Poly Haven, {}", m.source_url),
             normal_map: NormalMap::Opengl,
+            category: None,
         };
         Ok((quarantine(self, &m.slug), given))
     }

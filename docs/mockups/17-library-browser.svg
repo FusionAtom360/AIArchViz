@@ -12,8 +12,8 @@ text{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
 <line x1="104" y1="0" x2="104" y2="772" class="ln"/>
 <text x="12" y="52" class="m sm">Select</text><text x="14" y="75">Select</text>
 <text x="12" y="112" class="m sm">Draw</text><text x="14" y="136">Walls</text><text x="14" y="162">Opening</text><text x="14" y="188">Equipment</text>
-<line x1="6" y1="356" x2="98" y2="356" class="ln"/><text x="12" y="376" class="m sm">Project</text>
-<rect x="6" y="384" width="92" height="24" rx="2" class="sel"/><text x="14" y="401" class="s">Library (1)</text>
+<line x1="6" y1="356" x2="98" y2="356" class="ln"/><text x="12" y="376" class="m sm">Assets</text>
+<rect x="6" y="384" width="92" height="24" rx="2" class="sel"/><text x="14" y="401" class="s">Library… (1)</text>
 
 <rect x="130.5" y="40.5" width="1100" height="716" class="win"/>
 <text x="144" y="59" class="s">Library</text>

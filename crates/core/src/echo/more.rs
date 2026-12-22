@@ -62,6 +62,31 @@ impl<'a> Names<'a> {
         }
     }
 
+    /// `Set material "Oak": tile size 2'-0" (was 1'-0"); category "wood"
+    /// (was Uncategorized)`.
+    pub(super) fn set_material(&self, a: &SetMaterial) -> String {
+        let was = self.get(|x| &x.materials, a.material);
+        let mut parts = Vec::new();
+        if let Some(new) = &a.tile_size {
+            let old = was
+                .and_then(|m| m.tile_size.as_ref())
+                .map_or_else(|| "not set".to_string(), tile);
+            parts.push(format!("tile size {} (was {old})", tile(new)));
+        }
+        if let Some(category) = &a.category {
+            let words = |c: Option<&str>| match c.map(str::trim) {
+                Some(c) if !c.is_empty() => format!("{c:?}"),
+                _ => "Uncategorized".to_string(),
+            };
+            parts.push(format!(
+                "category {} (was {})",
+                words(Some(category)),
+                words(was.and_then(material_category))
+            ));
+        }
+        format!("Set {}: {}", self.entity(a.material, 0), parts.join("; "))
+    }
+
     pub(super) fn add_constraint(&self, a: &AddConstraint) -> String {
         let mut text = match &a.kind {
             ConstraintKind::Distance {

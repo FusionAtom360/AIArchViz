@@ -466,8 +466,17 @@ pub(super) fn table_c(walls: [Uuid; 3], window: Uuid) -> Vec<(Action, &'static s
                 tile_size: TileSize::square(l(24 * IN), Authority::ManufacturerSpec),
                 asset: texture_set(),
                 base_color: [200, 180, 150],
+                category: Some("wood".into()),
             })),
-            r#"Import material "Ash" with its textures, fidelity Library, tile size 2'-0", license "CC0 1.0" (public domain or CC0); its texture files go into exports"#,
+            r#"Import material "Ash" with its textures, fidelity Library, tile size 2'-0", license "CC0 1.0" (public domain or CC0), category "wood"; its texture files go into exports"#,
+        ),
+        (
+            Action::SetMaterial(SetMaterial {
+                material: OAK,
+                tile_size: None,
+                category: Some("wood".into()),
+            }),
+            r#"Set material "Oak": category "wood" (was Uncategorized)"#,
         ),
         (
             Action::ImportModel(Box::new(ImportModel {

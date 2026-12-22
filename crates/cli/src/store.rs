@@ -291,6 +291,14 @@ impl Project {
     /// The committed log entry with sequence `sequence`, read back from
     /// log.jsonl (for naming the commit an undo or redo acts on, T-212).
     pub fn entry(&self, sequence: u64) -> Result<LogEntry, CliError> {
+        self.entries()?
+            .into_iter()
+            .find(|e| e.sequence == sequence)
+            .ok_or_else(|| CliError::new(ErrorCode::NotFound, format!("no log entry {sequence}")))
+    }
+
+    /// Every committed log entry, oldest first, read back from log.jsonl.
+    pub fn entries(&self) -> Result<Vec<LogEntry>, CliError> {
         let log = std::fs::read(self.dir.join(LOG)).map_err(io)?;
         let len = usize::try_from(self.log_len).map_err(|e| io(std::io::Error::other(e)))?;
         let corrupt = |e: String| CliError::new(ErrorCode::CorruptProject, format!("{LOG}: {e}"));
@@ -298,11 +306,7 @@ impl Project {
             .get(..len)
             .ok_or_else(|| corrupt("shorter than committed".to_string()))?;
         let log = std::str::from_utf8(log).map_err(|e| corrupt(e.to_string()))?;
-        log_from_jsonl(log)
-            .map_err(|e| corrupt(e.to_string()))?
-            .into_iter()
-            .find(|e| e.sequence == sequence)
-            .ok_or_else(|| CliError::new(ErrorCode::NotFound, format!("no log entry {sequence}")))
+        log_from_jsonl(log).map_err(|e| corrupt(e.to_string()))
     }
 
     /// Appends one committed entry to the log and flushes it to disk, first

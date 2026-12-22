@@ -67,6 +67,7 @@ mod room_edit;
 mod room_resize_tests;
 mod rotate;
 mod section;
+mod set_material;
 mod solver;
 mod space;
 mod split;
@@ -185,6 +186,7 @@ pub use roof_edit::SetRoof;
 pub use room_edit::{SetCeiling, SetSlab, SetSpace};
 pub use rotate::{RotateOccurrence, RotateRefusal, Turns};
 pub use section::{SECTION_MARGIN, SECTION_STEP, section_range};
+pub use set_material::{CATEGORY, SetMaterial, material_category};
 pub use solver::{
     Conflict, ConstraintReport, FreeClass, LayerA, Member, Outcome, Solution, SolveError, Solver,
     reference_coordinate, reference_coordinates,
