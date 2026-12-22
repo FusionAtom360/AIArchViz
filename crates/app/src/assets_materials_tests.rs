@@ -156,3 +156,39 @@ fn rejecting_a_fetched_material_deletes_its_maps() {
     let text = shown(&ctx, &mut app);
     assert!(!text.iter().any(|t| t == ADD), "{text:?}");
 }
+
+/// T-586: a download added without a Confirm is a success.
+#[test]
+fn a_downloaded_material_committed_without_review_is_a_success() {
+    let (ctx, mut app) = fetched("material-add-auto");
+    app.settings.auto_commit = archviz_core::AutoCommit::AllButBlocked;
+    let before = version(&app);
+    click_on(&ctx, &mut app, CONFIRM);
+    click_on(&ctx, &mut app, ADD);
+    let started = Instant::now();
+    while version(&app) == before {
+        assert!(
+            started.elapsed() < Duration::from_secs(120),
+            "{}",
+            app.message
+        );
+        std::thread::sleep(Duration::from_millis(50));
+        let _ = texts(&ctx, &mut app);
+    }
+    assert!(app.pending.is_none(), "{}", app.message);
+    assert!(
+        app.message
+            .starts_with("Add downloaded material: committed as version"),
+        "{}",
+        app.message
+    );
+    let text = shown(&ctx, &mut app);
+    assert!(!text.iter().any(|t| t.contains("Not imported")), "{text:?}");
+    assert!(!text.iter().any(|t| t == ADD), "{text:?}");
+    assert!(
+        document(&app)
+            .materials
+            .values()
+            .any(|m| m.name == "Painted plaster")
+    );
+}

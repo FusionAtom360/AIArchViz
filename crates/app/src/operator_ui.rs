@@ -413,7 +413,8 @@ pub(crate) fn choose(
                 chosen.as_ref().map(|c| c.kind.name.as_str()),
                 "(not chosen)",
             ),
-            &|recent| type_popup::entries::types(doc, recent, true, &|_, _| None),
+            // The one parameter that takes a type is a light grid's fixture.
+            &|recent| type_popup::entries::light_fixtures(doc, recent),
         );
         if let Some(id) = picked {
             *text = id.to_string();

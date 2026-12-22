@@ -972,3 +972,11 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Proposed choices: (1) A "mouse unit" is Unreal's mouse axis value, which the host's 0.07 sensitivity makes 0.035 degree a mouse count: 100 counts turn the sun 3.5 degrees, a fifth of what they turn the view. If that is too slow, raise the factor. (2) The HUD line reads "Sun: bearing 270°, elevation 3° (plan-relative)", above the prompt and status lines, while T is held and 2 s after; with `-ArchVizNoSky` it reads "Sun: off, no sky (-ArchVizNoSky)" and the mouse turns the view as usual. (3) Up (the wheel away, the mouse forward) raises the sun. (4) Shift slows the mouse only, not the wheel. (5) Backspace returns to the default even when `-ArchVizSun` set another start. (6) A `-ArchVizSun` that is not two numbers is logged and ignored; numbers out of range are wrapped and clamped. (7) Below the horizon nothing is changed about the light: the sky atmosphere itself takes the sun away, giving twilight and then black (looked at with the lamps off).
 - Alternatives considered, not chosen (PLAN): a slider panel, which needs a mouse cursor and breaks first-person flow; a time-of-day scrub, which needs site data (T-566).
 - Seen, not changed: the T-405b sun is far weaker than the fixtures (Q-165). With lamps on, moving the sun changes what is outdoors but hardly anything indoors. The G-22 room therefore has a "Lamps off" lighting preset.
+
+## DEC-110: A light grid's "Fixture" lists light fixtures only
+- Date: 2026-12-22
+- Task or spike: T-586 (owner's feedback at gate G-23)
+- Spec section: none changed.
+- Status: Approved by the owner 2026-12-22. Supersedes DEC-92 in part.
+- Decision: the "Fixture" picker of "Add ceiling light grid" lists only light fixtures: the catalog's cans and strips, and the project's types that are fixtures. This replaces DEC-92 (8), by which it listed every type. The other uses of the type popup keep their lists, and core still takes any type in the command.
+- Rationale: the owner saw models that are not lights offered for a ceiling light grid.

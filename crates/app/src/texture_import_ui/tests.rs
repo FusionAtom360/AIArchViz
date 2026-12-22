@@ -9,7 +9,9 @@ use archviz_core::{Authority, LicenseClass, Uuid};
 use crate::App;
 use crate::scene::Entity;
 use crate::session::Session;
-use crate::test_support::{click_on, confirm_offscreen, context, document, texts, under_review};
+use crate::test_support::{
+    click_on, confirm_offscreen, context, document, texts, under_review, version,
+};
 
 /// The worker `cargo test` builds beside the app's test binary folder.
 fn worker() -> TextureConfig {
@@ -162,5 +164,61 @@ fn a_folder_imported_in_the_app_is_textured_and_exports_like_the_cli() {
     let (result, status) = archviz_cli::run(&args, &body.to_string(), &mut Unused);
     assert_eq!(status, 0, "{result}");
     assert_eq!(tree(&from_cli), from_app);
+    let _ = std::fs::remove_dir_all(&base);
+}
+
+/// T-586 Done when: a folder import that commits without a Confirm is a
+/// success, not "Not imported: committed as version N".
+#[test]
+fn a_folder_import_committed_without_review_is_a_success() {
+    let ctx = context();
+    let mut app = App::new();
+    app.texture_config = Some(worker());
+    let project = crate::session::dimension_tests::bare_room("texture-import-auto");
+    let base = project.parent().unwrap_or(&project).to_path_buf();
+    let maps = base.join("maps");
+    std::fs::create_dir_all(&maps).unwrap_or_else(|e| panic!("{e}"));
+    image::RgbImage::from_pixel(8, 8, image::Rgb([160, 110, 60]))
+        .save(maps.join("Oak_BaseColor.png"))
+        .unwrap_or_else(|e| panic!("{e}"));
+    app.opened(Session::open(&project, Box::new(|| {})));
+    app.settings.auto_commit = archviz_core::AutoCommit::AllButBlocked;
+    let wall: Uuid = *document(&app)
+        .walls
+        .keys()
+        .next()
+        .unwrap_or_else(|| panic!("a wall"));
+    app.plan.selected = Some(Entity::Wall(wall));
+    let _ = texts(&ctx, &mut app);
+    click_on(&ctx, &mut app, "Gypsum board");
+    click_on(&ctx, &mut app, "Import texture folder…");
+    let form = app
+        .materials
+        .import
+        .as_mut()
+        .unwrap_or_else(|| panic!("no form"));
+    form.folder = maps.display().to_string();
+    form.name = "Oak".to_string();
+    (form.width, form.height) = ("2500 mm".into(), "2500 mm".into());
+    form.license_class = LicenseClass::PublicDomainCc0;
+    form.license = "CC0 1.0".to_string();
+    form.source_note = "made by the test".to_string();
+    let before = version(&app);
+    click_on(&ctx, &mut app, "Import and use");
+    finish(&ctx, &mut app);
+    assert!(app.pending.is_none(), "{}", app.message);
+    assert_eq!(version(&app), before + 1, "{}", app.message);
+    assert!(app.materials.import.is_none(), "{}", app.message);
+    assert!(
+        app.message
+            .starts_with("Import texture folder: committed as version"),
+        "{}",
+        app.message
+    );
+    let shown = texts(&ctx, &mut app);
+    assert!(
+        !shown.iter().any(|(t, _)| t.contains("Not imported")),
+        "{shown:?}"
+    );
     let _ = std::fs::remove_dir_all(&base);
 }

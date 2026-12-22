@@ -239,6 +239,28 @@ fn a_variant_is_added_shown_and_removed_and_another_footprint_is_refused() {
     assert!(document(&app).variant_slots.is_empty());
 }
 
+/// T-586 (G-23): a light grid's fixture list holds light fixtures only.
+#[test]
+fn a_light_grids_fixture_list_has_light_fixtures_only() {
+    let (ctx, mut app) = open("type-grid-only");
+    furnish(&mut app);
+    make_type(&mut app, "Lathe", [24, 20, 40]);
+    let space = *document(&app)
+        .spaces
+        .keys()
+        .next()
+        .unwrap_or_else(|| panic!("space"));
+    select(&ctx, &mut app, Entity::Space(space));
+    open_operators(&ctx, &mut app);
+    click_on(&ctx, &mut app, "Add ceiling light grid");
+    click_last(&ctx, &mut app, "(not chosen)");
+    let drawn = words(&ctx, &mut app);
+    for text in ["6 in can light", "Fluorescent strip, 2 tubes, 4 ft"] {
+        assert!(has(&drawn, text), "{text}: {drawn:?}");
+    }
+    assert!(!has(&drawn, "Lathe"), "not a light fixture: {drawn:?}");
+}
+
 #[test]
 fn an_operators_fixture_is_picked_in_the_popup() {
     let (ctx, mut app) = open("type-grid");

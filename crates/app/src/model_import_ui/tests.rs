@@ -170,3 +170,43 @@ fn a_model_imported_in_the_app_is_placed_and_exports_like_the_cli() {
     assert_eq!(tree(&from_cli), from_app);
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// T-586 Done when: an import that commits without a Confirm is a success,
+/// not "Not imported: committed as version N".
+#[test]
+fn a_model_import_committed_without_review_is_a_success() {
+    let Some(config) = config() else { return };
+    let (ctx, mut app) = bare_shop_with_equipment_tool("model-import-auto");
+    app.model_config = Some(config);
+    app.settings.auto_commit = archviz_core::AutoCommit::AllButBlocked;
+    click_on(&ctx, &mut app, "Import model file…");
+    let form = app
+        .equipment
+        .import_model
+        .as_mut()
+        .unwrap_or_else(|| panic!("no form"));
+    form.file = bench().display().to_string();
+    form.name = "Bench".to_string();
+    (form.width, form.depth, form.height) = ("48 in".into(), "24 in".into(), "36 in".into());
+    form.size_source = "the test's data sheet".to_string();
+    form.license_class = LicenseClass::PublicDomainCc0;
+    form.license = "CC0 1.0".to_string();
+    form.source_note = "made by the test".to_string();
+    let before = version(&app);
+    click_on(&ctx, &mut app, "Import model");
+    finish(&ctx, &mut app);
+    assert!(app.pending.is_none(), "{}", app.message);
+    assert_eq!(version(&app), before + 1, "{}", app.message);
+    assert!(app.equipment.import_model.is_none(), "{}", app.message);
+    assert!(
+        app.message
+            .starts_with("Import model file: committed as version"),
+        "{}",
+        app.message
+    );
+    let shown = texts(&ctx, &mut app);
+    assert!(
+        !shown.iter().any(|(t, _)| t.contains("Not imported")),
+        "{shown:?}"
+    );
+}

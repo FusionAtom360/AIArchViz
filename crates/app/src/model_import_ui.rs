@@ -14,7 +14,7 @@ use crate::statechart::ImportAction;
 use archviz_cli::models::{ModelGiven, PreparedModel, prepare_model};
 use archviz_converters::ModelConfig;
 use archviz_core::{
-    Action, Authority, DeclaredDimensions, Fidelity, InputContext, Length, LicenseClass,
+    Action, Authority, Command, DeclaredDimensions, Fidelity, InputContext, Length, LicenseClass,
     ProjectUnit, parse_length,
 };
 use eframe::egui;
@@ -300,19 +300,25 @@ impl App {
     }
 
     fn propose_model(&mut self, project: &std::path::Path, prepared: PreparedModel) {
-        if self.session.as_ref().is_none_or(|s| s.dir() != project) {
+        let Some(session) = self.session.as_ref().filter(|s| s.dir() == project) else {
             self.message = format!("{WHAT}: dropped, its project is no longer open.");
             self.close_import_dialog();
             return;
-        }
+        };
+        let (id, idempotency_key) = session.ids();
+        let command = Command {
+            id,
+            idempotency_key,
+            action: Action::ImportModel(Box::new(prepared.command)),
+        };
         self.message.clear();
-        self.propose_actions(WHAT, vec![Action::ImportModel(Box::new(prepared.command))]);
-        if self.pending.is_none() {
+        // True when it waits for review and when it committed at once.
+        if self.propose(WHAT, vec![command]) {
+            self.close_import_dialog();
+        } else {
             let why = self.message.clone();
             let why = why.strip_prefix(&format!("{WHAT}: ")).unwrap_or(&why);
             self.model_import_failed(why);
-        } else {
-            self.close_import_dialog();
         }
     }
 }

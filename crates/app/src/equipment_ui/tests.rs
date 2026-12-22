@@ -317,3 +317,39 @@ fn a_ceiling_mounted_item_can_be_a_light() {
         (Source::Proposed, Source::Proposed)
     );
 }
+
+/// T-586 Done when: choosing a type that is not a fixture puts the placement
+/// back on the floor, so an item chosen after a light does not hang from the
+/// ceiling. The box still changes it by hand.
+#[test]
+fn a_type_that_is_no_fixture_goes_back_to_the_floor_after_a_light() {
+    let (ctx, mut app) = bare_shop_with_equipment_tool("equipment-after-light");
+    make_type(
+        &ctx,
+        &mut app,
+        "Compressor",
+        [Length::from_nanometers(24 * INCH); 3],
+    );
+    choose_type(&ctx, &mut app, "6 in can light");
+    assert!(app.equipment.ceiling, "a fixture hangs from the ceiling");
+    // The light is being placed when another type is chosen.
+    app.equipment_click((100 * INCH, 60 * INCH));
+    choose_type(&ctx, &mut app, "Compressor");
+    assert!(!app.equipment.ceiling);
+    let draft = app.equipment.draft.as_ref();
+    assert!(draft.is_some_and(|d| !d.ceiling && !d.light), "{draft:?}");
+    click_on(&ctx, &mut app, "Propose");
+    accept_all(&mut app);
+    confirm_offscreen(&mut app);
+    let doc = doc_of(&app);
+    let Some(o) = doc.occurrences.values().next() else {
+        panic!("{}", app.message);
+    };
+    assert!(matches!(o.placement, archviz_core::Placement::Floor { .. }));
+    assert!(o.light.is_none());
+
+    // Still changeable by hand.
+    click_on(&ctx, &mut app, "Ceiling-mounted");
+    app.equipment_click((200 * INCH, 60 * INCH));
+    assert!(app.equipment.draft.as_ref().is_some_and(|d| d.ceiling));
+}

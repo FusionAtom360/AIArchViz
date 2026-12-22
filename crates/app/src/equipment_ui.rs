@@ -49,14 +49,15 @@ impl App {
             .inner;
         if let Some(c) = picked.and_then(|id| catalog::lookup(&doc, id)) {
             self.equipment.chosen = Some(c.id);
+            // A fixture hangs from the ceiling and anything else goes back to
+            // the floor (T-586); the box below still changes it by hand.
+            self.equipment.ceiling = Fixture::from_element_type(&c.kind).is_some();
             if let Some(draft) = self.equipment.draft.take() {
                 let mut draft = draft.of(&c.kind);
                 draft.element_type = c.id;
                 draft.type_name = c.kind.name.clone();
+                draft.ceiling = self.equipment.ceiling;
                 self.equipment.draft = Some(draft);
-            }
-            if Fixture::from_element_type(&c.kind).is_some() {
-                self.equipment.ceiling = true;
             }
         } else if let Some(c) = &chosen {
             let d = &c.kind.declared_dimensions;

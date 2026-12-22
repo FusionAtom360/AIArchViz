@@ -46,6 +46,13 @@ fn item(doc: &Document, id: Uuid, t: &ElementType) -> Item {
     item
 }
 
+/// The light fixtures alone, the project's and the catalog's (DEC-110).
+pub(crate) fn light_fixtures(doc: &Document, recent: &BTreeMap<String, u64>) -> Vec<Entry> {
+    let mut list = types(doc, recent, true, &|_, _| None);
+    list.retain(|e| e.item.category.as_deref() == Some(FIXTURES));
+    list
+}
+
 /// Every type of the project, by name; `fixtures` adds the catalog's. `recent` is the last
 /// commit that named each id. `refused` says why a type cannot be picked.
 pub(crate) fn types(

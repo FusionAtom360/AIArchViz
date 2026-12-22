@@ -328,21 +328,23 @@ impl App {
             });
         }
         self.message.clear();
-        self.propose(WHAT, commands);
-        if self.pending.is_none() {
+        // True when it waits for review and when it committed at once.
+        if !self.propose(WHAT, commands) {
             let why = self.message.clone();
             let why = why.strip_prefix(&format!("{WHAT}: ")).unwrap_or(&why);
             self.import_failed(why);
-        } else {
-            self.close_import_dialog();
-            let notes: Vec<String> = prepared
-                .seam_warnings
-                .into_iter()
-                .chain(prepared.skipped)
-                .collect();
-            if !notes.is_empty() {
-                self.message = format!("{WHAT}: {}.", notes.join("; "));
-            }
+            return;
+        }
+        self.close_import_dialog();
+        let notes: Vec<String> = prepared
+            .seam_warnings
+            .into_iter()
+            .chain(prepared.skipped)
+            .collect();
+        if !notes.is_empty() {
+            // After the commit's own line, when it committed at once.
+            let notes = format!("{WHAT}: {}.", notes.join("; "));
+            self.message = format!("{} {notes}", self.message).trim_start().to_string();
         }
     }
 }
