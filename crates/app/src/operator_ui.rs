@@ -358,8 +358,8 @@ impl App {
             parameters,
             targets,
         });
-        self.propose_with_types(&what, vec![action]);
-        if self.pending.is_some() {
+        // True when it waits for review and when it committed at once.
+        if self.propose_with_types(&what, vec![action]) {
             self.operators.draft = None;
         }
     }

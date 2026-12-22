@@ -40,10 +40,10 @@ pub(crate) fn name(doc: &Document, id: Uuid) -> Option<String> {
 
 impl App {
     /// Proposes `actions`, making first the type of each catalog fixture
-    /// they name that the project has none for.
-    pub(crate) fn propose_with_types(&mut self, what: &str, mut actions: Vec<Action>) {
+    /// they name that the project has none for. False as `propose` is.
+    pub(crate) fn propose_with_types(&mut self, what: &str, mut actions: Vec<Action>) -> bool {
         let Some(session) = &self.session else {
-            return;
+            return false;
         };
         let doc = session.document();
         let command = |action| {
@@ -73,7 +73,7 @@ impl App {
             });
         }
         commands.extend(actions.into_iter().map(command));
-        self.propose(what, commands);
+        self.propose(what, commands)
     }
 }
 

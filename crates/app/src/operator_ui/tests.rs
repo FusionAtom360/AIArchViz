@@ -231,6 +231,33 @@ fn a_light_grid_needs_a_fixture_and_its_lights_select_the_grid() {
     assert_eq!(scene.pick(light.center, 0), Some(Entity::Feature(feature)));
 }
 
+/// T-586: an operator that commits without a Confirm closes its form.
+#[test]
+fn an_operator_committed_without_review_closes_its_form() {
+    let (ctx, mut app, doc) = opened("operator-auto");
+    let space = *doc
+        .spaces
+        .keys()
+        .next()
+        .unwrap_or_else(|| panic!("a space"));
+    app.plan.selected = Some(Entity::Space(space));
+    open_operators(&ctx, &mut app);
+    click_on(&ctx, &mut app, "Add ceiling light grid");
+    let fixture = doc.element_types.keys().next();
+    let fixture = fixture.unwrap_or_else(|| panic!("a type")).to_string();
+    let draft = app.operators.draft.as_mut();
+    draft
+        .unwrap_or_else(|| panic!("the form is open"))
+        .fields
+        .insert("fixture".into(), fixture);
+    app.settings.auto_commit = archviz_core::AutoCommit::AllButBlocked;
+    let before = version(&app);
+    click_on(&ctx, &mut app, "Propose");
+    assert!(app.pending.is_none(), "{}", app.message);
+    assert_eq!(version(&app), before + 1, "{}", app.message);
+    assert!(app.operators.draft.is_none(), "the form stayed open");
+}
+
 /// A slab is offered the floor finish and nothing else.
 #[test]
 fn a_slab_is_offered_the_floor_finish() {

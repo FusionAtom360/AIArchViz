@@ -2,7 +2,9 @@ use crate::App;
 use crate::model3d::{Item, Model};
 use crate::scene::Entity;
 use crate::session::Session;
-use crate::test_support::{click_on, confirm_offscreen, context, document, texts, under_review};
+use crate::test_support::{
+    click_on, confirm_offscreen, context, document, texts, under_review, version,
+};
 use archviz_cli::ExportFormat;
 use archviz_core::{
     Action, Boundary, CreateCeiling, CreateRoof, CreateSlab, CreateSpace, Direction, Length, Point,
@@ -130,6 +132,24 @@ fn a_new_material_without_a_name_proposes_nothing() {
     click_on(&ctx, &mut app, "Create and use");
     assert!(app.pending.is_none());
     assert!(app.message.contains("name"), "{}", app.message);
+}
+
+/// T-586: a new material that commits without a Confirm closes its form.
+#[test]
+fn a_new_material_committed_without_review_closes_its_form() {
+    let (ctx, mut app) = open("mat-new-auto");
+    let wall = first_wall(&app);
+    select(&ctx, &mut app, Entity::Wall(wall));
+    click_on(&ctx, &mut app, "Gypsum board");
+    click_on(&ctx, &mut app, "New material…");
+    let form = app.materials.new.as_mut();
+    form.unwrap_or_else(|| panic!("no form")).name = "Teal".to_string();
+    app.settings.auto_commit = archviz_core::AutoCommit::AllButBlocked;
+    let before = version(&app);
+    click_on(&ctx, &mut app, "Create and use");
+    assert!(app.pending.is_none(), "{}", app.message);
+    assert_eq!(version(&app), before + 1, "{}", app.message);
+    assert!(app.materials.new.is_none(), "the form stayed open");
 }
 
 /// Done when 2: the variant selector changes the selected option of a

@@ -473,8 +473,8 @@ impl App {
             idempotency_key: use_key,
             action,
         };
-        self.propose(what, vec![create, apply]);
-        if self.pending.is_some() {
+        // True when it waits for review and when it committed at once.
+        if self.propose(what, vec![create, apply]) {
             self.materials.new = None;
         }
     }
