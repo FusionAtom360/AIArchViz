@@ -32,6 +32,7 @@ fn room() -> Document {
             tile_size: None,
             fidelity: Fidelity::Proxy,
             proxy: Default::default(),
+            transparency: None,
             properties: Default::default(),
         },
     );

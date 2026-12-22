@@ -106,6 +106,7 @@ pub use create::{
     AddConstraint, CreateCeiling, CreateDatum, CreateElementType, CreateMaterial, CreateRoof,
     CreateSlab, CreateSpace, CreateWall, PlaceOccurrence, catalog_materials,
 };
+pub use defaults::opening_materials::{OpeningMaterial, opening_slot_material};
 pub use defaults::{
     CATALOG_VERSION, CEILING_HEIGHT, CEILING_THICKNESS, CLEARANCE, EAVE_OVERHANG, EYE_HEIGHT,
     FASCIA_DEPTH, FLOOR_TO_FLOOR, MEASURED_TOLERANCE, MIN_JAMB_DISTANCE, OpeningSize,
@@ -172,7 +173,7 @@ pub use proposal::{
     Flag, Proposal, ProposeError, ProposedAction, commit, derive, prepare, prepare_grouped,
     propose,
 };
-pub use proxy::{GYPSUM_BOARD, ProxyValues, Thousandths, WOOD_STUD};
+pub use proxy::{GYPSUM_BOARD, ProxyValues, Thousandths, Transparency, WOOD_STUD};
 pub use report::{LengthChange, ReportError, diff, length_changes};
 pub use roof::{RoofGeometry, RoofProblem, derive_roofs, roof_geometry, roof_outline};
 pub use roof_edit::SetRoof;

@@ -23,7 +23,7 @@ use serde::{Deserialize, Serialize};
 
 use crate::identity::{Label, LabelAllocator, Uuid};
 use crate::length::Length;
-use crate::proxy::ProxyValues;
+use crate::proxy::{ProxyValues, Transparency};
 use crate::units::ProjectUnit;
 
 mod furnishings;

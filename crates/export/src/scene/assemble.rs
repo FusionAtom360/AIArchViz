@@ -58,12 +58,12 @@ pub(super) fn scene_and_assets(
         if let Some(missing) = e
             .material_slots
             .values()
-            .find(|m| !doc.materials.contains_key(m))
+            .find(|m| !doc.materials.contains_key(m) && OpeningMaterial::of_id(**m).is_none())
         {
             return Err(SceneError::UnknownMaterial(*missing));
         }
     }
-    let (materials, texture_files) = materials(doc, source)?;
+    let (materials, texture_files) = materials(doc, source, &elements)?;
     assets.extend(texture_files);
     let storeys = doc
         .storeys

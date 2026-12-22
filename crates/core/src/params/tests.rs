@@ -240,6 +240,7 @@ fn tile_doc(asset: bool, tile_size: Option<TileSize>) -> Document {
                 Fidelity::Proxy
             },
             proxy: Default::default(),
+            transparency: None,
             properties: Default::default(),
         },
     );

@@ -23,6 +23,7 @@ pub(super) fn scene_doc() -> Document {
                 tile_size: None,
                 fidelity: Fidelity::Proxy,
                 proxy: Default::default(),
+                transparency: None,
                 properties: Default::default(),
             },
         );

@@ -137,4 +137,6 @@ pub fn build(root: &Path, engine: &Path) -> Result<(), String> {
 }
 
 #[cfg(test)]
+mod glass;
+#[cfg(test)]
 mod tests;

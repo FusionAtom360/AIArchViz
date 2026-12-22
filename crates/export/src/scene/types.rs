@@ -159,6 +159,10 @@ pub struct SceneMaterial {
     /// "assets/textures/<sha256 hex>.png".
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     pub textures: BTreeMap<MapKind, String>,
+    /// Glass (T-557): a runtime draws this in place of the base color,
+    /// roughness and metallic values. Absent for an opaque material.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub transparency: Option<Transparency>,
 }
 
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]

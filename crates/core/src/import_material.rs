@@ -64,6 +64,7 @@ pub(crate) fn import_material(
             tile_size: Some(tile),
             fidelity: set.fidelity,
             proxy: ProxyValues::default().with_base_color(args.base_color),
+            transparency: None,
             properties: Properties::new(),
         },
     );

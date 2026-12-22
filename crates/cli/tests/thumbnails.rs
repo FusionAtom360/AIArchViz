@@ -361,6 +361,7 @@ fn a_request_says_what_a_material_or_model_looks_like() {
         tile_size: tile,
         fidelity: Fidelity::Library,
         proxy: ProxyValues::default(),
+        transparency: None,
         properties: Default::default(),
     };
     let r = material_request(&material, Some(&asset), 128);

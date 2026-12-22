@@ -129,6 +129,7 @@ pub(crate) fn labeled_chain() -> (Document, [Uuid; 3], [Uuid; 3], Uuid) {
                 tile_size: None,
                 fidelity: Fidelity::Proxy,
                 proxy: Default::default(),
+                transparency: None,
                 properties: Properties::new(),
             },
         );

@@ -88,6 +88,19 @@ impl Default for ProxyValues {
     }
 }
 
+/// What makes a Proxy material glass (T-557): how much of it is haze, the
+/// light it lets through and how rough its surface is. It has no textures,
+/// and its index of refraction is fixed in the runtime.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Hash, Serialize, Deserialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct Transparency {
+    /// 0 is perfectly clear and 1000 opaque.
+    pub opacity: Thousandths,
+    /// sRGB, 0 to 255 per channel.
+    pub tint: [u8; 3],
+    pub roughness: Thousandths,
+}
+
 /// The catalog gypsum board (Q-140).
 pub const GYPSUM_BOARD: ProxyValues = ProxyValues {
     base_color: [235, 235, 230],

@@ -597,6 +597,17 @@
             }
           ],
           "description": "One texture repeat, when the material has a tile size."
+        },
+        "transparency": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Transparency"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Glass (T-557): a runtime draws this in place of the base color,\nroughness and metallic values. Absent for an opaque material."
         }
       },
       "required": [
@@ -719,6 +730,37 @@
       "maximum": 1000,
       "minimum": 0,
       "type": "integer"
+    },
+    "Transparency": {
+      "additionalProperties": false,
+      "description": "What makes a Proxy material glass (T-557): how much of it is haze, the\nlight it lets through and how rough its surface is. It has no textures,\nand its index of refraction is fixed in the runtime.",
+      "properties": {
+        "opacity": {
+          "$ref": "#/$defs/Thousandths",
+          "description": "0 is perfectly clear and 1000 opaque."
+        },
+        "roughness": {
+          "$ref": "#/$defs/Thousandths"
+        },
+        "tint": {
+          "description": "sRGB, 0 to 255 per channel.",
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "opacity",
+        "tint",
+        "roughness"
+      ],
+      "type": "object"
     },
     "Unit": {
       "description": "The unit of every length in scene.json.",

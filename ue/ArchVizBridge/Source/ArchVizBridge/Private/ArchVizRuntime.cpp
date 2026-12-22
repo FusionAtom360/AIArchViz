@@ -3,6 +3,7 @@
 #include "ArchVizRuntime.h"
 
 #include "ArchVizLoadCommon.h"
+#include "Components/PrimitiveComponent.h"
 #include "ConstrainedDelaunay2.h"
 #include "Polygon2.h"
 #include "Components/PointLightComponent.h"
@@ -317,12 +318,30 @@ namespace ArchViz
 		{
 			return SetStandInMaterial(Component, MaterialId);
 		}
-		UMaterialInstanceDynamic* Instance = NewInstance(Component);
+		UMaterialInstanceDynamic* Instance = MakeInstance(Component, *Look);
 		if (!Instance)
 		{
 			return false;
 		}
-		const FMaterial& Material = Look->Material;
+		for (int32 I = 0; I < FMath::Max(1, Component.GetNumMaterials()); ++I)
+		{
+			Component.SetMaterial(I, Instance);
+		}
+		return true;
+	}
+
+	UMaterialInstanceDynamic* FMaterialSet::MakeInstance(UObject& Outer, const FLook& Look)
+	{
+		const FMaterial& Material = Look.Material;
+		if (Material.bTransparent)
+		{
+			return MakeGlassInstance(Outer, Material);
+		}
+		UMaterialInstanceDynamic* Instance = MakeMasterInstance(Outer);
+		if (!Instance)
+		{
+			return nullptr;
+		}
 		Instance->SetScalarParameterValue(TEXT("Checker"), 0);
 		Instance->SetVectorParameterValue(TEXT("Color"), FLinearColor::FromSRGBColor(Material.BaseColor));
 		Instance->SetScalarParameterValue(TEXT("Roughness"), Material.Roughness);
@@ -333,13 +352,13 @@ namespace ArchViz
 			static_cast<float>(Material.bHasTile ? Material.TileHeightCm : DefaultTileCm));
 		for (const FMapSlot& Slot : MapSlots)
 		{
-			if (const TStrongObjectPtr<UTexture2D>* Texture = Look->Maps.Find(Slot.Texture))
+			if (const TStrongObjectPtr<UTexture2D>* Texture = Look.Maps.Find(Slot.Texture))
 			{
 				Instance->SetTextureParameterValue(Slot.Texture, Texture->Get());
 				Instance->SetScalarParameterValue(Slot.Use, 1);
 			}
 		}
-		return true;
+		return Instance;
 	}
 
 	bool SetStandInMaterial(UPrimitiveComponent& Component, const FString& MaterialId)

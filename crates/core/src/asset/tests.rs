@@ -340,6 +340,7 @@ fn material(fidelity: Fidelity, asset: Option<Uuid>) -> Material {
         tile_size: Some(TileSize::square(len(24 * IN), Authority::ManufacturerSpec)),
         fidelity,
         proxy: Default::default(),
+        transparency: None,
         properties: Default::default(),
     }
 }

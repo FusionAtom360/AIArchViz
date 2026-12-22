@@ -18,6 +18,8 @@ namespace ArchViz
 	/** A material of a model file: glTF's metallic-roughness set. */
 	struct FModelMaterial
 	{
+		/** The material's name in the file, a procedural model's slot; empty without one. */
+		FString Name;
 		/** The base color factor, linear. */
 		FLinearColor BaseColor = FLinearColor::White;
 		float Roughness = 1;

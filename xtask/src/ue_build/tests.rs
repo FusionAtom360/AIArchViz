@@ -259,7 +259,7 @@ fn the_master_material_is_in_the_plugin_and_cooked() -> Result<(), String> {
 }
 
 /// Runs `command` to the end, killing it after `limit`.
-fn finish_within(command: &mut Command, limit: Duration) -> Result<(), String> {
+pub(super) fn finish_within(command: &mut Command, limit: Duration) -> Result<(), String> {
     let mut child = command.spawn().map_err(|e| e.to_string())?;
     let start = Instant::now();
     loop {

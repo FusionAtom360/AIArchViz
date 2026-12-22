@@ -242,6 +242,7 @@ pub fn create_material(
             tile_size: args.tile_size,
             fidelity: Fidelity::Proxy,
             proxy: args.proxy.unwrap_or_default(),
+            transparency: None,
             properties: args.properties.clone(),
         },
     );
