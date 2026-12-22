@@ -1,6 +1,7 @@
 //! The Proposed items, texture files, materials and lights of the package.
 
 use super::*;
+use archviz_core::{Fixture, quarter_turns};
 
 /// The Proposed items of the package: every Proposed value, then each element
 /// type exported as its Proxy box because its model may not be packaged (10.4).
@@ -150,7 +151,20 @@ pub(super) fn lights(doc: &Document) -> Result<Vec<SceneLight>, SceneError> {
             // except for a half nanometer, which rounds toward the minimum.
             length((i128::from(a.nanometers()) + i128::from(b.nanometers())).div_euclid(2))
         };
+        // A strip's light is as large as its tube array, turned as it is.
+        let size = match l.kind {
+            LightKind::Rect => doc
+                .element_types
+                .get(&o.element_type)
+                .and_then(Fixture::from_element_type)
+                .and_then(|f| f.emitter_size()),
+            LightKind::Point | LightKind::Spot => None,
+        };
+        let turns = quarter_turns(doc, *id).map_err(GltfError::Geometry)?;
+        let size = size.map(|[x, y]| if turns % 2 == 0 { [x, y] } else { [y, x] });
         out.push(SceneLight {
+            cone_degrees: l.cone.as_ref().map(|c| c.value),
+            size,
             id: *id,
             kind: l.kind,
             lumens: l.lumens.value,

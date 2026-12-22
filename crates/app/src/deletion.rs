@@ -170,8 +170,10 @@ impl App {
             })
             .collect();
         match session.propose_commands(commands) {
-            Ok(pending) => self.hold("Delete", pending),
-            Err(e) => self.message = format!("Delete: {}", readable(&doc, &e)),
+            Ok(pending) => {
+                self.hold("Delete", pending);
+            }
+            Err(e) => self.refuse(format!("Delete: {}", readable(&doc, &e))),
         }
     }
 }

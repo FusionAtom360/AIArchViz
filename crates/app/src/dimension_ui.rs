@@ -63,7 +63,7 @@ impl App {
                     self.propose_actions(&what, vec![action]);
                 }
             }
-            Some((_, Err(e))) => self.message = format!("Dimension: {e}"),
+            Some((_, Err(e))) => self.refuse(format!("Dimension: {e}")),
             None => {}
         }
     }
@@ -130,10 +130,12 @@ impl App {
         };
         let action = Action::RemoveConstraint(RemoveConstraint { constraint });
         match session.propose(action) {
-            Ok(pending) => self.hold("Remove dimension", pending),
+            Ok(pending) => {
+                self.hold("Remove dimension", pending);
+            }
             Err(e) => {
                 let why = crate::deletion::readable(&session.document(), &e);
-                self.message = format!("Remove dimension: {why}");
+                self.refuse(format!("Remove dimension: {why}"));
             }
         }
     }
@@ -215,7 +217,7 @@ impl App {
                     self.propose_actions(&what, vec![action]);
                 }
             }
-            Some((_, Err(e))) => self.message = format!("Fixed: {e}"),
+            Some((_, Err(e))) => self.refuse(format!("Fixed: {e}")),
             None => {}
         }
     }
@@ -262,7 +264,7 @@ impl App {
                     self.propose_actions(&what, vec![action]);
                 }
             }
-            Some((_, Err(e))) => self.message = format!("Retype: {e}"),
+            Some((_, Err(e))) => self.refuse(format!("Retype: {e}")),
             None => {}
         }
     }
@@ -295,7 +297,7 @@ impl App {
         {
             match dimension::set_status_action(&doc, id, to) {
                 Ok(action) => self.propose_actions(text, vec![action]),
-                Err(e) => self.message = format!("{text}: {e}"),
+                Err(e) => self.refuse(format!("{text}: {e}")),
             }
         }
     }

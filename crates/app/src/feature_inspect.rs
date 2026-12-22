@@ -159,10 +159,10 @@ impl App {
         let new = match parse_param(p, text, unit) {
             Ok(new) => new,
             Err(e) => {
-                self.message = format!(
+                self.refuse(format!(
                     "Edit {}: {e}",
                     crate::operator_ui::spoken(&feature.operator)
-                );
+                ));
                 return;
             }
         };

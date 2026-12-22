@@ -3,10 +3,11 @@
 //! Package writes the model itself and places it by translation and rotation.
 
 use archviz_core::{
-    Direction, Document, OpeningGenerator, OpeningInput, OpeningModel, Uuid, opening_model,
+    Direction, Document, OpeningGenerator, OpeningInput, OpeningModel, OpeningModelError,
+    OpeningStyle, Reason, RequiredParameter, Unit, Uuid, barn_without_rail, opening_model,
 };
 
-use super::{GltfError, P3};
+use super::{Element, GltfError, P3};
 
 /// An opening model and where it stands.
 pub(crate) struct PlacedOpening {
@@ -17,6 +18,41 @@ pub(crate) struct PlacedOpening {
     /// Quarter turns counterclockwise, so local +x runs from node_a to
     /// node_b.
     pub(crate) turns: u8,
+    /// The Proposed item of a barn door drawn without its rail.
+    unrailed: Option<RequiredParameter>,
+}
+
+/// The Proposed items of the doors among `elements` drawn without their
+/// rail, in element order.
+pub(crate) fn rail_items(elements: &[Element]) -> Vec<RequiredParameter> {
+    elements
+        .iter()
+        .filter_map(|e| e.opening.as_ref()?.unrailed.clone())
+        .collect()
+}
+
+/// [`rail_items`] of `document`'s elements: what an export that draws the
+/// opening models lists besides the Proposed values.
+pub fn unrailed_doors(document: &Document) -> Result<Vec<RequiredParameter>, GltfError> {
+    let barn = |o: &archviz_core::Opening| matches!(o.style, Some(OpeningStyle::Barn { .. }));
+    if !document.openings.values().any(barn) {
+        return Ok(Vec::new());
+    }
+    Ok(rail_items(&super::encode::elements(document)?))
+}
+
+fn unrailed_item(door: Uuid, why: OpeningModelError) -> RequiredParameter {
+    RequiredParameter {
+        collection: "openings".to_string(),
+        entity: door,
+        label: None,
+        field: "/style".to_string(),
+        reason: Reason::DrawnWithoutRail,
+        proposed: None,
+        proposed_display: Some(format!("drawn without its rail: {why}")),
+        unit: Unit::None,
+        alternatives: Vec::new(),
+    }
 }
 
 /// Where an opening is in its wall, in world nanometers.
@@ -58,6 +94,13 @@ pub(super) fn place(
     let Some(model) = opening_model(table, &input) else {
         return Ok(None);
     };
+    let (model, unrailed) = match model {
+        // No room to slide does not stop the export: the leaf is drawn.
+        Err(why @ OpeningModelError::NoRoomForRail { .. }) => {
+            (barn_without_rail(&input), Some(unrailed_item(id, why)))
+        }
+        model => (model, None),
+    };
     let model = model.map_err(|e| GltfError::OpeningModel(id, e))?;
     // An odd width puts the extra nanometer toward node_b.
     let half = i128::from(o.width.value.nanometers()) / 2;
@@ -73,6 +116,7 @@ pub(super) fn place(
         model,
         at: [x, y, void.sill],
         turns,
+        unrailed,
     }))
 }
 

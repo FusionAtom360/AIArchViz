@@ -143,6 +143,7 @@ mod proposal_bar_ui;
 mod proposal_state;
 mod rail_ui;
 mod recent;
+mod refusal;
 mod report;
 mod review;
 mod review_details_ui;
@@ -322,6 +323,8 @@ struct App {
     panel: panel_ui::Panel,
     /// The Import dialog's state and the Library window (T-333f).
     import_ui: import_ui::ImportUi,
+    /// Why the last proposal was refused, shown by the pointer (T-575).
+    refusal: Option<refusal::Refusal>,
 }
 
 const WARN: egui::Color32 = egui::Color32::from_rgb(220, 60, 60);
@@ -388,12 +391,14 @@ impl App {
             frame: frame_ui::Frame::default(),
             panel: panel_ui::Panel::default(),
             import_ui: import_ui::ImportUi::default(),
+            refusal: None,
         }
     }
 
     /// Forgets everything shown of the previous project.
     fn reset(&mut self) {
         self.drop_imports();
+        self.refusal = None;
         self.view = None;
         self.scene = None;
         self.plan = PlanView::new();

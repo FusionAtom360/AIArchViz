@@ -49,6 +49,7 @@ fn light_at(doc: &mut Document, n: u8, x: i64, y: i64) -> Result<Uuid, String> {
             placement: Placement::CeilingMounted {
                 x: user(inches(x)),
                 y: user(inches(y)),
+                rotation: Default::default(),
             },
             clearance: Clearance {
                 front: user(inches(0)),
@@ -62,6 +63,7 @@ fn light_at(doc: &mut Document, n: u8, x: i64, y: i64) -> Result<Uuid, String> {
                 kind: LightKind::Spot,
                 lumens: user(800),
                 kelvin: user(2700),
+                cone: None,
                 ies: None,
             }),
             center: Point {

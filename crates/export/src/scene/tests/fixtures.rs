@@ -76,6 +76,7 @@ pub(super) fn scene_doc() -> Document {
             placement: Placement::CeilingMounted {
                 x: user(48 * IN),
                 y: user(48 * IN),
+                rotation: Default::default(),
             },
             clearance: Clearance {
                 front: user(0),
@@ -92,6 +93,7 @@ pub(super) fn scene_doc() -> Document {
                     source: Source::UserStated,
                 },
                 kelvin: proposed(2700),
+                cone: None,
                 ies: Some(uid(17, 1)),
             }),
             center: Point {

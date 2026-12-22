@@ -19,8 +19,9 @@ use crate::defaults::{
 use crate::document::{
     Boundary, Ceiling, Clearance, Constraint, ConstraintKind, ConstraintStatus, Datum,
     DatumGeometry, DeclaredDimensions, Direction, Document, ElementType, Fidelity, Finishes,
-    Function, Layer, LayerSet, Light, Material, Occurrence, Overhang, Pitch, Placement, Point,
-    Properties, Provenance, Reference, Roof, Slab, Source, Sourced, Space, TileSize, Wall, WallTop,
+    Function, Layer, LayerSet, Light, LightKind, Material, Occurrence, Overhang, Pitch, Placement,
+    Point, Properties, Provenance, Reference, Roof, Slab, Source, Sourced, Space, TileSize, Wall,
+    WallTop,
 };
 use crate::identity::Uuid;
 use crate::length::Length;

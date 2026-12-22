@@ -1,6 +1,70 @@
 use super::*;
+use crate::model3d::Item;
+use crate::plan_view::{CONFLICT, DOOR};
+use crate::scene::doors::{DoorMark, MarkShape};
+use crate::viewport::World;
+
+/// How see-through a floor decal is.
+const DECAL_ALPHA: f32 = 0.35;
+/// How far above the floor a decal lies, so the floor does not show through
+/// it: 1/8 in, drawn only.
+const DECAL_LIFT: i128 = 3_175_000;
 
 impl Viewer {
+    /// The translucent floor decals, cut by `section`, as triangles.
+    pub(crate) fn decal_vertices(&self, section: Option<Section>) -> Vec<Vertex> {
+        let cut = section.map(|s| self.decals.cut(&s));
+        let model = cut.as_ref().unwrap_or(&self.decals);
+        let cam = &self.camera;
+        model
+            .items
+            .iter()
+            .flat_map(|item| item.triangles.iter().zip(&item.colors))
+            .flat_map(|(t, c)| {
+                let [r, g, b, _] = c.map_or([1.0; 4], srgb);
+                t.iter().map(move |p| Vertex {
+                    pos: meters(cam.relative(*p)),
+                    normal: [0.0, 0.0, 1.0],
+                    color: [r, g, b, DECAL_ALPHA],
+                })
+            })
+            .collect()
+    }
+
+    /// The swept sector of each hinged door, a flat fan from the hinge just
+    /// above the floor.
+    pub(crate) fn set_decals(&mut self, marks: &[DoorMark]) {
+        let items = marks
+            .iter()
+            .filter_map(|m| {
+                let MarkShape::Swing {
+                    pivot, arc, floor, ..
+                } = &m.shape
+                else {
+                    return None;
+                };
+                let z = i128::from(*floor) + DECAL_LIFT;
+                let at = |p: &World| [i128::from(p.0), i128::from(p.1), z];
+                let triangles: Vec<[P3; 3]> = arc
+                    .windows(2)
+                    .map(|w| [at(pivot), at(&w[0]), at(&w[1])])
+                    .collect();
+                let color = if m.conflict { CONFLICT } else { DOOR };
+                let [r, g, b, _] = color.to_array();
+                Some(Item {
+                    id: m.opening,
+                    kind: "swing",
+                    name: String::new(),
+                    colors: vec![Some([r, g, b]); triangles.len()],
+                    triangles,
+                    edges: Vec::new(),
+                    cuts: Vec::new(),
+                })
+            })
+            .collect();
+        self.decals = Model { items };
+    }
+
     /// The vertices to draw, relative to the eye in meters.
     pub(super) fn vertices(&self, model: &Model) -> (Vec<Vertex>, Vec<Vertex>) {
         let cam = &self.camera;
@@ -66,7 +130,8 @@ impl Viewer {
             Some(rs) => {
                 let model = self.shown(version, section).cloned();
                 model.map(|m| {
-                    let (fills, lines) = self.vertices(&m);
+                    let (mut fills, lines) = self.vertices(&m);
+                    fills.extend(self.decal_vertices(section));
                     let light = {
                         let (f, u, r) =
                             (self.camera.forward(), self.camera.up(), self.camera.right());

@@ -434,4 +434,5 @@ fn pending_commands(app: &crate::App) -> Vec<serde_json::Value> {
         .unwrap_or_else(|| panic!("commands"))
 }
 
+mod propose;
 mod steps;

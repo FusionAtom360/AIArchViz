@@ -265,5 +265,14 @@ pub fn hinge_words(hinge: HostEnd, swing_to: WallSide) -> &'static str {
     }
 }
 
+/// The side, "left" or "right", a barn leaf slides toward, seen by someone
+/// facing the face it is mounted on: the handedness of [`hinge_words`].
+pub fn slide_side(end: HostEnd, mount_face: WallSide) -> &'static str {
+    match (end, mount_face) {
+        (HostEnd::NodeA, WallSide::Left) | (HostEnd::NodeB, WallSide::Right) => "right",
+        (HostEnd::NodeB, WallSide::Left) | (HostEnd::NodeA, WallSide::Right) => "left",
+    }
+}
+
 #[cfg(test)]
 mod tests;

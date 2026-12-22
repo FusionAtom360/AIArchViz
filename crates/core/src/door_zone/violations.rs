@@ -23,7 +23,7 @@ fn rect_region(r: &Rect) -> Region {
     }
 }
 
-fn unit(d: Direction) -> (i128, i128) {
+pub(super) fn unit(d: Direction) -> (i128, i128) {
     match d {
         Direction::PosX => (1, 0),
         Direction::NegX => (-1, 0),

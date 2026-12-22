@@ -87,6 +87,9 @@ impl<'a> Names<'a> {
                 l.kelvin.value,
                 proposed(l.kelvin.source)
             ));
+            if let Some(c) = &l.cone {
+                text.push_str(&format!(", {}° cone{}", c.value, proposed(c.source)));
+            }
         }
         text
     }

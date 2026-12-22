@@ -51,15 +51,17 @@ impl Review {
             "transcribed dimensions",
         );
         count(self.conflicts.lines.len(), "conflict", "conflicts");
-        let violations = array(&result["violations"])
+        let (blocking, advisory): (Vec<_>, Vec<_>) = self
+            .marks
             .iter()
-            .filter(|v| v["acknowledged"] != Value::Bool(true))
-            .count();
+            .filter(|m| !m.accepted)
+            .partition(|m| m.key.kind.blocks_commit());
         count(
-            violations,
+            blocking.len(),
             "violation not accepted",
             "violations not accepted",
         );
+        count(advisory.len(), "door warning", "door warnings");
         out
     }
 

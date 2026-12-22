@@ -87,13 +87,16 @@ impl App {
                     for m in &review.marks {
                         ui.horizontal(|ui| {
                             let mut on = m.accepted;
-                            if ui
-                                .add_enabled(!m.locked, egui::Checkbox::new(&mut on, "Accept"))
-                                .on_hover_text(
-                                    "Accept this violation: the proposal then also records \
+                            // A door warning does not block, so there is
+                            // nothing to accept (DEC-62).
+                            if m.key.kind.blocks_commit()
+                                && ui
+                                    .add_enabled(!m.locked, egui::Checkbox::new(&mut on, "Accept"))
+                                    .on_hover_text(
+                                        "Accept this violation: the proposal then also records \
                                      that you accepted it.",
-                                )
-                                .changed()
+                                    )
+                                    .changed()
                             {
                                 *chosen = Some(Choice::Accept {
                                     key: m.key.clone(),

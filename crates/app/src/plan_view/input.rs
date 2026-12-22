@@ -270,6 +270,7 @@ impl PlanView {
             self.next = None;
             event = self.select_and_drag(ui, &response, scene, &viewport, at);
         }
+        self.hover_marking(&response, scene, &viewport);
 
         let painter = painter.with_clip_rect(rect);
         let bg = ui.visuals().extreme_bg_color;

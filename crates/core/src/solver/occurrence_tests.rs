@@ -234,6 +234,7 @@ fn ceiling_items_are_free_like_floor_items() -> Result<(), SolveError> {
         Placement::CeilingMounted {
             x: len(0).into_sourced(),
             y: len(0).into_sourced(),
+            rotation: Default::default(),
         },
         (80, 90),
     );

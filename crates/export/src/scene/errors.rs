@@ -57,6 +57,9 @@ pub(super) fn packaging_why(reason: Reason) -> Option<&'static str> {
         Reason::PackagingUnknown => Some("whether its license permits packaging is not known"),
         Reason::LicenseRestricted => Some("its license class is Restricted"),
         Reason::LicenseUnknown => Some("its license class is Unknown and has no override note"),
-        Reason::ProposedDefault | Reason::Missing | Reason::Underconstrained => None,
+        Reason::ProposedDefault
+        | Reason::Missing
+        | Reason::Underconstrained
+        | Reason::DrawnWithoutRail => None,
     }
 }

@@ -232,7 +232,7 @@ impl App {
             Ok(None) => {
                 self.typed.remove(&typed_key(id, name));
             }
-            Err(e) => self.message = format!("Edit roof: {e}"),
+            Err(e) => self.refuse(format!("Edit roof: {e}")),
         }
     }
 }

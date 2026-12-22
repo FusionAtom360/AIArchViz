@@ -266,7 +266,7 @@ impl App {
             .and_then(|layers| interview::set_layers(&group, &layers));
         match result {
             Ok(actions) => self.propose_actions(&format!("Thickness of {label}"), actions),
-            Err(e) => self.message = format!("Thickness of {label}: {e}"),
+            Err(e) => self.refuse(format!("Thickness of {label}: {e}")),
         }
     }
 

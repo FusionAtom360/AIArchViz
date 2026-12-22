@@ -222,7 +222,7 @@ impl App {
                     self.typed.remove(&typed_key(id, key));
                 }
             }
-            Err(e) => self.message = format!("{what}: {e}"),
+            Err(e) => self.refuse(format!("{what}: {e}")),
         }
     }
 

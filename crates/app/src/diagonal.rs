@@ -379,7 +379,7 @@ impl crate::App {
             self.out_of_square.answering = None;
             match true_faces_actions(&doc, diagonal, faces) {
                 Ok(actions) => self.propose_actions("True wall faces", actions),
-                Err(e) => self.message = format!("True wall faces: {e}"),
+                Err(e) => self.refuse(format!("True wall faces: {e}")),
             }
         }
     }

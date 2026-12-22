@@ -189,6 +189,9 @@ pub enum Placement {
     CeilingMounted {
         x: Sourced<Length>,
         y: Sourced<Length>,
+        /// Turns the item in plan (T-560). Absent while 0.
+        #[serde(default, skip_serializing_if = "QuarterTurns::is_zero")]
+        rotation: QuarterTurns,
     },
 }
 
@@ -218,6 +221,10 @@ pub struct Light {
     pub kind: LightKind,
     pub lumens: Sourced<u32>,
     pub kelvin: Sourced<u32>,
+    /// The full beam angle of a Spot, whole degrees from 1 to 180 (T-560).
+    /// Absent for other kinds and in documents from before it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cone: Option<Sourced<u32>>,
     pub ies: Option<Uuid>,
 }
 

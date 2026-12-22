@@ -52,17 +52,19 @@ fn level_help(level: AutoCommit) -> &'static str {
 impl App {
     /// Puts `pending` in the review panel and highlights its conflicts. With
     /// the auto-commit level allowing it, a proposal commits at once.
-    /// A proposal already waiting is never replaced (T-250).
-    pub(crate) fn hold(&mut self, what: &str, pending: Pending) {
+    /// A proposal already waiting is never replaced (T-250). False when it
+    /// was neither held nor committed; why is then shown (T-575).
+    pub(crate) fn hold(&mut self, what: &str, pending: Pending) -> bool {
         if self.refused_by_pending(what) {
-            return;
+            return false;
         }
         let Some(session) = &self.session else {
-            return;
+            return false;
         };
+        self.refusal = None;
         let review = Review::new(&session.document(), pending);
         if let Some(confirmed) = review.auto(&self.settings) {
-            self.message = match session.commit(&confirmed) {
+            let done = match session.commit(&confirmed) {
                 Ok(version) => {
                     // Logged as the user's, with what the review listed as
                     // Proposed and as consequences (DEC-42).
@@ -79,17 +81,29 @@ impl App {
                         (0, 0) => String::new(),
                         (p, c) => format!(" ({p} Proposed, {c} moved as a consequence)"),
                     };
-                    format!("{what}: committed as version {version} without review{extra}.")
+                    Ok(format!(
+                        "{what}: committed as version {version} without review{extra}."
+                    ))
                 }
-                Err(e) => format!("{what}: not committed: {e}"),
+                Err(e) => Err(format!("{what}: not committed: {e}")),
             };
             self.release();
-            return;
+            return match done {
+                Ok(said) => {
+                    self.message = said;
+                    true
+                }
+                Err(why) => {
+                    self.refuse(why);
+                    false
+                }
+            };
         }
         self.plan.conflicting = review.conflicts.walls.clone();
         self.plan.conflicting_dimensions = review.conflicts.constraints.clone();
         self.bar = crate::proposal_bar_ui::Memory::at(session.version());
         self.pending = Some((what.to_string(), review));
+        true
     }
 
     /// Whether a proposal is waiting for Confirm or Discard, so `what`
@@ -99,7 +113,8 @@ impl App {
         let Some((waiting, _)) = &self.pending else {
             return false;
         };
-        self.message = format!("{what}: not proposed. Confirm or Discard {waiting} first.");
+        let why = format!("{what}: not proposed. Confirm or Discard {waiting} first.");
+        self.refuse(why);
         true
     }
 
@@ -127,7 +142,7 @@ impl App {
                     self.bar.tick_alternative();
                 }
             }
-            Err(e) => self.message = format!("{what}: that choice cannot be made: {e}"),
+            Err(e) => self.refuse(format!("{what}: that choice cannot be made: {e}")),
         }
     }
 
@@ -139,17 +154,21 @@ impl App {
         self.plan.conflicting_dimensions.clear();
     }
 
-    /// Proposes `commands`; on success it waits for confirmation.
-    pub(crate) fn propose(&mut self, what: &str, commands: Vec<archviz_core::Command>) {
+    /// Proposes `commands`; on success it waits for confirmation. False when
+    /// it was refused, with why shown (T-575).
+    pub(crate) fn propose(&mut self, what: &str, commands: Vec<archviz_core::Command>) -> bool {
         if self.refused_by_pending(what) {
-            return;
+            return false;
         }
         let Some(session) = &self.session else {
-            return;
+            return false;
         };
         match session.propose_commands(commands) {
             Ok(pending) => self.hold(what, pending),
-            Err(e) => self.message = format!("{what}: {e}"),
+            Err(e) => {
+                self.refuse(format!("{what}: {e}"));
+                false
+            }
         }
     }
 

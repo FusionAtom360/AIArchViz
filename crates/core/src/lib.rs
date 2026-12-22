@@ -32,6 +32,7 @@ mod echo;
 mod edit;
 mod edit_tools;
 mod exportable;
+mod fixture_model;
 mod geometry;
 mod grid;
 mod identity;
@@ -121,8 +122,11 @@ pub use defaults::{
 pub use delete::{DeleteEntity, EntitySet, Undeletable};
 pub use determine::{MinimalSet, introduced, minimal_determining_set};
 pub use document::*;
-pub use door_zone::{BarnZone, DoorZone, SwingZone, ZoneShape, door_zone, door_zones};
+pub use door_zone::{
+    BarnZone, DoorZone, SwingZone, WindowPanes, ZoneShape, door_zone, door_zones, window_panes,
+};
 pub use echo::describe_constraint;
+pub use echo::describe_opening;
 pub use echo::describe_reference;
 pub use edit::{Candidate, Case, MoveError, MoveOutcome};
 pub use edit_tools::{
@@ -130,6 +134,7 @@ pub use edit_tools::{
     DetailItem, DimensionResult, EditSession, EditToolError, HeldQuestion, MAX_PENDING,
     MAX_QUESTIONS, Note, OperatorRequest, ProposalPage, ProposalResult, ProposalState,
 };
+pub use fixture_model::Fixture;
 pub use geometry::{
     GeometryError, OpeningProblem, OpeningViolation, Void, WallGeometry, WallProfile, node_joins,
     opening_violations, update_joins, wall_geometry, wall_profiles,
@@ -152,11 +157,12 @@ pub use model_mesh::{
 pub use model_template::{quarter_turns, template_model};
 pub use opening_model::{
     ModelFace, ModelPoint, ModelSolid, OPENING_GENERATORS, OpeningGenerator, OpeningInput,
-    OpeningModel, OpeningModelError, OpeningSlot, cuboid, opening_model,
+    OpeningModel, OpeningModelError, OpeningSlot, barn_without_rail, cuboid, opening_model,
 };
 pub use opening_size::SetOpeningSize;
 pub use opening_style::{
     PANEL_COUNTS, SWING_ANGLES, SetOpeningStyle, SetOpeningSwing, StyleRequest, hinge_words,
+    slide_side,
 };
 pub use operator::{
     ApplyOperator, OperatorSchema, ParameterSchema, RemoveOperator, operator_schemas,

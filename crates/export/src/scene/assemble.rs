@@ -153,7 +153,11 @@ pub(super) fn scene_and_assets(
         variant_slots,
         lighting_presets,
         lights: lights(doc)?,
-        proposed_items: package_proposed_items(doc)?,
+        proposed_items: {
+            let mut items = package_proposed_items(doc)?;
+            items.extend(gltf::rail_items(&all));
+            items
+        },
         camera_bookmarks,
         default_walk_start: doc.default_walk_start,
     };

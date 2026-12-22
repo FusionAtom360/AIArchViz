@@ -8,7 +8,8 @@
 //! result.
 //!
 //! Wall-mounted and ceiling-mounted occurrences are refused (a wall-mounted
-//! item faces away from its wall; a ceiling-mounted one has no rotation). A
+//! item faces away from its wall; Q-85 (6)(a) turns only a Floor item, so a
+//! ceiling-mounted one keeps the rotation it was placed with, T-560). A
 //! Fixed occurrence is refused here, and `propose` reports it as a Conflict
 //! naming it (6.3).
 //!
@@ -94,7 +95,7 @@ pub struct RotateOccurrence {
 /// Why an occurrence cannot be rotated.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum RotateRefusal {
-    /// Only a Floor occurrence has a rotation of its own.
+    /// Only a Floor occurrence can be rotated (Q-85 (6)(a)).
     NotOnTheFloor,
     /// A Fixed occurrence never moves (6.3); `propose` reports a Conflict.
     Fixed,

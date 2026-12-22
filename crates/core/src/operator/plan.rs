@@ -311,6 +311,9 @@ pub(super) fn plan_lights(doc: &Document, f: &Feature, props: &Properties) -> Ve
     if sx <= 0 || sy <= 0 {
         return Vec::new();
     }
+    // A catalog fixture says what kind of light it is; any other type gets
+    // the rect light the grid always placed.
+    let emitter = catalog_light(doc, fixture);
     let source = |name: &str| {
         if f.proposed.iter().any(|p| p == name) {
             Source::Proposed
@@ -349,7 +352,8 @@ pub(super) fn plan_lights(doc: &Document, f: &Feature, props: &Properties) -> Ve
                         element_type: fixture,
                         at: Point { x: px, y: py },
                         light: Light {
-                            kind: LightKind::Rect,
+                            kind: emitter.as_ref().map_or(LightKind::Rect, |e| e.kind),
+                            cone: emitter.as_ref().and_then(|e| e.cone.clone()),
                             lumens: Sourced {
                                 value: lumens,
                                 source: source("lumens"),

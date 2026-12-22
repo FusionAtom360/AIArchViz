@@ -31,6 +31,8 @@ use eframe::egui::Rect;
 use eframe::egui::Shape;
 use eframe::egui::vec2;
 
+pub(crate) mod doors;
+
 pub(crate) const WIDTH: f32 = 3000.0;
 pub(crate) const HEIGHT: f32 = 1200.0;
 

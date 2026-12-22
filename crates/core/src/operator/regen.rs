@@ -127,6 +127,7 @@ fn upsert_light(doc: &mut Document, id: Uuid, spec: &LightSpec) {
             placement: Placement::CeilingMounted {
                 x: derived(spec.at.x),
                 y: derived(spec.at.y),
+                rotation: Default::default(),
             },
             clearance: Clearance {
                 front: derived(zero),

@@ -92,7 +92,7 @@ impl Stated {
                 self.sourced("/args/placement/offset", offset);
                 self.sourced("/args/placement/elevation", elevation);
             }
-            Placement::CeilingMounted { x, y } => {
+            Placement::CeilingMounted { x, y, .. } => {
                 self.sourced("/args/placement/x", x);
                 self.sourced("/args/placement/y", y);
             }

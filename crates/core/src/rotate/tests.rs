@@ -241,6 +241,7 @@ fn each_refusal() {
         Placement::CeilingMounted {
             x: sourced(50 * IN),
             y: sourced(50 * IN),
+            rotation: Default::default(),
         },
         (50, 50),
     );

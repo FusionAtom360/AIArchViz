@@ -97,6 +97,11 @@ impl App {
     }
 
     pub(crate) fn view_3d(&mut self, ui: &mut egui::Ui) {
+        self.build_scene();
+        match &self.scene {
+            Some((_, Ok(scene))) if self.plan.markings => self.viewer.set_decals(&scene.doors),
+            _ => self.viewer.set_decals(&[]),
+        }
         let Some(session) = &self.session else {
             return;
         };
@@ -208,8 +213,10 @@ impl App {
         match self.plan.show(ui, scene) {
             Event::None => {}
             Event::Move(action) => match session.propose(*action) {
-                Ok(pending) => self.hold("Move", pending),
-                Err(e) => self.message = format!("Move: {e}"),
+                Ok(pending) => {
+                    self.hold("Move", pending);
+                }
+                Err(e) => self.refuse(format!("Move: {e}")),
             },
             Event::Run(run) => self.propose_run(&run),
             Event::Remove(constraint) => self.remove_dimension(constraint),

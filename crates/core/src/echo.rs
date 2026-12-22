@@ -124,6 +124,16 @@ pub fn describe_reference(doc: &Document, reference: &Reference) -> String {
     .reference(reference, 0)
 }
 
+/// An opening of `doc` in the echo's words: `the door in W-002 at 3'-6"
+/// from W-001 left face`. It names a door, which has no label (DEC-62).
+pub fn describe_opening(doc: &Document, opening: Uuid) -> String {
+    Names {
+        before: doc,
+        after: doc,
+    }
+    .opening(opening, 0)
+}
+
 /// The echo of an undo or redo of commit `sequence`, or of `count` commits
 /// from `first` to `last` when one step takes a whole group (T-323).
 pub(crate) fn undo_redo(verb: &str, count: usize, first: Option<u64>, last: Option<u64>) -> String {

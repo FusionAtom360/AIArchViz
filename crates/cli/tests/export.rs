@@ -5,7 +5,7 @@ use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
-use archviz_core::{Document, JoinType, Length, Node, Uuid, proposed_items};
+use archviz_core::{Document, JoinType, Length, Node, OpeningKind, Uuid, proposed_items};
 use archviz_export::{write_dxf, write_glb, write_scene_package};
 use serde_json::{Value, json};
 
@@ -146,6 +146,45 @@ fn a_provisional_model_says_so_and_counts_its_proposed_items() {
         notice.starts_with("Provisional model") && notice.contains(&format!("{count} Proposed")),
         "{notice}"
     );
+    let _ = std::fs::remove_dir_all(out.parent().unwrap_or(&out));
+}
+
+/// A barn door with no room to slide is one more item of the exports that
+/// draw its model (T-556).
+#[test]
+fn a_door_drawn_without_its_rail_is_counted() {
+    let dir = shop("unrailed");
+    let out = dir.with_file_name("out");
+    std::fs::create_dir_all(&out).unwrap_or_else(|e| panic!("{e}"));
+    // A leaf 200 ft wider than the door has no wall to slide along.
+    let door = document(&dir)
+        .openings
+        .iter()
+        .find(|(_, o)| o.kind == OpeningKind::Door)
+        .map(|(id, _)| *id)
+        .unwrap_or_else(|| panic!("the shop has a door"));
+    let style = json!({"action": {"kind": "commands", "commands": [{
+        "kind": "set_opening_style",
+        "id": "00000000-0000-4000-8000-000000000556",
+        "idempotency_key": "00000000-0000-4000-8000-000000000557",
+        "args": {
+            "opening": door,
+            "style": {"kind": "barn", "overlap": 30_480_000_000_i64},
+        },
+    }]}, "actor": "test", "timestamp_ms": 1000});
+    let (r, status) = archviz("apply", &dir, &style.to_string());
+    assert_eq!(status, 0, "{r}");
+    let count = proposed_items(&document(&dir))
+        .map(|p| p.len())
+        .unwrap_or(0);
+    for (format, name, extra) in [("dxf", "a.dxf", 0), ("glb", "a.glb", 1)] {
+        let (r, status) = archviz("export", &dir, &request(format, &out.join(name)));
+        assert_eq!(status, 0, "{r}");
+        assert_eq!(r["result"]["proposed_items"], count + extra, "{format}");
+    }
+    let (r, status) = archviz("export", &dir, &request("scene_package", &out.join("s")));
+    assert_eq!(status, 0, "{r}");
+    assert_eq!(r["result"]["proposed_items"], count + 1);
     let _ = std::fs::remove_dir_all(out.parent().unwrap_or(&out));
 }
 

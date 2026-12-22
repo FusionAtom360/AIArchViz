@@ -239,7 +239,7 @@ impl DimensionTarget {
             }
             DimensionTarget::OccurrenceCoordinate { occurrence, axis } => {
                 match &doc.occurrences.get(&occurrence)?.placement {
-                    Placement::Floor { x, y, .. } | Placement::CeilingMounted { x, y } => {
+                    Placement::Floor { x, y, .. } | Placement::CeilingMounted { x, y, .. } => {
                         let c = match axis {
                             Axis::X => x,
                             Axis::Y => y,

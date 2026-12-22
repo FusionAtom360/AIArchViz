@@ -61,6 +61,7 @@ fn occurrences_overlap_only_in_plan_and_height() {
         Placement::CeilingMounted {
             x: sourced(100 * IN),
             y: sourced(60 * IN),
+            rotation: Default::default(),
         },
         (100, 60),
     );

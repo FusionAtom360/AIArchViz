@@ -127,6 +127,11 @@ pub struct SceneElement {
     /// Material per named slot.
     pub material_slots: BTreeMap<String, Uuid>,
     pub occurrence: Option<OccurrenceInfo>,
+    /// False for a light fixture, whose light sits on its face and would
+    /// otherwise be shadowed by it (DEC-40, T-560). Absent for everything
+    /// else.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub casts_shadow: Option<bool>,
 }
 
 /// The physical size of one texture repeat, in nanometers (10.2).
@@ -223,6 +228,13 @@ pub struct SceneLight {
     pub position: [Length; 3],
     /// Down for spot and rect lights; none for point lights.
     pub direction: Option<LightDirection>,
+    /// The full beam angle of a spot light, when the document gives one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub cone_degrees: Option<u32>,
+    /// The extent of a fluorescent fixture's tube array along world X and Y:
+    /// the size of its rect light.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub size: Option<[Length; 2]>,
 }
 
 /// A named viewpoint (12.6); `z` is the absolute eye height.

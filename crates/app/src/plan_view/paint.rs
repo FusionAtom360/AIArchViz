@@ -107,6 +107,7 @@ impl PlanView {
         self.paint_shapes(&c);
         self.paint_coverings(&c);
         self.paint_elements(&c);
+        self.paint_doors(&c);
         self.paint_marks(&c);
         let hits = self.paint_dimensions(painter, v, scene, rect, (lo, hi), (ink, gray), &font);
         self.paint_diagonals(painter, v, scene, (lo, hi), gray, &font);

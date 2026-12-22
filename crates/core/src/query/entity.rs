@@ -347,7 +347,12 @@ pub(super) fn fields(doc: &Document, kind: EntityKind, id: Uuid) -> Result<Vec<F
                     f.sourced("offset", offset);
                     f.sourced("elevation", elevation);
                 }
-                Placement::CeilingMounted { .. } => f.plain("placement", &"ceiling_mounted")?,
+                Placement::CeilingMounted { rotation, .. } => {
+                    f.plain("placement", &"ceiling_mounted")?;
+                    if rotation.turns() != 0 {
+                        f.plain("quarter_turns", rotation)?;
+                    }
+                }
             }
             if let Some(t) = element_type {
                 f.length("width", t.declared_dimensions.width);
@@ -372,6 +377,9 @@ pub(super) fn fields(doc: &Document, kind: EntityKind, id: Uuid) -> Result<Vec<F
                     Value::from(light.kelvin.value),
                     Some(light.kelvin.source),
                 );
+                if let Some(cone) = &light.cone {
+                    f.push("cone", Value::from(cone.value), Some(cone.source));
+                }
                 f.optional("ies", light.ies)?;
             }
         }

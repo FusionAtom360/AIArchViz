@@ -358,12 +358,12 @@ impl<'a> Names<'a> {
                     .get(|x| &x.occurrences, occurrence)
                     .map(|o| &o.placement)
                 {
-                    Some(Placement::Floor { x, y, .. } | Placement::CeilingMounted { x, y }) => {
-                        Some(match a {
-                            Axis::X => x.value,
-                            Axis::Y => y.value,
-                        })
-                    }
+                    Some(
+                        Placement::Floor { x, y, .. } | Placement::CeilingMounted { x, y, .. },
+                    ) => Some(match a {
+                        Axis::X => x.value,
+                        Axis::Y => y.value,
+                    }),
                     _ => None,
                 };
                 (
@@ -460,8 +460,12 @@ impl<'a> Names<'a> {
                 self.reference(reference, 1),
                 sourced(elevation)
             ),
-            Placement::CeilingMounted { x, y } => {
-                format!("on the ceiling at ({}, {})", sourced(x), sourced(y))
+            Placement::CeilingMounted { x, y, rotation } => {
+                let r = match rotation.turns() {
+                    0 => String::new(),
+                    n => format!(", {}", turns(n)),
+                };
+                format!("on the ceiling at ({}, {}){r}", sourced(x), sourced(y))
             }
         }
     }

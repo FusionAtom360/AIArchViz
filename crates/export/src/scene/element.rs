@@ -1,6 +1,7 @@
 //! One scene element from an export element, and its collision and slots.
 
 use super::*;
+use archviz_core::Fixture;
 
 pub(super) fn length(v: i128) -> Result<Length, SceneError> {
     i64::try_from(v)
@@ -210,6 +211,11 @@ pub(super) fn element(
         rotation,
         collision: e.prisms.iter().map(prism).collect::<Result<_, _>>()?,
         material_slots: slots,
+        casts_shadow: occurrence
+            .as_ref()
+            .and_then(|o| doc.element_types.get(&o.element_type))
+            .and_then(Fixture::from_element_type)
+            .map(|_| false),
         occurrence,
     }))
 }

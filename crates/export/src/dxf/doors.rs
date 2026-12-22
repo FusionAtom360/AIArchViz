@@ -5,9 +5,7 @@
 
 use super::DxfError;
 use super::items::{Item, xy};
-use archviz_core::{
-    Direction, Document, OpeningStyle, Point, Rect, SwingZone, WallSide, ZoneShape, door_zones,
-};
+use archviz_core::{Direction, Document, Point, Rect, SwingZone, ZoneShape, door_zones};
 
 pub(super) const DOOR_LAYER: &str = "DOOR-SWING";
 
@@ -24,9 +22,8 @@ pub(super) fn doors(doc: &Document) -> Result<Vec<Item>, DxfError> {
                 out.push(arc(&swing));
             }
             ZoneShape::Barn(barn) => {
-                if let Some((a, b)) = rail(doc, zone.opening, &barn.track) {
-                    out.push(Item::Line(DOOR_LAYER, a, b));
-                }
+                let (a, b) = &barn.rail;
+                out.push(Item::Line(DOOR_LAYER, xy(a), xy(b)));
                 out.push(outline(&barn.closed_leaf));
                 out.push(outline(&barn.slid_leaf));
             }
@@ -89,30 +86,4 @@ fn out_from(p: Point, toward: Direction, by: i64) -> (i64, i64) {
         Direction::PosY => (x, y.saturating_add(by)),
         Direction::NegY => (x, y.saturating_sub(by)),
     }
-}
-
-/// The edge of a barn door's track that lies on the wall face it is mounted
-/// on: the track reaches from that face away from the wall.
-fn rail(
-    doc: &Document,
-    opening: archviz_core::Uuid,
-    track: &Rect,
-) -> Option<((i64, i64), (i64, i64))> {
-    let o = doc.openings.get(&opening)?;
-    let Some(OpeningStyle::Barn { mount_face, .. }) = &o.style else {
-        return None;
-    };
-    let direction = doc.walls.get(&o.host)?.direction;
-    // The left face looks 90 degrees counterclockwise of the wall (6.1).
-    let turn = match mount_face.value {
-        WallSide::Left => 90,
-        WallSide::Right => 270,
-    };
-    let (min, max) = (xy(&track.min), xy(&track.max));
-    Some(match (degrees(direction) + turn) % 360 {
-        0 => (min, (min.0, max.1)),
-        180 => ((max.0, min.1), max),
-        90 => (min, (max.0, min.1)),
-        _ => ((min.0, max.1), max),
-    })
 }
