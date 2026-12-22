@@ -74,6 +74,25 @@ Hover on a marking: the door or window in the echo's words (it has no label), th
 
 Inspect, selected door or window: a "Door" or "Window" section after Geometry. Type (Plain and the styles of the kind); hinged: Hinge, Swings toward, Swing angle; barn: Slides toward, Mounted on, Overlap, Standoff, Rail height. A drop-down proposes on pick, a field on Enter.
 
+## Hover text on the plan (T-578)
+
+A tooltip at the pointer, in select mode only and not while dragging, the same as the door markings above. It describes what is drawn (the proposal under review when there is one). Lengths are feet-inches-fractions at 1/16 in, `~` off the grid.
+
+| Under the pointer | Words |
+| --- | --- |
+| Dimension (its line or value) | `Distance from W-001 left face to W-003 right face along X: 30'-0"` |
+| Diagonal check | `Diagonal: 36'-0" …` (the plan's own label, with its residual) |
+| Equipment | `Band saw (EQ-001), 2'-0" wide, 3'-0" deep, 4'-0" high` |
+| Door or window marking | Unchanged from T-552 |
+| Operator feature (covering or light) | `Wainscot on W-001, height 3'-0"` |
+| Opening, door or window | The marking's words; without a marking, `Door in W-002 at 3'-6" from …, 3'-0" wide, 6'-8" high` |
+| Wall | `Wall W-001, new, 30'-0" long, 4 1/2" thick` |
+| Floor, ceiling, room, roof | One line each for everything stacked there, in the order clicks step through it |
+
+The stacked lines: `Floor slab, 30'-0" by 20'-0", 4" thick`; `Ceiling over Office, 30'-0" by 20'-0", 5/8" thick`; `Office, room, 29'-3" by 19'-3"` (`overall` when it is not a rectangle); `Shed roof, slopes down toward +X, 32'-0" by 22'-0" with overhangs, 6" thick`.
+
+The order when several lie under the pointer is the click's: dimension, equipment or operator feature, door or window marking (hidden with "Door clearances"), then opening, wall, and what is on the floor. Hiding "Door clearances" hides no other hover text.
+
 ## Library browser (T-571; 17-library-browser.svg)
 
 One window, opened by "Library" in the left rail (under an "Assets" group) or "Open library…" in Project, Assets and spending. It takes the place of the T-333f Library window (08-library.svg); what that did is kept.
