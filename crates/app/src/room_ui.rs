@@ -9,6 +9,7 @@ use crate::info_ui::entity_id;
 use crate::room;
 use crate::scene::Entity;
 use crate::scene::inside;
+use crate::snap::to_grid;
 use crate::viewport;
 use crate::widgets::length_text;
 use crate::widgets::length_text_signed;
@@ -47,7 +48,10 @@ impl App {
     /// that space's missing parts (T-247). Elsewhere core says whether the
     /// walls enclose it; if not the click is refused with the reason, else
     /// it seeds a room to name (T-217).
-    pub(crate) fn room_click(&mut self, seed: viewport::World) {
+    pub(crate) fn room_click(&mut self, at: viewport::World) {
+        // A click lands between pixels; core takes a seed only on the
+        // 1/16 in grid (T-575).
+        let seed = (to_grid(at.0), to_grid(at.1));
         let Some(session) = &self.session else {
             return;
         };
@@ -67,7 +71,7 @@ impl App {
         if space.is_none()
             && let Err(why) = room::check(&doc, storey, seed)
         {
-            self.message = format!("Room not made: {why}.");
+            self.refuse(format!("Room not made: {why}."));
             return;
         }
         match &mut self.room.draft {
@@ -200,10 +204,10 @@ impl App {
             self.room.draft = None;
             self.message = "Room: cancelled.".to_string();
         } else if let Some((name, commands)) = propose
-            && !self.refused_by_pending(&format!("Room {name}"))
+            // A refused room keeps its draft, to be put right (T-575).
+            && self.propose(&format!("Room {name}"), commands)
         {
             self.room.draft = None;
-            self.propose(&format!("Room {name}"), commands);
         }
     }
 }

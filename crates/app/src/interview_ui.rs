@@ -143,7 +143,7 @@ impl App {
             });
         match set {
             Some((what, Ok(actions))) => self.propose_actions(&what, actions),
-            Some((what, Err(e))) => self.message = format!("{what}: {e}"),
+            Some((what, Err(e))) => self.refuse(format!("{what}: {e}")),
             None => {}
         }
     }

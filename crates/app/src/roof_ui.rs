@@ -169,7 +169,7 @@ impl App {
                     }
                 }
                 Err(e) => {
-                    self.message = format!("Shed roof over {space}: {e}");
+                    self.refuse(format!("Shed roof over {space}: {e}"));
                     self.roof = Some(draft);
                     return;
                 }

@@ -68,6 +68,7 @@ impl App {
         self.refresh_preview();
         self.poll_texture_import(&ui.ctx().clone());
         self.poll_model_import(&ui.ctx().clone());
+        self.drop_refusal(ui.ctx());
         self.escape_key(&ui.ctx().clone());
         self.step_keys(&ui.ctx().clone());
         self.shortcut_keys(&ui.ctx().clone());
@@ -96,6 +97,7 @@ impl App {
         self.library_window(ui.ctx());
         self.import_dialog(ui.ctx());
         self.close_question(ui.ctx());
+        self.show_refusal(ui.ctx());
         // A proposal made by the canvas or the panel this frame is drawn
         // in the bar next frame.
         if had_proposal != self.pending.is_some() {

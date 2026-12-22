@@ -200,13 +200,13 @@ impl App {
             return;
         };
         if object == other {
-            self.message = "Clearance: choose two different things.".to_string();
+            self.refuse("Clearance: choose two different things.".to_string());
             return;
         }
         let value = match crate::dimension::parse_value(&self.assertions.value, unit) {
             Ok(value) => value,
             Err(why) => {
-                self.message = format!("Clearance: {why}.");
+                self.refuse(format!("Clearance: {why}."));
                 return;
             }
         };

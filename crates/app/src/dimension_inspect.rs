@@ -213,12 +213,12 @@ impl App {
             let what = format!("Retype dimension to {}", format_length(typed));
             match dimension::set_value_action(doc, id, typed) {
                 Ok(action) => self.propose_actions(&what, vec![action]),
-                Err(e) => self.message = format!("Retype: {e}"),
+                Err(e) => self.refuse(format!("Retype: {e}")),
             }
         } else if let Some((text, to)) = flip {
             match dimension::set_status_action(doc, id, to) {
                 Ok(action) => self.propose_actions(text, vec![action]),
-                Err(e) => self.message = format!("{text}: {e}"),
+                Err(e) => self.refuse(format!("{text}: {e}")),
             }
         }
     }

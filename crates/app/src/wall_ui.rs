@@ -62,7 +62,7 @@ impl App {
             return;
         };
         let Some(storey) = draw::storey_for(&session.document()) else {
-            self.message = "Confirm the storey and origin datum before drawing walls.".to_string();
+            self.refuse("Confirm the storey and origin datum before drawing walls.".to_string());
             return;
         };
         let function = if self.draw_existing {
@@ -81,7 +81,7 @@ impl App {
             match made {
                 Ok(layers) => Some(layers),
                 Err(e) => {
-                    self.message = format!("Thickness: {e}");
+                    self.refuse(format!("Thickness: {e}"));
                     return;
                 }
             }
@@ -91,7 +91,7 @@ impl App {
             match join::join_run(&session.document(), storey, run, || session.ids()) {
                 Ok(joined) => joined,
                 Err(e) => {
-                    self.message = format!("Walls: {e}.");
+                    self.refuse(format!("Walls: {e}."));
                     return;
                 }
             };
@@ -100,7 +100,7 @@ impl App {
                 commands.extend(walls);
                 self.propose("Walls", commands);
             }
-            None => self.message = "Walls must be horizontal or vertical.".to_string(),
+            None => self.refuse("Walls must be horizontal or vertical.".to_string()),
         }
     }
 

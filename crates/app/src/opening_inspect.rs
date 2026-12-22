@@ -110,7 +110,7 @@ impl App {
             self.typed.remove(&offset_key);
             match opening::retype_action(doc, id, typed) {
                 Ok(action) => self.propose_actions("Move opening", vec![action]),
-                Err(e) => self.message = format!("Move opening: {e}"),
+                Err(e) => self.refuse(format!("Move opening: {e}")),
             }
         } else if resize {
             let texts = keys
@@ -127,7 +127,7 @@ impl App {
                     self.propose_actions("Resize opening", vec![action]);
                 }
                 Ok(None) => {}
-                Err(e) => self.message = format!("Resize opening: {e}"),
+                Err(e) => self.refuse(format!("Resize opening: {e}")),
             }
         }
     }
