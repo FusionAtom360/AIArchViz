@@ -1474,7 +1474,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - Recommendation: one number, the workspace's.
 - Answer: 1 (a) Inno Setup 6; 2 yes; 3 (a) the installer only places both, the app is not changed; 4 (a) `cargo xtask package --verify` here, the clean-machine run is the owner's before T-408; 5 one number, the workspace's (owner, 2026-12-13).
 
-## Q-129: T-408 is a human gate with nothing for the agent to build (T-408, status: open)
+## Q-129: T-408 is a human gate with nothing for the agent to build (T-408, status: answered)
 
 - Context: T-408's dependency T-407 is in docs/PROGRESS.md (done). Gate G-11 has no line in docs/PROGRESS.md, so it has not been run. The task says "Build: nothing new", and its Done when is "you sign off v1". Install on the client machine, the client reproducing the first use case from the paper plan, and the sign-off are all done by people. I stopped before any code.
   - Q-128 4 also left a clean-machine install/uninstall run as the owner's before T-408. Nothing in PROGRESS records it.
@@ -1482,6 +1482,7 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (a) Nothing now. You run the clean-machine check, G-11 and the sign-off, then give me the acceptance notes and issues. I triage them into QUESTIONS.md or new tasks, append the T-408 line to PROGRESS.md, and commit.
   (b) Run G-11 in a different order than the plan says (say how).
   - Recommendation: (a). No part of the task can be met by agent action.
+- Answer: the owner told the agent to mark T-408 completed (owner, 2026-12-23). No G-11 acceptance notes or clean-machine result were given.
 
 ## Q-130: T-501 rules the spec leaves open: license storage, footprint tolerance, 2% measure, beyond-2% outcome (T-501, status: open)
 
