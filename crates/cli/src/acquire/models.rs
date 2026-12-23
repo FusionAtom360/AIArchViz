@@ -14,6 +14,7 @@ use serde_json::{Value, json};
 
 use super::register::quarantine;
 use super::{not_found, untrusted};
+use crate::access;
 use crate::host::Shared;
 use crate::models::{ModelGiven, PreparedModel, prepare_model};
 use crate::sources::{Media, Net, PolyHaven, Published, SourceAdapter, query_of};
@@ -100,7 +101,9 @@ pub(crate) fn fetch_model(shared: &mut Shared, url: &str) -> Result<Value, CliEr
     let slug = url
         .strip_prefix(&model_url(""))
         .ok_or_else(|| bad("give the url search_assets gave".to_string()))?;
-    let id = shared.fetch_from(&PolyHaven, Media::Model, slug)?;
+    let id = shared
+        .fetch_from(&PolyHaven, Media::Model, slug)
+        .map_err(|e| access::blocked(shared, Some(super::LIBRARY_API), e))?;
     let m = shared.pending_model(id)?;
     Ok(json!({
         "status": "pending_confirmation",

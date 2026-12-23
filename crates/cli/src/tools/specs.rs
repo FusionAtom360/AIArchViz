@@ -46,7 +46,7 @@ const fn tool(name: &'static str, tier: Tier, backed: bool, description: &'stati
 }
 
 /// Every tool of 9.1.
-pub const TOOLS: [ToolSpec; 25] = [
+pub const TOOLS: [ToolSpec; 26] = [
     tool(
         "get_scene_summary",
         Tier::T0,
@@ -70,6 +70,12 @@ pub const TOOLS: [ToolSpec; 25] = [
         Tier::T0,
         true,
         "The user's viewport frame, selection and hovered entity, as the app reports them.",
+    ),
+    tool(
+        "asset_access",
+        Tier::T0,
+        true,
+        "Whether materials and models can be searched and downloaded, the project's sources with each domain's status, and in `needs` what only the user can do about it. Call it when something asked for is not in the project. It changes nothing.",
     ),
     tool(
         "resolve_reference",

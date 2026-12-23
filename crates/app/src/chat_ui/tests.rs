@@ -84,4 +84,5 @@ fn say(ctx: &eframe::egui::Context, app: &mut App, text: &str) {
 mod basic;
 mod commits;
 mod layout;
+mod needs;
 mod wait;

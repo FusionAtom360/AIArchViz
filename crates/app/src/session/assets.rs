@@ -64,6 +64,12 @@ impl Session {
         self.lock().set_agent_tier(tier).map_err(|e| e.message)
     }
 
+    /// What the assistant found only the user can switch on or approve,
+    /// since the last take (T-593).
+    pub fn take_needs(&self) -> Vec<Need> {
+        self.lock().take_needs()
+    }
+
     pub fn set_cap_cents(&self, cap: u64) -> Result<(), String> {
         self.lock().set_cap_cents(cap).map_err(|e| e.message)
     }

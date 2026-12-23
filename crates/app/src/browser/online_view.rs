@@ -87,6 +87,7 @@ pub(crate) fn show(
     egui::CollapsingHeader::new("Sources")
         .id_salt("online-sources")
         .default_open(false)
+        .open(std::mem::take(&mut form.reveal).then_some(true))
         .show(ui, |ui| {
             let clicked = super::sources::list(ui, form, rows);
             acts.extend(clicked.into_iter().map(OnlineAct::Sources));

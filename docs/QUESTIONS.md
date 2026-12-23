@@ -2312,3 +2312,10 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   2. The roof's section was "Materials" and is now "Finish", as on walls, slabs and ceilings. (a) keep "Finish"; (b) restore "Materials".
   3. Apply in the plan puts the material on the slab (or, with "Ceiling" chosen, the ceiling) under the click. A room with no slab or ceiling now takes nothing there; before, the finish was stored and shown nowhere. (a) keep; (b) store it on the room as before.
 - Recommendation: (a), (a), (a).
+
+
+## Q-310: How the chat offers what only the user can do (T-593) (status: Proposed (owner away: recommended taken))
+- Context: the task asks for "a button that opens it" (DEC-220).
+  1. (a) the button opens the Library window at the setting or the Sources list; (b) an Approve button in the chat itself.
+  2. A domain that is no source of the project's, which the model names: (a) show it, after the domain check, with "if you trust it"; (b) show no name, only the Sources button.
+- Recommendation: (a), (a). (b) of the first puts an approval next to text the model wrote, which fetched content can steer.

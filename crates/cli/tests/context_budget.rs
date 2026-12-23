@@ -354,6 +354,17 @@ fn every_backed_tool_stays_within_the_bound_on_500_elements() {
             "resolve_direction" => {
                 bounded(&mut shared, name, json!({"term": "right"}));
             }
+            "asset_access" => {
+                // More sources than a result lists, each a long domain.
+                for n in 0..20 {
+                    let domain = format!("{}.{}.example", "a".repeat(60), n);
+                    shared
+                        .allow_domain(&domain)
+                        .unwrap_or_else(|e| panic!("{e:?}"));
+                }
+                let out = bounded(&mut shared, name, json!({}));
+                assert!(out["sources_more"].as_u64().is_some_and(|n| n > 0));
+            }
             "measure" => {
                 bounded(
                     &mut shared,

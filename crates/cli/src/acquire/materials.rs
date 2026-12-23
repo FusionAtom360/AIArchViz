@@ -22,6 +22,7 @@ use serde::Deserialize;
 use serde_json::{Value, json};
 
 use super::{parse, untrusted};
+use crate::access;
 use crate::host::Shared;
 use crate::sources::{
     AmbientCg, Hit, Media, Net, PaidSite, PolyHaven, Published, SourceAdapter, SourceKind,
@@ -194,6 +195,9 @@ pub(crate) fn search_materials(shared: &mut Shared, args: Value) -> Result<Value
     if !unavailable.is_empty() {
         out["unavailable"] = json!(unavailable);
     }
+    // A library left out above is named, with what the user would do (T-593).
+    let needs = access::source_needs(shared, Some(&a.domain));
+    access::report(shared, &mut out, &needs);
     Ok(out)
 }
 
@@ -228,7 +232,9 @@ pub(crate) fn fetch_material(shared: &mut Shared, args: Value) -> Result<Value, 
         .ok_or_else(|| {
             bad("only the CC0 libraries at api.polyhaven.com and ambientcg.com are fetched; the user buys a paid material and imports its folder".to_string())
         })?;
-    let id = shared.fetch_from(adapter, Media::Material, &a.id)?;
+    let id = shared
+        .fetch_from(adapter, Media::Material, &a.id)
+        .map_err(|e| access::blocked(shared, Some(&a.domain), e))?;
     let waiting = shared
         .pending_materials()
         .into_iter()

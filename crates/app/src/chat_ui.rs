@@ -11,10 +11,13 @@ use std::time::Duration;
 use archviz_agent::{
     Agent, AgentBackend, AgentError, DISCLOSURE, HostTools, OpenAi, ToolDef, Tools,
 };
+use archviz_cli::access::Need;
 use eframe::egui;
 
 use crate::App;
 use crate::statechart::ShellEvent;
+
+mod needs;
 
 /// The height kept below the transcript for its two buttons.
 const BUTTON_ROW: f32 = 32.0;
@@ -43,6 +46,8 @@ pub(crate) struct Chat {
     mine: Mine,
     /// What the app did that the agent is told with the next message.
     notes: Vec<String>,
+    /// What the last exchange found only the user can do (T-593).
+    needs: Vec<Need>,
 }
 
 /// The tools, waking the window after each call so a new proposal is drawn,
@@ -86,6 +91,7 @@ impl Default for Chat {
             running: None,
             mine: Mine::default(),
             notes: Vec::new(),
+            needs: Vec::new(),
         }
     }
 }
@@ -102,6 +108,7 @@ impl Chat {
         // A new set: a request left running still holds the old one.
         self.mine = Mine::default();
         self.notes.clear();
+        self.needs.clear();
     }
 
     /// Clear chat (DEC-58 9): empties the transcript and the agent's memory
@@ -116,6 +123,7 @@ impl Chat {
         self.problems.clear();
         self.agent = None;
         self.notes.clear();
+        self.needs.clear();
     }
 
     /// The conversation as plain text (T-330).
@@ -200,10 +208,10 @@ impl Chat {
         self.running.is_some()
     }
 
-    /// Takes the answer of a finished request.
-    fn poll(&mut self) {
+    /// Takes the answer of a finished request; true when one just ended.
+    fn poll(&mut self) -> bool {
         let Some(running) = &self.running else {
-            return;
+            return false;
         };
         match running.try_recv() {
             Ok((agent, sent, told, result)) => {
@@ -222,12 +230,13 @@ impl Chat {
                     }
                 }
             }
-            Err(TryRecvError::Empty) => return,
+            Err(TryRecvError::Empty) => return false,
             Err(TryRecvError::Disconnected) => {
                 self.problem("Not answered: the request stopped".to_string());
             }
         }
         self.running = None;
+        true
     }
 
     /// Runs the typed message on a thread, so the window stays live.
@@ -278,6 +287,7 @@ impl App {
         let chat = &self.chat;
         // The buttons' row is reserved; the transcript takes the rest.
         let rest = (ui.available_height() - BUTTON_ROW).max(40.0);
+        let mut open = None;
         egui::ScrollArea::vertical()
             .id_salt("transcript")
             .auto_shrink([false, false])
@@ -292,6 +302,7 @@ impl App {
                 for line in &chat.lines {
                     ui.label(line);
                 }
+                open = needs::show(ui, &chat.needs);
                 if chat.busy() {
                     // The exchange stays open while a commit waits for Confirm.
                     ui.label(if session.waiting().is_empty() {
@@ -314,16 +325,22 @@ impl App {
         if clear {
             self.chat.new_conversation();
         }
+        if let Some(place) = open {
+            self.open_place(place);
+        }
     }
 
     /// The input docked at the bottom of the right panel, in every tab
     /// (DEC-57 3). Send, or Enter, with a message switches to Assistant
     /// (C1.11, C1.12).
     pub(crate) fn chat_input(&mut self, ui: &mut egui::Ui) {
-        self.chat.poll();
+        let ended = self.chat.poll();
         let Some(session) = &self.session else {
             return;
         };
+        if ended {
+            self.chat.needs = session.take_needs();
+        }
         let chat = &mut self.chat;
         let busy = chat.busy();
         if busy {
@@ -346,6 +363,11 @@ impl App {
                 } else {
                     ShellEvent::EnterInInput { empty }
                 });
+                if !empty {
+                    // What the last exchange asked for is answered or stale.
+                    session.take_needs();
+                    chat.needs.clear();
+                }
                 chat.send(session.tools(), ui.ctx().clone());
                 if entered && !empty {
                     typed.request_focus();

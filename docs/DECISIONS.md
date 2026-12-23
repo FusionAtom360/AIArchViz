@@ -1179,3 +1179,16 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - The selected slab and ceiling show "Finish": the material picker and, under it, the material options. The selected roof's section has the same title. The room has no finish rows.
   - `set_space` keeps its `finishes`, for the CLI, old logs and the wall finish.
   - The command is offered to the assistant (DEC-190's list grows to 41).
+
+## DEC-220: The assistant says what only the user can switch on or approve
+- Date: 2026-12-23
+- Task or spike: T-593
+- Spec section: 9.1 (a tool added to the table), 9.6. docs/SPEC.md is not edited.
+- Status: Proposed (owner away: recommended taken)
+- Decision:
+  - A new T0 tool, `asset_access {source}`, reports whether the built-in assistant may search and download, the project's sources with each domain's status, and in `needs` the steps only the user can take. It changes nothing. At the default tier (T2) the assistant has no search or fetch tool, so without it the assistant cannot tell why.
+  - The steps are: turn downloading on (Library, Rules), add a source, add a domain, approve a domain (Library, Online, Sources). Their words are fixed text in crates/cli/src/access.rs.
+  - A refused search or fetch carries the same steps in its error, and search_materials lists them when a library's files domain is not approved.
+  - The chat shows the steps under the answer with "Open Library rules" and "Open Sources". The buttons open the window and do nothing else: no setting changes and no domain is approved. They are cleared by the next message and by Clear chat, and are not part of the copied transcript.
+  - The buttons come from what the host recorded, not from the model's answer. A step can name a domain that is no source of the project's (the model gave it) only if it passes the domain check, and it says to add it only if the user trusts it.
+  - Another client (MCP) gets the steps in the result but not the download setting, which is the built-in assistant's, and leaves nothing for the chat.

@@ -14,6 +14,8 @@ use crate::App;
 pub(crate) struct Form {
     pub(crate) domain: String,
     pub(crate) paid: bool,
+    /// Opens the list on the Online tab once (the chat's button, T-593).
+    pub(crate) reveal: bool,
 }
 
 /// A click in the list.

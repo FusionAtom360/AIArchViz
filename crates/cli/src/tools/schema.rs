@@ -26,6 +26,7 @@ pub fn input_schema(name: &str) -> Option<Value> {
         "get_scene_summary" | "get_view_context" | "list_violations" | "required_parameters" => {
             schema_of::<CursorArgs>()
         }
+        "asset_access" => schema_of::<access::AccessArgs>(),
         "get_entity" => schema_of::<EntityRequest>(),
         "find_entities" => schema_of::<FindRequest>(),
         "resolve_reference" => without_context::<ReferenceRequest>(),

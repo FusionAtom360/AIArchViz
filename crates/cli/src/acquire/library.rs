@@ -114,7 +114,7 @@ fn write_file(
     fs::rename(&temp, dir.join(ASSETS_FILE)).map_err(|e| io(&e))
 }
 
-fn valid_domain(d: &str) -> bool {
+pub(crate) fn valid_domain(d: &str) -> bool {
     d.len() <= 253
         && d.contains('.')
         && d.split('.').all(|label| {

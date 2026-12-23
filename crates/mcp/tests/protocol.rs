@@ -106,7 +106,7 @@ fn tools_list_has_the_backed_tools_with_schemas_and_fixed_descriptions() {
         .map(|t| t.name)
         .collect();
     assert_eq!(listed, expected);
-    assert_eq!(listed.len(), 19);
+    assert_eq!(listed.len(), 20);
     for t in r["result"]["tools"].as_array().cloned().unwrap_or_default() {
         assert_eq!(t["inputSchema"]["type"], "object");
         assert!(t["description"].as_str().is_some_and(|d| !d.is_empty()));
@@ -117,11 +117,11 @@ fn tools_list_has_the_backed_tools_with_schemas_and_fixed_descriptions() {
 #[test]
 fn the_tier_gate_hides_and_refuses_tools_above_the_ceiling() {
     for (ceiling, count) in [
-        (Tier::T0, 11),
-        (Tier::T1, 14),
-        (Tier::T2, 19),
-        (Tier::T3, 23),
-        (Tier::T4, 24),
+        (Tier::T0, 12),
+        (Tier::T1, 15),
+        (Tier::T2, 20),
+        (Tier::T3, 24),
+        (Tier::T4, 25),
     ] {
         let mut s = Server::new(ceiling);
         let mut b = Recorder::default();

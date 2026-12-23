@@ -26,6 +26,7 @@ use serde::Deserialize;
 use serde::de::DeserializeOwned;
 use serde_json::{Value, json};
 
+use crate::access;
 use crate::acquire;
 use crate::export::{ExportFormat, ExportRequest, ExportResult, check_free, export};
 use crate::exports::Job;
@@ -243,8 +244,23 @@ pub fn call(shared: &mut Shared, name: &str, args: Value) -> Result<Value, CliEr
 }
 
 /// As [`call`], saying who asks: it decides who can answer an ambiguous
-/// resolve (T-387) and who a commit is logged as.
+/// resolve (T-387), who a commit is logged as and whether the app's chat
+/// shows what the call needs from the user (T-593).
 pub fn call_from(
+    shared: &mut Shared,
+    client: Client,
+    name: &str,
+    args: Value,
+) -> Result<Value, CliError> {
+    let kept = (client != Client::Agent).then(|| shared.needs.clone());
+    let result = dispatch(shared, client, name, args);
+    if let Some(kept) = kept {
+        shared.needs = kept;
+    }
+    result
+}
+
+fn dispatch(
     shared: &mut Shared,
     client: Client,
     name: &str,
@@ -254,13 +270,17 @@ pub fn call_from(
     // A fetch or a purchase needs the user's approval first (9.6), whether
     // or not the tool is built yet.
     if let Err(refusal) = shared.approvals.gate(row.tier, name, &args) {
-        // An allowed domain the user has not approved is offered to them.
-        if let (Refusal::DomainNotApproved, Some(domain)) =
-            (refusal, args.get("domain").and_then(Value::as_str))
-        {
-            shared.approvals.note_request(domain);
-        }
-        return Err(CliError::new(ErrorCode::Blocked, refusal.to_string()));
+        let error = CliError::new(ErrorCode::Blocked, refusal.to_string());
+        let domain = match refusal {
+            Refusal::DomainNotAllowed | Refusal::DomainNotApproved => args.get("domain"),
+            _ => None,
+        };
+        // What the user would have to approve is offered to them.
+        return Err(access::blocked(
+            shared,
+            domain.and_then(Value::as_str),
+            error,
+        ));
     }
     if !row.backed {
         return Err(bad("this tool is not available yet".to_string()));
@@ -471,6 +491,7 @@ pub fn call_from(
         }
         "export_dxf" => export_tool(shared, args, ExportFormat::Dxf),
         "export_scene_package" => export_tool(shared, args, ExportFormat::ScenePackage),
+        "asset_access" => access::asset_access(shared, client, args),
         "search_assets" => acquire::search_assets(shared, args),
         "fetch_asset" => acquire::fetch_asset(shared, args),
         "request_purchase" => acquire::request_purchase(shared, args),

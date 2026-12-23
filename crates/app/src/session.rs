@@ -14,6 +14,7 @@ use std::sync::{Arc, Mutex, MutexGuard, PoisonError};
 use std::time::{Duration, SystemTime, UNIX_EPOCH};
 
 use archviz_agent::HostTools;
+use archviz_cli::access::Need;
 use archviz_cli::acquire::{LibraryEntry, PendingFetch, Review};
 use archviz_cli::gate::Purchase;
 use archviz_cli::host::{

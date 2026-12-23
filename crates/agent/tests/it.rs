@@ -4,6 +4,7 @@
 mod common;
 
 mod agent;
+mod asset_access;
 mod budget;
 mod centered;
 mod confirm_wait;

@@ -24,6 +24,7 @@ use archviz_core::{
 use interprocess::local_socket::{GenericNamespaced, ListenerOptions, Stream, prelude::*};
 use serde::{Deserialize, Serialize};
 
+use crate::access::Need;
 use crate::acquire::{self, Acquisitions, Transport, UreqTransport};
 use crate::exports::Exports;
 use crate::gate::Approvals;
@@ -70,6 +71,9 @@ pub struct Shared {
     /// confirm (T-324). The app shows that the agent is waiting, and leaves
     /// the commit to the call.
     pub waiting: BTreeSet<Uuid>,
+    /// What the built-in assistant found only the user can switch on or
+    /// approve, until the app takes it (T-593).
+    pub(crate) needs: BTreeSet<Need>,
 }
 
 /// What Confirm all did (T-324).
@@ -117,7 +121,13 @@ impl Shared {
             exports: Exports::default(),
             auto_commits: Vec::new(),
             waiting: BTreeSet::new(),
+            needs: BTreeSet::new(),
         }
+    }
+
+    /// What the assistant asked the user for since the last take.
+    pub fn take_needs(&mut self) -> Vec<Need> {
+        std::mem::take(&mut self.needs).into_iter().collect()
     }
 
     /// The user's choice of how long commit_proposal waits for their
