@@ -40,7 +40,7 @@ use std::fmt;
 
 use archviz_core::{
     Axis, CanonicalError, DatumGeometry, Direction, Document, Function, GeometryError, Length,
-    LimitError, OpeningKind, OpeningModelError, Point, RoofProblem, SpaceError, Uuid,
+    LimitError, OpeningKind, OpeningModelError, Point, RoofProblem, SpaceError, Uuid, WallSide,
     boundary_outline, check_document_limit, footprint, height_range, proposed_items, roof_geometry,
     roof_outline, wall_geometry, wall_profiles,
 };
@@ -118,6 +118,8 @@ pub(crate) struct Element {
     pub(crate) prisms: Vec<Prism>,
     /// The procedural model of a styled door or window.
     pub(crate) opening: Option<openings::PlacedOpening>,
+    /// The way a wall runs, which tells its faces apart (T-584).
+    pub(super) runs: Option<Direction>,
 }
 
 impl Element {
@@ -131,6 +133,7 @@ impl Element {
             at: [0, 0, 0],
             prisms: Vec::new(),
             opening: None,
+            runs: None,
         }
     }
 
@@ -175,6 +178,7 @@ use geometry::*;
 pub use openings::unrailed_doors;
 pub(crate) use openings::{PlacedOpening, rail_items};
 use others::*;
+pub use walls::wall_face;
 use walls::*;
 
 #[cfg(test)]

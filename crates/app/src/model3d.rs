@@ -11,7 +11,7 @@
 
 use std::collections::BTreeSet;
 
-use archviz_core::{Document, Length, Uuid, VariantKind, format_length};
+use archviz_core::{Document, Length, Uuid, VariantKind, WallSide, format_length};
 
 use crate::camera::{Camera, P3, V3, cross, dot};
 
@@ -62,39 +62,39 @@ pub fn around<'a>(mut points: impl Iterator<Item = &'a P3>) -> Option<(P3, P3)> 
 
 /// The color of each triangle of element `id`: the selected option of its
 /// material variant slot on all of it (DEC-50), else its surfaces'
-/// materials. A wall face that looks to the left takes the left material,
-/// one that looks to the right the right one; its top and ends take the left
-/// one, as the Unreal loader colors a whole wall.
+/// materials. A wall face that looks to the right takes the right face's
+/// slot or material; everything else of the wall takes the left one's, as the
+/// Unreal loader does (T-584).
 fn paint(doc: &Document, id: Uuid, kind: &str, triangles: &[[P3; 3]]) -> Vec<Option<[u8; 3]>> {
     let color = |m: &Uuid| doc.materials.get(m).map(|m| m.proxy.base_color);
     if kind == "covering" {
         let material = doc.coverings.get(&id).and_then(|c| c.material);
         return vec![material.as_ref().and_then(color); triangles.len()];
     }
-    let selected = doc
-        .variant_slots
-        .values()
-        .find(|s| s.owner == id && s.kind == VariantKind::Material);
-    if let Some(slot) = selected {
-        return vec![color(&slot.selected); triangles.len()];
+    let selected = |face| {
+        doc.variant_slots
+            .values()
+            .find(|s| s.owner == id && s.kind == VariantKind::Material && s.face == face)
+            .map(|s| s.selected)
+    };
+    if let Some(all) = selected(None) {
+        return vec![color(&all); triangles.len()];
     }
     let slots = archviz_export::material_slots(doc, id, kind);
-    let direction = doc.walls.get(&id).map(|w| w.direction);
-    let (Some(left), Some(right), Some(direction)) =
-        (slots.get("left"), slots.get("right"), direction)
-    else {
-        let one = slots.values().next().and_then(color);
-        return vec![one; triangles.len()];
+    let one = slots.values().next().copied();
+    let Some(direction) = doc.walls.get(&id).map(|w| w.direction) else {
+        return vec![one.as_ref().and_then(color); triangles.len()];
     };
-    let (nx, ny) = strike::left_normal(direction);
+    let face = |side, name| {
+        let material = selected(Some(side)).or_else(|| slots.get(name).copied());
+        material.or(one).as_ref().and_then(color)
+    };
+    let (left, right) = (face(WallSide::Left, "left"), face(WallSide::Right, "right"));
     triangles
         .iter()
-        .map(|[a, b, c]| {
-            let u = [b[0] - a[0], b[1] - a[1], b[2] - a[2]];
-            let v = [c[0] - a[0], c[1] - a[1], c[2] - a[2]];
-            let x = u[1] * v[2] - u[2] * v[1];
-            let y = u[2] * v[0] - u[0] * v[2];
-            color(if x * nx + y * ny < 0 { right } else { left })
+        .map(|t| match archviz_export::wall_face(direction, t) {
+            Some(WallSide::Right) => right,
+            _ => left,
         })
         .collect()
 }

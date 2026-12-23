@@ -1150,3 +1150,18 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - create_underlay, set_underlay_calibration: the user chooses the image and clicks its calibration points (6.6); the assistant cannot see the image and would have to invent pixel coordinates (P2). Newly withheld.
 - Also withheld: set_material's tile_size (10.2, DEC-68).
 - Consequence: the assistant no longer accepts a violation or adds or calibrates a drawing when asked; it says that the user does that in the app.
+
+## DEC-200: A wall's material slot is on one face
+- Date: 2026-12-23
+- Task or spike: T-584
+- Spec section: 6 (VariantSlot), 8.2 (set_variant_slot), 12.3 (selections.json). A deviation; docs/SPEC.md is not edited.
+- Status: Proposed (owner away: recommended taken)
+- Decision:
+  - `VariantSlot` and `set_variant_slot` gain `face` (`left` or `right`). Only a wall's material slot has one, and an owner has one material slot per face. Every other slot has no face and stores none.
+  - A wall slot without a face, in a stored document or in a replayed `set_variant_slot`, becomes two slots with the same options and selection. Their ids are derived from the old id and the face. The old id still names both, in set_variant_selection, set_variant_slot, delete_entity and `import-selections`, so an old log and an old selections.json mean what they meant.
+  - The scene package's slot carries `face`, and so does each selections.json entry for a face slot. schema_version stays 1 in both: the fields are additions.
+  - A wall's GLB in the package has one primitive per face, `extras.face`, and a third without it for the top, bottom, ends and reveals, which is drawn like the left face. The whole-model GLB export is unchanged.
+  - In the UE host, E changes the slot of the face looked at. Looking at a top or an end offers no face slot.
+  - The app shows each face's options under that face's picker.
+- Also changed: the host painted a whole wall with the left layer's material, so a right layer's material never showed. With per-face sections it now shows on every wall, with or without variants.
+- Gate (owner): the package is target/g23 and the host target/ue/Windows. Steps are in the T-584 line of docs/PROGRESS.md.

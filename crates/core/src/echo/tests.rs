@@ -194,6 +194,7 @@ pub(crate) fn labeled_chain() -> (Document, [Uuid; 3], [Uuid; 3], Uuid) {
         VariantSlot {
             owner: SAW,
             kind: VariantKind::Material,
+            face: None,
             options: vec![STUD, OAK],
             selected: STUD,
         },

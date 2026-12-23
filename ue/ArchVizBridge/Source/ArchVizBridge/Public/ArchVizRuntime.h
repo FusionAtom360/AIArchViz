@@ -96,6 +96,12 @@ namespace ArchViz
 		 */
 		bool ApplyAt(UPrimitiveComponent& Component, int32 Section, const FString& MaterialId) const;
 
+		/**
+		 * As `Apply`, for one section of `Component`: a wall's face (T-584).
+		 * An id the scene has no row for takes its stand-in checker.
+		 */
+		bool ApplySection(UPrimitiveComponent& Component, int32 Section, const FString& MaterialId) const;
+
 		/** Whether the scene's material `MaterialId` is glass. */
 		bool IsGlass(const FString& MaterialId) const;
 

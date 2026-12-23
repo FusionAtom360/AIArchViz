@@ -91,8 +91,11 @@ impl<'a> Names<'a> {
             return self.surface("roof", x.storey, &x.footprint, count, d);
         }
         if let Some(x) = self.get(|x| &x.variant_slots, id) {
+            let face = x
+                .face
+                .map_or_else(String::new, |f| format!("the {} of ", face_words(f)));
             return format!(
-                "the {} slot of {}",
+                "the {} slot of {face}{}",
                 variant_kind(x.kind),
                 self.entity(x.owner, d)
             );

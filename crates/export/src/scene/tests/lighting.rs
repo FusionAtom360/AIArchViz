@@ -38,6 +38,7 @@ fn lit_doc() -> Document {
         VariantSlot {
             owner: uid(11, 0),
             kind: VariantKind::Lighting,
+            face: None,
             options: vec![uid(20, 0), uid(20, 1)],
             selected: uid(20, 1),
         },

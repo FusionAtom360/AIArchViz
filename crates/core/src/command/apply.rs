@@ -157,17 +157,21 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
             );
         }
         Action::SetVariantSelection(args) => {
-            let slot = doc
-                .variant_slots
-                .get_mut(&args.slot)
-                .ok_or(CommandError::UnknownEntity(args.slot))?;
-            if !slot.options.contains(&args.selected) {
-                return Err(CommandError::InvalidOption {
-                    slot: args.slot,
-                    option: args.selected,
-                });
+            let ids = variant_slot_targets(&doc, args.slot);
+            if ids.is_empty() {
+                return Err(CommandError::UnknownEntity(args.slot));
             }
-            slot.selected = args.selected;
+            for id in ids {
+                if let Some(slot) = doc.variant_slots.get_mut(&id) {
+                    if !slot.options.contains(&args.selected) {
+                        return Err(CommandError::InvalidOption {
+                            slot: args.slot,
+                            option: args.selected,
+                        });
+                    }
+                    slot.selected = args.selected;
+                }
+            }
         }
         Action::SetProjectUnits(args) => doc.project.default_unit = args.default_unit,
         Action::SetConstraintValue(args) => set_dimension(&mut doc, args)?,

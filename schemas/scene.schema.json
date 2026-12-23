@@ -717,6 +717,17 @@
     "SceneVariantSlot": {
       "additionalProperties": false,
       "properties": {
+        "face": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WallSide"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The face of the owner wall a material slot is on (T-584); the\nwall's mesh has a primitive naming the same face."
+        },
         "group": {
           "description": "The fixtures with a color temperature slot that change together with\nthe owner, the owner among them, for such a slot. Sorted.",
           "items": {
@@ -854,6 +865,14 @@
         "model",
         "lighting",
         "color_temperature"
+      ],
+      "type": "string"
+    },
+    "WallSide": {
+      "description": "A side of a wall, looking from node_a to node_b (6.1).",
+      "enum": [
+        "left",
+        "right"
       ],
       "type": "string"
     }

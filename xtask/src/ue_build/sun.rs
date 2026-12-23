@@ -47,6 +47,7 @@ fn room(doc: Document) -> Result<Document, String> {
         VariantSlot {
             owner: space,
             kind: VariantKind::Lighting,
+            face: None,
             options,
             selected: Uuid::from_bytes([210; 16]),
         },

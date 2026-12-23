@@ -100,6 +100,10 @@ pub enum VariantKind {
 pub struct VariantSlot {
     pub owner: Uuid,
     pub kind: VariantKind,
+    /// A wall's material slot: the face it is on (T-584). Absent from the
+    /// stored form for any other slot.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub face: Option<WallSide>,
     pub options: Vec<Uuid>,
     pub selected: Uuid,
 }

@@ -139,6 +139,7 @@ pub(super) fn rules_roof_and_views(doc: &mut Document) {
         VariantSlot {
             owner: wall,
             kind: VariantKind::Material,
+            face: Some(WallSide::Left),
             options: vec![paint, gyp],
             selected: paint,
         },

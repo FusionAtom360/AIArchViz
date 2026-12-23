@@ -4083,6 +4083,18 @@
       "additionalProperties": false,
       "description": "Creates, replaces or removes a material variant slot.",
       "properties": {
+        "face": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WallSide"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "default": null,
+          "description": "A wall's material slot: the face it is on. Null offers the options\non both faces, or keeps the face of the slot named."
+        },
         "kind": {
           "$ref": "#/$defs/VariantKind",
           "default": "material",

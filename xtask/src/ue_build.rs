@@ -141,6 +141,8 @@ mod color_temperature;
 #[cfg(test)]
 mod exposure;
 #[cfg(test)]
+mod faces;
+#[cfg(test)]
 mod fixtures;
 #[cfg(test)]
 mod glass;

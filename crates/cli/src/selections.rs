@@ -6,11 +6,14 @@
 //! holds the file's option is skipped; if nothing differs, nothing is
 //! committed. A file naming an unknown slot or option is refused whole.
 
-use std::collections::BTreeSet;
+use std::collections::BTreeMap;
 use std::io::ErrorKind;
 use std::path::Path;
 
-use archviz_core::{Action, Command, Document, ProposedAction, SetVariantSelection, Uuid, propose};
+use archviz_core::{
+    Action, Command, Document, ProposedAction, SetVariantSelection, Uuid, WallSide, propose,
+    variant_slot_targets,
+};
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
@@ -37,6 +40,9 @@ pub struct ImportSelectionsRequest {
 struct FileSelection {
     slot: Uuid,
     selected: Uuid,
+    /// The face of the wall a slot is on (T-584).
+    #[serde(default)]
+    face: Option<WallSide>,
 }
 
 /// The file the viewer writes (Q-123).
@@ -96,35 +102,42 @@ fn plan(
     file: &SelectionsFile,
     host: &mut dyn Host,
 ) -> Result<(Vec<SelectionChange>, Vec<Command>, usize), CliError> {
-    let mut seen = BTreeSet::new();
+    // Each slot and what it is to show. An id from before faces names both
+    // faces' slots (T-584).
+    let mut wanted = BTreeMap::new();
     for s in &file.selections {
-        if !seen.insert(s.slot) {
-            return Err(bad(format!("slot {} is listed twice", s.slot)));
+        let mut slots = variant_slot_targets(doc, s.slot);
+        if slots.is_empty() {
+            slots.push(s.slot);
+        }
+        for slot in slots {
+            let on = doc.variant_slots.get(&slot).and_then(|v| v.face);
+            if s.face.is_some() && on.is_some() && s.face != on {
+                return Err(bad(format!("slot {slot} is on the other face")));
+            }
+            if wanted.insert(slot, s.selected).is_some() {
+                return Err(bad(format!("slot {slot} is listed twice")));
+            }
         }
     }
-    let mut ordered: Vec<&FileSelection> = file.selections.iter().collect();
-    ordered.sort_by_key(|s| s.slot);
     let mut changes = Vec::new();
     let mut commands = Vec::new();
     let mut unchanged = 0;
-    for s in ordered {
-        let current = doc.variant_slots.get(&s.slot).map(|v| v.selected);
-        if current == Some(s.selected) {
+    for (slot, selected) in wanted {
+        let current = doc.variant_slots.get(&slot).map(|v| v.selected);
+        if current == Some(selected) {
             unchanged += 1;
             continue;
         }
         changes.push(SelectionChange {
-            slot: s.slot,
-            from: current.unwrap_or(s.slot),
-            to: s.selected,
+            slot,
+            from: current.unwrap_or(slot),
+            to: selected,
         });
         commands.push(Command {
             id: host.new_uuid(),
             idempotency_key: host.new_uuid(),
-            action: Action::SetVariantSelection(SetVariantSelection {
-                slot: s.slot,
-                selected: s.selected,
-            }),
+            action: Action::SetVariantSelection(SetVariantSelection { slot, selected }),
         });
     }
     Ok((changes, commands, unchanged))

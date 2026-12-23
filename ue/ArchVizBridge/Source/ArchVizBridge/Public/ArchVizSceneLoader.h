@@ -41,6 +41,11 @@ namespace ArchViz
 		TMap<FString, AActor*> Actors;
 		/** One mesh component per element with a mesh, by element id. */
 		TMap<FString, USceneComponent*> Elements;
+		/**
+		 * For a mesh with faces, the face of each of its sections: "left",
+		 * "right", or empty for what is neither (T-584). Others have no entry.
+		 */
+		TMap<FString, TArray<FString>> Faces;
 		/** One collision component per element with prisms, by element id. */
 		TMap<FString, UPrimitiveComponent*> Solids;
 		/** One light component per light, by fixture id. */

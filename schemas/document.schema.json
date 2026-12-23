@@ -2506,6 +2506,17 @@
       "additionalProperties": false,
       "description": "A set of interchangeable options on an owner entity.",
       "properties": {
+        "face": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/WallSide"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A wall's material slot: the face it is on (T-584). Absent from the\nstored form for any other slot."
+        },
         "kind": {
           "$ref": "#/$defs/VariantKind"
         },

@@ -152,6 +152,7 @@ pub(crate) fn set_color_temperature_slot(
         VariantSlot {
             owner: args.owner,
             kind: VariantKind::ColorTemperature,
+            face: None,
             options: kelvins.into_iter().map(color_temperature_id).collect(),
             selected,
         },

@@ -174,18 +174,18 @@ namespace ArchViz
 		/** One repeat when a textured material has no tile size: 2 ft, the catalog default. */
 		constexpr double DefaultTileCm = 60.96;
 
-		/** A new instance of the master material on every section, all maps off. */
-		UMaterialInstanceDynamic* NewInstance(UPrimitiveComponent& Component)
+		/** The checker in the material id's stand-in color; null without the master material. */
+		UMaterialInstanceDynamic* MakeStandIn(UObject& Outer, const FString& MaterialId)
 		{
-			UMaterialInstanceDynamic* Material = MakeMasterInstance(Component);
+			UMaterialInstanceDynamic* Material = MakeMasterInstance(Outer);
 			if (!Material)
 			{
 				return nullptr;
 			}
-			for (int32 I = 0; I < FMath::Max(1, Component.GetNumMaterials()); ++I)
-			{
-				Component.SetMaterial(I, Material);
-			}
+			Material->SetScalarParameterValue(TEXT("Checker"), 1);
+			Material->SetScalarParameterValue(TEXT("TileWidth"), TileSizeCm);
+			Material->SetScalarParameterValue(TEXT("TileHeight"), TileSizeCm);
+			Material->SetVectorParameterValue(TEXT("Color"), StandInColor(MaterialId));
 			return Material;
 		}
 
@@ -364,15 +364,30 @@ namespace ArchViz
 
 	bool SetStandInMaterial(UPrimitiveComponent& Component, const FString& MaterialId)
 	{
-		UMaterialInstanceDynamic* Material = NewInstance(Component);
+		UMaterialInstanceDynamic* Material = MakeStandIn(Component, MaterialId);
 		if (!Material)
 		{
 			return false;
 		}
-		Material->SetScalarParameterValue(TEXT("Checker"), 1);
-		Material->SetScalarParameterValue(TEXT("TileWidth"), TileSizeCm);
-		Material->SetScalarParameterValue(TEXT("TileHeight"), TileSizeCm);
-		Material->SetVectorParameterValue(TEXT("Color"), StandInColor(MaterialId));
+		for (int32 I = 0; I < FMath::Max(1, Component.GetNumMaterials()); ++I)
+		{
+			Component.SetMaterial(I, Material);
+		}
+		return true;
+	}
+
+	bool FMaterialSet::ApplySection(UPrimitiveComponent& Component, int32 Section, const FString& MaterialId) const
+	{
+		if (Looks.Contains(MaterialId))
+		{
+			return ApplyAt(Component, Section, MaterialId);
+		}
+		UMaterialInstanceDynamic* Material = MakeStandIn(Component, MaterialId);
+		if (!Material)
+		{
+			return false;
+		}
+		Component.SetMaterial(Section, Material);
 		return true;
 	}
 }

@@ -11,6 +11,7 @@ use crate::App;
 use archviz_core::Document;
 use archviz_core::Layer;
 use archviz_core::Uuid;
+use archviz_core::WallSide;
 use eframe::egui;
 
 const LEFT_HINT: &str = "Left looking from the wall's first end to its second (the first layer)";
@@ -26,8 +27,8 @@ fn layers_of(doc: &Document, wall: Uuid) -> Vec<Layer> {
 }
 
 impl App {
-    /// "Finish": a picker for each face of the wall, its variant selector
-    /// and the new material form.
+    /// "Finish": for each face of the wall its picker and variant selector,
+    /// then the new material form.
     pub(crate) fn wall_finish(&mut self, ui: &mut egui::Ui, wall: Uuid) {
         let Some(session) = &self.session else {
             return;
@@ -44,29 +45,37 @@ impl App {
         let mut ask = None;
         crate::widgets::section(ui, "Finish");
         let target = |index| Target::Layer { wall, index };
+        // Each face's variant selector follows its picker (T-584).
+        let (left, right) = (Some(WallSide::Left), Some(WallSide::Right));
         match layers.as_slice() {
             [] => {}
-            [only] => picker(
-                ui,
-                &mut self.swatches,
-                &doc,
-                "Both faces",
-                target(0),
-                Some(only.material),
-                &mut ask,
-            ),
+            [only] => {
+                picker(
+                    ui,
+                    &mut self.swatches,
+                    &doc,
+                    "Both faces",
+                    target(0),
+                    Some(only.material),
+                    &mut ask,
+                );
+                self.variant_selector(ui, &doc, &list, (wall, left), &mut ask);
+                self.variant_selector(ui, &doc, &list, (wall, right), &mut ask);
+            }
             [first, .., last] => {
-                let swatches = &mut self.swatches;
                 let last_at = layers.len() - 1;
-                let left = ("Left face", LEFT_HINT);
+                let label = ("Left face", LEFT_HINT);
                 let at = Some(first.material);
-                picker_hinted(ui, swatches, &doc, left, target(0), at, &mut ask);
-                let right = ("Right face", RIGHT_HINT);
+                picker_hinted(ui, &mut self.swatches, &doc, label, target(0), at, &mut ask);
+                self.variant_selector(ui, &doc, &list, (wall, left), &mut ask);
+                let label = ("Right face", RIGHT_HINT);
                 let at = Some(last.material);
-                picker_hinted(ui, swatches, &doc, right, target(last_at), at, &mut ask);
+                let to = target(last_at);
+                picker_hinted(ui, &mut self.swatches, &doc, label, to, at, &mut ask);
+                self.variant_selector(ui, &doc, &list, (wall, right), &mut ask);
             }
         }
-        self.material_tail(ui, &doc, wall, &list, ask, true);
+        self.material_tail(ui, &doc, wall, &list, ask, false);
     }
 
     /// The pickers of the layers between the faces, in the "Wall layers" row.

@@ -367,16 +367,18 @@ pub(super) fn table_c(walls: [Uuid; 3], window: Uuid) -> Vec<(Action, &'static s
                 slot: None,
                 kind: VariantKind::Material,
                 owner: walls[0],
+                face: None,
                 options: vec![OAK, STUD],
                 selected: Some(OAK),
             }),
-            r#"Offer material "Oak" or material "Stud" on W-001, showing material "Oak""#,
+            r#"Offer material "Oak" or material "Stud" on both faces of W-001, showing material "Oak""#,
         ),
         (
             Action::SetVariantSlot(SetVariantSlot {
                 slot: Some(SLOT),
                 kind: VariantKind::Material,
                 owner: walls[0],
+                face: None,
                 options: Vec::new(),
                 selected: None,
             }),
@@ -385,7 +387,19 @@ pub(super) fn table_c(walls: [Uuid; 3], window: Uuid) -> Vec<(Action, &'static s
         (
             Action::SetVariantSlot(SetVariantSlot {
                 slot: None,
+                kind: VariantKind::Material,
+                owner: walls[0],
+                face: Some(WallSide::Right),
+                options: vec![OAK, STUD],
+                selected: Some(STUD),
+            }),
+            r#"Offer material "Oak" or material "Stud" on the right face of W-001, showing material "Stud""#,
+        ),
+        (
+            Action::SetVariantSlot(SetVariantSlot {
+                slot: None,
                 kind: VariantKind::Lighting,
+                face: None,
                 owner: SHOP,
                 options: vec![EVENING, DAY],
                 selected: Some(EVENING),
@@ -396,6 +410,7 @@ pub(super) fn table_c(walls: [Uuid; 3], window: Uuid) -> Vec<(Action, &'static s
             Action::SetVariantSlot(SetVariantSlot {
                 slot: Some(SLOT),
                 kind: VariantKind::Lighting,
+                face: None,
                 owner: SHOP,
                 options: Vec::new(),
                 selected: None,
@@ -406,6 +421,7 @@ pub(super) fn table_c(walls: [Uuid; 3], window: Uuid) -> Vec<(Action, &'static s
             Action::SetVariantSlot(SetVariantSlot {
                 slot: None,
                 kind: VariantKind::ColorTemperature,
+                face: None,
                 owner: SAW,
                 options: vec![
                     crate::color_temperature_id(2700),
@@ -419,6 +435,7 @@ pub(super) fn table_c(walls: [Uuid; 3], window: Uuid) -> Vec<(Action, &'static s
             Action::SetVariantSlot(SetVariantSlot {
                 slot: Some(SLOT),
                 kind: VariantKind::ColorTemperature,
+                face: None,
                 owner: SAW,
                 options: Vec::new(),
                 selected: None,

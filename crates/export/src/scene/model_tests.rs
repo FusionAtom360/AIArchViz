@@ -215,6 +215,7 @@ fn a_model_variant_names_its_file_and_the_file_is_in_the_package() {
         VariantSlot {
             owner: uid(14, 0),
             kind: VariantKind::Model,
+            face: None,
             options: vec![uid(13, 0), uid(13, 2)],
             selected: uid(13, 0),
         },
@@ -238,6 +239,7 @@ fn a_slot_owner_without_a_model_is_drawn_from_a_box_file_too() {
         VariantSlot {
             owner: uid(14, 2),
             kind: VariantKind::Model,
+            face: None,
             options: vec![uid(13, 2), uid(13, 0)],
             selected: uid(13, 2),
         },

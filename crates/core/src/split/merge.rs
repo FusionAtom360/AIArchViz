@@ -149,14 +149,20 @@ pub(crate) fn merge(doc: &Document, args: &MergeWalls) -> Result<Change, Command
         }
         f.targets = targets;
     }
-    // A wall has one material slot (DEC-50): the kept wall's stays.
-    let kept_has_materials = after
+    // A wall has one material slot a face (DEC-50, DEC-200): the kept
+    // wall's stays. Merged walls run the same way, so their faces match.
+    let kept: Vec<_> = after
         .variant_slots
         .values()
-        .any(|s| s.owner == keep && s.kind == VariantKind::Material);
-    after
-        .variant_slots
-        .retain(|_, s| !(kept_has_materials && s.owner == gone && s.kind == VariantKind::Material));
+        .filter(|s| s.owner == keep && s.kind == VariantKind::Material)
+        .map(|s| s.face)
+        .collect();
+    after.variant_slots.retain(|_, s| {
+        let taken = kept
+            .iter()
+            .any(|f| f.is_none() || s.face.is_none() || *f == s.face);
+        !(taken && s.owner == gone && s.kind == VariantKind::Material)
+    });
     for slot in after.variant_slots.values_mut() {
         if slot.owner == gone {
             slot.owner = keep;

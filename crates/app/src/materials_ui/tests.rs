@@ -3,12 +3,12 @@ use crate::model3d::{Item, Model};
 use crate::scene::Entity;
 use crate::session::Session;
 use crate::test_support::{
-    click_on, confirm_offscreen, context, document, texts, under_review, version,
+    click_last, click_on, confirm_offscreen, context, document, texts, under_review, version,
 };
 use archviz_cli::ExportFormat;
 use archviz_core::{
     Action, Boundary, CreateCeiling, CreateRoof, CreateSlab, CreateSpace, Direction, Length, Point,
-    Source, Sourced, Uuid, catalog_materials,
+    Source, Sourced, Uuid, VariantSlot, WallSide, catalog_materials,
 };
 use eframe::egui::Context;
 
@@ -152,49 +152,105 @@ fn a_new_material_committed_without_review_closes_its_form() {
     assert!(app.materials.new.is_none(), "the form stayed open");
 }
 
-/// Done when 2: the variant selector changes the selected option of a
-/// slot through the review panel, and the 3D view follows it.
+/// The colors the 3D view gives the triangles of wall `id` on `face`.
+fn face_colors(
+    app: &App,
+    id: Uuid,
+    face: Option<WallSide>,
+) -> std::collections::BTreeSet<Option<[u8; 3]>> {
+    let doc = document(app);
+    let direction = doc.walls[&id].direction;
+    let model = Model::build(&doc).unwrap_or_else(|e| panic!("{e}"));
+    let item = model
+        .items
+        .iter()
+        .find(|i| i.id == id)
+        .unwrap_or_else(|| panic!("no item"));
+    let found: std::collections::BTreeSet<_> = item
+        .triangles
+        .iter()
+        .zip(&item.colors)
+        .filter(|(t, _)| archviz_export::wall_face(direction, *t) == face)
+        .map(|(_, c)| *c)
+        .collect();
+    assert!(!found.is_empty(), "no triangle on {face:?}");
+    found
+}
+
+/// The wall's material slot on `face`, with its id.
+fn slot_on(app: &App, wall: Uuid, face: WallSide) -> (Uuid, VariantSlot) {
+    let doc = document(app);
+    doc.variant_slots
+        .iter()
+        .find(|(_, s)| s.owner == wall && s.face == Some(face))
+        .map(|(i, s)| (*i, s.clone()))
+        .unwrap_or_else(|| panic!("no {face:?} slot: {}", app.message))
+}
+
+/// Done when 2: the variant selector changes the selected option of a slot
+/// through the review panel, and the 3D view follows it. T-584: each face
+/// has its own, and only the side chosen changes.
 #[test]
-fn the_variant_selector_changes_the_selected_option_through_review() {
+fn each_face_of_a_wall_has_its_own_variant_selector() {
     let (ctx, mut app) = open("mat-variant");
     let wall = first_wall(&app);
     select(&ctx, &mut app, Entity::Wall(wall));
     let [(gypsum, _), (stud, _)] = catalog_materials(document(&app).project.id);
-    click_on(&ctx, &mut app, "Material options");
-    click_on(&ctx, &mut app, "Offer Gypsum board");
-    click_on(&ctx, &mut app, "Offer Wood stud");
-    click_on(&ctx, &mut app, "Add material options");
-    confirm_offscreen(&mut app);
-    let doc = document(&app);
-    let (id, slot) = doc
-        .variant_slots
-        .iter()
-        .next()
-        .map(|(i, s)| (*i, s.clone()))
-        .unwrap_or_else(|| panic!("no slot: {}", app.message));
-    assert_eq!(slot.owner, wall);
+    for (header, add) in [
+        ("Left face options", "Add left face options"),
+        ("Right face options", "Add right face options"),
+    ] {
+        click_on(&ctx, &mut app, header);
+        // The last drawn: the section just opened.
+        click_last(&ctx, &mut app, "Offer Gypsum board");
+        click_last(&ctx, &mut app, "Offer Wood stud");
+        click_on(&ctx, &mut app, add);
+        confirm_offscreen(&mut app);
+    }
+    let (left, slot) = slot_on(&app, wall, WallSide::Left);
+    let (right, other_slot) = slot_on(&app, wall, WallSide::Right);
     assert_eq!(slot.options.len(), 2);
     assert_eq!(slot.selected, slot.options[0]);
+    assert_eq!(other_slot.options, slot.options);
+    let before = face_colors(&app, wall, Some(WallSide::Right));
 
     let other = slot.options[1];
-    let name = &doc.materials[&other].name;
-    click_on(&ctx, &mut app, &format!("Show {name}"));
+    assert!(other == gypsum || other == stud);
+    let doc = document(&app);
+    let color = doc.materials[&other].proxy.base_color;
+    // The first is the left face's.
+    let name = format!("Show {}", doc.materials[&other].name);
+    click_on(&ctx, &mut app, &name);
     // Nothing changes until the review is confirmed.
     assert!(app.pending.is_some(), "{}", app.message);
-    assert_eq!(document(&app).variant_slots[&id].selected, slot.selected);
+    assert_eq!(document(&app).variant_slots[&left].selected, slot.selected);
     confirm_offscreen(&mut app);
     let doc = document(&app);
-    assert_eq!(doc.variant_slots[&id].selected, other);
-    assert!(other == gypsum || other == stud);
-    // The selected option covers the whole wall (DEC-50).
+    assert_eq!(doc.variant_slots[&left].selected, other);
+    assert_eq!(doc.variant_slots[&right], other_slot);
     assert_eq!(
-        colors(&app, wall),
-        [Some(doc.materials[&other].proxy.base_color)].into()
+        face_colors(&app, wall, Some(WallSide::Left)),
+        [Some(color)].into()
     );
+    // The top and ends go with the left face; the right face stays.
+    assert_eq!(face_colors(&app, wall, None), [Some(color)].into());
+    assert_eq!(face_colors(&app, wall, Some(WallSide::Right)), before);
+    assert!(!before.contains(&Some(color)));
 
-    click_on(&ctx, &mut app, "Remove material options");
+    let scene = scene_json(&mut app, "mat-face-out");
+    let faces: Vec<_> = scene["variant_slots"]
+        .as_array()
+        .unwrap_or_else(|| panic!("no slots"))
+        .iter()
+        .map(|s| (s["face"].clone(), s["selected"].clone()))
+        .collect();
+    assert!(faces.contains(&("left".into(), other.to_string().into())));
+    assert!(faces.contains(&("right".into(), slot.selected.to_string().into())));
+
+    click_on(&ctx, &mut app, "Remove left face options");
     confirm_offscreen(&mut app);
-    assert!(document(&app).variant_slots.is_empty());
+    let kept: Vec<Uuid> = document(&app).variant_slots.keys().copied().collect();
+    assert_eq!(kept, [right]);
 }
 
 /// A space with a slab, a ceiling and a shed roof in the bare room.

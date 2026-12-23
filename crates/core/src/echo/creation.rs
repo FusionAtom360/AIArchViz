@@ -235,7 +235,7 @@ impl<'a> Names<'a> {
     /// "Oak"`, or the removal of those options (DEC-50); a lighting slot
     /// offers lighting presets on a space (Q-147).
     pub(super) fn set_variant_slot(&self, a: &SetVariantSlot) -> String {
-        let owner = self.entity(a.owner, 0);
+        let owner = self.faced(a);
         let Some(selected) = a.selected else {
             return format!("Remove the {} options of {owner}", variant_kind(a.kind));
         };
@@ -252,6 +252,42 @@ impl<'a> Names<'a> {
             options.join(" or "),
             self.entity(selected, 0)
         )
+    }
+
+    /// The owner of a slot command, with the faces of a wall it is on
+    /// (T-584).
+    fn faced(&self, a: &SetVariantSlot) -> String {
+        let owner = self.entity(a.owner, 0);
+        if a.kind != VariantKind::Material {
+            return owner;
+        }
+        let named = a.face.or_else(|| {
+            let slot = a.slot.and_then(|id| self.get(|x| &x.variant_slots, id));
+            slot.and_then(|s| s.face)
+        });
+        let pair = a
+            .slot
+            .is_none_or(|id| self.get(|x| &x.variant_slots, id).is_none());
+        match named {
+            Some(side) => format!("the {} of {owner}", face_words(side)),
+            None if pair && self.get(|x| &x.walls, a.owner).is_some() => {
+                format!("both faces of {owner}")
+            }
+            None => owner,
+        }
+    }
+
+    /// What a selection names: a slot, or both faces of a wall by the id of
+    /// its pair.
+    pub(super) fn selection_target(&self, id: Uuid) -> String {
+        let ids = variant_slot_targets(self.before, id);
+        match ids.first().and_then(|i| self.before.variant_slots.get(i)) {
+            Some(slot) if ids.len() > 1 => format!(
+                "the material slot of both faces of {}",
+                self.entity(slot.owner, 0)
+            ),
+            _ => self.entity(ids.first().copied().unwrap_or(id), 0),
+        }
     }
 
     /// `Create lighting preset "Dim": EQ-001 400 lm at 2700 K, EQ-002 off`.

@@ -229,6 +229,7 @@ pub(crate) fn set_lighting_slot(
         VariantSlot {
             owner: args.owner,
             kind: VariantKind::Lighting,
+            face: None,
             options: args.options.clone(),
             selected,
         },

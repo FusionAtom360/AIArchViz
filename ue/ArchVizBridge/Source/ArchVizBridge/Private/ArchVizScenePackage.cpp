@@ -223,6 +223,11 @@ namespace ArchViz
 				{
 					return Fail(Error, TEXT("scene.json: a color temperature slot's kelvins or group are wrong"));
 				}
+				if (S->TryGetStringField(TEXT("face"), Slot.Face) &&
+					(Slot.Kind != TEXT("material") || (Slot.Face != TEXT("left") && Slot.Face != TEXT("right"))))
+				{
+					return Fail(Error, TEXT("scene.json: a variant slot's face is wrong"));
+				}
 				Out.VariantSlots.Add(MoveTemp(Slot));
 			}
 			Out.VariantSlots.Sort([](const FVariantSlot& A, const FVariantSlot& B) { return A.Id < B.Id; });

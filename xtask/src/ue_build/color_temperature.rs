@@ -82,6 +82,7 @@ pub(super) fn add(
             VariantSlot {
                 owner: id(n),
                 kind: VariantKind::ColorTemperature,
+                face: None,
                 options: COLOR_TEMPERATURES.map(color_temperature_id).to_vec(),
                 selected: color_temperature_id(kelvin),
             },
@@ -142,6 +143,7 @@ fn room(mut doc: Document) -> Result<Document, String> {
         VariantSlot {
             owner: space,
             kind: VariantKind::Lighting,
+            face: None,
             options,
             selected: id(200),
         },

@@ -140,7 +140,7 @@ impl<'a> Names<'a> {
             Action::SetVariantSelection(a) => format!(
                 "Select {} for {}",
                 self.entity(a.selected, 0),
-                self.entity(a.slot, 0)
+                self.selection_target(a.slot)
             ),
             Action::SetProjectUnits(a) => format!(
                 "Set the unit of bare numbers to {}",

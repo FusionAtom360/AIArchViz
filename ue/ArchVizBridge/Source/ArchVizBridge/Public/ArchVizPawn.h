@@ -85,6 +85,8 @@ private:
 
 	FString Status;
 	FString Focused;
+	/** The face of the wall looked at; empty for anything else (T-584). */
+	FString FocusedFace;
 	FString Prompt;
 	int32 Picked = 0;
 	/** Seconds until the prompt is read again. */

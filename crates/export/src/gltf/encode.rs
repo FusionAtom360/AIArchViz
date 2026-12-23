@@ -147,8 +147,18 @@ fn encode(elements: &[&Element], place: bool, extras: Option<Value>) -> Result<V
         if !e.faces.is_empty() {
             // One vertex per distinct position (Q-70), in order of first use.
             let mut index: std::collections::BTreeMap<P3, u32> = std::collections::BTreeMap::new();
-            let (mut positions, mut indices) = (Vec::<[f32; 3]>::new(), Vec::<u32>::new());
+            let mut positions = Vec::<[f32; 3]>::new();
+            // A wall of a Scene Package has a primitive for each face, and
+            // one for the rest of it (T-584); anything else has one.
+            let sides: &[Option<WallSide>] = match e.runs {
+                Some(_) if !place => &[Some(WallSide::Left), Some(WallSide::Right), None],
+                _ => &[None],
+            };
+            let mut groups = vec![Vec::<u32>::new(); sides.len()];
             for face in &e.faces {
+                let side = e.runs.and_then(|d| wall_face(d, face));
+                let group = sides.iter().position(|s| *s == side).unwrap_or(0);
+                let indices = &mut groups[group];
                 let tris = face_triangles(face).ok_or(GltfError::Triangulation(e.id))?;
                 for t in tris {
                     let mut tri = [0u32; 3];
@@ -183,21 +193,31 @@ fn encode(elements: &[&Element], place: bool, extras: Option<Value>) -> Result<V
                 v.iter().flatten().flat_map(|c| c.to_le_bytes()).collect()
             };
             let pv = view(&mut bin, &mut views, &bytes3(&positions), 34962);
-            let index_bytes: Vec<u8> = indices.iter().flat_map(|i| i.to_le_bytes()).collect();
-            let iv = view(&mut bin, &mut views, &index_bytes, 34963);
             let a = accessors.len();
             accessors.push(json!({
                 "bufferView": pv, "componentType": 5126, "count": positions.len(), "type": "VEC3",
                 "min": min.map(f64::from), "max": max.map(f64::from),
             }));
-            accessors.push(json!({
-                "bufferView": iv, "componentType": 5125, "count": indices.len(), "type": "SCALAR",
-            }));
+            let mut primitives = Vec::new();
+            for (side, indices) in sides.iter().zip(groups) {
+                if indices.is_empty() && sides.len() > 1 {
+                    continue;
+                }
+                let bytes: Vec<u8> = indices.iter().flat_map(|i| i.to_le_bytes()).collect();
+                let iv = view(&mut bin, &mut views, &bytes, 34963);
+                let at = accessors.len();
+                accessors.push(json!({
+                    "bufferView": iv, "componentType": 5125, "count": indices.len(),
+                    "type": "SCALAR",
+                }));
+                let mut primitive = json!({ "attributes": { "POSITION": a }, "indices": at });
+                if let Some(side) = side {
+                    primitive["extras"] = json!({ "face": side });
+                }
+                primitives.push(primitive);
+            }
             node["mesh"] = json!(meshes.len());
-            meshes.push(json!({
-                "name": e.name,
-                "primitives": [{ "attributes": { "POSITION": a }, "indices": a + 1 }],
-            }));
+            meshes.push(json!({ "name": e.name, "primitives": primitives }));
         }
         nodes.push(node);
     }

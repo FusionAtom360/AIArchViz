@@ -162,6 +162,7 @@ fn room(doc: Document, fixtures: &[Placed]) -> Result<Document, String> {
         VariantSlot {
             owner: space,
             kind: VariantKind::Lighting,
+            face: None,
             options,
             selected: id(150),
         },

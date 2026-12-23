@@ -153,11 +153,13 @@ bool AArchVizPawn::Focus(TArray<FString>& Slots)
 		return false;
 	}
 	const FVector Eye = EyeLocation();
-	const FString Element = Viewer->ElementAt(Eye, Eye + GetViewRotation().Vector() * 1e6);
-	Slots = Viewer->SlotsOf(Element);
-	if (Element != Focused)
+	FString Face;
+	const FString Element = Viewer->ElementAt(Eye, Eye + GetViewRotation().Vector() * 1e6, &Face);
+	Slots = Viewer->SlotsOf(Element, &Face);
+	if (Element != Focused || Face != FocusedFace)
 	{
 		Focused = Element;
+		FocusedFace = Face;
 		Picked = 0;
 	}
 	if (Slots.IsEmpty())
@@ -207,12 +209,15 @@ void AArchVizPawn::UpdatePrompt()
 		return;
 	}
 	const FVector Eye = EyeLocation();
-	const FString Element = Viewer->ElementAt(Eye, Eye + GetViewRotation().Vector() * 1e6);
-	const TArray<FString> Slots = Viewer->SlotsOf(Element);
+	FString Face;
+	const FString Element = Viewer->ElementAt(Eye, Eye + GetViewRotation().Vector() * 1e6, &Face);
+	const TArray<FString> Slots = Viewer->SlotsOf(Element, &Face);
 	if (!Slots.IsEmpty())
 	{
-		// The slot E would cycle: the one Q picked, on the element it was picked on.
-		Prompt = Viewer->Prompt(Slots[Element == Focused ? Picked % Slots.Num() : 0]);
+		// The slot E would cycle: the one Q picked, on the element and face it
+		// was picked on.
+		const bool bPicked = Element == Focused && Face == FocusedFace;
+		Prompt = Viewer->Prompt(Slots[bPicked ? Picked % Slots.Num() : 0]);
 	}
 }
 

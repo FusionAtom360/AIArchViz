@@ -188,11 +188,20 @@ fn anchors(g: &DatumGeometry, axis: Axis) -> bool {
 
 /// The deletion `args` asks for, or why it is refused.
 pub(crate) fn delete(doc: &Document, args: &DeleteEntity) -> Result<Deletion, CommandError> {
-    let requested = args.entities.ids();
-    for id in requested {
+    // The id of a pair of wall face slots names both (T-584).
+    let requested: BTreeSet<Uuid> = args
+        .entities
+        .ids()
+        .iter()
+        .flat_map(|id| match variant_slot_targets(doc, *id) {
+            found if found.is_empty() => vec![*id],
+            found => found,
+        })
+        .collect();
+    for id in &requested {
         check_kind(doc, *id)?;
     }
-    let removed = closure(doc, requested);
+    let removed = closure(doc, &requested);
     let mut after = doc.clone();
     drop_ids(&mut after.storeys, &removed);
     drop_ids(&mut after.datums, &removed);

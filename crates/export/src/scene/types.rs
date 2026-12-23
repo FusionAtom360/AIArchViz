@@ -176,6 +176,10 @@ pub struct SceneVariantSlot {
     pub id: Uuid,
     pub owner: Uuid,
     pub kind: VariantKind,
+    /// The face of the owner wall a material slot is on (T-584); the
+    /// wall's mesh has a primitive naming the same face.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub face: Option<WallSide>,
     pub options: Vec<Uuid>,
     pub selected: Uuid,
     /// The file each option draws, for a model slot.

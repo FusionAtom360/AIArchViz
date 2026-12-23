@@ -230,5 +230,6 @@ pub use validity::{
     Detail, Violation, WallTopProblem, blocks_commit, prune_acknowledged, validate,
 };
 pub use variant_slot::SetVariantSlot;
+pub use variant_slot::faces::variant_slot_targets;
 pub use view::{CameraPitch, CameraPose, ViewContext, ViewFrame};
 pub use wall_top::SetWallTop;

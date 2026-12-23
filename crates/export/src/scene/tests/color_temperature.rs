@@ -19,6 +19,7 @@ fn slotted() -> Result<Document, String> {
             VariantSlot {
                 owner: uid(14, fixture),
                 kind: VariantKind::ColorTemperature,
+                face: None,
                 options: vec![color_temperature_id(2700), color_temperature_id(4000)],
                 selected: color_temperature_id(selected),
             },

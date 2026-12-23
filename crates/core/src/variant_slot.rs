@@ -5,7 +5,8 @@
 //! slot of a light fixture, which [`crate::color_temperature`] handles, or
 //! (kind model, T-573) the model slot of a placed item, which
 //! [`crate::model_slot`] handles. Which option is selected afterwards is
-//! changed by SetVariantSelection.
+//! changed by SetVariantSelection. A wall's material slot is on one face
+//! (T-584, [`faces`]).
 
 use std::collections::BTreeSet;
 
@@ -13,8 +14,10 @@ use serde::{Deserialize, Serialize};
 
 use crate::command::CommandError;
 use crate::create::ensure_material;
-use crate::document::{Document, VariantKind, VariantSlot};
+use crate::document::{Document, VariantKind, VariantSlot, WallSide};
 use crate::identity::Uuid;
+
+pub(crate) mod faces;
 
 /// Creates, replaces or removes a material variant slot.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
@@ -30,6 +33,10 @@ pub struct SetVariantSlot {
     /// cover. A lighting slot: the space whose lights its presets set. A
     /// color temperature slot: the light fixture whose color it sets.
     pub owner: Uuid,
+    /// A wall's material slot: the face it is on. Null offers the options
+    /// on both faces, or keeps the face of the slot named.
+    #[serde(default)]
+    pub face: Option<WallSide>,
     /// Two or more materials, lighting presets or color temperature ids;
     /// empty removes the slot.
     pub options: Vec<Uuid>,
@@ -45,19 +52,30 @@ fn invalid(text: &str) -> CommandError {
     CommandError::InvalidArguments(text.to_string())
 }
 
-/// The named slot, which must be `owner`'s material slot.
-fn own_slot(doc: &Document, slot: Uuid, owner: Uuid) -> Result<(), CommandError> {
-    let found = doc
-        .variant_slots
-        .get(&slot)
-        .ok_or(CommandError::UnknownEntity(slot))?;
-    if found.kind != VariantKind::Material {
-        return Err(invalid("only a material slot can be set"));
+/// The slots `slot` names, which must be `owner`'s material slots, on
+/// `face` if one is given.
+fn own_slots(
+    doc: &Document,
+    slot: Uuid,
+    owner: Uuid,
+    face: Option<WallSide>,
+) -> Result<Vec<Uuid>, CommandError> {
+    let ids = faces::variant_slot_targets(doc, slot);
+    if ids.is_empty() {
+        return Err(CommandError::UnknownEntity(slot));
     }
-    if found.owner != owner {
-        return Err(invalid("a slot keeps its owner"));
+    for found in ids.iter().filter_map(|id| doc.variant_slots.get(id)) {
+        if found.kind != VariantKind::Material {
+            return Err(invalid("only a material slot can be set"));
+        }
+        if found.owner != owner {
+            return Err(invalid("a slot keeps its owner"));
+        }
+        if face.is_some() && face != found.face {
+            return Err(invalid("a slot keeps its face"));
+        }
     }
-    Ok(())
+    Ok(ids)
 }
 
 /// `owner` is something a material can cover.
@@ -84,6 +102,11 @@ pub(crate) fn set_variant_slot(
     args: &SetVariantSlot,
     new_id: Uuid,
 ) -> Result<(), CommandError> {
+    if args.face.is_some()
+        && (args.kind != VariantKind::Material || !doc.walls.contains_key(&args.owner))
+    {
+        return Err(invalid("only a wall's material slot is on a face"));
+    }
     match args.kind {
         VariantKind::Material => {}
         VariantKind::Lighting => {
@@ -101,8 +124,9 @@ pub(crate) fn set_variant_slot(
         if args.selected.is_some() {
             return Err(invalid("removing a slot takes no selected option"));
         }
-        own_slot(doc, slot, args.owner)?;
-        doc.variant_slots.remove(&slot);
+        for id in own_slots(doc, slot, args.owner, args.face)? {
+            doc.variant_slots.remove(&id);
+        }
         return Ok(());
     }
     check_owner(doc, args.owner)?;
@@ -117,36 +141,60 @@ pub(crate) fn set_variant_slot(
     for material in &args.options {
         ensure_material(doc, *material)?;
     }
-    let id = match args.slot {
-        Some(slot) => {
-            own_slot(doc, slot, args.owner)?;
-            slot
-        }
-        None => {
-            if doc
-                .variant_slots
-                .values()
-                .any(|s| s.owner == args.owner && s.kind == VariantKind::Material)
-            {
-                return Err(invalid("the owner already has a material slot"));
-            }
-            if doc.variant_slots.contains_key(&new_id) {
-                return Err(CommandError::IdCollision(new_id));
-            }
-            new_id
-        }
+    let slots: Vec<(Uuid, Option<WallSide>)> = match args.slot {
+        Some(slot) => own_slots(doc, slot, args.owner, args.face)?
+            .into_iter()
+            .map(|id| (id, doc.variant_slots.get(&id).and_then(|s| s.face)))
+            .collect(),
+        None => new_slots(doc, args, new_id)?,
     };
-    doc.variant_slots.insert(
-        id,
-        VariantSlot {
-            owner: args.owner,
-            kind: VariantKind::Material,
-            options: args.options.clone(),
-            selected,
-        },
-    );
+    for (id, face) in slots {
+        doc.variant_slots.insert(
+            id,
+            VariantSlot {
+                owner: args.owner,
+                kind: VariantKind::Material,
+                face,
+                options: args.options.clone(),
+                selected,
+            },
+        );
+    }
     Ok(())
 }
+
+/// The ids and faces of the slots a creation makes: one, or for a wall
+/// without a face one on each.
+fn new_slots(
+    doc: &Document,
+    args: &SetVariantSlot,
+    new_id: Uuid,
+) -> Result<Vec<(Uuid, Option<WallSide>)>, CommandError> {
+    let slots = if args.face.is_none() && doc.walls.contains_key(&args.owner) {
+        faces::SIDES
+            .map(|side| (faces::face_id(new_id, side), Some(side)))
+            .to_vec()
+    } else {
+        vec![(new_id, args.face)]
+    };
+    for (id, face) in &slots {
+        let taken = doc.variant_slots.values().any(|s| {
+            s.owner == args.owner
+                && s.kind == VariantKind::Material
+                && (s.face == *face || s.face.is_none())
+        });
+        if taken {
+            return Err(invalid("the owner already has a material slot there"));
+        }
+        if doc.variant_slots.contains_key(id) {
+            return Err(CommandError::IdCollision(*id));
+        }
+    }
+    Ok(slots)
+}
+
+#[cfg(test)]
+mod face_tests;
 
 #[cfg(test)]
 mod tests {
@@ -190,9 +238,17 @@ mod tests {
             slot,
             kind: VariantKind::Material,
             owner,
+            face: None,
             options: options.to_vec(),
             selected,
         })
+    }
+
+    fn on(face: Option<WallSide>, mut action: Action) -> Action {
+        if let Action::SetVariantSlot(a) = &mut action {
+            a.face = face;
+        }
+        action
     }
 
     fn run(doc: &Document, n: u8, action: Action) -> Result<Document, CommandError> {
@@ -210,9 +266,11 @@ mod tests {
     #[test]
     fn a_slot_is_created_replaced_and_removed() -> Result<(), String> {
         let (doc, owners, [a, b]) = setup()?;
-        for owner in owners {
-            let made =
-                run(&doc, 1, set(None, owner, &[a, b], Some(b))).map_err(|e| format!("{e:?}"))?;
+        // A wall's slot here is one face's.
+        let faces = [Some(WallSide::Left), None, None];
+        for (owner, face) in owners.into_iter().zip(faces) {
+            let action = on(face, set(None, owner, &[a, b], Some(b)));
+            let made = run(&doc, 1, action).map_err(|e| format!("{e:?}"))?;
             let id = new_id(1);
             let slot = made.variant_slots.get(&id).ok_or("no slot")?;
             assert_eq!(slot.owner, owner);
@@ -307,8 +365,8 @@ mod tests {
 
     proptest! {
         /// Whatever is sent, accepted or refused: an owner has at most one
-        /// material slot, and every slot shows one of its two or more
-        /// different materials.
+        /// material slot a face, and every slot shows one of its two or
+        /// more different materials.
         #[test]
         fn a_slot_always_holds_a_valid_choice(
             steps in prop::collection::vec(
@@ -317,24 +375,26 @@ mod tests {
                     any::<bool>(),
                     prop::collection::vec(0usize..2, 0..3),
                     prop::option::of(0usize..2),
+                    prop::option::of(prop::sample::select(faces::SIDES.to_vec())),
                 ),
                 1..8,
             )
         ) {
             let (mut doc, owners, materials) = setup().map_err(TestCaseError::fail)?;
-            for (n, (owner, existing, options, selected)) in (100u8..).zip(steps) {
+            for (n, (owner, existing, options, selected, face)) in (100u8..).zip(steps) {
                 let owner = owners[owner];
                 let slot = existing
                     .then(|| doc.variant_slots.keys().next().copied())
                     .flatten();
                 let options: Vec<Uuid> = options.iter().map(|i| materials[*i]).collect();
-                let action = set(slot, owner, &options, selected.map(|i| materials[i]));
+                let action = on(face, set(slot, owner, &options, selected.map(|i| materials[i])));
                 if let Ok(next) = run(&doc, n, action) {
                     doc = next;
                 }
                 let mut seen = BTreeSet::new();
                 for s in doc.variant_slots.values() {
-                    prop_assert!(seen.insert(s.owner));
+                    let side = s.face.map(|f| f == WallSide::Left);
+                    prop_assert!(seen.insert((s.owner, side)));
                     prop_assert!(s.options.contains(&s.selected));
                     let distinct: BTreeSet<&Uuid> = s.options.iter().collect();
                     prop_assert!(distinct.len() == s.options.len() && distinct.len() >= 2);

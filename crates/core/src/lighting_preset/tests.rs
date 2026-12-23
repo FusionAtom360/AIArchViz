@@ -139,6 +139,7 @@ fn slot(slot: Option<Uuid>, owner: Uuid, options: &[Uuid], selected: Option<Uuid
     Action::SetVariantSlot(SetVariantSlot {
         slot,
         kind: VariantKind::Lighting,
+        face: None,
         owner,
         options: options.to_vec(),
         selected,

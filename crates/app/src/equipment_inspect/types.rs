@@ -140,6 +140,7 @@ impl App {
                     Action::SetVariantSlot(SetVariantSlot {
                         slot,
                         kind: VariantKind::Model,
+                        face: None,
                         owner: id,
                         options: if left { options } else { Vec::new() },
                         selected: left.then_some(selected),

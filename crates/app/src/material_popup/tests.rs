@@ -236,6 +236,7 @@ fn a_variant_slot_does_not_hide_the_preview() {
         vec![Action::SetVariantSlot(archviz_core::SetVariantSlot {
             slot: None,
             kind: archviz_core::VariantKind::Material,
+            face: None,
             owner: wall,
             options: vec![gypsum, stud],
             selected: Some(gypsum),
@@ -250,7 +251,9 @@ fn a_variant_slot_does_not_hide_the_preview() {
     )
     .unwrap_or_else(|| panic!("an action"))];
     let after = super::preview::after(&doc, &actions).unwrap_or_else(|| panic!("applies"));
-    assert!(after.variant_slots.is_empty());
+    // The first layer is the left face's: the right face keeps its slot.
+    let kept: Vec<_> = after.variant_slots.values().map(|s| s.face).collect();
+    assert_eq!(kept, [Some(archviz_core::WallSide::Right)]);
     assert_eq!(
         after.layer_sets[&after.walls[&wall].layer_set].layers[0].material,
         stud

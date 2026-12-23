@@ -261,6 +261,7 @@ impl App {
             commands.push(command(Action::SetVariantSlot(SetVariantSlot {
                 slot: slot.map(|(id, _)| *id),
                 kind: VariantKind::Model,
+                face: None,
                 owner,
                 options,
                 selected: Some(slot.map_or(item.element_type, |(_, s)| s.selected)),

@@ -8,7 +8,8 @@ use std::path::{Path, PathBuf};
 use std::process::{Command, Stdio};
 
 use archviz_core::{
-    Building, Document, Project, ProjectUnit, Uuid, VariantKind, VariantSlot, to_canonical_json,
+    Building, Document, Project, ProjectUnit, Uuid, VariantKind, VariantSlot, WallSide,
+    to_canonical_json,
 };
 use serde_json::{Value, json};
 
@@ -65,6 +66,7 @@ fn project(tag: &str) -> (PathBuf, PathBuf) {
             VariantSlot {
                 owner: uid(slot + 100),
                 kind: VariantKind::Material,
+                face: None,
                 options: options.iter().map(|n| uid(*n)).collect(),
                 selected: uid(options[0]),
             },
@@ -174,6 +176,7 @@ fn a_color_temperature_chosen_in_ue_is_exported_again() {
         VariantSlot {
             owner: uid(130),
             kind: VariantKind::ColorTemperature,
+            face: None,
             options: vec![kelvin(3000), kelvin(4000)],
             selected: kelvin(3000),
         },
@@ -210,6 +213,59 @@ fn a_color_temperature_chosen_in_ue_is_exported_again() {
         json!(4000),
         "{scene}"
     );
+}
+
+/// T-584: a selection names a face of a wall; the id both faces came from
+/// still sets both, as a viewer of an older package writes it.
+#[test]
+fn a_face_is_imported_and_an_old_pair_id_sets_both() {
+    let root = temp("faces");
+    let dir = root.join("project");
+    let (_, plain) = project("faces-base");
+    let mut doc = archviz_cli::store::open(&plain)
+        .unwrap_or_else(|e| panic!("{}", e.message))
+        .history
+        .document()
+        .clone();
+    let pair = uid(40);
+    let [left, right] = ["left", "right"].map(|side| Uuid::derive(pair, "face", side));
+    for (id, face) in [(left, WallSide::Left), (right, WallSide::Right)] {
+        doc.variant_slots.insert(
+            id,
+            VariantSlot {
+                owner: uid(140),
+                kind: VariantKind::Material,
+                face: Some(face),
+                options: vec![uid(41), uid(42)],
+                selected: uid(41),
+            },
+        );
+    }
+    std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
+    archviz_cli::store::create(&dir, &doc).unwrap_or_else(|e| panic!("{}", e.message));
+    let write = |selections: Value| {
+        let path = root.join("selections.json");
+        let text = json!({"schema_version": 1, "project": uid(1), "selections": selections});
+        std::fs::write(&path, text.to_string()).unwrap_or_else(|e| panic!("{e}"));
+        path
+    };
+    let both = |dir: &Path| {
+        let p = archviz_cli::store::open(dir).unwrap_or_else(|e| panic!("{}", e.message));
+        let slots = &p.history.document().variant_slots;
+        [left, right].map(|id| slots[&id].selected)
+    };
+    let wrong = write(json!([{"slot": left, "selected": uid(42), "face": "right"}]));
+    let (out, status) = import(&dir, &wrong);
+    assert_eq!(status, 2, "{out}");
+    let one = write(json!([{"slot": right, "selected": uid(42), "face": "right"}]));
+    let (out, status) = import(&dir, &one);
+    assert_eq!(status, 0, "{out}");
+    assert_eq!(both(&dir), [uid(41), uid(42)]);
+    let old = write(json!([{"slot": pair, "selected": uid(42)}]));
+    let (out, status) = import(&dir, &old);
+    assert_eq!(status, 0, "{out}");
+    assert_eq!(both(&dir), [uid(42), uid(42)]);
+    assert_eq!(out["result"]["unchanged"], 1, "{out}");
 }
 
 #[test]

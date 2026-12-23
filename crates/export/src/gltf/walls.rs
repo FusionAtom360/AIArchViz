@@ -9,6 +9,29 @@ pub(super) fn storey_elevation(doc: &Document, id: Uuid) -> Result<i128, GltfErr
         .ok_or(GltfError::UnknownStorey(id))
 }
 
+/// The face of a wall running `direction` that the planar outline `points`
+/// (wound counterclockwise seen from outside) is on: the side it looks
+/// straight out of. None for the top, the bottom, the ends and the reveals
+/// of openings (T-584).
+pub fn wall_face(direction: Direction, points: &[[i128; 3]]) -> Option<WallSide> {
+    let [x, y, z] = newell(points);
+    // The left normal of the direction.
+    let (lx, ly) = match direction {
+        Direction::PosX => (0, 1),
+        Direction::NegX => (0, -1),
+        Direction::PosY => (-1, 0),
+        Direction::NegY => (1, 0),
+    };
+    if z != 0 || x * ly - y * lx != 0 {
+        return None;
+    }
+    match (x * lx + y * ly).signum() {
+        1 => Some(WallSide::Left),
+        -1 => Some(WallSide::Right),
+        _ => None,
+    }
+}
+
 pub(super) fn fiducials(doc: &Document) -> Vec<Element> {
     let z = doc
         .storeys
@@ -227,6 +250,7 @@ pub(super) fn walls_and_openings(
             .collect();
         voids.sort_unstable();
         let mut e = Element::new(*id, "wall", w.label.to_string());
+        e.runs = Some(w.direction);
         let spans: Vec<_> = voids.iter().map(|v| (v.0, v.1, v.2, v.3)).collect();
         e.faces = wall_faces(&plan, along_x, base, &top, &spans);
         // Collision: flat-topped pieces between, below and above the voids,

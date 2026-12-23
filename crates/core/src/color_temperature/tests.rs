@@ -92,6 +92,7 @@ fn set(slot: Option<Uuid>, owner: Uuid, offered: &[u32], selected: Option<u32>) 
     Action::SetVariantSlot(SetVariantSlot {
         slot,
         kind: VariantKind::ColorTemperature,
+        face: None,
         owner,
         options: options(offered),
         selected: selected.map(color_temperature_id),

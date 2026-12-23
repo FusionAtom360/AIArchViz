@@ -121,6 +121,7 @@ pub(crate) fn set_model_slot(
         VariantSlot {
             owner: args.owner,
             kind: VariantKind::Model,
+            face: None,
             options: args.options.clone(),
             selected,
         },

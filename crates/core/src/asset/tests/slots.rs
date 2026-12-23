@@ -24,6 +24,7 @@ fn slot_doc(option_dims: (i64, i64)) -> (Document, Uuid) {
         VariantSlot {
             owner: owner_type,
             kind: VariantKind::Model,
+            face: None,
             options: vec![owner_type, option_type],
             selected: owner_type,
         },

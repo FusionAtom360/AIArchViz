@@ -107,6 +107,7 @@ pub(super) fn scene_and_assets(
                 id: *id,
                 owner: v.owner,
                 kind: v.kind,
+                face: v.face,
                 options: v.options.clone(),
                 selected: v.selected,
                 models: models.options(v.kind, &v.options)?,

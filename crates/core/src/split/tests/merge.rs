@@ -27,6 +27,7 @@ fn a_merge_leaves_one_material_slot() -> Result<(), CommandError> {
     let slot = |owner| VariantSlot {
         owner,
         kind: VariantKind::Material,
+        face: None,
         options: Vec::new(),
         selected: uid(3, 1),
     };
@@ -44,6 +45,23 @@ fn a_merge_leaves_one_material_slot() -> Result<(), CommandError> {
     let merged = run(&both, 2, merge_action(new, w3))?;
     assert_eq!(on_the_wall(&merged), [kept]);
     assert!(!merged.variant_slots.contains_key(&removed));
+
+    // T-584: a slot a face, so only the same face's gives way.
+    let face = |owner, side| VariantSlot {
+        face: Some(side),
+        ..slot(owner)
+    };
+    let third = uid(3, 72);
+    let mut faces = halves.clone();
+    faces.variant_slots.insert(kept, face(w3, WallSide::Left));
+    faces
+        .variant_slots
+        .insert(removed, face(new, WallSide::Left));
+    faces
+        .variant_slots
+        .insert(third, face(new, WallSide::Right));
+    let merged = run(&faces, 2, merge_action(new, w3))?;
+    assert_eq!(on_the_wall(&merged), [kept, third]);
 
     let mut one = halves;
     one.variant_slots.insert(removed, slot(new));

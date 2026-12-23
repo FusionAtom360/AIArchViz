@@ -60,7 +60,11 @@ pub fn from_canonical_json(text: &str) -> Result<Document, CanonicalError> {
         return Err(CanonicalError::UnsupportedVersion(version));
     }
     // Deserialize from the text, not the Value, so serde reports positions.
-    serde_json::from_str(text).map_err(|e| CanonicalError::Json(e.to_string()))
+    let mut doc: Document =
+        serde_json::from_str(text).map_err(|e| CanonicalError::Json(e.to_string()))?;
+    // A wall slot written before faces is on both (T-584).
+    crate::variant_slot::faces::split_wall_slots(&mut doc);
+    Ok(doc)
 }
 
 /// `value` pretty-printed with sorted keys, two-space indents and a

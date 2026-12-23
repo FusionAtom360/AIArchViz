@@ -388,6 +388,7 @@ fn the_chosen_model_variant_shows() {
         VariantSlot {
             owner: spot,
             kind: VariantKind::Model,
+            face: None,
             options: vec![own, other],
             selected: other,
         },

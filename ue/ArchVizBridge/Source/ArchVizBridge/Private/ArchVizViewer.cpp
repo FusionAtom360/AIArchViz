@@ -82,9 +82,20 @@ namespace
 			}
 			if (Slot.Kind == TEXT("material"))
 			{
-				if (UPrimitiveComponent* Mesh = Cast<UPrimitiveComponent>(Loaded.Elements.FindRef(Element.Id)))
+				UPrimitiveComponent* Mesh = Cast<UPrimitiveComponent>(Loaded.Elements.FindRef(Element.Id));
+				if (Mesh && Slot.Face.IsEmpty())
 				{
 					Loaded.Materials->Apply(*Mesh, Slot.Selected);
+				}
+				const TArray<FString>* Faces = Mesh ? Loaded.Faces.Find(Element.Id) : nullptr;
+				for (int32 S = 0; Faces && !Slot.Face.IsEmpty() && S < Faces->Num(); ++S)
+				{
+					// What is neither face is drawn like the left one (DEC-200).
+					const FString& Face = (*Faces)[S];
+					if ((Face.IsEmpty() ? TEXT("left") : *Face) == Slot.Face)
+					{
+						Loaded.Materials->ApplySection(*Mesh, S, Slot.Selected);
+					}
 				}
 			}
 			else if (UStaticMeshComponent* Mesh = Cast<UStaticMeshComponent>(Loaded.Elements.FindRef(Element.Id));
@@ -135,6 +146,10 @@ namespace
 			Writer->WriteObjectStart();
 			Writer->WriteValue(TEXT("slot"), Slot.Id);
 			Writer->WriteValue(TEXT("selected"), Slot.Selected);
+			if (!Slot.Face.IsEmpty())
+			{
+				Writer->WriteValue(TEXT("face"), Slot.Face);
+			}
 			Writer->WriteObjectEnd();
 		}
 		Writer->WriteArrayEnd();
@@ -225,12 +240,13 @@ void AArchVizViewer::EnsureSky()
 	}
 }
 
-FString AArchVizViewer::ElementAt(const FVector& Start, const FVector& End) const
+FString AArchVizViewer::ElementAt(const FVector& Start, const FVector& End, FString* OutFace) const
 {
 	// Against the meshes drawn, not the collision, which doors and windows
 	// have none of.
 	FString Nearest;
 	double Best = TNumericLimits<double>::Max();
+	FString Face;
 	for (const TPair<FString, USceneComponent*>& Pair : Result.Elements)
 	{
 		// A model file's element: the file's own triangles, placed.
@@ -244,6 +260,7 @@ FString AArchVizViewer::ElementAt(const FVector& Start, const FVector& End) cons
 				{
 					Best = *Hit;
 					Nearest = Pair.Key;
+					Face.Reset();
 				}
 			}
 			continue;
@@ -271,15 +288,21 @@ FString AArchVizViewer::ElementAt(const FVector& Start, const FVector& End) cons
 					{
 						Best = Distance;
 						Nearest = Pair.Key;
+						const TArray<FString>* Faces = Result.Faces.Find(Pair.Key);
+						Face = Faces && Faces->IsValidIndex(S) ? (*Faces)[S] : FString();
 					}
 				}
 			}
 		}
 	}
+	if (OutFace)
+	{
+		*OutFace = Face;
+	}
 	return Nearest;
 }
 
-TArray<FString> AArchVizViewer::SlotsOf(const FString& ElementId) const
+TArray<FString> AArchVizViewer::SlotsOf(const FString& ElementId, const FString* Face) const
 {
 	TArray<FString> Out;
 	if (const ArchViz::FElement* Element = FindElement(Result.Scene, ElementId))
@@ -287,7 +310,7 @@ TArray<FString> AArchVizViewer::SlotsOf(const FString& ElementId) const
 		// The scene's slots are sorted by id.
 		for (const ArchViz::FVariantSlot& Slot : Result.Scene.VariantSlots)
 		{
-			if (Owns(Slot, *Element))
+			if (Owns(Slot, *Element) && (!Face || Slot.Face.IsEmpty() || Slot.Face == *Face))
 			{
 				Out.Add(Slot.Id);
 			}
@@ -347,8 +370,9 @@ FString AArchVizViewer::Describe(const FString& SlotId, const FString& ElementId
 		return FString();
 	}
 	// Doors, slabs and the like have no label: their kind names them.
+	const FString What = Slot->Face.IsEmpty() ? Slot->Kind : Slot->Face + TEXT(" face ") + Slot->Kind;
 	FString Out = FString::Printf(TEXT("%s %s option %d of %d"),
-		Element->Label.IsEmpty() ? *Element->Kind : *Element->Label, *Slot->Kind,
+		Element->Label.IsEmpty() ? *Element->Kind : *Element->Label, *What,
 		Slot->Options.Find(Slot->Selected) + 1, Slot->Options.Num());
 	// A lighting preset is named (Q-147).
 	if (const ArchViz::FLightingPreset* Preset = Slot->Kind == TEXT("lighting") ? FindPreset(Result.Scene, Slot->Selected) : nullptr)

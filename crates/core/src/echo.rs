@@ -40,6 +40,7 @@ use crate::set_type::SetOccurrenceType;
 use crate::split::{MergeWalls, SplitWall, WallEnd};
 use crate::units::{ProjectUnit, format_length};
 use crate::variant_slot::SetVariantSlot;
+use crate::variant_slot::faces::variant_slot_targets;
 
 /// Beyond this nesting a referenced entity is named only by its kind, so a
 /// cycle of references (an Equal naming itself) cannot recurse forever.
@@ -301,6 +302,13 @@ struct Moved<'s> {
     name: String,
     axis: Option<Axis>,
     target_of: &'s str,
+}
+
+fn face_words(side: WallSide) -> &'static str {
+    match side {
+        WallSide::Left => "left face",
+        WallSide::Right => "right face",
+    }
 }
 
 fn variant_kind(k: VariantKind) -> &'static str {

@@ -122,6 +122,7 @@ fn slot(
     SetVariantSlot {
         slot,
         kind: VariantKind::Model,
+        face: None,
         owner,
         options: options.to_vec(),
         selected,

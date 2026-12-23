@@ -192,6 +192,9 @@ pub(super) fn rest(f: &mut Fields<'_>, kind: EntityKind, id: Uuid) -> Result<(),
             let s = doc.variant_slots.get(&id).ok_or(gone)?;
             f.entity("owner", s.owner)?;
             f.plain("variant_kind", &s.kind)?;
+            if let Some(face) = s.face {
+                f.plain("face", &face)?;
+            }
             for option in &s.options {
                 f.entity("option", *option)?;
             }

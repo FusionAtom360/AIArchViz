@@ -18,12 +18,12 @@ namespace ArchViz
 {
 	namespace
 	{
-		/** One section with a vertex per triangle corner, so faces shade flat. */
-		void FillSection(UProceduralMeshComponent& Component, const FMesh& Mesh)
+		/** Section `Section`: `Part`'s triangles with a vertex per corner, so faces shade flat. */
+		void FillSection(UProceduralMeshComponent& Component, int32 Section, const FMesh& Mesh, const FMeshPart& Part)
 		{
 			TArray<FVector> Positions, Normals;
 			TArray<int32> Triangles;
-			for (int32 I = 0; I + 2 < Mesh.Indices.Num(); I += 3)
+			for (int32 I = Part.First; I + 2 < Part.First + Part.Num; I += 3)
 			{
 				const FVector A = Mesh.Positions[Mesh.Indices[I]];
 				const FVector B = Mesh.Positions[Mesh.Indices[I + 1]];
@@ -36,8 +36,40 @@ namespace ArchViz
 					Normals.Add(Normal);
 				}
 			}
-			Component.CreateMeshSection_LinearColor(0, Positions, Triangles, Normals,
+			Component.CreateMeshSection_LinearColor(Section, Positions, Triangles, Normals,
 				TArray<FVector2D>(), TArray<FLinearColor>(), TArray<FProcMeshTangent>(), false);
+		}
+
+		/**
+		 * A wall's mesh names its faces and gets a section for each part, so
+		 * each takes its own material (T-584); any other mesh is one section.
+		 * A section takes its face's material, else the first slot by name.
+		 * False when the master material is missing.
+		 */
+		bool FillMesh(UProceduralMeshComponent& Component, const FElement& Element, const FMesh& Mesh,
+			FLoadResult& Out)
+		{
+			TArray<FString> Slots;
+			Element.MaterialSlots.GetKeys(Slots);
+			Slots.Sort();
+			const FString First = Slots.IsEmpty() ? FString() : Element.MaterialSlots[Slots[0]];
+			if (!Mesh.Parts.ContainsByPredicate([](const FMeshPart& Part) { return !Part.Face.IsEmpty(); }))
+			{
+				FillSection(Component, 0, Mesh, FMeshPart{ FString(), 0, Mesh.Indices.Num() });
+				return Out.Materials->Apply(Component, First);
+			}
+			TArray<FString>& Faces = Out.Faces.Add(Element.Id);
+			for (const FMeshPart& Part : Mesh.Parts)
+			{
+				const int32 Section = Faces.Add(Part.Face);
+				FillSection(Component, Section, Mesh, Part);
+				const FString* Id = Element.MaterialSlots.Find(Part.Face);
+				if (!Out.Materials->ApplySection(Component, Section, Id ? *Id : First))
+				{
+					return false;
+				}
+			}
+			return true;
 		}
 
 		/**
@@ -133,16 +165,8 @@ namespace ArchViz
 					}
 					UProceduralMeshComponent* Component = NewObject<UProceduralMeshComponent>(Actor);
 					Attach(*Actor, *Component, Element.Translation);
-					FillSection(*Component, Meshes[I]);
 					Out.Elements.Add(Element.Id, Component);
-
-					// A mesh has no slot per face yet: it takes the color of
-					// its first slot by name.
-					TArray<FString> Slots;
-					Element.MaterialSlots.GetKeys(Slots);
-					Slots.Sort();
-					if (!Out.Materials->Apply(*Component,
-							Slots.IsEmpty() ? FString() : Element.MaterialSlots[Slots[0]]))
+					if (!FillMesh(*Component, Element, Meshes[I], Out))
 					{
 						Error = TEXT("the master material is missing from this build");
 						return false;

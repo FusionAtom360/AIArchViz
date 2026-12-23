@@ -11,8 +11,8 @@ use crate::material_popup::{self, Picked};
 use crate::scene::Entity;
 use crate::texture_import_ui;
 use archviz_core::{
-    Action, Command, CreateMaterial, Document, ProxyValues, SetRoof, SetSpace, SetVariantSelection,
-    SetVariantSlot, SetWallLayers, Uuid, VariantKind, catalog_materials,
+    Action, Command, CreateMaterial, Document, ProxyValues, SetRoof, SetSpace, SetWallLayers, Uuid,
+    WallSide, catalog_materials,
 };
 use eframe::egui;
 
@@ -25,9 +25,14 @@ pub(crate) struct Panel {
     pub(crate) new: Option<NewMaterial>,
     /// The texture folder being described, if that form is open (T-513b).
     pub(crate) import: Option<texture_import_ui::Form>,
-    /// The materials ticked as options of a new variant slot.
-    offered: BTreeSet<Uuid>,
+    /// The materials ticked as options of a new variant slot, for each of
+    /// [`FACES`].
+    offered: [BTreeSet<Uuid>; 3],
 }
+
+/// The places a material slot can be: the whole of an element, or a wall's
+/// left or right face.
+const FACES: [Option<WallSide>; 3] = [None, Some(WallSide::Left), Some(WallSide::Right)];
 
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(crate) struct NewMaterial {
@@ -214,95 +219,6 @@ fn picker_hinted(
     });
 }
 
-/// The variant selector of `owner`'s material slot, or the ticks that make
-/// one.
-fn variants(
-    ui: &mut egui::Ui,
-    swatches: &mut material_popup::State,
-    doc: &Document,
-    list: &[(Uuid, String)],
-    owner: Uuid,
-    offered: &mut BTreeSet<Uuid>,
-    ask: &mut Option<Ask>,
-) {
-    let slot = doc
-        .variant_slots
-        .iter()
-        .find(|(_, s)| s.owner == owner && s.kind == VariantKind::Material);
-    let Some((id, slot)) = slot else {
-        egui::CollapsingHeader::new("Material options")
-            .id_salt("material-options")
-            .show(ui, |ui| {
-                ui.label("Tick two or more materials the viewer can switch between.");
-                for (id, name) in list {
-                    let mut ticked = offered.contains(id);
-                    let changed = ui.horizontal(|ui| {
-                        swatches.thumbnail(ui, doc, *id);
-                        ui.checkbox(&mut ticked, format!("Offer {name}")).changed()
-                    });
-                    if changed.inner {
-                        if ticked {
-                            offered.insert(*id);
-                        } else {
-                            offered.remove(id);
-                        }
-                    }
-                }
-                let add = egui::Button::new("Add material options");
-                if ui.add_enabled(offered.len() >= 2, add).clicked() {
-                    let options: Vec<Uuid> = list
-                        .iter()
-                        .filter_map(|(id, _)| offered.contains(id).then_some(*id))
-                        .collect();
-                    let action = Action::SetVariantSlot(SetVariantSlot {
-                        slot: None,
-                        kind: VariantKind::Material,
-                        owner,
-                        selected: options.first().copied(),
-                        options,
-                    });
-                    *ask = Some(Ask::Propose(
-                        "Material options".to_string(),
-                        Box::new(action),
-                    ));
-                }
-            });
-        return;
-    };
-    ui.label("Material options:");
-    for option in &slot.options {
-        let shown = slot.selected == *option;
-        let text = format!("Show {}", name_of(list, *option));
-        let picked = ui.horizontal(|ui| {
-            swatches.thumbnail(ui, doc, *option);
-            ui.radio(shown, text).clicked()
-        });
-        if picked.inner && !shown {
-            let action = Action::SetVariantSelection(SetVariantSelection {
-                slot: *id,
-                selected: *option,
-            });
-            *ask = Some(Ask::Propose(
-                "Material option".to_string(),
-                Box::new(action),
-            ));
-        }
-    }
-    if ui.button("Remove material options").clicked() {
-        let action = Action::SetVariantSlot(SetVariantSlot {
-            slot: Some(*id),
-            kind: VariantKind::Material,
-            owner,
-            options: Vec::new(),
-            selected: None,
-        });
-        *ask = Some(Ask::Propose(
-            "Remove material options".to_string(),
-            Box::new(action),
-        ));
-    }
-}
-
 /// The new material form; true when "Create and use" is clicked.
 fn form(ui: &mut egui::Ui, new: &mut NewMaterial, cancel: &mut bool) -> bool {
     let mut create = false;
@@ -405,8 +321,7 @@ impl App {
         with_variants: bool,
     ) {
         if with_variants {
-            let offered = &mut self.materials.offered;
-            variants(ui, &mut self.swatches, doc, list, id, offered, &mut ask);
+            self.variant_selector(ui, doc, list, (id, None), &mut ask);
         }
         let (mut create, mut cancel) = (false, false);
         if let Some(new) = &mut self.materials.new {
@@ -419,6 +334,21 @@ impl App {
         if create {
             self.create_material_and_use(doc);
         }
+    }
+
+    /// The variant selector of `owner`'s material slot on `face`.
+    fn variant_selector(
+        &mut self,
+        ui: &mut egui::Ui,
+        doc: &Document,
+        list: &[(Uuid, String)],
+        (owner, face): (Uuid, Option<WallSide>),
+        ask: &mut Option<Ask>,
+    ) {
+        let at = FACES.iter().position(|f| *f == face).unwrap_or_default();
+        let offered = &mut self.materials.offered[at];
+        let swatches = &mut self.swatches;
+        variants::variants(ui, swatches, doc, list, (owner, face), offered, ask);
     }
 
     /// Does what a picker asked: propose, or open a form.
@@ -488,6 +418,7 @@ impl App {
     }
 }
 
+mod variants;
 mod wall;
 
 #[cfg(test)]

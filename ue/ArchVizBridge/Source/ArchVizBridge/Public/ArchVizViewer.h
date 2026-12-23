@@ -25,11 +25,18 @@ public:
 
 	const ArchViz::FLoadResult& Loaded() const { return Result; }
 
-	/** The id of the element whose mesh the segment meets first, or empty. */
-	FString ElementAt(const FVector& Start, const FVector& End) const;
+	/**
+	 * The id of the element whose mesh the segment meets first, or empty.
+	 * `OutFace` is the face of a wall it meets, "left" or "right", and empty
+	 * for anything else (T-584).
+	 */
+	FString ElementAt(const FVector& Start, const FVector& End, FString* OutFace = nullptr) const;
 
-	/** The ids of the slots reached through an element (Q-123 4), sorted. */
-	TArray<FString> SlotsOf(const FString& ElementId) const;
+	/**
+	 * The ids of the slots reached through an element (Q-123 4), sorted. With
+	 * `Face`, a slot on a face of a wall is reached only through that face.
+	 */
+	TArray<FString> SlotsOf(const FString& ElementId, const FString* Face = nullptr) const;
 
 	/**
 	 * Selects a slot's next option, shows it, and writes selections.json.

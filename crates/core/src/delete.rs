@@ -43,6 +43,7 @@ use crate::document::{
     WallTop,
 };
 use crate::identity::Uuid;
+use crate::variant_slot::faces::variant_slot_targets;
 
 /// A non-empty set of entity ids, deduplicated and sorted when parsed.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]

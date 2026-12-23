@@ -44,6 +44,7 @@ fn slot_action(slot: Option<Uuid>, owner: Uuid, offered: &[u32], wanted: u32) ->
     Action::SetVariantSlot(SetVariantSlot {
         slot,
         kind: VariantKind::ColorTemperature,
+        face: None,
         owner,
         options: offered.iter().map(|k| color_temperature_id(*k)).collect(),
         selected: nearest(offered, wanted).map(color_temperature_id),

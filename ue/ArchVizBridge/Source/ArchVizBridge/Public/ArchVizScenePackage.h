@@ -91,6 +91,8 @@ namespace ArchViz
 		TArray<FString> Options;
 		/** One of Options. */
 		FString Selected;
+		/** The face of a wall a material slot is on, "left" or "right"; else empty (T-584). */
+		FString Face;
 		/** The model file each option draws, for a model slot; may lack an option. */
 		TMap<FString, FString> Models;
 		/** The elements a lighting slot is reached through (Q-147); empty for the others. */
@@ -171,11 +173,22 @@ namespace ArchViz
 		TArray<FProposed> Proposed;
 	};
 
+	/** The triangles of one primitive: `Num` of the indices from `First`. */
+	struct FMeshPart
+	{
+		/** The face of a wall they are, "left" or "right"; else empty (T-584). */
+		FString Face;
+		int32 First = 0;
+		int32 Num = 0;
+	};
+
 	/** Element-local triangles in UE centimeters. */
 	struct FMesh
 	{
 		TArray<FVector> Positions;
 		TArray<int32> Indices;
+		/** In the file's order; together they are all of Indices. */
+		TArray<FMeshPart> Parts;
 	};
 
 	/** A world point in nanometers as UE centimeters: (x, -y, z) (spec 5.4). */

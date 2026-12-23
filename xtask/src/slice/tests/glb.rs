@@ -26,12 +26,15 @@ fn welded_and_closed(glb: &[u8], what: &str) -> usize {
     };
     let mut meshes = 0;
     for m in json["meshes"].as_array().into_iter().flatten() {
-        let prim = &m["primitives"][0];
-        assert!(prim["attributes"].get("NORMAL").is_none(), "{what}");
-        let positions: Vec<Vec<u8>> = slice(&prim["attributes"]["POSITION"])
-            .chunks(12)
-            .map(<[u8]>::to_vec)
-            .collect();
+        // A wall's faces are a primitive each (T-584): the solid is all of
+        // them together, over one vertex list.
+        let primitives: Vec<_> = m["primitives"].as_array().into_iter().flatten().collect();
+        let shared = &primitives[0]["attributes"]["POSITION"];
+        for prim in &primitives {
+            assert!(prim["attributes"].get("NORMAL").is_none(), "{what}");
+            assert_eq!(&prim["attributes"]["POSITION"], shared, "{what}");
+        }
+        let positions: Vec<Vec<u8>> = slice(shared).chunks(12).map(<[u8]>::to_vec).collect();
         let distinct: BTreeMap<&Vec<u8>, ()> = positions.iter().map(|p| (p, ())).collect();
         assert_eq!(
             distinct.len(),
@@ -40,10 +43,12 @@ fn welded_and_closed(glb: &[u8], what: &str) -> usize {
             m["name"]
         );
         let mut edges: BTreeMap<(usize, usize), usize> = BTreeMap::new();
-        for t in slice(&prim["indices"]).chunks(12) {
-            let t = [u32_at(t, 0), u32_at(t, 4), u32_at(t, 8)];
-            for k in 0..3 {
-                *edges.entry((t[k], t[(k + 1) % 3])).or_default() += 1;
+        for prim in &primitives {
+            for t in slice(&prim["indices"]).chunks(12) {
+                let t = [u32_at(t, 0), u32_at(t, 4), u32_at(t, 8)];
+                for k in 0..3 {
+                    *edges.entry((t[k], t[(k + 1) % 3])).or_default() += 1;
+                }
             }
         }
         for (&(a, b), &count) in &edges {

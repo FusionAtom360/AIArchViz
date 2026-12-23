@@ -23,6 +23,7 @@ pub(crate) fn genesis() -> Document {
         VariantSlot {
             owner: uid(1),
             kind: VariantKind::Material,
+            face: None,
             options: vec![uid(11), uid(12)],
             selected: uid(11),
         },

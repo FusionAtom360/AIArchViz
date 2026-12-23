@@ -99,6 +99,18 @@ namespace ArchViz
 				{
 					return Fail(Error, TEXT("GLB primitive is not float positions with uint32 triangle indices"));
 				}
+				FMeshPart Part;
+				Part.First = Out.Indices.Num();
+				Part.Num = static_cast<int32>(IndexCount);
+				const TSharedPtr<FJsonObject>* Extras = nullptr;
+				if (Primitive->TryGetObjectField(TEXT("extras"), Extras) &&
+					(*Extras)->TryGetStringField(TEXT("face"), Part.Face) && Part.Face != TEXT("left") &&
+					Part.Face != TEXT("right"))
+				{
+					return Fail(Error, TEXT("GLB primitive's face is not left or right"));
+				}
+				Out.Parts.Add(MoveTemp(Part));
+
 				const int32 First = Out.Positions.Num();
 				for (int64 I = 0; I < VertexCount; ++I)
 				{
