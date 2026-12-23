@@ -12,6 +12,8 @@ Priorities, in order: precision, predictability, ease of use, realism.
 - Never edit docs/SPEC.md. A deviation needs an entry in docs/DECISIONS.md approved by the owner.
 - Do not add features, options or abstractions the task does not ask for.
 
+- Orchestrated sessions (`/orchestrate`) follow `.claude/skills/orchestrate/` where it differs: workers push a task branch, CI runs the full check instead of the worker, and `main` moves only after CI passes.
+
 ## Hard rules
 - crates/core: no I/O, no clock, no randomness, no f32 or f64, no unsafe, no panics on bad input (return Result).
 - Lengths are i64 nanometers inside a Length type. Never pass raw integers for lengths.

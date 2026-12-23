@@ -3,3 +3,5 @@ schemas/**/*.json -text
 **/snapshots/** -text
 fixtures/*/commands.txt -text
 fixtures/models/** -text
+# Parallel task branches each append a line.
+docs/PROGRESS.md merge=union
