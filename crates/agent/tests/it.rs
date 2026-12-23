@@ -7,6 +7,7 @@ mod agent;
 mod budget;
 mod centered;
 mod confirm_wait;
+mod coverage;
 mod defaults;
 mod dimensions;
 mod eval;

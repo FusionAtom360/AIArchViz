@@ -16,6 +16,7 @@ use serde::Deserialize;
 use serde_json::{Map, Value, json};
 
 mod area;
+mod coverage;
 mod position;
 mod resolve;
 mod schema;

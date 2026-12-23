@@ -47,9 +47,6 @@ pub(super) fn resolve(
         "set_space" if args.get("seed").is_some_and(|s| !s.is_null()) => {
             notes.push(point(doc, &mut args, "seed", &args_path)?);
         }
-        "create_underlay" | "set_underlay_calibration" => {
-            notes.push(point(doc, &mut args, "origin", &args_path)?);
-        }
         "create_slab" | "create_ceiling" => {
             notes = boundary(doc, &mut args, "boundary", &args_path)?;
         }

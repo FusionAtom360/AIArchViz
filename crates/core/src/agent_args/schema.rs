@@ -35,22 +35,25 @@ pub fn agent_propose_schema() -> Value {
 
 /// Replaces every definition that holds a coordinate or an integer length.
 fn patch(defs: &mut Map<String, Value>) {
-    // The user imports textures, with their license and packaging permission
-    // (10.4, T-513b), and states tile sizes (10.2, T-571); the agent is not
-    // offered those commands. Nor is it offered a change of an item's type
-    // (T-573, DEC-90), which the user picks.
+    // Only the commands on the offered list (T-583, DEC-190).
     if let Some(all) = defs
         .get_mut("Command")
         .and_then(|d| d.get_mut("oneOf"))
         .and_then(Value::as_array_mut)
     {
-        all.retain(|b| {
-            !matches!(
-                kind_of(b),
-                Some("import_material" | "import_model" | "set_material" | "set_occurrence_type")
-            )
-        });
+        all.retain(|b| kind_of(b).is_some_and(|k| super::coverage::OFFERED.contains(&k)));
     }
+    // The user states tile sizes (10.2, DEC-68): the agent's set_material
+    // changes the category alone.
+    defs.insert(
+        "SetMaterial".into(),
+        object(
+            json!({"material": reference("Uuid"), "category": {"type": "string",
+                "description": "Any text, such as wood, tile, stone, metal, fabric or paint; \
+                    blank removes it."}}),
+            &["material", "category"],
+        ),
+    );
     defs.insert(
         "Length".into(),
         json!({"type": "string", "description":

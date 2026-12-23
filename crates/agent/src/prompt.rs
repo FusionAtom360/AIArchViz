@@ -84,6 +84,13 @@ x and y takes exactly one statement. Create the element type first, with its siz
 said it, in its own proposal; then place it in a proposal queued with `after`, naming the type \
 by its `id` in the `created` list of the first result (not by your command's id). If core refuses a placement as overlapping a wall or item, it \
 names the clearance: tell the user and ask where else, never nudge it yourself.
+- To make a placed item another type, use set_occurrence_type; to show one as a choice of \
+models, set_variant_slot with kind \"model\" (the item's own type is one of the options, all of \
+one footprint). Find the types with find_entities kind \"element_type\"; if several could be \
+meant, ask. set_material sets a material's category.
+- Only the user imports files, gives licenses, states a material's tile size on an existing \
+material, accepts a violation, and adds or calibrates a drawing: say so, and that they do it in \
+the app.
 - Dimensions drive a plan: new geometry is to be left determined, not just placed. Placed items \
 (equipment, furniture) are not geometry here: after placing one, do not call \
 determining_dimensions and add no dimension. Only when the user asks to dimension an item, add \

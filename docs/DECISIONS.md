@@ -1134,3 +1134,19 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - Merged on entry: a download or own-folder import whose converted content the project already has proposes nothing and names what holds it; the second source's address is not recorded.
   - The assistant's fetch holds the project while it downloads and waits for the rate limit; the Online tab does not.
 - Consequence: an ambientCG download at 4K is often above the 64 MiB limit, and 2K is then taken. Adding a further library means one adapter file and its injection test.
+
+
+## DEC-190: Which core commands the assistant is offered
+- Date: 2026-12-23
+- Task or spike: T-583
+- Spec section: none changed. It reads 7.7, 8.2, 9.1, 9.6, 10.2, 10.4 and P2. docs/SPEC.md is not edited.
+- Status: Proposed (owner away: recommended taken). Supersedes "the assistant is not offered the command" in DEC-90, and in DEC-68 for the category only. The choices to check are in Q-280.
+- Decision: `propose_edit` holds only the commands on the offered list in crates/core/src/agent_args/coverage.rs. Every other command is on its withheld list, and a test fails when a core command is on neither, so a new command is not offered until someone decides. An offered command goes through the same review and Confirm as before (the auto-commit levels of DEC-42 included), and none takes a position the assistant works out.
+- Offered (40): create_node, create_wall, split_wall, merge_walls, set_wall_layers, move_wall, create_opening, move_opening, place_occurrence, move_occurrence, rotate_occurrence, delete_entity, add_constraint, remove_constraint, set_constraint_value, set_storey, apply_operator, remove_operator, set_variant_selection, set_project_units, create_datum, create_material, create_space, create_slab, create_ceiling, create_roof, create_element_type, set_wall_function, set_opening_size, set_opening_style, set_opening_swing, set_space, set_slab, set_ceiling, set_wall_top, set_roof, set_variant_slot (model slots of DEC-91 included; the assistant already had the command), create_lighting_preset, set_material (category only; new), set_occurrence_type (new).
+- Missing before this task: set_occurrence_type and set_material. Nothing relevant is missing now.
+- Withheld (5):
+  - import_material, import_model: only the user gives a file, its license and packaging permission (10.4).
+  - acknowledge_violations: 7.7 lets the user mark a violation Acknowledged. Newly withheld: the assistant had it, and a proposal that accepts its own violation is no longer blocked, so an auto-commit level could commit it.
+  - create_underlay, set_underlay_calibration: the user chooses the image and clicks its calibration points (6.6); the assistant cannot see the image and would have to invent pixel coordinates (P2). Newly withheld.
+- Also withheld: set_material's tile_size (10.2, DEC-68).
+- Consequence: the assistant no longer accepts a violation or adds or calibrates a drawing when asked; it says that the user does that in the app.

@@ -201,16 +201,20 @@ fn a_stated_tile_off_the_grid_is_refused_when_proposed() -> Result<(), String> {
     Ok(())
 }
 
-/// The agent may not state a tile size (10.2), so it is not offered the
-/// command.
+/// The agent may not state a tile size (10.2, DEC-68): it is offered the
+/// category alone (DEC-190).
 #[test]
-fn the_agent_is_not_offered_the_command() -> Result<(), String> {
-    let schema = agent_propose_schema().to_string();
-    assert!(!schema.contains("set_material"));
+fn the_agent_sets_a_category_but_never_a_tile_size() -> Result<(), String> {
+    let schema = agent_propose_schema();
+    assert!(schema.to_string().contains("set_material"));
+    assert!(schema["$defs"]["SetMaterial"]["properties"]["tile_size"].is_null());
     let (doc, id) = proxy_material()?;
-    let command =
-        serde_json::to_value(cmd(2, set(id, None, Some("wood")))).map_err(|e| e.to_string())?;
-    assert!(agent_commands(&doc, &[command]).is_err());
+    let given = |tile: Option<TileSize>| {
+        let command = cmd(2, set(id, tile, Some("wood")));
+        serde_json::to_value(command).map_err(|e| e.to_string())
+    };
+    assert!(agent_commands(&doc, &[given(None)?]).is_ok());
+    assert!(agent_commands(&doc, &[given(Some(square(FOOT)))?]).is_err());
     Ok(())
 }
 

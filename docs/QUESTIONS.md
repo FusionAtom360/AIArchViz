@@ -2296,3 +2296,11 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - A wall or ceiling with material options shows the selected option over its own material, so applying to it changes the document but not the view until the options are removed. The right panel's material fields behave the same.
 - Options: (a) leave all three; (b) add "Apply" to texture sets and roofs, and have Apply say when options cover the face.
 - Recommendation: (a) for now.
+
+
+## Q-280: Three limits on what the assistant is offered (T-583) (status: Proposed (owner away: recommended taken))
+- Context: T-583 audits every command (DEC-190). Three are judgement calls.
+  1. acknowledge_violations was offered. 7.7 says the user marks a violation Acknowledged. (a) withhold it; (b) keep it, and make a proposal holding it wait for Confirm at every auto-commit level.
+  2. create_underlay and set_underlay_calibration were offered. Both take pixel points on an image the assistant cannot see. (a) withhold both; (b) keep them.
+  3. set_material: DEC-68 kept it from the assistant because it may not state a tile size. (a) offer the category only; (b) also let it pass on a tile size the user says in words, as it already can when it creates a material (create_material takes tile_size, which this task leaves as it is).
+- Recommendation: (a), (a), (a). Each keeps a user-only step with the user; (b) of the third is a one-line change to the schema if wanted.
