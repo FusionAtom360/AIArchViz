@@ -9,6 +9,13 @@
 use eframe::egui;
 use eframe::egui_wgpu::{RenderState, wgpu};
 
+#[cfg(test)]
+#[path = "gpu/buffers_tests.rs"]
+mod buffers_tests;
+
+mod buffers;
+use buffers::Buffers;
+
 /// One vertex: position relative to the eye (m), face normal (zero for a
 /// line) and color.
 #[derive(Debug, Clone, Copy, PartialEq)]
@@ -79,9 +86,9 @@ pub struct Gpu {
     uniform: wgpu::Buffer,
     bind_group: wgpu::BindGroup,
     target: Option<Target>,
-    vertices: Option<(wgpu::Buffer, u64)>,
-    /// The buffered triangle and line vertices.
-    counts: (u32, u32),
+    /// The buffered triangle vertices, and the line vertices after them.
+    fills: Buffers,
+    lines: Buffers,
 }
 
 fn bytes(vertices: &[Vertex]) -> Vec<u8> {
@@ -200,8 +207,8 @@ impl Gpu {
             uniform,
             bind_group,
             target: None,
-            vertices: None,
-            counts: (0, 0),
+            fills: Buffers::new(device),
+            lines: Buffers::new(device),
         }
     }
 
@@ -262,36 +269,20 @@ impl Gpu {
         }
     }
 
-    /// Puts `fills` (triangles) and `lines` in the vertex buffer.
+    /// Buffers `fills` (triangles) and `lines`.
     pub fn upload(&mut self, rs: &RenderState, fills: &[Vertex], lines: &[Vertex]) {
-        self.counts = (fills.len() as u32, lines.len() as u32);
-        let mut data = bytes(fills);
-        data.extend(bytes(lines));
-        let needed = (data.len() as u64).max(VERTEX_SIZE);
-        if self.vertices.as_ref().is_none_or(|(_, cap)| *cap < needed) {
-            let buffer = rs.device.create_buffer(&wgpu::BufferDescriptor {
-                label: Some("viewer vertices"),
-                size: needed.next_power_of_two(),
-                usage: wgpu::BufferUsages::VERTEX | wgpu::BufferUsages::COPY_DST,
-                mapped_at_creation: false,
-            });
-            self.vertices = Some((buffer, needed.next_power_of_two()));
-        }
-        if let Some((buffer, _)) = &self.vertices
-            && !data.is_empty()
-        {
-            rs.queue.write_buffer(buffer, 0, &data);
-        }
+        self.fills.upload(rs, fills);
+        self.lines.upload(rs, lines);
     }
 
-    /// Rewrites the buffered vertices from index `first`.
+    /// Rewrites the buffered vertices from index `first`, counting the lines
+    /// after the triangles.
     pub fn patch(&mut self, rs: &RenderState, first: usize, vertices: &[Vertex]) {
-        if let Some((buffer, _)) = &self.vertices
-            && !vertices.is_empty()
-        {
-            rs.queue
-                .write_buffer(buffer, first as u64 * VERTEX_SIZE, &bytes(vertices));
-        }
+        let fills = self.fills.len();
+        let split = fills.saturating_sub(first).min(vertices.len());
+        let (head, tail) = vertices.split_at(split);
+        self.fills.patch(rs, first, head);
+        self.lines.patch(rs, first.saturating_sub(fills), tail);
     }
 
     /// Draws the buffered vertices with the camera rows and light into a
@@ -314,9 +305,11 @@ impl Gpu {
             self.line.clone(),
             self.bind_group.clone(),
         );
-        let vertices = self.vertices.as_ref().map(|(b, _)| b.clone());
-        let (nf, nl) = self.counts;
-        let target = self.target(rs, size);
+        // Made first: making it borrows all of self.
+        self.target(rs, size);
+        let Some(target) = &self.target else {
+            unreachable!("made above")
+        };
         let mut encoder = rs
             .device
             .create_command_encoder(&wgpu::CommandEncoderDescriptor {
@@ -351,18 +344,11 @@ impl Gpu {
                 occlusion_query_set: None,
                 multiview_mask: None,
             });
-            if let Some(buffer) = &vertices {
-                pass.set_bind_group(0, &bind_group, &[]);
-                pass.set_vertex_buffer(0, buffer.slice(..));
-                if nf > 0 {
-                    pass.set_pipeline(&fill);
-                    pass.draw(0..nf, 0..1);
-                }
-                if nl > 0 {
-                    pass.set_pipeline(&line);
-                    pass.draw(nf..nf + nl, 0..1);
-                }
-            }
+            pass.set_bind_group(0, &bind_group, &[]);
+            pass.set_pipeline(&fill);
+            self.fills.draw(&mut pass);
+            pass.set_pipeline(&line);
+            self.lines.draw(&mut pass);
         }
         rs.queue.submit([encoder.finish()]);
         target.id
