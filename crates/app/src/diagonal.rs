@@ -301,8 +301,8 @@ impl crate::App {
         ui.strong(format!("Diagonal from {} to {}", pair.a.name, pair.b.name));
         ui.label("A check: it reports a residual and moves nothing.");
         let unit = session.document().project.default_unit;
-        let value = crate::widgets::length_input(ui, text, unit, "Propose");
-        let cancel = ui.button("Cancel").clicked();
+        let parse = crate::dimension::parse_value;
+        let (value, cancel) = crate::widgets::length_proposal(ui, text, unit, parse);
         let action = value.map(|v| (v, diagonal_action(pair, v)));
         if cancel {
             self.diagonal = None;

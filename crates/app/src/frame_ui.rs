@@ -214,6 +214,8 @@ impl App {
 }
 
 #[cfg(test)]
+mod audit_tests;
+#[cfg(test)]
 mod consistency_tests;
 #[cfg(test)]
 mod layout_tests;

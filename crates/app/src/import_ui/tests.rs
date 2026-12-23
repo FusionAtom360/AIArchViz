@@ -308,7 +308,8 @@ fn a_finished_conversion_waits_for_the_pending_proposal_and_is_then_proposed() {
         &drawn,
         "Done. It is proposed when you confirm or discard the proposal above.",
     );
-    // Cancel is off while the result waits.
+    // Cancel is off while the result waits, and no sentence says so (Q-210).
+    assert!(!drawn.iter().any(|(t, _)| t.starts_with("Cancel is off")));
     click_on(&ctx, &mut app, "Cancel");
     assert_eq!(app.import_ui.state, ImportState::Waiting);
     // The pending proposal ends; the import is proposed next.

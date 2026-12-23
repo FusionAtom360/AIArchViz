@@ -7,7 +7,7 @@
 //! ApplyOperator to the review panel. A covering or a light an operator
 //! derived selects its feature, which is laid out in feature_inspect.rs:
 //! its parameters are rows that propose RemoveOperator and ApplyOperator
-//! again as one proposal (so the children keep their ids), and "Remove"
+//! again as one proposal (so the children keep their ids), and "Delete"
 //! proposes RemoveOperator. Nothing here computes geometry: core does.
 
 use std::collections::BTreeMap;

@@ -38,36 +38,35 @@ pub(crate) fn choice<'a>(on: bool, text: impl egui::IntoAtoms<'a>) -> egui::Butt
     egui::Button::new(text).selected(on)
 }
 
-/// A text box for a length, its parser echo (5.2) and a button; the parsed
-/// value when the button is clicked.
+/// A text box for a length and its parser echo (5.2).
+fn length_echo(
+    ui: &mut egui::Ui,
+    text: &mut String,
+    unit: ProjectUnit,
+    parse: fn(&str, ProjectUnit) -> Result<Length, String>,
+) -> Result<Length, String> {
+    value_box(ui, egui::TextEdit::singleline(text));
+    let parsed = parse(text, unit);
+    if !text.trim().is_empty() {
+        match &parsed {
+            Ok(v) => ui.label(format!("reads as {}", format_length(*v))),
+            Err(e) => ui.colored_label(WARN, e),
+        };
+    }
+    parsed
+}
+
+/// A text box for a length, its parser echo and a button; the parsed value
+/// when the button is clicked.
 pub(crate) fn length_input(
     ui: &mut egui::Ui,
     text: &mut String,
     unit: ProjectUnit,
     button: &str,
 ) -> Option<Length> {
-    length_input_with(ui, text, unit, button, dimension::parse_value)
-}
-
-/// `length_input` with the parser to use: a coordinate from the origin may
-/// be negative (`dimension::parse_signed`).
-pub(crate) fn length_input_with(
-    ui: &mut egui::Ui,
-    text: &mut String,
-    unit: ProjectUnit,
-    button: &str,
-    parse: fn(&str, ProjectUnit) -> Result<Length, String>,
-) -> Option<Length> {
     let mut out = None;
     ui.horizontal(|ui| {
-        value_box(ui, egui::TextEdit::singleline(text));
-        let parsed = parse(text, unit);
-        if !text.trim().is_empty() {
-            match &parsed {
-                Ok(v) => ui.label(format!("reads as {}", format_length(*v))),
-                Err(e) => ui.colored_label(WARN, e),
-            };
-        }
+        let parsed = length_echo(ui, text, unit, dimension::parse_value);
         if ui
             .add_enabled(parsed.is_ok(), egui::Button::new(button))
             .clicked()
@@ -76,6 +75,28 @@ pub(crate) fn length_input_with(
         }
     });
     out
+}
+
+/// A text box for a length that is proposed: the box and its echo, then
+/// Propose and Cancel side by side (Q-210). Gives the value when Propose is
+/// clicked, and whether Cancel was. A coordinate from the origin may be
+/// negative (`dimension::parse_signed`).
+pub(crate) fn length_proposal(
+    ui: &mut egui::Ui,
+    text: &mut String,
+    unit: ProjectUnit,
+    parse: fn(&str, ProjectUnit) -> Result<Length, String>,
+) -> (Option<Length>, bool) {
+    let parsed = ui.horizontal(|ui| length_echo(ui, text, unit, parse)).inner;
+    let (mut value, mut cancel) = (None, false);
+    ui.horizontal(|ui| {
+        let propose = egui::Button::new("Propose");
+        if ui.add_enabled(parsed.is_ok(), propose).clicked() {
+            value = parsed.ok();
+        }
+        cancel = ui.button("Cancel").clicked();
+    });
+    (value, cancel)
 }
 
 /// A text box for a coordinate or elevation, which may be negative, and its

@@ -180,4 +180,4 @@ Fixed:
 | "Frame sel." | abbreviated; the messages say "Frame selected" | "Frame selected" |
 | Library window | height changed with the tab | one size |
 
-Left as they are and asked about: Q-210.
+Left as they are and asked about: Q-210. Answered: items 1, 3, 4 and 5 are fixed; 2, 6, 7 and 8 stay as they are.

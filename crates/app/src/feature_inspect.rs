@@ -61,7 +61,7 @@ impl App {
                     .clicked();
             }
             remove = ui
-                .button("Remove")
+                .button("Delete")
                 .on_hover_text("Propose removing this operator and what it made")
                 .clicked();
         });

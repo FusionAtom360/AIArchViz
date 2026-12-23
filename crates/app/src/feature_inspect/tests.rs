@@ -138,7 +138,7 @@ fn remove_proposes_what_the_delete_key_proposes() {
                 vec![key(egui::Key::Delete)],
             );
         } else {
-            click(&ctx, &mut app, "Remove");
+            click(&ctx, &mut app, "Delete");
         }
         let echo = app.pending.as_ref().map(|(_, r)| r.echo.clone());
         results.push((pending_what(&app).map(str::to_string), echo));
@@ -165,7 +165,7 @@ fn the_old_form_is_gone_and_the_tab_fits() {
         );
         assert!(r.max.y <= 1080.0, "{t} is below the window: {r:?}");
     }
-    assert!(rect(&drawn, "Remove").max.y <= 1080.0);
+    assert!(rect(&drawn, "Delete").max.y <= 1080.0);
 }
 
 /// The Add form's parameters are rows of label, field and tag: the default

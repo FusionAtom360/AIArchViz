@@ -2,8 +2,7 @@
 
 use crate::App;
 use crate::dimension;
-use crate::widgets::length_input;
-use crate::widgets::length_input_with;
+use crate::widgets::length_proposal;
 use archviz_core::Action;
 use archviz_core::Axis;
 use archviz_core::RemoveConstraint;
@@ -49,8 +48,8 @@ impl App {
                 .on_hover_text("Read off the paper plan: source Measured, provenance Transcribed.");
         }
         let transcribed = *transcribed;
-        let value = length_input(ui, text, doc.project.default_unit, "Propose");
-        let cancel = ui.button("Cancel").clicked();
+        let unit = doc.project.default_unit;
+        let (value, cancel) = length_proposal(ui, text, unit, dimension::parse_value);
         let action = value.map(|v| (v, dimension::distance_action(&doc, pair, v, transcribed)));
         if cancel {
             self.dimension = None;
@@ -196,14 +195,8 @@ impl App {
             picked.name
         ));
         let doc = session.document();
-        let value = length_input_with(
-            ui,
-            text,
-            doc.project.default_unit,
-            "Propose",
-            dimension::parse_signed,
-        );
-        let cancel = ui.button("Cancel").clicked();
+        let unit = doc.project.default_unit;
+        let (value, cancel) = length_proposal(ui, text, unit, dimension::parse_signed);
         let action = value.map(|v| (v, dimension::fixed_action(&doc, picked, v)));
         let name = picked.name.clone();
         if cancel {
@@ -240,18 +233,16 @@ impl App {
             "Retype {}",
             archviz_core::describe_constraint(&doc, &constraint.kind)
         ));
-        let value = length_input_with(
+        let (value, cancel) = length_proposal(
             ui,
             text,
             doc.project.default_unit,
-            "Propose",
             if fixed {
                 dimension::parse_signed
             } else {
                 dimension::parse_value
             },
         );
-        let cancel = ui.button("Cancel").clicked();
         let action = value.map(|v| (v, dimension::set_value_action(&doc, id, v)));
         if cancel {
             self.editing = None;

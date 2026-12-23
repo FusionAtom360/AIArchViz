@@ -424,9 +424,6 @@ impl App {
                     let button = egui::Button::new("Cancel");
                     clicks.cancel = ui.add_enabled(!locked, button).clicked();
                 });
-                if let ImportState::Waiting = state {
-                    ui.label("Cancel is off: the result waits for the proposal.");
-                }
             });
         if gone {
             // What was under review is gone: rejected or taken elsewhere.

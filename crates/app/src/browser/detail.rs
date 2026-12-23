@@ -156,7 +156,7 @@ pub(super) fn show(
             ui.strong(format!("Used by ({})", item.users.len()));
             for user in &item.users {
                 ui.horizontal(|ui| {
-                    let button = egui::Button::new("Select");
+                    let button = egui::Button::new("Select").small();
                     if ui.add_enabled(user.entity.is_some(), button).clicked()
                         && let Some(entity) = user.entity
                     {

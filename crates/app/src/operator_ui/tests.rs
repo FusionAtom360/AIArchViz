@@ -132,8 +132,8 @@ fn a_user_adds_a_baseboard_sees_it_and_removes_it_again() {
     let drawn = texts(&ctx, &mut app);
     let has = |s: &str| drawn.iter().any(|(t, _)| t == s);
     assert!(has("Baseboard") && has("on W-008"), "{}", app.status());
-    assert!(has("Height") && has("Remove"));
-    let (what, kinds) = proposed(&ctx, &mut app, "Remove");
+    assert!(has("Height") && has("Delete") && !has("Remove"));
+    let (what, kinds) = proposed(&ctx, &mut app, "Delete");
     assert_eq!(what, "Remove baseboard from W-008");
     assert_eq!(kinds, ["\"remove_operator\""]);
     confirm_offscreen(&mut app);

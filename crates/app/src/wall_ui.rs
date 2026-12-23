@@ -6,7 +6,7 @@ use crate::info_ui::wall_label;
 use crate::interview;
 use crate::join;
 use crate::scene::Entity;
-use crate::widgets::length_input;
+use crate::widgets::length_proposal;
 use archviz_core::Action;
 use archviz_core::Function;
 use archviz_core::Length;
@@ -145,8 +145,8 @@ impl App {
             format_length(Length::from_nanometers(point.end.1))
         ));
         let unit = session.document().project.default_unit;
-        let offset = length_input(ui, text, unit, "Propose");
-        let cancel = ui.button("Cancel").clicked();
+        let parse = crate::dimension::parse_value;
+        let (offset, cancel) = length_proposal(ui, text, unit, parse);
         if cancel {
             self.leave_split();
             self.message = "Split: cancelled.".to_string();

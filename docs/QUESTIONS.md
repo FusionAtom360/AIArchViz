@@ -2235,8 +2235,11 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (d) A higher exposure floor than 1 cd/m2, so an unlit twilight room reads darker.
 - Recommendation: (a), then judge at the gates.
 
-## Q-210: Inconsistencies the T-589 audit left (status: open)
-- Observed, each left as it is:
+## Q-210: Inconsistencies the T-589 audit left (status: answered)
+- Owner's answer (2026-12-22): "Do recommended, leave the rest as a note but not a task". 1, 3, 4 and 5 are done. 2, 6, 7 and 8 stay as a note here; they have no task.
+- "Select" and "Retype" are the small button everywhere: that was the form at more places (Inspect's rows and walls), against the Constraints tab and the Library's detail pane.
+- The diagonal's box had the same layout as the four of item 3 and was changed with them.
+- Observed:
   1. "Cancel is off: the result waits for the proposal." is the same kind of sentence as the one removed. Remove it too?
   2. Inspect's tool options are headed in bold under a rule; a selection's sections are small grey captions.
   3. The Dimension, Fixed, Retype and Split boxes have Cancel on its own line; Opening, Equipment, Room and Roof have Propose and Cancel side by side.

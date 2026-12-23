@@ -118,7 +118,7 @@ impl App {
         for row in &rows {
             ui.horizontal_wrapped(|ui| {
                 if ui
-                    .add_enabled(row.select.is_some(), egui::Button::new("Select"))
+                    .add_enabled(row.select.is_some(), egui::Button::new("Select").small())
                     .clicked()
                 {
                     select = row.select.clone();
