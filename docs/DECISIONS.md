@@ -1192,3 +1192,13 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - The chat shows the steps under the answer with "Open Library rules" and "Open Sources". The buttons open the window and do nothing else: no setting changes and no domain is approved. They are cleared by the next message and by Clear chat, and are not part of the copied transcript.
   - The buttons come from what the host recorded, not from the model's answer. A step can name a domain that is no source of the project's (the model gave it) only if it passes the domain check, and it says to add it only if the user trusts it.
   - Another client (MCP) gets the steps in the result but not the download setting, which is the built-in assistant's, and leaves nothing for the chat.
+
+## DEC-230: The export budget also covers styled openings
+- Date: 2026-12-23
+- Task or spike: T-508
+- Spec section: none changed.
+- Status: Proposed (owner away: recommended taken)
+- Decision: the timing step also exports the DEC-56 workload with its 125 openings given the four styles in turn (hinged, barn, garage doors and slider windows), held to DEC-56's export limit (`EXPORT_LIMIT_MICROS`, 1,100,000 us). No limit is changed and DEC-56's workload is unchanged.
+- Rationale: DEC-56's windows have no style, so they are drawn as plain slabs and none of the Phase 5 opening generators was timed.
+- Measured (release, this machine, ten runs, one run of the test): min 328,663 us, median 451,943 us, max 522,503 us. In the same run the unstyled export was max 405,477 us.
+- Not covered: light fixtures, placed library models, textured materials and ceiling light grids, in either workload; UE load time (DEC-40 to DEC-42, DEC-54 were not re-measured).

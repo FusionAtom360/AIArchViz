@@ -119,6 +119,8 @@ mod fonts;
 mod frame_ui;
 mod gpu;
 mod grab;
+#[cfg(test)]
+mod guide;
 mod import_ui;
 mod info_ui;
 mod inspect_rows;

@@ -2319,3 +2319,8 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   1. (a) the button opens the Library window at the setting or the Sources list; (b) an Approve button in the chat itself.
   2. A domain that is no source of the project's, which the model names: (a) show it, after the domain check, with "if you trust it"; (b) show no name, only the Sources button.
 - Recommendation: (a), (a). (b) of the first puts an approval next to text the model wrote, which fetched content can steer.
+
+## Q-320: The installed viewer opens empty (T-508) (status: Proposed (owner away: recommended taken))
+- Context: the installer's "ArchViz viewer" Start-menu entry passes no argument (xtask/src/package.rs, `[Icons]`), and the host loads a scene only from `-ArchVizPackage=<folder>` (ArchVizHostGameMode.cpp). A client who opens it sees no scene. T-508 is documentation and changes no code here.
+  - (a) The user guide gives the command line now; a later task lets the viewer (or an app button) pick the scene folder. (b) Add that to T-508.
+- Recommendation: (a). Taken: the guide's section 12 gives the line to run. The line was written from the installer script and was not tried on an installed copy.

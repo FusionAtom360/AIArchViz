@@ -1,9 +1,9 @@
 //! The timing step of `cargo xtask check` (T-106, T-198, T-508).
 //!
-//! The step runs three release tests of archviz-timing, one cargo run each:
-//! `tests::solver_500_mixed_elements_under_50_ms`, and the export and load
-//! tests of the same 500 elements. Each must run, pass and print a maximum
-//! time under its limit.
+//! The step runs four release tests of archviz-timing, one cargo run each:
+//! `tests::solver_500_mixed_elements_under_50_ms`, the export and load tests
+//! of the same 500 elements, and the export again with styled openings. Each
+//! must run, pass and print a maximum time under its limit.
 
 use archviz_timing::{EXPORT_LIMIT_MICROS, LIMIT_MICROS, LOAD_LIMIT_MICROS, PERF_PREFIX, PREFIX};
 use std::path::Path;
@@ -15,6 +15,9 @@ pub const TEST: &str = "tests::solver_500_mixed_elements_under_50_ms";
 /// The export test (T-508).
 pub const EXPORT_TEST: &str = "perf::export_500_mixed_elements_under_budget";
 
+/// The export test with styled openings (T-508, DEC-230).
+pub const STYLED_EXPORT_TEST: &str = "perf::export_500_styled_elements_under_budget";
+
 /// The load test (T-508).
 pub const LOAD_TEST: &str = "perf::load_500_mixed_elements_under_budget";
 
@@ -23,6 +26,9 @@ pub fn step(root: &Path) -> Result<(), String> {
     run(root, TEST, verdict)?;
     run(root, EXPORT_TEST, |ok, out| {
         perf_verdict(ok, out, EXPORT_LIMIT_MICROS, "export")
+    })?;
+    run(root, STYLED_EXPORT_TEST, |ok, out| {
+        perf_verdict(ok, out, EXPORT_LIMIT_MICROS, "styled export")
     })?;
     run(root, LOAD_TEST, |ok, out| {
         perf_verdict(ok, out, LOAD_LIMIT_MICROS, "load")

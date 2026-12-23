@@ -1,157 +1,261 @@
 # ArchViz user guide
 
 ArchViz turns the dimensions on your paper plan into an exact floor plan, a 3D model and the
-files your CAD program and the Unreal Engine viewer need. You say what each measurement is.
+files your CAD program and the walk-through viewer need. You say what each measurement is.
 ArchViz works out where everything goes, and it never moves anything you did not ask it to
 move. The pictures below show the example shop that comes with the program.
 
 ## 1. The ideas in one minute
 
-- **You give measurements; the program does the math.** You never type a coordinate. You
-  say "this wall is 18 feet long" or "the window is 9 feet from that wall".
+- **You give measurements; the program does the math.** You say "this wall is 18 feet long"
+  or "the window is 9 feet from that wall". You never work out a position yourself.
 - **Nothing changes until you press Confirm.** Every edit is first shown as a proposal, with
   a sentence that says what will happen. If it is not what you meant, press Discard.
-- **Lengths are in feet and inches.** They are shown to 1/16 of an inch. A value with a `~`
-  in front of it is not on that 1/16 inch grid, so it is a close figure, not an exact one.
-- **Everything can be undone.** Undo and Redo are on the top bar, and `Ctrl+Z` and
-  `Ctrl+Y` work when no text box is selected.
-- **The program tells you what it has guessed.** A value ArchViz had to assume (a wall
-  thickness you did not state, for example) is marked *proposed*, and it is listed on the
-  right under "Required parameters" until you type a value to confirm it.
+- **Lengths are in feet and inches**, shown to 1/16 of an inch. A value with a `~` in front
+  of it is not on that 1/16 inch grid, so it is a close figure, not an exact one.
+- **Everything can be undone** with Undo and Redo on the top bar, or `Ctrl+Z` and `Ctrl+Y`
+  when you are not typing in a box.
+- **The program tells you what it has guessed.** A value it had to assume, such as a wall
+  thickness you did not state, is marked *Proposed* and listed until you confirm it.
+- **Each confirmed change is saved as you make it.** There is no Save button.
 
-## 2. Start a project
+The installer puts two entries in the Start menu: **ArchViz** (the program in sections 2 to
+11) and **ArchViz viewer** (the walk-through, section 12).
 
-![The shop project open in the plan view](user-guide/01-plan.jpg)
+## 2. Start or open a project
 
-The strip at the top holds the project controls.
-
-- **Open an existing project:** type or paste its folder in *Project folder*, or press
-  *Browse...* or *Recent*, then press *Open*. The right panel shows the folder and its
-  version number. Each confirmed change is saved as it is made, so there is no Save button.
-- **Start a new one:** type a name in *New project name*, a building name, choose
-  *Inches* or *Feet* as the default unit, and press *Create in project folder*.
-- **Keep a copy:** type a name in *Save a copy as* and press *Save copy*.
-- **Close:** press *Close*.
+![The start screen, with Open a project at the left and New project at the right](user-guide/01-start.png)
 
 A project is a folder. Copy the whole folder to move or back it up.
 
-## 3. Read the plan
+- **Open:** type or paste the folder into *Project folder*, or press *Browse…*, then press
+  *Open*. Projects you opened before are listed under *Recent*.
+- **New:** put the folder to create it in on the left. On the right, fill in *Project name*
+  and *Building name*, choose *Inches* or *Feet* as the default unit, and press
+  *Create project*. The first floor level and the origin points are then proposed; press
+  *Confirm*.
 
-The big area is the plan, seen from above.
+The `?` at the top right opens a twelve-step walk-through that builds a small shed. It is
+the quickest way to learn the program. (Where it says to press *3D* "in the top bar", the
+button is at the bottom left of the drawing.)
 
-- White lines are walls, each with a label such as `W-001`. Green boxes are equipment.
-  Dashed lines with numbers are the dimensions you gave.
-- Scroll to zoom. Drag with the right mouse button to pan. *Fit* shows the whole plan,
-  and *Frame selected* zooms to what you have selected.
-- The bottom right shows the scale and the pointer's position in feet and inches.
-- The line at the bottom explains what the current tool is waiting for. Read it when you are
-  not sure what to do next.
+Once a project is open, the top bar has *Open…*, *Save copy…*, *Export…*, *Undo* and
+*Redo*. Click the project's name to change the default unit or close the project.
 
-Click something to select it. The right panel then tells you what it is. In the picture
-below a window in wall `W-002` is selected: the panel shows its position, width, height and
-sill height, and what each one was based on (here *UserStated*, meaning you said it).
+## 3. Read the screen
 
-![A selected window, with its measurements on the right](user-guide/04-window.jpg)
+![The shop project open in the plan view](user-guide/02-plan.png)
 
-To move the window, type a new distance in the box (for example `9'-6"`) and press *Move*.
-The program shows what the change will do before it happens.
+- **Left:** the tools, each with its key.
+- **Middle:** the plan, seen from above. White lines are walls, labeled `W-001` and so on.
+  Green boxes are equipment. Dashed lines with numbers are your dimensions.
+- **Right:** four tabs. *Inspect* (what is selected), *Constraints* (problems and values to
+  confirm), *Assistant* and *Project*.
+- **Bottom:** the line that says what the program is waiting for. Read it when you are not
+  sure what to do next.
 
-## 4. Give a measurement
+Scroll to zoom and drag with the right button to move the view. *Fit* shows everything and
+*Frame selected* zooms to what you picked. The *Plan* and *3D* buttons switch views. Rest the
+pointer on anything to see its name and size. Press `Esc` to leave a tool.
 
-Press *Dimension* at the bottom, then:
+Click something to select it. To move a wall, opening or piece of equipment you can drag
+it, or change a number on the *Inspect* tab and press `Enter`. Either way you get a
+proposal to confirm.
 
-1. Click the first thing you are measuring from: a wall face, a wall's center line or a datum
-   (a named point such as *Origin*).
+## 4. Confirm or discard
+
+![A window being deleted, waiting for Confirm](user-guide/04-confirm.png)
+
+A proposed change appears in a bar under the drawing, with *Confirm*, *Discard* and
+*Details*. The plan marks what would change; here the deleted window is shown as a red dashed
+line. *Details* lists, on the Assistant tab, everything that moves or is removed with it and
+any problem it would cause. Read the sentence before you press *Confirm*.
+
+`Delete` proposes removing what is selected. A window goes with its wall, and the proposal
+says so.
+
+## 5. Give a measurement
+
+Press *Dimension* (`D`), then:
+
+1. Click the first thing you measure from: a wall face, a wall's center line, or a named
+   point such as *Origin*.
 2. Click the second thing.
-3. Type the distance in the panel on the right. The box repeats what it understood, for
-   example "reads as 9'-0"". Check it.
-4. Press *Propose*, read the sentence under the plan, and press *Confirm*.
+3. Type the distance on the right, for example `9'-6"`. The box repeats what it understood.
+4. Press *Propose*, read the sentence, and press *Confirm*.
 
-![The Dimension tool waiting for the first reference](user-guide/02-dimension.jpg)
+*Distance* is the usual kind. *Align*, *Equal*, *Fixed* and *Diagonal* are also offered.
+Double-click a dimension on the plan to retype it. If two measurements disagree, ArchViz
+does not pick one: it names both and waits for you.
 
-Under *Dimension kind* on the right you can choose *Distance* (the usual choice), *Align*,
-*Equal*, *Fixed* or *Diagonal*. If two measurements disagree, ArchViz does not pick one. It
-names both measurements and waits for you to decide. Press `Esc` to leave the tool.
+*Measure* (`M`) reads the distance between two points and changes nothing.
 
-## 5. Build the plan
-
-The tools at the bottom left each have a hint on the status line.
+## 6. Build the plan
 
 | Tool | What it does |
 | --- | --- |
-| *Draw walls* | Click each corner. Click the first corner again to close the shape. Press `Enter` or double-click to finish, `Esc` to cancel. |
-| *Opening tool* | Click on a wall to place a door, window or plain opening. Click a reference along the wall to measure from it. |
-| *Equipment tool* | Click where the center of a piece of equipment goes. |
-| *Room tool* | Click inside a ring of walls to make the room, its floor and its ceiling. |
-| *Measure* | Click two points to read the distance across, up and straight. Nothing is changed. |
-| *Phases* | Show existing, new and demolished walls together. |
+| *Walls* (`W`) | Click each corner. Click the first corner again to close the shape; `Enter` or double-click ends a run that stays open. *Thickness* sets the wall thickness, and *Existing* draws walls that are already there. |
+| *Opening* (`O`) | Choose *Door*, *Window* or *Opening*, click the wall, type *Offset*, *Width*, *Height* and (for a window) *Sill*, then *Propose*. |
+| *Equipment* (`E`) | Pick a *Type* (or make one with *New type*: name, width, depth, height), click where its center goes, then *Propose*. |
+| *Room* (`R`) | Click inside a ring of walls. Name it, and leave *Floor slab* and *Ceiling* ticked to get both. |
+| *Split wall* (`S`) | Select a wall first, then click where to split it. |
+| *Phases* (`P`) | Shows existing, new and demolished walls together. |
 
-Everything you draw becomes a proposal first. Press *Confirm* to keep it or *Discard* to
-drop it. *Delete* removes what is selected, and the review panel lists everything that goes
-with it, such as a window in a wall you are deleting.
+Select a wall to change its thickness, height or *Function* (*Existing*, *New* or
+*Demolished*). Select a room to add a *Shed roof*.
 
-The right panel also shows *Required parameters*: values the program assumed and marked
-*proposed*, such as a wall thickness. Type a value to confirm each one when you know it.
+On the *Inspect* tab of a wall, floor or room, *Operators* adds trim and patterns: a
+baseboard, a wall or floor finish, or a ceiling light grid.
 
-### Auto-commit
+To trace a paper plan, open *Project*, *Underlays*, choose a PNG or JPEG picture of it and
+press *Import image*. Then follow the prompts to set its scale from a distance you know.
 
-*Auto-commit* on the right is *Off*, so every change waits for Confirm. Leave it off unless
-you are doing a long run of small edits you trust.
+### Doors and windows
 
-## 6. See it in 3D
+![A hinged door selected, showing its swing on the plan and its settings at the right](user-guide/03-door.png)
 
-Press *3D* at the bottom left of the drawing.
+Select a door or window and pick its *Type*:
 
-![The shop in 3D](user-guide/05-3d.jpg)
+- Doors: *Plain*, *Hinged*, *Garage* or *Barn* (sliding on a rail).
+- Windows: *Plain* or *Slider* (two panes).
 
-- **Orbit:** drag to turn the model, drag with the right button to pan, scroll to zoom.
-  Double-click to turn about a point.
-- **Walk:** move through the building at eye height.
-- **Measure:** click two points to read the distance between them.
-- **Section:** tick *Section* and type a height, such as `4'`, to cut the building at that
-  height. *Keep below* chooses which half you keep.
+For a hinged door set *Hinge*, *Swings toward* and *Swing angle*. For a barn door set which
+way it slides, which side of the wall it hangs on, and its overlap, rail height and
+thickness. The plan draws the space the door needs. It turns the warning color when the door
+would hit a wall, another door or equipment, or when a barn door has nowhere to slide. This
+is a warning only; it does not stop you. *Door clearances* at the left hides these markings.
 
-Press *Plan*, beside it, to return to the plan.
+### Values to confirm
 
-## 7. Export
+![The Constraints tab listing values the program assumed](user-guide/05-required.jpg)
 
-Press *Export* at the top, choose a format, then choose the folder to write to. The files
-are named after the project (`Shop.dxf`, `Shop.glb`, `Shop-scene`), and the status line at
-the bottom says what was written and where.
+The *Constraints* tab lists conflicts and, under *Required parameters*, every value the
+program assumed. Press *Select* to find the item, and type the value to confirm it. You can
+leave any of them as they are while you work. Some lines use the program's internal names;
+for a door's hinge or swing, check them on the door's *Inspect* tab.
 
-![The Export menu](user-guide/03-export.jpg)
+## 7. See it in 3D
 
-- **DXF plan (.dxf)** for AutoCAD. It carries the walls, openings, equipment and the
-  dimensions you gave, in inches, so it lays over your own drawing.
+![The shop in 3D](user-guide/06-3d.jpg)
+
+Press *3D* (or the `3` key).
+
+- **Orbit** (`O`): drag to turn, drag with the right button to pan, scroll to zoom,
+  double-click to turn about a point.
+- **Walk** (`W`): move through the building with `W`, `A`, `S`, `D` and the mouse.
+- **Measure** (`M`): click two points.
+- **Section** (`X`): cut the building at a height you type, such as `4'`.
+
+This view is for checking. It is plainer than the walk-through viewer in section 12.
+
+## 8. Materials and the library
+
+Each face of a wall has its own material: select the wall and pick one for each side. Select
+a floor or a ceiling to set its finish. Tick *Offer* beside other materials to let them be
+switched in the walk-through viewer.
+
+![The Library window with a material selected](user-guide/07-library.png)
+
+*Library…* at the left holds the project's materials, models and textures.
+
+- Select a material and press *Apply*, then click wall faces, floors or ceilings. Each click
+  is a proposal. Press *Cancel* or `Esc` to stop.
+- Select a model and press *Place* to put it in the plan.
+- *Import model file…* (on *Models*) takes `.glb`, `.gltf`, `.step` or `.stp`. The size is
+  read from the file; check it, say where it came from and whether its license lets you
+  include it in what you deliver.
+- *Import texture folder…* (on *Materials* and *Textures*) makes a material from a set of
+  pictures. You give the real size of one repeat.
+- A light fixture (recessed can or fluorescent strip) is picked in the equipment *Type*
+  list. On its *Inspect* tab, *Offer color temperatures* lets the viewer switch the color of
+  the light.
+
+A `P` on a picture means a *Proxy*: a plain stand-in color, not a real finish.
+
+### Finding things online
+
+![The Online tab with the list of sources](user-guide/08-online.png)
+
+ArchViz asks no website until you allow it. On the *Online* tab open *Sources*, press
+*Add source* beside Poly Haven or ambientCG (free libraries), or add a maker's site or a
+folder of your own, and approve its domain when asked. Then choose *Materials* or *Models*,
+type a word and press *Search*. A download waits under *Waiting for you* at the top of the
+window until you review it. The *Rules* tab holds the spending cap and what the assistant
+may do. ArchViz never buys anything by itself.
+
+## 9. The assistant
+
+The box at the bottom right, *Ask for a change*, takes plain language, such as "add a window
+3 feet wide, 4 feet from the north wall". The assistant does no arithmetic. ArchViz works out
+every position and shows the result as a proposal, and nothing changes until you press
+*Confirm* (unless you turn on auto-commit under *Project*, *Settings*; leave it off unless
+you mean it).
+
+It needs your own OpenAI key, and you pay OpenAI for what you use. Add the key once in
+Windows *Credential Manager*, under *Windows Credentials*, *Add a generic credential*:
+address `https://api.openai.com/v1`, user name `AIArchViz`, password: your key. What you type
+and facts about your project are sent to OpenAI; *Data sent to OpenAI* on the *Assistant*
+tab says which. You can ignore the assistant entirely.
+
+## 10. Export
+
+![The Export menu](user-guide/09-export.png)
+
+Press *Export…*, choose a format, then the folder to write to. Files are named after the
+project folder (`Shop.dxf`, `Shop.glb`, `Shop-scene`).
+
+- **DXF plan (.dxf)** for AutoCAD: walls, openings, door swings, equipment and your
+  dimensions, in inches.
 - **3D model (.glb)** for 3D viewers and Blender.
-- **Scene Package (folder)** for the Unreal Engine viewer. Keep the folder together.
+- **Scene Package (folder)** for the walk-through viewer. Keep the folder together.
 
-If some values in the plan are still *proposed* (section 5), the status line says the
-exported model is provisional. Confirm them first if the export is for anyone else.
+ArchViz never writes over an earlier export. To export again to the same place, first move
+or delete the old file or folder (an old scene folder also holds the choices you made in the
+viewer, so move it rather than delete it if you want them). If the line at the bottom says the model is *provisional*,
+some values are still Proposed; confirm them before sending it to anyone.
 
-## 8. The assistant
+## 11. When something looks wrong
 
-The *Assistant* section on the right lets an AI assistant propose changes in plain
-language, such as "add a window 3 feet wide, 4 feet from the north wall". The assistant
-does not do any arithmetic. ArchViz works out every position, shows its proposal in the same
-review panel, and nothing changes until you press *Confirm*. If an instruction could mean
-two things, you will be asked which. You can ignore the assistant entirely.
-
-## 9. When something looks wrong
-
-- **A message in the review panel:** read it before you confirm. It names what is in
-  conflict, for example two measurements that cannot both be true.
+- **A message in the proposal bar or the line at the bottom:** read it before you confirm.
+- **Orange walls:** they are not yet tied down by enough dimensions.
 - **A value with `~`:** it is off the 1/16 inch grid. Retype it if you need it exact.
-- **You pressed Confirm by mistake:** press *Undo* on the top bar.
-- **The program closed unexpectedly:** open the project again. Every confirmed change was
-  saved when it was made.
+- **You pressed Confirm by mistake:** press *Undo*.
+- **The program closed unexpectedly:** open the project again. Confirmed changes are saved.
 
-## 10. Handy keys
+## 12. The walk-through viewer
+
+The viewer shows a Scene Package with real lighting. **Started from the Start menu it is
+empty: it has to be told which folder to show.** Press `Windows`+`R` and enter the line below
+on one line, with your version number and your scene folder. (Or ask whoever set up your
+computer to make you a shortcut that does it.)
+
+```text
+"%LOCALAPPDATA%\Programs\ArchViz\0.4.0\viewer\ArchVizHost.exe" -ArchVizPackage="C:\Jobs\Shop-scene"
+```
+
+| Key | What it does |
+| --- | --- |
+| `W` `A` `S` `D`, mouse | Walk and look around. |
+| `E` | Switch what you are looking at to its next choice (material, model or light). |
+| `Shift`+`E` | For a light's color, change only that one light. |
+| `Q` | If it offers more than one kind of choice, pick which `E` changes. |
+| `1` to `9` | Jump to a saved viewpoint, if the scene has any. |
+| Hold `T`, move the mouse | Move the sun. The wheel raises or lowers it, `Backspace` puts it back. |
+| `P` | Take a picture (saved in the viewer's `Saved` folder). |
+| `R` | Load the scene folder again after you export it afresh. |
+| `Alt`+`F4` | Close. |
+
+A list headed *Proposed* at the top left names the values that were assumed. Choices you make
+with `E` are recorded in the scene folder; ask your designer if you want them brought back
+into the project.
+
+## 13. Handy keys in ArchViz
 
 | Key | What it does |
 | --- | --- |
 | `Esc` | Leave the current tool and drop what you are drawing. |
-| `Enter` | Finish a run of walls. |
-| `Delete` | Propose removing the selected wall, opening, equipment or slab. |
-| `Ctrl+Z`, `Ctrl+Y` | Undo and redo (not while you are typing in a box). |
-| Scroll, right-drag | Zoom and pan the plan. |
+| `Enter` | Finish a run of walls, or apply a number you typed. |
+| `Delete` | Propose removing what is selected. |
+| `Ctrl+Z`, `Ctrl+Y` | Undo and redo. |
+| `3` | Switch between plan and 3D. |
+| `Home`, `F` | Fit everything; zoom to the selection. |

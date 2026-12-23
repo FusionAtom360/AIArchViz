@@ -95,11 +95,26 @@ The full check, and what CI runs. It takes 10 to 13 minutes. In order: float lin
 `cargo nextest`, one release test build, the release timing tests, the release overflow
 check, and a wasm32 build of core. Run it in the background and let it finish.
 
-The timing step runs three release tests on a 500-element project (250 walls, 125
+The timing step runs four release tests on a 500-element project (250 walls, 125
 windows and 125 pieces of equipment, with 1,500 constraints): a solve under 50 ms, an
-export to all four formats and a load from canonical JSON. Their limits are
-`LIMIT_MICROS`, `EXPORT_LIMIT_MICROS` and `LOAD_LIMIT_MICROS` in `crates/timing/src/lib.rs`
-and are recorded in [docs/DECISIONS.md](DECISIONS.md) (DEC-56).
+export to all four formats, the same export with the 125 openings styled as doors and
+slider windows, and a load from canonical JSON. Their limits are `LIMIT_MICROS`,
+`EXPORT_LIMIT_MICROS` and `LOAD_LIMIT_MICROS` in `crates/timing/src/lib.rs`, recorded in
+[docs/DECISIONS.md](DECISIONS.md) (DEC-56, DEC-230). To see only the numbers:
+
+```powershell
+cargo test --release -p archviz-timing -p archviz-core --lib --locked -- --nocapture 500_
+```
+
+The pictures of [docs/USER-GUIDE.md](USER-GUIDE.md) are drawn off screen from the sample
+shop. After a visible change, draw them again, look at each one and copy them from
+`target/screenshots-T-508` to `docs/user-guide`:
+
+```powershell
+cargo test -p archviz-app guide_pictures -- --ignored
+```
+
+## Commands
 
 | Command | What it does |
 | --- | --- |
@@ -107,7 +122,26 @@ and are recorded in [docs/DECISIONS.md](DECISIONS.md) (DEC-56).
 | `cargo xtask slice` | Replays the shop and L-room fixtures and writes their DXF, GLB and Scene Package to `target/slice` ([docs/SLICE.md](SLICE.md)). |
 | `cargo xtask ue-build` | Packages `ue/ArchVizHost` for Win64 into `target/ue`. Give it a long background limit; an orphaned cook locks DLLs. |
 | `cargo xtask ue-spike` | Runs the packaged build on the 500-element packages and prints the load table. |
-| `cargo xtask package [--verify]` | Builds the per-user Windows installer; `--verify` installs and uninstalls it in a temp folder and fails on residue. |
+| `cargo xtask package [--verify]` | Builds the per-user Windows installer; `--verify` installs and uninstalls it in a temp folder and fails on residue. Needs Inno Setup 6 (`ARCHVIZ_ISCC` if it is elsewhere). |
+
+## Running the pieces
+
+The command line takes a command and a project folder, and reads JSON from standard input
+(the schemas are in `schemas/`):
+
+```powershell
+cargo build -p archviz-cli --release
+```
+
+The packaged viewer shows nothing unless it is told which Scene Package to load:
+
+```powershell
+target\ue\Windows\ArchVizHost.exe -ArchVizPackage="C:\path\to\Shop-scene"
+```
+
+The MCP server for Claude Code and other agents is described in [docs/MCP.md](MCP.md). The
+built-in assistant reads its OpenAI key from Windows Credential Manager (generic credential,
+address `https://api.openai.com/v1`, user name `AIArchViz`); never put a key in a file.
 
 ## Rules that the check enforces
 

@@ -3,8 +3,8 @@
 use crate::tests::five_hundred_mixed;
 use crate::{EXPORT_LIMIT_MICROS, LOAD_LIMIT_MICROS, PERF_PREFIX};
 use archviz_core::{
-    Document, Fidelity, LayerA, Length, Material, ProxyValues, Solver, Source, Sourced, Storey,
-    Uuid, from_canonical_json, to_canonical_json,
+    Document, Fidelity, HostEnd, LayerA, Length, Material, OpeningKind, OpeningStyle, ProxyValues,
+    Solver, Source, Sourced, Storey, Uuid, WallSide, from_canonical_json, to_canonical_json,
 };
 use archviz_export::{write_dxf, write_glb, write_ifc, write_scene_package};
 use std::time::Instant;
@@ -72,6 +72,86 @@ fn export_500_mixed_elements_under_budget() -> Result<(), String> {
     );
     assert!(max < EXPORT_LIMIT_MICROS, "max {max} us");
     Ok(())
+}
+
+/// The 500 elements with every opening styled: each of the four styles gets
+/// its procedural model in the Scene Package and the GLB.
+#[test]
+fn styled_workload_exports_every_opening_model() -> Result<(), String> {
+    let doc = styled()?;
+    let styled = doc.openings.values().filter(|o| o.style.is_some()).count();
+    assert_eq!(styled, doc.openings.len());
+    let plain = write_glb(&solved()?).map_err(|e| e.to_string())?;
+    let drawn = write_glb(&doc).map_err(|e| e.to_string())?;
+    assert!(drawn.len() > plain.len(), "{} {}", drawn.len(), plain.len());
+    assert!(export_all(&doc)? > export_all(&solved()?)?);
+    Ok(())
+}
+
+/// DEC-230: the same export budget holds when the 125 openings are styled
+/// doors and windows.
+#[test]
+#[cfg_attr(
+    debug_assertions,
+    ignore = "timing is only meaningful in release builds; cargo xtask check runs it"
+)]
+fn export_500_styled_elements_under_budget() -> Result<(), String> {
+    let doc = styled()?;
+    let times = measure(|| export_all(&doc))?;
+    let max = report("export, styled openings", &times, EXPORT_LIMIT_MICROS);
+    assert!(max < EXPORT_LIMIT_MICROS, "max {max} us");
+    Ok(())
+}
+
+/// [`solved`] with the openings cycled through the four styles. A style does
+/// not enter the solve, so the positions are the same.
+fn styled() -> Result<Document, String> {
+    fn chosen<T>(value: T) -> Sourced<T> {
+        Sourced {
+            value,
+            source: Source::UserStated,
+        }
+    }
+    let inches = |n: i64| chosen(Length::from_nanometers(n * 25_400_000));
+    let mut doc = solved()?;
+    for (i, opening) in doc.openings.values_mut().enumerate() {
+        let (kind, style) = match i % 4 {
+            0 => (
+                OpeningKind::Door,
+                OpeningStyle::Hinged {
+                    hinge: chosen(HostEnd::NodeA),
+                    swing_to: chosen(WallSide::Left),
+                    swing_angle: chosen(90),
+                },
+            ),
+            1 => (
+                OpeningKind::Door,
+                OpeningStyle::Barn {
+                    slide_toward: chosen(HostEnd::NodeB),
+                    mount_face: chosen(WallSide::Left),
+                    overlap: inches(2),
+                    standoff: inches(1),
+                    rail_height: inches(4),
+                    leaf_thickness: None,
+                },
+            ),
+            2 => (
+                OpeningKind::Door,
+                OpeningStyle::Garage {
+                    panel_count: chosen(4),
+                    open_to: chosen(WallSide::Left),
+                },
+            ),
+            _ => (OpeningKind::Window, OpeningStyle::Slider2),
+        };
+        if kind == OpeningKind::Door {
+            opening.height = inches(80);
+            opening.sill = inches(0);
+        }
+        opening.kind = kind;
+        opening.style = Some(style);
+    }
+    Ok(doc)
 }
 
 /// T-508: loading the 500 elements from canonical JSON stays under the budget.
