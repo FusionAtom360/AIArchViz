@@ -194,16 +194,14 @@ fn area_vector(a: &[Length; 3], b: &[Length; 3], c: &[Length; 3]) -> [i128; 3] {
     [uy * vz - uz * vy, uz * vx - ux * vz, ux * vy - uy * vx]
 }
 
-/// Parse and check a converter's model of at most `triangle_budget`
-/// triangles.
-pub fn parse_model_text(bytes: &[u8], triangle_budget: usize) -> Result<ParsedModel, MeshError> {
+/// Parse and check a converter's model.
+pub fn parse_model_text(bytes: &[u8]) -> Result<ParsedModel, MeshError> {
     if bytes.len() > MAX_OBJ_BYTES {
         return Err(MeshError::TooLarge);
     }
     let text = std::str::from_utf8(bytes).map_err(|_| MeshError::NotText)?;
     let mut blocks: Vec<Block> = Vec::new();
     let mut log = Vec::new();
-    let mut triangles = 0usize;
     let mut last = 0;
     for (index, raw) in text.lines().enumerate() {
         let line = index + 1;
@@ -242,16 +240,10 @@ pub fn parse_model_text(bytes: &[u8], triangle_budget: usize) -> Result<ParsedMo
             "v" => {
                 let block = blocks.last_mut().ok_or(bad)?;
                 block.corners.push(corner(rest, line)?);
-                if let (0, [.., a, b, c]) = (block.corners.len() % 3, block.corners.as_slice()) {
-                    if area_vector(&a.position, &b.position, &c.position) == [0; 3] {
-                        return Err(MeshError::DegenerateTriangle { line });
-                    }
-                    triangles += 1;
-                    if triangles > triangle_budget {
-                        return Err(MeshError::OverBudget {
-                            budget: triangle_budget,
-                        });
-                    }
+                if let (0, [.., a, b, c]) = (block.corners.len() % 3, block.corners.as_slice())
+                    && area_vector(&a.position, &b.position, &c.position) == [0; 3]
+                {
+                    return Err(MeshError::DegenerateTriangle { line });
                 }
             }
             _ => return Err(MeshError::UnknownDirective { line }),

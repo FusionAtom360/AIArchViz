@@ -1,8 +1,6 @@
 use super::*;
 use proptest::prelude::*;
 
-const BUDGET: usize = 100;
-
 /// A tetrahedron with corners at the origin and `x`, `y`, `z` millimeters,
 /// shifted by `at`, as the converter writes it: a material and one vertex
 /// line per triangle corner.
@@ -25,7 +23,16 @@ fn tetra(at: [i64; 3], size: [i64; 3], uv: bool) -> String {
 }
 
 fn parse(text: &str) -> Result<ParsedModel, MeshError> {
-    parse_model_text(text.as_bytes(), BUDGET)
+    parse_model_text(text.as_bytes())
+}
+
+#[test]
+fn a_model_has_no_triangle_limit() {
+    let mut text = String::from("m 1 1 1 0 0\n");
+    // Tilted: a flat mesh is refused.
+    text.push_str(&"v 0 0 0 0 0 1\nv 1 0 0 0 0 1\nv 0 1 1 0 0 1\n".repeat(100_001));
+    let parsed = parse(&text).unwrap();
+    assert_eq!(parsed.blocks[0].corners.len(), 300_003);
 }
 
 fn mm(n: i64) -> Length {
@@ -160,10 +167,6 @@ fn bad_text_is_refused() {
     assert!(matches!(
         parse(flat),
         Err(MeshError::DegenerateTriangle { .. })
-    ));
-    assert!(matches!(
-        parse_model_text(good.as_bytes(), 3),
-        Err(MeshError::OverBudget { budget: 3 })
     ));
     assert!(matches!(
         parse(&good.replace("0.400000", "1.400000")),

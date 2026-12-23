@@ -37,8 +37,18 @@ pub(crate) fn stored_box(size: [i64; 3], texture: Option<ContentHash>) -> Stored
         }
     }
     let images: Vec<ContentHash> = texture.into_iter().collect();
-    let parsed = parse_model_text(text.as_bytes(), 100).unwrap();
+    let parsed = parse_model_text(text.as_bytes()).unwrap();
     parsed.store(None, &images).unwrap().0
+}
+
+#[test]
+fn a_stored_model_of_any_triangle_count_reads_back_for_display() {
+    let mut text = String::from("m 1 1 1 0 0\n");
+    text.push_str(&"v 0 0 0 0 0 1\nv 1 0 0 0 0 1\nv 0 1 1 0 0 1\n".repeat(500_001));
+    let parsed = parse_model_text(text.as_bytes()).unwrap();
+    let glb = write_model_glb(&parsed.store(None, &[]).unwrap().0).unwrap();
+    let primitives = read_model_mesh(&glb).unwrap();
+    assert_eq!(primitives[0].indices.len(), 1_500_003);
 }
 
 #[test]

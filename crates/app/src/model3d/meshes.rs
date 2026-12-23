@@ -15,14 +15,8 @@ use archviz_export::{read_model_mesh, sha256_hex};
 
 use crate::camera::P3;
 
-/// The most model triangles one view draws; items past it keep their boxes.
-/// One imported model has at most 100,000 (`TRIANGLE_BUDGET`).
-pub const VIEW_TRIANGLES: usize = 500_000;
-
 /// The note on an item drawn as a box for want of its file.
 pub const NO_FILE: &str = "shown as a box: its model file cannot be read";
-/// The note on an item drawn as a box to keep the view quick.
-pub const OVER_BUDGET: &str = "shown as a box: the view draws at most 500,000 model triangles";
 
 /// A face turns enough for its edge to be drawn past 30 degrees.
 const CREASE: f64 = 0.866;
@@ -49,10 +43,6 @@ pub struct Placed {
 }
 
 impl Placed {
-    pub fn triangle_count(&self) -> usize {
-        self.mesh.triangles.len()
-    }
-
     pub fn colors(&self) -> &[[u8; 3]] {
         &self.mesh.colors
     }

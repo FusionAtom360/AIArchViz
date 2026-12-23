@@ -17,7 +17,7 @@ use crate::camera::{Camera, P3, V3, cross, dot};
 
 pub mod meshes;
 
-use meshes::{Drawn, Meshes, OVER_BUDGET, VIEW_TRIANGLES};
+use meshes::{Drawn, Meshes};
 
 /// One element: its triangles and the edges of its faces.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -184,10 +184,8 @@ impl Model {
         Model::build_with(doc, &mut Meshes::default())
     }
 
-    /// The model, placed items drawn with their models from `meshes`, up to
-    /// [`VIEW_TRIANGLES`] model triangles (T-587, DEC-130).
+    /// The model, placed items drawn with their models from `meshes` (T-587).
     pub fn build_with(doc: &Document, meshes: &mut Meshes) -> Result<Model, String> {
-        let mut room = VIEW_TRIANGLES;
         let mut solids = archviz_export::solids(doc).map_err(|e| e.to_string())?;
         // Coverings are drawn but not exported yet (Q-137 (b), T-506b).
         solids.extend(archviz_export::covering_solids(doc).map_err(|e| e.to_string())?);
@@ -197,8 +195,7 @@ impl Model {
                 let mut note = None;
                 if s.kind == "occurrence" {
                     match meshes.item(doc, s.id) {
-                        Drawn::Model(placed) if placed.triangle_count() <= room => {
-                            room -= placed.triangle_count();
+                        Drawn::Model(placed) => {
                             let triangles = placed.triangles();
                             // A material given to the item covers the model's own.
                             let colors = paint(doc, s.id, s.kind, &triangles)
@@ -218,7 +215,6 @@ impl Model {
                                 note: None,
                             };
                         }
-                        Drawn::Model(_) => note = Some(OVER_BUDGET),
                         Drawn::Box(why) => note = why,
                     }
                 }

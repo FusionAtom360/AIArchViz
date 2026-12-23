@@ -15,7 +15,8 @@ use std::fmt;
 
 use crate::length::Length;
 
-/// The default triangle budget of a model (10.3).
+/// The most triangles of a generated model (openings), and the size converters
+/// tessellate and generate to. An imported model has no limit (DEC-131).
 pub const TRIANGLE_BUDGET: usize = 100_000;
 
 /// The largest OBJ text accepted, in bytes.
@@ -61,9 +62,6 @@ pub enum MeshError {
     DegenerateTriangle {
         line: usize,
     },
-    OverBudget {
-        budget: usize,
-    },
     NoTriangles,
     /// An extent on some axis is zero.
     FlatMesh,
@@ -90,9 +88,6 @@ impl fmt::Display for MeshError {
             MeshError::DegenerateTriangle { line } => {
                 write!(f, "line {line} is a triangle with no area")
             }
-            MeshError::OverBudget { budget } => {
-                write!(f, "the mesh has more than {budget} triangles")
-            }
             MeshError::NoTriangles => f.write_str("the mesh has no triangles"),
             MeshError::FlatMesh => f.write_str("the mesh has no thickness on some axis"),
         }
@@ -102,7 +97,7 @@ impl fmt::Display for MeshError {
 impl std::error::Error for MeshError {}
 
 /// Parse and validate an OBJ in millimeters.
-pub fn parse_obj_mm(bytes: &[u8], triangle_budget: usize) -> Result<ImportedMesh, MeshError> {
+pub fn parse_obj_mm(bytes: &[u8]) -> Result<ImportedMesh, MeshError> {
     if bytes.len() > MAX_OBJ_BYTES {
         return Err(MeshError::TooLarge);
     }
@@ -138,11 +133,6 @@ pub fn parse_obj_mm(bytes: &[u8], triangle_budget: usize) -> Result<ImportedMesh
                 ];
                 if is_degenerate(&points, corners) {
                     return Err(MeshError::DegenerateTriangle { line });
-                }
-                if triangles.len() >= triangle_budget {
-                    return Err(MeshError::OverBudget {
-                        budget: triangle_budget,
-                    });
                 }
                 triangles.push(corners);
             }
@@ -311,7 +301,7 @@ mod tests {
     }
 
     fn parse(text: &str) -> Result<ImportedMesh, MeshError> {
-        parse_obj_mm(text.as_bytes(), TRIANGLE_BUDGET)
+        parse_obj_mm(text.as_bytes())
     }
 
     #[test]
@@ -399,13 +389,11 @@ mod tests {
     }
 
     #[test]
-    fn the_triangle_budget_is_enforced() {
-        let text = box_obj([0, 0, 0], [1_000_000, 1_000_000, 1_000_000]);
-        assert!(parse_obj_mm(text.as_bytes(), 12).is_ok());
-        assert_eq!(
-            parse_obj_mm(text.as_bytes(), 11),
-            Err(MeshError::OverBudget { budget: 11 })
-        );
+    fn a_mesh_has_no_triangle_limit() {
+        let mut text = String::from("v 0 0 0\nv 1 0 0\nv 0 1 0\n");
+        text.push_str(&"f 1 2 3\n".repeat(TRIANGLE_BUDGET + 1));
+        let m = parse_obj_mm(text.as_bytes()).unwrap();
+        assert_eq!(m.triangles.len(), TRIANGLE_BUDGET + 1);
     }
 
     #[test]
@@ -442,13 +430,10 @@ mod tests {
     #[test]
     fn size_and_encoding_are_checked() {
         assert_eq!(
-            parse_obj_mm(&vec![b'#'; MAX_OBJ_BYTES + 1], 1),
+            parse_obj_mm(&vec![b'#'; MAX_OBJ_BYTES + 1]),
             Err(MeshError::TooLarge)
         );
-        assert_eq!(
-            parse_obj_mm(&[0xff, 0xfe, 0x00], 1),
-            Err(MeshError::NotText)
-        );
+        assert_eq!(parse_obj_mm(&[0xff, 0xfe, 0x00]), Err(MeshError::NotText));
     }
 
     #[test]
@@ -470,7 +455,7 @@ mod tests {
 
         #[test]
         fn arbitrary_bytes_never_panic(bytes in prop::collection::vec(any::<u8>(), 0..400)) {
-            let _ = parse_obj_mm(&bytes, TRIANGLE_BUDGET);
+            let _ = parse_obj_mm(&bytes);
         }
 
         #[test]

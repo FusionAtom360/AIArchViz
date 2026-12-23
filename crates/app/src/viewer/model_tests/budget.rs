@@ -4,10 +4,9 @@ use std::time::{Duration, Instant};
 
 use super::*;
 
-/// A field of peaks with as many triangles as an import may have, every edge
-/// of them a crease: the worst one model costs.
-fn largest() -> Vec<[[i64; 3]; 3]> {
-    let (columns, rows) = (200, 250);
+/// A field of `2 * columns * rows` peaks' triangles, every edge of them a
+/// crease: the worst such a model costs.
+fn field(columns: i64, rows: i64) -> Vec<[[i64; 3]; 3]> {
     let at = |i: i64, j: i64| [(i - 100) * IN / 5, (j - 125) * IN / 5, (i + j) % 2 * IN];
     let mut out = Vec::new();
     for i in 0..columns {
@@ -26,29 +25,40 @@ fn middle_and_slowest(mut times: Vec<Duration>) -> (Duration, Duration) {
     (at(times.len() / 2), at(times.len().saturating_sub(1)))
 }
 
+/// The view has no triangle limit (DEC-131): one model past what the view
+/// once drew in all is drawn, not boxed.
+#[test]
+fn a_single_model_over_500_000_triangles_is_drawn() {
+    let (mut doc, library) = folder("viewer-huge");
+    let triangles = field(500, 501);
+    let hash = keep(&library, &glb(&triangles, [500_000; 3], None), "glb");
+    let t = add_import(&mut doc, 1, hash, [100 * IN, 1002 * IN / 10, IN]);
+    let id = place(&mut doc, 1, t);
+    let v = viewer(&doc, &library);
+    let drawn = item(&v, id);
+    assert_eq!((drawn.triangles.len(), drawn.note), (501_000, None));
+}
+
 /// Done when: a large model does not slow the view past the recorded budget
-/// (DEC-130). Five items of the largest import fill the view's triangles and a
-/// sixth keeps its box. Turning the view writes nothing to the GPU, and the
-/// work of a frame, a pick under the pointer included, stays in the budget.
-/// The middle of ten frames is judged: other tests run beside this one.
+/// (DEC-130). Six items of 100,000 triangles are all drawn. Turning the view
+/// writes nothing to the GPU, and the work of a frame, a pick under the
+/// pointer included, stays in the budget. The middle of ten frames is judged:
+/// other tests run beside this one.
 #[test]
 fn a_large_model_stays_within_the_view_budget() {
     const FRAME: Duration = Duration::from_millis(200);
     let (mut doc, library) = folder("viewer-budget");
-    assert_eq!(largest().len(), TRIANGLE_BUDGET);
-    let hash = keep(&library, &glb(&largest(), [500_000; 3], None), "glb");
+    let large = field(200, 250);
+    assert_eq!(large.len(), TRIANGLE_BUDGET);
+    let hash = keep(&library, &glb(&large, [500_000; 3], None), "glb");
     let t = add_import(&mut doc, 1, hash, [40 * IN, 50 * IN, IN]);
     let items: Vec<Uuid> = (1..7).map(|n| place(&mut doc, n, t)).collect();
     let start = Instant::now();
     let mut v = viewer(&doc, &library);
     let built = start.elapsed();
-    for (n, id) in items.iter().enumerate() {
+    for id in &items {
         let drawn = item(&v, *id);
-        if n < 5 {
-            assert_eq!((drawn.triangles.len(), drawn.note), (TRIANGLE_BUDGET, None));
-        } else {
-            assert_eq!((drawn.triangles.len(), drawn.note), (12, Some(OVER_BUDGET)));
-        }
+        assert_eq!((drawn.triangles.len(), drawn.note), (TRIANGLE_BUDGET, None));
     }
     let rs = gpu();
     if let Some(rs) = &rs {

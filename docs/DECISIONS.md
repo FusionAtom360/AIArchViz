@@ -1074,3 +1074,11 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - What keeps it quick: the GPU's vertex buffer is kept while the model, section and decals are unchanged, so turning and walking upload nothing and a highlight writes only its elements; a pick skips elements whose box the ray misses.
 - Budget: with the view's 500,000 model triangles, the middle of ten frames, a pick under the pointer included, takes under 200 ms. Measured (this machine: Core Ultra 7 155H, RTX 4050 Laptop; `cargo test` profile, opt-level 1 with overflow checks): a middle frame of 83 ms (slowest of ten 158 ms) with the app's other tests running beside it, and a slowest of 46 ms in a quieter run. The limit is twice the slower middle, rounded up to 0.1 s, as in DEC-56. `viewer::model_tests::budget` fails at it.
 - Not covered: the build after a change to the document (0.4 to 1.0 s at the triangle limit), a new section (1.4 to 1.9 s, Q-220), release builds, and other machines. Without a GPU adapter the test judges the pick alone.
+
+## DEC-131: Imported models have no triangle limit
+- Date: 2026-12-22
+- Task or spike: T-587 follow-up
+- Spec section: 10.3 ("triangle budget default 100,000"). docs/SPEC.md is not edited.
+- Status: Approved by the owner 2026-12-22 ("Remove the 100k triangle limit for model imports"; then, on the 3D view's cap, "Draw it anyway").
+- Decision: an imported or generated mesh is accepted whatever its triangle count, and the app's 3D view draws every model. This replaces DEC-130's cap of 500,000 model triangles, and its note on a boxed item. The 256 MB cap on the converter's mesh file stays. `TRIANGLE_BUDGET` still bounds the parametric opening models, and STEP tessellation and TripoSR still aim at it (they choose a resolution; they refuse nothing).
+- Consequence: a very large model converts, draws and loads slowly. DEC-54's and DEC-130's costs were measured at 100,000 triangles an import; DEC-130's frame budget is now checked with 600,000 drawn, and nothing bounds what a project can ask of the view.

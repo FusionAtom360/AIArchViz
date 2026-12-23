@@ -14,7 +14,7 @@ use std::path::{Component, Path};
 
 use archviz_core::{
     ContentHash, ImportedMesh, Length, MAX_OBJ_BYTES, MapKind, MeshError, ModelError,
-    NormalConvention, TRIANGLE_BUDGET, parse_model_text,
+    NormalConvention, parse_model_text,
 };
 use archviz_export::{sha256_hex, write_model_glb};
 use serde_json::Value;
@@ -300,8 +300,7 @@ fn stored(
         mesh.push_str(line);
         mesh.push('\n');
     }
-    let parsed =
-        parse_model_text(mesh.as_bytes(), TRIANGLE_BUDGET).map_err(ModelImportError::Mesh)?;
+    let parsed = parse_model_text(mesh.as_bytes()).map_err(ModelImportError::Mesh)?;
     let mut hashes = Vec::new();
     let mut textures: Vec<Vec<u8>> = Vec::new();
     for (n, image) in images.iter().enumerate() {

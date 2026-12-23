@@ -1,5 +1,5 @@
 use super::*;
-use archviz_core::Length;
+use archviz_core::{Length, TRIANGLE_BUDGET};
 use std::process::Command;
 use std::time::Duration;
 

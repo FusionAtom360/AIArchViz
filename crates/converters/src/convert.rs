@@ -13,7 +13,7 @@ use std::fmt;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
-use archviz_core::{ImportedMesh, MAX_OBJ_BYTES, MeshError, TRIANGLE_BUDGET, parse_obj_mm};
+use archviz_core::{ImportedMesh, MAX_OBJ_BYTES, MeshError, parse_obj_mm};
 
 use crate::sandbox::{
     Isolation, IsolationPolicy, Limits, Outcome, RunReport, RunSpec, SandboxError, run_confined,
@@ -335,7 +335,7 @@ fn run_tool(
     tool: &Tool<'_>,
 ) -> Result<Converted, ImportError> {
     let (bytes, isolation) = run_tool_bytes(limits, scratch_root, tool)?;
-    let mesh = parse_obj_mm(&bytes, TRIANGLE_BUDGET).map_err(ImportError::Mesh)?;
+    let mesh = parse_obj_mm(&bytes).map_err(ImportError::Mesh)?;
     Ok(Converted { mesh, isolation })
 }
 

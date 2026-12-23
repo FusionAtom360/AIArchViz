@@ -7,7 +7,7 @@ use std::path::{Path, PathBuf};
 
 use super::*;
 use crate::model3d::Item;
-use crate::model3d::meshes::{NO_FILE, OVER_BUDGET};
+use crate::model3d::meshes::NO_FILE;
 
 const SIZE: [f64; 2] = [640.0, 480.0];
 const IN: i64 = 25_400_000;

@@ -18,8 +18,8 @@ use std::path::PathBuf;
 
 use archviz_core::{
     Asset, AssetProvenance, ContentHash, Fidelity, ImportedMesh, Length, LicenseClass,
-    MAX_OBJ_BYTES, MeshError, NormalizeError, Ratio, ScaleAxis, TRIANGLE_BUDGET, format_length,
-    normalize_to_axis, parse_obj_mm,
+    MAX_OBJ_BYTES, MeshError, NormalizeError, Ratio, ScaleAxis, format_length, normalize_to_axis,
+    parse_obj_mm,
 };
 use sha2::{Digest, Sha256};
 
@@ -165,8 +165,7 @@ pub fn generate_model(
     if bytes.len() > MAX_OBJ_BYTES {
         return Err(GenerateError::Run(ImportError::Mesh(MeshError::TooLarge)));
     }
-    let mesh = parse_obj_mm(&bytes, TRIANGLE_BUDGET)
-        .map_err(|e| GenerateError::Run(ImportError::Mesh(e)))?;
+    let mesh = parse_obj_mm(&bytes).map_err(|e| GenerateError::Run(ImportError::Mesh(e)))?;
     let measured = mesh
         .extents()
         .map_err(|e| GenerateError::Run(ImportError::Mesh(e)))?;

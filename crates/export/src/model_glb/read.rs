@@ -6,9 +6,6 @@ use serde_json::Value;
 
 use super::{FLOAT, GLB_MAGIC, JSON_CHUNK, UNSIGNED_INT};
 
-/// The most triangles read from one file.
-const MAX_TRIANGLES: usize = 500_000;
-
 /// One material's triangles, in glTF axes (y up) and meters.
 #[derive(Debug, Clone, PartialEq)]
 pub struct MeshPrimitive {
@@ -144,16 +141,10 @@ pub fn read_model_mesh(bytes: &[u8]) -> Option<Vec<MeshPrimitive>> {
         bin: bytes.get(json_end.checked_add(8)?..)?,
     };
     let mut out = Vec::new();
-    let mut triangles = 0usize;
     for mesh in file.root.get("meshes")?.as_array()? {
         for p in mesh.get("primitives")?.as_array()? {
-            let p = file.primitive(p)?;
-            triangles = triangles.checked_add(p.indices.len() / 3)?;
-            if triangles > MAX_TRIANGLES {
-                return None;
-            }
-            out.push(p);
+            out.push(file.primitive(p)?);
         }
     }
-    (triangles > 0).then_some(out)
+    out.iter().any(|p| p.indices.len() >= 3).then_some(out)
 }
