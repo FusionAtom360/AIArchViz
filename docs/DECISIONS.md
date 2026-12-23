@@ -999,3 +999,27 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Status: Approved by the owner 2026-12-22. Supersedes DEC-92 in part.
 - Decision: the "Fixture" picker of "Add ceiling light grid" lists only light fixtures: the catalog's cans and strips, and the project's types that are fixtures. This replaces DEC-92 (8), by which it listed every type. The other uses of the type popup keep their lists, and core still takes any type in the command.
 - Rationale: the owner saw models that are not lights offered for a ceiling light grid.
+
+## DEC-120: The UE host lists Proposed items in its menu, not on the walking view
+- Date: 2026-12-22
+- Task or spike: T-601; the UE overlay mockups (docs/mockups/20 to 27, ue-overlay-flow.md)
+- Spec section: 12.4 ("Provisional state is shown by an on-screen list of Proposed items"). docs/SPEC.md is not edited.
+- Status: Approved by the owner 2026-12-22 ("Remove the proposed list from the screen entirely, yes to the pause menu under an option"; then, on seeing a "Show list" option drawn, "You can leave the proposed values how they were before with the list on that screen"). The rest of the mockups is DEC-121.
+- Decision: the walking view shows no Proposed list and no count. The Esc menu's Project tab shows the list directly, with no option to switch it on. The list keeps everything 12.4 asks for, Generated models and materials included.
+- Rationale: as built the list covers the left of the view, 25 lines for a small room.
+- Consequence: a screenshot (P) no longer shows that a scene holds Proposed values. The host keeps the built list until T-601 builds the menu.
+
+## DEC-121: The UE host's overlay, as drawn in mockups 20 to 27
+- Date: 2026-12-22
+- Task or spike: T-600 to T-602; docs/mockups/20 to 27 and ue-overlay-flow.md
+- Spec section: 12.3, 12.4 and 12.6 (they name no reticle, menu or display settings; this adds them). docs/SPEC.md is not edited.
+- Status: Approved by the owner 2026-12-22 ("Approve as drawn").
+- Decision: the walking view shows a reticle (a white ring, filled blue when E would change something), a prompt under it, and one line at the bottom center after a key does something; no key hints. Esc blurs the scene and opens a panel at the right with the tabs Project, Light, Display and Controls, and Resume and Quit. The rules are the tables of ue-overlay-flow.md.
+- Settled with it: (1) the sun is set by direction first; date and time wait for T-603 (was T-566). (2) Display and Controls settings are kept over a restart; the sun is not (DEC-95). (3) Quit asks no question. (4) There is no Low quality, which would turn off bounced light (T-580); Medium is offered only if it passes the T-580 and T-581 probes.
+
+## DEC-122: Phase 6 is polish, usability and photorealism
+- Date: 2026-12-22
+- Task or spike: planning; docs/PLAN.md section 11
+- Spec section: 14 ("Phase 6 (v2): IFC import, Layer B, roofs"). docs/SPEC.md is not edited.
+- Status: the phase and its focus were asked for by the owner on 2026-12-22 (consistency, quality of life, UI polish, usability, photorealism, critical issues). Placing the spec's v2 work after it is Proposed.
+- Decision: Phase 6 of the plan is this work. The spec's v2 phase keeps its content and comes later, with a number given when it is planned.

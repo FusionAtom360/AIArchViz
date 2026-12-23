@@ -13,7 +13,7 @@ Each task fits one Claude Code session, ends with a green check and a commit, an
 3. Claude Code writes failing tests, implements, and runs cargo xtask check until it passes.
 4. It commits as T-xxx: title, appends one line to docs/PROGRESS.md, pushes to origin, reports the evidence for each Done when line, and stops. It does not start the next task.
 5. You review the diff and the evidence. At a human gate (section 4) you do the listed action and report back before the next task starts.
-6. After the last task of a phase, run /review-phase N in a fresh session (section 11), triage the findings, and tag the repository phase-N.
+6. After the last task of a phase, run /review-phase N in a fresh session (section 12), triage the findings, and tag the repository phase-N.
 
 Files Claude Code reads and writes:
 
@@ -150,6 +150,7 @@ Fifteen points need something only you can do: a licensed program, hardware, a s
 | G-21 | After T-562 | Cycle the color temperature of a room of can lights and of a fluorescent fixture with E and Shift+E, in a scene where the fixtures are the main light (sky on, but a package with no window or a night sun). | Whether the steps are distinguishable and the scope is clear; notes |
 | G-22 | After T-565 | Move the sun in the packaged build with the T key, through day, dusk and below the horizon, with fixtures on so the room is never pitch black. | Whether the interaction feels right, range, and whether T-566 is wanted |
 | G-23 | After T-573 | Pick materials and equipment with the new browser and popups. | What to change; screenshots |
+| G-24 | After T-602 | Walk a room in the packaged build with the new overlay: change things with E, open the menu with Esc, and try every tab. | Whether the reticle and prompt are clear, whether the menu is easy to use, and what looks wrong; screenshots |
 
 ## 5. Phase 0: Bootstrap
 
@@ -1305,7 +1306,7 @@ Added at the owner's request (2026-12-20) after T-333r. Five requests: (1) a mat
 - Every default size or position below is a Proposed value from the defaults catalog (spec 6.4), not a number to hard-code. Numbers in a task are starting values for the owner to confirm, not facts.
 - Spec 6 lists no style, hinge or swing for an opening, and spec 12.4 lists no sun control. T-550, T-562 and T-565 each begin with a docs/DECISIONS.md entry for the owner's approval; none edits docs/SPEC.md.
 
-Order: T-550, T-551, T-552 and T-553 are the opening data, clearance and drawing, and can start now (they need no models). T-554 to T-557 follow T-550 and need the T-516 stored form and T-517 loader. T-560 to T-562 follow T-557 for the glass and emissive material work. T-565 and T-566 depend only on T-405b. T-570 to T-574 depend on T-504, T-510b, T-511, T-513b, T-514 and T-516; T-570 first. T-508 stays last. Gates: G-18 after T-552, G-19 after T-557, G-20 after T-561, G-21 after T-562, G-22 after T-565, G-23 after T-573. A gate that looks at the packaged build is run with the T-405b sky on or with fixtures lit, so the scene is never pitch black.
+Order: T-550, T-551, T-552 and T-553 are the opening data, clearance and drawing, and can start now (they need no models). T-554 to T-557 follow T-550 and need the T-516 stored form and T-517 loader. T-560 to T-562 follow T-557 for the glass and emissive material work. T-565 depends only on T-405b. T-570 to T-574 depend on T-504, T-510b, T-511, T-513b, T-514 and T-516; T-570 first. T-508 stays last. Gates: G-18 after T-552, G-19 after T-557, G-20 after T-561, G-21 after T-562, G-22 after T-565, G-23 after T-573. A gate that looks at the packaged build is run with the T-405b sky on or with fixtures lit, so the scene is never pitch black.
 
 **T-550 Opening styles, hinge and swing.** Spec 6, 6.4, 8.2; request 2 and 4. Depends on T-111. First step: a DECISIONS.md entry (spec 6 gives an opening only host, reference, offset, width, height and sill) and a QUESTIONS.md entry on the conventions below, with a recommendation.
 
@@ -1370,10 +1371,7 @@ Order: T-550, T-551, T-552 and T-553 are the opening data, clearance and drawing
 - Build: the directional light of T-405b is rotated by the controller; SkyAtmosphere and the real-time sky capture follow it; the setting is kept across the reload key, and is not saved to selections.json, scene.json or the document; with `-ArchVizNoSky` the key does nothing and the HUD says why.
 - Done when: an automation test sets bearing and elevation and finds the light's rotation equal to the expected one under the (x, -y, z) mapping for four bearings and three elevations, clamps at both ends, survives a reload and does nothing under `-ArchVizNoSky`; then gate G-22 (you try it in the packaged build and say whether the interaction feels right).
 
-**T-566 Sun by date and time.** Spec 6, 12.4; request 5. Depends on T-565 and the owner's answer. Optional; do it only if G-22 asks for it. **Owner at G-22 (2026-12-22): passed ("perfect"); wanted, but deferred to Phase 6, after the UE host's UI is built. Not part of Phase 5b.**
-
-- Build: first a QUESTIONS.md entry: the document needs a site (latitude, longitude, time zone), a north bearing for the plan and a default date, all Proposed. Then SetSite in core and the app (Project tab), a `site` entry in scene.json, and in UE a second mode on T (tap T to switch between direct and clock mode): the mouse scrubs the time of day, the wheel the date, the HUD reads "Dec 21, 3:10 pm". The solar position uses a fixed published algorithm (named in DECISIONS.md) in the plugin only, so core stays float-free.
-- Done when: tests for four dates and times at two sites against the published values of the chosen algorithm within 0.1°; the document without a site loads unchanged and the clock mode says a site is needed.
+T-566 (sun by date and time) is now T-603, in Phase 6 (section 11). Older entries in docs/ still call it T-566.
 
 **T-570 Asset and material thumbnails.** Spec 10.1, 10.3; request 1. Depends on T-509, T-510, T-516. No change to the document, the export or any golden.
 
@@ -1503,7 +1501,63 @@ The tasks T-584 to T-593 come from the owner's feedback of 2026-12-22 on project
 - Build: a 500-element performance test covering solve, export and load; a non-technical user guide for the client with screenshots; a developer README.
 - Done when: the budgets recorded in docs/DECISIONS.md are met and you have reviewed the documents.
 
-## 11. Phase reviews and release
+## 11. Phase 6: Polish, usability and photorealism
+
+Added at the owner's request (2026-12-22). This phase adds no new subject area. It makes what exists consistent, easy to use and convincing, and fixes what is critical. Its themes: critical issues, consistency, quality of life, UI polish, usability, photorealism. Spec section 14 uses "Phase 6 (v2)" for IFC import, Layer B and roofs; that work comes after this phase (DEC-122).
+
+Rules that bind every task here:
+
+- A critical issue (a wrong number, lost work, a crash) goes before everything else in the phase.
+- The approved mockups are the design. A task that must differ from one says so and asks first.
+- A change to how the UE host looks is judged on before and after pictures of the same view, and keeps the frame time budget of T-582.
+
+Order: after T-508 and the Phase 5 review. T-600, T-601, T-602, then T-603. T-604 needs none of them and can run at any point. Gate G-24 after T-602. Findings of the Phase 6 review use T-690 and up.
+
+### UI polish and usability: the UE host's overlay
+
+The design is docs/mockups/20 to 27 and ue-overlay-flow.md, approved as drawn (DEC-120, DEC-121).
+
+**T-600 Reticle, prompt and status line.** Spec 12.3; DEC-85, DEC-95, DEC-121; docs/mockups/20, 21 and 22. Depends on T-562, T-565, T-582.
+
+- Build: a ring at the center of the screen, filled blue with a prompt under it when E would change something, for all four kinds of variant slot; hidden while T is held and a sun exists. The prompt gives the key, what changes and its current value, and Q with "1 of 2" when there is more than one slot. The last key's line and the sun's line share one place at the bottom center: 3 s, 2 s after T for the sun, an error until the next key. No key hints. The text sizes scale with the window as built. The built Proposed list stays until T-601. The look-at runs in every scene that has a slot, not only those with color temperatures: measure its cost first and reduce it if it matters.
+- Done when: automation tests find the ring over an element with no slot and the filled reticle with the right prompt for a material, model, lighting and color temperature slot and for an element with two slots; the line's times and the error rule are tested; the look-at's cost per frame is recorded in DECISIONS.md and the frame time stays within the T-582 budget; screenshots of each state over a light and a dark background.
+
+**T-601 The Esc menu, with Project and Controls.** Spec 12.3, 12.4, 12.6; DEC-120, DEC-121; docs/mockups/22, 23 and 27. Depends on T-600.
+
+- Build: Esc blurs and dims the scene and opens the panel at the right with the mouse pointer; Esc or Resume closes it. Walking, looking and E stop while it is open; the world does not. The panel has a tab strip and docked Resume and Quit; Quit closes the host without a question. Only the tabs that work are shown: Project and Controls here. Project: storeys, counts, the file time of scene.json, folder, Reload with its result, the viewpoints (a click or number goes there and closes the menu) and the Proposed list, grouped and scrolling, with everything `ProposedList` gives. Controls: mouse sensitivity and the keys. The Proposed list leaves the walking view. Sensitivity is kept over a restart.
+- Done when: automation tests cover each row of the event table in ue-overlay-flow.md that this task builds; every line of `ProposedList` can be reached in the menu and none is on the walking view; a failed load and a failed reload show their reason; the sensitivity survives a restart; a choice made with E just before Quit is in selections.json; screenshots at 1280x720 and 1920x1080.
+
+**T-602 The menu's Light and Display tabs.** Spec 12.3, 12.4; DEC-95, DEC-100, DEC-121; docs/mockups/22, 24, 25 and 26. Depends on T-601.
+
+- Build: Light: sliders for the sun's bearing and elevation that set the same sun as T, Default sun, and the lighting presets, one row for each lighting slot, which do what E does and write selections.json. "Date and time" is not shown until T-603. Display: quality (Medium, High, Epic, Cinematic), render scale, field of view, frame time, full screen or window, V-Sync, Default display. Changes apply at once. While a slider on either tab is held, the blur and dimming go. Display settings are kept over a restart; the sun is not. There is no Low quality: it turns off bounced light (DEC-121).
+- Done when: automation tests show the slider and T agree on one sun, a preset picked in the menu writes the same selections.json as E, and the settings survive a restart; the T-580 and T-581 probes pass at each quality offered, and one that fails is left out and recorded in DECISIONS.md; the frame time at each quality is recorded; screenshots with a slider held and released; then gate G-24.
+
+### Quality of life
+
+**T-603 Sun by date and time.** Spec 6, 12.4; request 5. Depends on T-602. Was T-566 in Phase 5b: the owner wanted it at G-22 (2026-12-22), after the UE host's UI.
+
+- Build: first a QUESTIONS.md entry: the document needs a site (latitude, longitude, time zone), a north bearing for the plan and a default date, all Proposed. Then SetSite in core and the app (Project tab), a `site` entry in scene.json, and in UE the "Date and time" side of the menu's Light tab (docs/mockups/24) and a second mode on T (tap T to switch between direct and clock mode; the menu and the tap show the same mode): the mouse scrubs the time of day, the wheel the date, the HUD reads "Dec 21, 3:10 pm". The solar position uses a fixed published algorithm (named in DECISIONS.md) in the plugin only, so core stays float-free.
+- Done when: tests for four dates and times at two sites against the published values of the chosen algorithm within 0.1°; the document without a site loads unchanged and the clock mode says a site is needed.
+
+**T-604 Lighting presets in the app.** Spec 6, 8.2, 12.3; Q-147, DEC-55; added at the owner's request (2026-12-22). Depends on T-518, T-583, T-589. Mockup first, for the owner's review.
+
+- Today: core has `create_lighting_preset`, `delete_entity` for a preset, and `set_variant_slot` with kind lighting on a room. The app has no control for any of them, and no command changes a preset once it is made; one that a room offers cannot be deleted.
+- Build: a command that changes a preset's name and entries under the same id, checked as `create_lighting_preset` checks them, so a room that offers it keeps it. In the app, a room's Inspect tab gets a Lighting section: its presets, with add, rename, edit and delete, and for each light of the room on or off, lumens and Kelvin, starting from the light's own values; which presets the room offers in the UE host (two or more), and which one is selected. Every change is a proposal in the review bar. A refusal (a preset in use, fewer than two offered, a light outside the room) shows core's reason at the control. The app's 3D view does not light the scene, so the section says the result is seen in the UE host.
+- Done when: core tests for the new command, including undo, a preset in use and a light outside the room; app tests make two presets from nothing, offer them, select one, edit it and are refused a delete while it is in use; the exported scene.json holds them and the UE host cycles them with E in an automation test; the command is on T-583's list; existing documents and golden files are unchanged; screenshots for the owner.
+
+### Candidates, not tasks yet
+
+Open points already on record that fit this phase. Each becomes a task, with its own Build and Done when, only when the owner picks it.
+
+| Theme | Point | Where |
+| --- | --- | --- |
+| Critical issues | None is recorded as open now. The critical and high findings of the Phase 5 review come here. | section 12 |
+| Photorealism | Door, floor and ceiling surfaces draw as a checker in the G-22 pictures. | docs/mockups/20 |
+| Photorealism | The wall around a window gets one bounce of light and stays dim. | Q-163 |
+| Photorealism | Night outside is black, and a room seen from outside by day is dim. | Q-190 |
+| Consistency, usability | T-584 to T-593 cover the owner's feedback of 2026-12-22. They stay in Phase 5b. | section 10 |
+
+## 12. Phase reviews and release
 
 After the last task of each phase, a fresh /review-phase session audits the work before the next phase starts. A review never runs in a session that wrote the code under review.
 
