@@ -321,6 +321,8 @@ struct App {
     model_job: Option<model_import_ui::Job>,
     /// Where Blender and the texture worker are; None finds them.
     model_config: Option<archviz_converters::ModelConfig>,
+    /// The chosen file's size being read (T-590).
+    model_measure: Option<model_import_ui::measure::Running>,
     /// The operator form being filled in (T-506b).
     operators: operator_ui::State,
     /// What the window frame remembers: the close question, the start
@@ -396,6 +398,7 @@ impl App {
             texture_config: None,
             model_job: None,
             model_config: None,
+            model_measure: None,
             operators: operator_ui::State::default(),
             frame: frame_ui::Frame::default(),
             panel: panel_ui::Panel::default(),

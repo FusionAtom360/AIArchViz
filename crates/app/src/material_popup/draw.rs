@@ -5,7 +5,7 @@ use eframe::egui;
 
 use super::entries::Entry;
 use super::{CELL, DETAIL, HEIGHT, LARGE, SWATCH};
-use crate::assets_ui::class_name;
+use crate::assets_ui::license_line;
 use crate::browser::items::Size;
 use crate::browser::thumbs::Pictures;
 use crate::browser::view::{fidelity_name, size_words};
@@ -150,9 +150,7 @@ pub(super) fn detail(ui: &mut egui::Ui, entry: Option<&Entry>, pictures: &mut Pi
                 ui.add(egui::Label::new(fidelity).wrap());
             }
             let license = match (&item.license, item.class) {
-                (Some(license), Some(class)) => {
-                    format!("License: {license} ({})", class_name(class))
-                }
+                (Some(license), Some(class)) => license_line(license, class),
                 (Some(license), None) => format!("License: {license}"),
                 _ => "License: none (a Proxy material)".to_string(),
             };

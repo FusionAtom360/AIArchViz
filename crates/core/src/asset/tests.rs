@@ -94,36 +94,6 @@ fn provenance_and_license_fields_round_trip_and_default_when_absent() {
 
 // ---- License classes ----
 
-#[test]
-fn unknown_is_blocked_without_a_note() {
-    for note in [None, Some(""), Some("   ")] {
-        let a = asset(LicenseClass::Unknown, note, Some(true));
-        assert_eq!(check_license(&a), Err(LicenseBlocked), "note {note:?}");
-    }
-}
-
-#[test]
-fn unknown_is_allowed_with_a_recorded_note() {
-    let a = asset(
-        LicenseClass::Unknown,
-        Some("owner confirmed by email 2026-12-01"),
-        None,
-    );
-    assert_eq!(check_license(&a), Ok(()));
-}
-
-#[test]
-fn every_other_class_is_allowed() {
-    for c in [
-        LicenseClass::PublicDomainCc0,
-        LicenseClass::Attribution,
-        LicenseClass::Commercial,
-        LicenseClass::Restricted,
-    ] {
-        assert_eq!(check_license(&asset(c, None, None)), Ok(()), "{c:?}");
-    }
-}
-
 // ---- Packaging permission ----
 
 #[test]
@@ -164,15 +134,17 @@ fn a_restricted_model_falls_back_even_when_packaging_is_marked_permitted() {
     );
 }
 
+/// DEC-140: an Unknown license is not blocked; only packaging permission
+/// decides the form.
 #[test]
-fn an_unknown_class_falls_back_unless_the_user_recorded_a_note() {
-    let blocked = asset(LicenseClass::Unknown, None, Some(true));
+fn an_unknown_class_follows_the_packaging_permission_without_a_note() {
+    let permitted = asset(LicenseClass::Unknown, None, Some(true));
+    assert_eq!(package_form(Some(&permitted)), PackageForm::Model);
+    let unknown = asset(LicenseClass::Unknown, None, None);
     assert_eq!(
-        package_form(Some(&blocked)),
-        PackageForm::Proxy(Some(Reason::LicenseUnknown))
+        package_form(Some(&unknown)),
+        PackageForm::Proxy(Some(Reason::PackagingUnknown))
     );
-    let noted = asset(LicenseClass::Unknown, Some("approved"), Some(true));
-    assert_eq!(package_form(Some(&noted)), PackageForm::Model);
 }
 
 // ---- Normalization ----

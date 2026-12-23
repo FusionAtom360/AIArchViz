@@ -71,7 +71,7 @@
         },
         {
           "const": "license_unknown",
-          "description": "The model's license class is Unknown and no override note is\nrecorded (10.4).",
+          "description": "The asset's license class is Unknown. It is listed, and does not\nblock the asset (10.4, DEC-140).",
           "type": "string"
         },
         {

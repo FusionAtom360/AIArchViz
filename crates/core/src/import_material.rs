@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::asset::texture_set_problems;
 use crate::command::CommandError;
 use crate::create::fresh;
-use crate::document::{Asset, Document, Fidelity, LicenseClass, Material, Properties, TileSize};
+use crate::document::{Asset, Document, Fidelity, Material, Properties, TileSize};
 use crate::identity::Uuid;
 use crate::proxy::ProxyValues;
 use crate::set_material::set_category;
@@ -47,11 +47,6 @@ pub(crate) fn import_material(
     }
     if set.fidelity == Fidelity::Proxy {
         return Err(invalid("a texture set cannot have the fidelity Proxy"));
-    }
-    if set.license_class == LicenseClass::Unknown && set.license_override_note.is_none() {
-        return Err(invalid(
-            "the license is unknown; give its class, or a note that overrides it (10.4)",
-        ));
     }
     let tile = args.tile_size;
     if tile.width.nanometers() <= 0 || tile.height.nanometers() <= 0 {
@@ -161,7 +156,7 @@ mod tests {
     }
 
     #[test]
-    fn a_bad_texture_set_license_or_tile_is_refused() {
+    fn a_bad_texture_set_or_tile_is_refused() {
         let mut bad = set();
         bad.content_hash = ContentHash::from_digest([1; 32]);
         assert!(refusal(import(bad)).contains("texture set"));
@@ -176,8 +171,7 @@ mod tests {
 
         let mut unknown = set();
         unknown.license_class = LicenseClass::Unknown;
-        assert!(refusal(import(unknown.clone())).contains("license"));
-        unknown.license_override_note = Some("mine".into());
+        // DEC-140: no note is needed.
         assert!(run(import(unknown)).is_ok());
 
         let mut flat = import(set());

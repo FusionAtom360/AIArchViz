@@ -10,9 +10,9 @@
 //! no authority.
 //!
 //! Generators redraw the source image, so the asset has fidelity Generated,
-//! license class Unknown and no packaging permission: it is blocked until the
-//! user records an override note (10.4), and it exports as its Proxy box until
-//! the user says its license permits packaging.
+//! license class Unknown and no packaging permission: it is listed as Unknown
+//! (10.4, DEC-140), and it exports as its Proxy box until the user says its
+//! license permits packaging.
 
 use std::path::PathBuf;
 

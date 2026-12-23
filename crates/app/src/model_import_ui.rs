@@ -9,6 +9,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
 use crate::App;
+use crate::assets_ui::class_name;
 use crate::import_ui::{Field, FieldError, choice_row, row, section, text_row};
 use crate::statechart::ImportAction;
 use archviz_cli::models::{ModelGiven, PreparedModel, prepare_model};
@@ -50,13 +51,10 @@ pub(crate) struct Form {
     pub(crate) depth: String,
     pub(crate) height: String,
     pub(crate) size_from: Authority,
-    /// Where the size comes from, e.g. a manufacturer URL.
-    pub(crate) size_source: String,
+    /// The file's own size, as read and filled in (T-590).
+    pub(crate) sizes: measure::Sizes,
     pub(crate) fidelity: Fidelity,
     pub(crate) license_class: LicenseClass,
-    pub(crate) license: String,
-    /// Read only for an unknown license.
-    pub(crate) override_note: String,
     /// Unticked is "not known to be permitted": the export uses the Proxy box.
     pub(crate) may_package: bool,
     pub(crate) source_note: String,
@@ -71,11 +69,9 @@ impl Default for Form {
             depth: String::new(),
             height: String::new(),
             size_from: Authority::ManufacturerSpec,
-            size_source: String::new(),
+            sizes: Default::default(),
             fidelity: Fidelity::Library,
             license_class: LicenseClass::Unknown,
-            license: String::new(),
-            override_note: String::new(),
             may_package: false,
             source_note: String::new(),
         }
@@ -99,48 +95,57 @@ impl Form {
             Authority::UserStatedExact => InputContext::User,
             _ => InputContext::AssetSpec,
         };
-        let size = |field: Field, label: &str, value: &str| -> Result<Length, FieldError> {
-            let v = parse_length(value, context, unit)
-                .map_err(|e| FieldError::new(field, format!("{label}: {e}")))?
-                .length;
-            if v.nanometers() <= 0 {
-                return Err(FieldError::new(
-                    field,
-                    format!("{label}: must be more than 0"),
-                ));
-            }
-            Ok(v)
-        };
+        // A field still showing the file's own size is that size exactly; a
+        // stated exact size is what the text says.
+        let size =
+            |axis: usize, field: Field, label: &str, value: &str| -> Result<Length, FieldError> {
+                let own = self.sizes.unchanged(&self.file, axis, value);
+                let v = match own.filter(|_| context == InputContext::AssetSpec) {
+                    Some(own) => own,
+                    None => {
+                        let typed = value.trim().trim_start_matches('~');
+                        parse_length(typed, context, unit)
+                            .map_err(|e| FieldError::new(field, format!("{label}: {e}")))?
+                            .length
+                    }
+                };
+                if v.nanometers() <= 0 {
+                    return Err(FieldError::new(
+                        field,
+                        format!("{label}: must be more than 0"),
+                    ));
+                }
+                Ok(v)
+            };
         let file = PathBuf::from(text(Field::File, "file", &self.file)?);
         let name = text(Field::Name, "name", &self.name)?;
         let declared_dimensions = DeclaredDimensions {
-            width: size(Field::Width, "width", &self.width)?,
-            depth: size(Field::Depth, "depth", &self.depth)?,
-            height: size(Field::Height, "height", &self.height)?,
+            width: size(0, Field::Width, "width", &self.width)?,
+            depth: size(1, Field::Depth, "depth", &self.depth)?,
+            height: size(2, Field::Height, "height", &self.height)?,
             authority: self.size_from,
         };
-        let source = text(
-            Field::SizeSource,
-            "where the size is from",
-            &self.size_source,
-        )?;
-        let note = self.override_note.trim();
-        let unknown = self.license_class == LicenseClass::Unknown;
-        let license = text(Field::License, "license", &self.license)?;
-        if unknown && note.is_empty() {
-            return Err(FieldError::new(
-                Field::Why,
-                "license: say its class, or why an unknown one may be used",
-            ));
-        }
+        // Where the size is from is recorded, not asked (T-590).
+        let all_read = [&self.width, &self.depth, &self.height]
+            .iter()
+            .enumerate()
+            .all(|(i, v)| self.sizes.unchanged(&self.file, i, v).is_some());
+        let file_name = file
+            .file_name()
+            .map_or_else(String::new, |n| n.to_string_lossy().into_owned());
+        let source = if all_read {
+            format!("read from the model file {file_name}")
+        } else {
+            format!("entered by the user at import of {file_name}")
+        };
         let given = ModelGiven {
             name,
             declared_dimensions,
             source,
             fidelity: self.fidelity,
             license_class: self.license_class,
-            license,
-            license_override_note: unknown.then(|| note.to_string()),
+            license: class_name(self.license_class).to_string(),
+            license_override_note: None,
             may_package: self.may_package.then_some(true),
             source_note: text(Field::SourceNote, "where it is from", &self.source_note)?,
         };
@@ -187,28 +192,12 @@ pub(crate) fn body(ui: &mut egui::Ui, f: &mut Form, error: Option<&FieldError>) 
         text_row(ui, error, Field::Width, "Width", &mut f.width);
         text_row(ui, error, Field::Depth, "Depth", &mut f.depth);
         text_row(ui, error, Field::Height, "Height", &mut f.height);
+        f.sizes.notes(ui, &f.file);
         choice_row(ui, "Size is", &mut f.size_from, &SIZE_FROM);
-        text_row(
-            ui,
-            error,
-            Field::SizeSource,
-            "Where the size is from",
-            &mut f.size_source,
-        );
         choice_row(ui, "Model is", &mut f.fidelity, &FIDELITY);
     });
     section(ui, "License", |ui| {
         choice_row(ui, "License class", &mut f.license_class, &LICENSES);
-        text_row(ui, error, Field::License, "License", &mut f.license);
-        if f.license_class == LicenseClass::Unknown {
-            text_row(
-                ui,
-                error,
-                Field::Why,
-                "Why use it anyway",
-                &mut f.override_note,
-            );
-        }
         ui.label("");
         ui.checkbox(
             &mut f.may_package,
@@ -323,5 +312,9 @@ impl App {
     }
 }
 
+pub(crate) mod measure;
+
+#[cfg(test)]
+mod measure_tests;
 #[cfg(test)]
 mod tests;

@@ -1,5 +1,7 @@
 use super::*;
-use archviz_core::{ContentHash, Fidelity, LicenseClass, MeshError, ScaleAxis, check_license};
+use archviz_core::{
+    ContentHash, Fidelity, LicenseClass, MeshError, PackageForm, ScaleAxis, package_form,
+};
 use std::cell::Cell;
 use std::time::Duration;
 
@@ -132,11 +134,14 @@ fn the_input_hash_is_the_standard_sha256_of_the_image() {
 }
 
 #[test]
-fn a_generated_model_is_blocked_until_the_user_records_a_license_note() {
+fn a_generated_model_is_unknown_and_stays_out_of_a_package() {
     let m = generate_model(&Fake::ok(), &input()).unwrap();
     assert_eq!(m.asset.license_class, LicenseClass::Unknown);
     assert_eq!(m.asset.may_package, None);
-    assert!(check_license(&m.asset).is_err());
+    assert!(matches!(
+        package_form(Some(&m.asset)),
+        PackageForm::Proxy(Some(_))
+    ));
 }
 
 #[test]

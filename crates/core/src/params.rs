@@ -36,8 +36,8 @@ pub enum Reason {
     PackagingUnknown,
     /// The model's license class is Restricted (10.4).
     LicenseRestricted,
-    /// The model's license class is Unknown and no override note is
-    /// recorded (10.4).
+    /// The asset's license class is Unknown. It is listed, and does not
+    /// block the asset (10.4, DEC-140).
     LicenseUnknown,
     /// A barn door with no wall to slide along, so its model has no rail.
     DrawnWithoutRail,

@@ -33,7 +33,7 @@ pub struct ModelGiven {
     pub fidelity: Fidelity,
     pub license_class: LicenseClass,
     pub license: String,
-    /// The user's note that lets an unknown license in.
+    /// The user's note on the license, if any.
     pub license_override_note: Option<String>,
     /// Whether the license lets the file go into a delivered Scene Package;
     /// None is unknown, which exports like a refusal.

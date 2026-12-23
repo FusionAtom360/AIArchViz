@@ -11,8 +11,8 @@
 //! input, so the size of the features inside the tile is not verified.
 //!
 //! Like a generated mesh, the asset has fidelity Generated, license class
-//! Unknown and no packaging permission: it is blocked until the user records
-//! an override note (10.4).
+//! Unknown and no packaging permission: it is listed as Unknown (10.4,
+//! DEC-140) and exports as its Proxy values.
 
 use std::collections::BTreeMap;
 use std::fmt;

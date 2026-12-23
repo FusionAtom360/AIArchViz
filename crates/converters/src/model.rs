@@ -253,14 +253,20 @@ fn texture(
     Ok((done.map.content_hash, done.png))
 }
 
-/// Run Blender on `input` and build the stored form from what it wrote.
-fn stored(
+/// What Blender wrote for one input: the mesh as core parses it, the images,
+/// and the numbers of the images used as a base color.
+struct Written {
+    mesh: String,
+    images: Vec<Vec<u8>>,
+    base_colors: Vec<String>,
+    isolation: Isolation,
+}
+
+fn run_blender(
     config: &ModelConfig,
     input_name: &str,
     input: &[u8],
-    declared: Option<[Length; 3]>,
-    mut log: Vec<String>,
-) -> Result<ModelImport, ModelImportError> {
+) -> Result<Written, ModelImportError> {
     let tools = &config.tools;
     let (bytes, isolation) = run_tool_bytes(
         &tools.limits,
@@ -300,6 +306,28 @@ fn stored(
         mesh.push_str(line);
         mesh.push('\n');
     }
+    Ok(Written {
+        mesh,
+        images,
+        base_colors,
+        isolation,
+    })
+}
+
+/// Run Blender on `input` and build the stored form from what it wrote.
+fn stored(
+    config: &ModelConfig,
+    input_name: &str,
+    input: &[u8],
+    declared: Option<[Length; 3]>,
+    mut log: Vec<String>,
+) -> Result<ModelImport, ModelImportError> {
+    let Written {
+        mesh,
+        images,
+        base_colors,
+        isolation,
+    } = run_blender(config, input_name, input)?;
     let parsed = parse_model_text(mesh.as_bytes()).map_err(ModelImportError::Mesh)?;
     let mut hashes = Vec::new();
     let mut textures: Vec<Vec<u8>> = Vec::new();
@@ -326,6 +354,40 @@ fn stored(
         log,
         isolation,
     })
+}
+
+/// The own size of a model file, and what the file does not say about it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct Measured {
+    /// Width, depth and height.
+    pub size: [Length; 3],
+    /// A STEP file states its units but no up axis: Z was taken as up. A
+    /// glTF file is Y up in meters by its format.
+    pub z_up_assumed: bool,
+}
+
+/// The size an import of `path` keeps when no other size is declared (10.2).
+/// It goes through the same converters as the import.
+pub fn measure_model(config: &ModelConfig, path: &Path) -> Result<Measured, ModelImportError> {
+    let extension = path
+        .extension()
+        .map(|e| e.to_string_lossy().to_ascii_lowercase());
+    let (written, z_up_assumed) = match extension.as_deref() {
+        Some("glb" | "gltf") => {
+            let (name, bytes, _) = prepared(path)?;
+            (run_blender(config, name, &bytes)?, false)
+        }
+        Some("step" | "stp") => {
+            let mesh = step_to_mesh(&config.tools, path)?.mesh;
+            (run_blender(config, "input.obj", &obj(&mesh))?, true)
+        }
+        _ => return Err(source_error("it is not a glb, gltf, step or stp file")),
+    };
+    let size = parse_model_text(written.mesh.as_bytes())
+        .map_err(ModelImportError::Mesh)?
+        .extents()
+        .ok_or_else(|| source_error("its size is out of range"))?;
+    Ok(Measured { size, z_up_assumed })
 }
 
 /// A user's `.glb` or `.gltf` in the stored form, at `declared` width, depth

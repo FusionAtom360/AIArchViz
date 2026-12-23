@@ -2252,3 +2252,22 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Observed (T-587): with the view's 500,000 model triangles, choosing or moving the section plane takes 1.4 to 1.9 s (`cargo test` profile), because the whole model is cut and written to the GPU again. Each step of the section slider does this. Turning, walking and picking are not affected. Before T-587 placed items were boxes, so the section was quick.
 - Options: (a) leave it until a real project has models that large; (b) keep the cut of each element and cut only those the plane newly crosses; (c) cut in the shader, leaving the red cut lines for the moment the slider is let go.
 - Recommendation: (a). 500,000 triangles is five imports of the largest size.
+
+## Q-230: How a size read from the model file is recorded (status: Proposed (owner away: recommended taken))
+- T-590 removes "Where the size is from" and says it is recorded automatically; the text and the authority of a read size are not given.
+- Options: (a) the type's source says "read from the model file NAME" when all three fields are as filled, else "entered by the user at import of NAME"; "Size is" stays as it is, defaulting to "published by the maker"; (b) also switch "Size is" to a new "read from the file" choice (authority `mesh_derived`); (c) record the full path.
+- Recommendation: (a). It adds no option and keeps personal folder names out of the document. A field left as filled is imported at the file's own size to the nanometer, though it is shown rounded to 1/16 in with a `~`; with "an exact size I state" the shown text is what counts.
+
+## Q-231: What choosing a file does to sizes already typed (status: Proposed (owner away: recommended taken))
+- Options: (a) fill only the empty fields; choosing another file first clears what the last one filled; (b) always overwrite all three.
+- Recommendation: (a). A maker's size typed first is not lost.
+
+## Q-232: "The unit and up axis shown where the file does not state them" (status: Proposed (owner away: recommended taken))
+- glTF states both by its format (meters, Y up). STEP states its units and no up axis; the converters take Z as up. DXF and OBJ are not offered by this form.
+- Options: (a) say "The file does not state an up axis: Z is up." under the sizes for a STEP file, and nothing for glTF; no choice of axis; (b) add an up-axis choice.
+- Recommendation: (a). The task asks to show it, not to change it.
+
+## Q-233: The license text of an import without a License box (status: Proposed (owner away: recommended taken))
+- The asset and the element type keep a `license` text. The forms record the class's name in it ("Unknown", "Attribution"), and the library shows it once. The CLI and MCP requests are unchanged and still take `license`.
+- Options: (a) as above; (b) leave the text empty.
+- Recommendation: (a). The IFC export writes the text, which should not be blank. The downloaded-model review keeps its "Note" box, now optional, since a Commercial purchase records where it was bought there (10.4).

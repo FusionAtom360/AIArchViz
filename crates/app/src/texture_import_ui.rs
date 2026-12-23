@@ -9,6 +9,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
 use crate::App;
+use crate::assets_ui::class_name;
 use crate::import_ui::{Field, FieldError, choice_row, row, section, text_row};
 use crate::materials_ui::{Target, assign};
 use crate::statechart::ImportAction;
@@ -53,9 +54,6 @@ pub(crate) struct Form {
     pub(crate) height: String,
     pub(crate) size_from: Authority,
     pub(crate) license_class: LicenseClass,
-    pub(crate) license: String,
-    /// Read only for an unknown license.
-    pub(crate) override_note: String,
     /// Unticked is "not known to be permitted": the export uses the Proxy.
     pub(crate) may_package: bool,
     pub(crate) source_note: String,
@@ -74,8 +72,6 @@ impl Form {
             height: String::new(),
             size_from: Authority::ManufacturerSpec,
             license_class: LicenseClass::Unknown,
-            license: String::new(),
-            override_note: String::new(),
             may_package: false,
             source_note: String::new(),
             normal_map: NormalMap::Opengl,
@@ -121,21 +117,12 @@ impl Form {
             height: size(Field::Height, "height of one repeat", &self.height)?,
             authority: self.size_from,
         };
-        let license = text(Field::License, "license", &self.license)?;
-        let note = self.override_note.trim();
-        let unknown = self.license_class == LicenseClass::Unknown;
-        if unknown && note.is_empty() {
-            return Err(FieldError::new(
-                Field::Why,
-                "license: say its class, or why an unknown one may be used",
-            ));
-        }
         let given = TextureFolder {
             name,
             tile_size,
             license_class: self.license_class,
-            license,
-            license_override_note: unknown.then(|| note.to_string()),
+            license: class_name(self.license_class).to_string(),
+            license_override_note: None,
             may_package: self.may_package.then_some(true),
             source_note: text(Field::SourceNote, "where it is from", &self.source_note)?,
             normal_map: self.normal_map,
@@ -190,16 +177,6 @@ pub(crate) fn body(ui: &mut egui::Ui, f: &mut Form, error: Option<&FieldError>) 
     });
     section(ui, "License", |ui| {
         choice_row(ui, "License class", &mut f.license_class, &LICENSES);
-        text_row(ui, error, Field::License, "License", &mut f.license);
-        if f.license_class == LicenseClass::Unknown {
-            text_row(
-                ui,
-                error,
-                Field::Why,
-                "Why use it anyway",
-                &mut f.override_note,
-            );
-        }
         ui.label("");
         ui.checkbox(
             &mut f.may_package,

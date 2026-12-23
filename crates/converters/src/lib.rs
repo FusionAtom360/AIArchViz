@@ -23,7 +23,10 @@ pub use material_gen::{
     MaterialInput, MaterialSource, generate_material,
 };
 pub use material_runner::{LocalMaterialConfig, LocalMaterialGenerator};
-pub use model::{ModelConfig, ModelImport, ModelImportError, import_gltf_model, import_step_model};
+pub use model::{
+    Measured, ModelConfig, ModelImport, ModelImportError, import_gltf_model, import_step_model,
+    measure_model,
+};
 pub use sandbox::{
     Isolation, IsolationPolicy, Limits, Outcome, RunReport, RunSpec, SandboxError, run_confined,
 };

@@ -50,13 +50,13 @@ pub(super) fn texture_problem_text(p: &TextureProblem) -> String {
     }
 }
 
-/// Why an asset exports in its Proxy form, for the Proposed-items list.
+/// Why an asset is in the Proposed-items list.
 pub(super) fn packaging_why(reason: Reason) -> Option<&'static str> {
     match reason {
         Reason::PackagingNotPermitted => Some("its license does not permit packaging"),
         Reason::PackagingUnknown => Some("whether its license permits packaging is not known"),
         Reason::LicenseRestricted => Some("its license class is Restricted"),
-        Reason::LicenseUnknown => Some("its license class is Unknown and has no override note"),
+        Reason::LicenseUnknown => Some("its license class is Unknown"),
         Reason::ProposedDefault
         | Reason::Missing
         | Reason::Underconstrained

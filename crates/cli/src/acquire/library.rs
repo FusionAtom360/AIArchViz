@@ -225,16 +225,15 @@ impl Shared {
         self.finish_accept(id, review, convert(&path))
     }
 
-    /// The first half of [`accept_fetch`](Self::accept_fetch): checks the
-    /// license rule and gives the quarantined file's path, so the app can
-    /// run the converter without holding the host.
-    pub fn prepare_accept(&self, id: u32, review: &Review) -> Result<PathBuf, CliError> {
+    /// The first half of [`accept_fetch`](Self::accept_fetch): gives the
+    /// quarantined file's path, so the app can run the converter without
+    /// holding the host.
+    pub fn prepare_accept(&self, id: u32, _review: &Review) -> Result<PathBuf, CliError> {
         let fetch = self
             .acquisitions
             .fetches
             .get(&id)
             .ok_or_else(|| not_found("download"))?;
-        check_license(&self.asset_for(fetch, review)?).map_err(|e| bad(e.to_string()))?;
         Ok(self.quarantined(&fetch.sha256))
     }
 
@@ -279,7 +278,6 @@ impl Shared {
             .cloned()
             .ok_or_else(|| not_found("download"))?;
         let mut asset = self.asset_for(&fetch, review)?;
-        check_license(&asset).map_err(|e| bad(e.to_string()))?;
         let path = self.quarantined(&fetch.sha256);
         let mesh = converted.map_err(|e| CliError::new(ErrorCode::CommandFailed, e))?;
         let scale = normalize(mesh, review.declared).map_err(|e| bad(e.to_string()))?;

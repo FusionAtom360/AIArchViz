@@ -41,9 +41,7 @@ fn fill(app: &mut App) {
     f.width = "48 in".to_string();
     f.depth = "24 in".to_string();
     f.height = "36 in".to_string();
-    f.size_source = "the data sheet".to_string();
     f.license_class = LicenseClass::PublicDomainCc0;
-    f.license = "CC0 1.0".to_string();
     f.may_package = true;
     f.source_note = "the test".to_string();
 }
@@ -115,18 +113,21 @@ fn the_model_form_is_one_dialog_with_three_sections_not_a_form_in_the_panel() {
         "Depth",
         "Height",
         "Size is",
-        "Where the size is from",
         "Model is",
         "License class",
-        "Why use it anyway",
         "Where it is from",
         "Import model",
         "Cancel",
     ] {
         at(&drawn, label);
     }
+    // T-590: these three are gone; "License" is the section's title only.
+    for gone in ["Where the size is from", "Why use it anyway"] {
+        assert!(!drawn.iter().any(|(t, _)| t == gone), "{gone}");
+    }
+    assert_eq!(drawn.iter().filter(|(t, _)| t == "License").count(), 1);
     // In the middle of the window, clear of the right panel.
-    let middle = at(&drawn, "Where the size is from").center().x;
+    let middle = at(&drawn, "Where it is from").center().x;
     assert!((WIDTH * 0.2..WIDTH * 0.6).contains(&middle), "x = {middle}");
 }
 
@@ -167,6 +168,9 @@ fn the_texture_folder_form_is_the_same_dialog_with_a_folder_and_a_repeat_size() 
     }
     // A model has fidelity; a texture folder does not.
     assert!(!drawn.iter().any(|(t, _)| t == "Model is"));
+    // T-590: the License box and the reason are gone.
+    assert!(!drawn.iter().any(|(t, _)| t == "Why use it anyway"));
+    assert_eq!(drawn.iter().filter(|(t, _)| t == "License").count(), 1);
     click_on(&ctx, &mut app, "Import and use");
     let drawn = texts(&ctx, &mut app);
     let why = at(&drawn, "folder: fill this in");
@@ -180,10 +184,9 @@ fn the_texture_folder_form_is_the_same_dialog_with_a_folder_and_a_repeat_size() 
 fn a_wrong_field_is_said_under_that_field_and_nothing_starts() {
     let (ctx, mut app) = opened();
     fill(&mut app);
-    // An Unknown license with no note: the error sits under that field.
+    // A depth that is not a length: the error sits under that field.
     if let Some(f) = &mut app.equipment.import_model {
-        f.license_class = LicenseClass::Unknown;
-        f.override_note.clear();
+        f.depth = "deep".to_string();
     }
     click_on(&ctx, &mut app, "Import model");
     assert!(app.model_job.is_none());
@@ -191,11 +194,11 @@ fn a_wrong_field_is_said_under_that_field_and_nothing_starts() {
     let drawn = texts(&ctx, &mut app);
     let why = drawn
         .iter()
-        .find(|(t, _)| t == "license: say its class, or why an unknown one may be used")
+        .find(|(t, _)| t.starts_with("depth: "))
         .map(|(_, r)| *r)
         .unwrap_or_else(|| panic!("no error: {drawn:?}"));
-    let label = at(&drawn, "Why use it anyway");
-    let next = at(&drawn, "Where it is from");
+    let label = at(&drawn, "Depth");
+    let next = at(&drawn, "Height");
     assert!(why.top() >= label.bottom() - 1.0, "{why:?} {label:?}");
     assert!(why.bottom() <= next.top() + 1.0, "{why:?} {next:?}");
 }

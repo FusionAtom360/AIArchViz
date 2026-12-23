@@ -85,7 +85,7 @@ fn a_converter_failure_is_reported_and_the_file_stays_in_quarantine() {
 }
 
 #[test]
-fn an_unknown_license_needs_the_users_note() {
+fn an_unknown_license_is_accepted_without_a_note() {
     let (root, _, mut shared, script) = fresh("accept-license");
     approved(&mut shared);
     let id = fetch(&mut shared, &script)["fetch_id"]
@@ -95,12 +95,9 @@ fn an_unknown_license_needs_the_users_note() {
     let mut r = review(mesh);
     r.license_class = LicenseClass::Unknown;
     r.may_package = None;
-    assert!(shared.accept_fetch(id, &r, &|_: &Path| Ok(mesh)).is_err());
-    assert!(shared.library().is_empty());
-    r.note = Some("   ".to_string());
-    assert!(shared.accept_fetch(id, &r, &|_: &Path| Ok(mesh)).is_err());
-    r.note = Some("Manufacturer page allows personal use".to_string());
+    r.note = None;
     assert!(shared.accept_fetch(id, &r, &|_: &Path| Ok(mesh)).is_ok());
+    assert_eq!(shared.library().len(), 1);
     let _ = std::fs::remove_dir_all(&root);
 }
 

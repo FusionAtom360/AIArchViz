@@ -7,7 +7,7 @@ use serde::{Deserialize, Serialize};
 use crate::command::CommandError;
 use crate::create::fresh;
 use crate::document::{
-    Asset, AssetKind, DeclaredDimensions, Document, ElementType, Fidelity, LicenseClass, Properties,
+    Asset, AssetKind, DeclaredDimensions, Document, ElementType, Fidelity, Properties,
 };
 use crate::identity::Uuid;
 
@@ -44,11 +44,6 @@ pub(crate) fn import_model(
     if model.fidelity == Fidelity::Proxy {
         return Err(invalid("a model cannot have the fidelity Proxy"));
     }
-    if model.license_class == LicenseClass::Unknown && model.license_override_note.is_none() {
-        return Err(invalid(
-            "the license is unknown; give its class, or a note that overrides it (10.4)",
-        ));
-    }
     if args.name.trim().is_empty() {
         return Err(invalid("the element type needs a name"));
     }
@@ -84,7 +79,7 @@ mod tests {
     use crate::asset::{PackageForm, model_slot_problems, package_form};
     use crate::command::tests::{cmd, genesis};
     use crate::command::{Action, apply};
-    use crate::document::{AssetProvenance, Authority, ContentHash};
+    use crate::document::{AssetProvenance, Authority, ContentHash, LicenseClass};
     use crate::length::Length;
     use crate::log::History;
     use crate::proposal::{ProposedAction, propose};
@@ -149,7 +144,7 @@ mod tests {
     }
 
     #[test]
-    fn a_texture_set_a_proxy_an_unknown_license_or_a_flat_size_is_refused() {
+    fn a_texture_set_a_proxy_or_a_flat_size_is_refused() {
         let mut set = model();
         set.kind = AssetKind::TextureSet;
         assert!(refusal(import(set)).contains("model"));
@@ -160,8 +155,7 @@ mod tests {
 
         let mut unknown = model();
         unknown.license_class = LicenseClass::Unknown;
-        assert!(refusal(import(unknown.clone())).contains("license"));
-        unknown.license_override_note = Some("mine".into());
+        // DEC-140: no note is needed.
         assert!(run(import(unknown)).is_ok());
 
         let mut flat = import(model());

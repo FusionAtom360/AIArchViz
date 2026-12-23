@@ -68,6 +68,7 @@ impl App {
         self.refresh_preview();
         self.poll_texture_import(&ui.ctx().clone());
         self.poll_model_import(&ui.ctx().clone());
+        self.poll_model_measure(&ui.ctx().clone());
         self.drop_refusal(ui.ctx());
         self.escape_key(&ui.ctx().clone());
         self.step_keys(&ui.ctx().clone());

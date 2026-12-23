@@ -99,7 +99,6 @@ fn a_folder_imported_in_the_app_is_textured_and_exports_like_the_cli() {
     form.height = "2500 mm".to_string();
     form.size_from = Authority::ManufacturerSpec;
     form.license_class = LicenseClass::PublicDomainCc0;
-    form.license = "CC0 1.0".to_string();
     form.may_package = true;
     form.source_note = "made by the test".to_string();
     // A folder with no base color map fails: the form stays, with what
@@ -200,8 +199,8 @@ fn a_folder_import_committed_without_review_is_a_success() {
     form.folder = maps.display().to_string();
     form.name = "Oak".to_string();
     (form.width, form.height) = ("2500 mm".into(), "2500 mm".into());
-    form.license_class = LicenseClass::PublicDomainCc0;
-    form.license = "CC0 1.0".to_string();
+    // T-590: an Unknown license needs no note.
+    form.license_class = LicenseClass::Unknown;
     form.source_note = "made by the test".to_string();
     let before = version(&app);
     click_on(&ctx, &mut app, "Import and use");

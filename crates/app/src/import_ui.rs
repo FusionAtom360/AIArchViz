@@ -23,8 +23,6 @@ pub(crate) enum Field {
     Width,
     Depth,
     Height,
-    SizeSource,
-    License,
     Why,
     SourceNote,
     Confirm,

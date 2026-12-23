@@ -1082,3 +1082,11 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Status: Approved by the owner 2026-12-22 ("Remove the 100k triangle limit for model imports"; then, on the 3D view's cap, "Draw it anyway").
 - Decision: an imported or generated mesh is accepted whatever its triangle count, and the app's 3D view draws every model. This replaces DEC-130's cap of 500,000 model triangles, and its note on a boxed item. The 256 MB cap on the converter's mesh file stays. `TRIANGLE_BUDGET` still bounds the parametric opening models, and STEP tessellation and TripoSR still aim at it (they choose a resolution; they refuse nothing).
 - Consequence: a very large model converts, draws and loads slowly. DEC-54's and DEC-130's costs were measured at 100,000 triangles an import; DEC-130's frame budget is now checked with 600,000 drawn, and nothing bounds what a project can ask of the view.
+
+## DEC-140: An Unknown license needs no note
+- Date: 2026-12-22
+- Task or spike: T-590
+- Spec section: 10.4 ("Unknown is blocked unless the user overrides with a recorded note"). docs/SPEC.md is not edited.
+- Status: Approved by the owner 2026-12-22 ("Allow without note"; and "Remove 'License' field with the textbox, keep the License class. Remove 'Why use it anyway'").
+- Decision: an asset of license class Unknown is not blocked, by the import forms, the CLI and MCP import tools, the review of a download, or core's import commands. It stays marked Unknown: in the library and the material picker, and in the Scene Package's Proposed-items list, where every Unknown asset has a `license_unknown` entry whether its files go into the package or not. Whether its files go in is decided by the packaging permission alone. `license_override_note` stays in the document and the CLI requests as an optional note.
+- Consequence: nothing but the packaging tick keeps a file of unknown license out of a delivered package. The tick is off by default.

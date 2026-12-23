@@ -7,6 +7,7 @@ use std::path::{Path, PathBuf};
 
 use archviz_converters::{
     Isolation, ModelConfig, ModelImport, ModelImportError, import_gltf_model, import_step_model,
+    measure_model,
 };
 use archviz_core::*;
 use archviz_export::{sha256_hex, write_scene_package_with};
@@ -239,7 +240,35 @@ fn a_step_box_becomes_the_stored_form_at_its_own_size() {
     for note in ["default", "smoothed", "box projection"] {
         assert!(done.log.iter().any(|l| l.contains(note)), "{:?}", done.log);
     }
+    let measured = measure_model(&config, &dir.join("box.step")).unwrap_or_else(|e| panic!("{e}"));
+    assert_eq!(
+        measured.size.map(Length::nanometers),
+        [100_000_000, 200_000_000, 300_000_000]
+    );
+    assert!(measured.z_up_assumed, "STEP states no up axis");
     let _ = std::fs::remove_dir_all(&dir);
+}
+
+/// T-590: the size read from a file is the size an import at that size keeps,
+/// so no scale is applied.
+#[test]
+fn a_measured_model_is_imported_at_its_own_size_unscaled() {
+    let Some(config) = config() else { return };
+    let measured = measure_model(&config, &fixture()).unwrap_or_else(|e| panic!("{e}"));
+    assert!(!measured.z_up_assumed, "glTF states its up axis");
+    assert!(measured.size.iter().all(|l| l.nanometers() > 0));
+    let done = import_gltf_model(&config, &fixture(), Some(measured.size))
+        .unwrap_or_else(|e| panic!("{e}"));
+    assert!(
+        !done.log.iter().any(|l| l.contains("non-uniform")),
+        "{:?}",
+        done.log
+    );
+    let other = measure_model(&config, Path::new("notes.txt"));
+    assert!(
+        matches!(other, Err(ModelImportError::Source(_))),
+        "{other:?}"
+    );
 }
 
 #[test]

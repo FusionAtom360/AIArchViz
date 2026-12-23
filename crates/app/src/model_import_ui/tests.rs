@@ -89,9 +89,7 @@ fn a_model_imported_in_the_app_is_placed_and_exports_like_the_cli() {
     form.depth = "24 in".to_string();
     form.height = "36 in".to_string();
     form.size_from = Authority::ManufacturerSpec;
-    form.size_source = "the test's data sheet".to_string();
     form.license_class = LicenseClass::PublicDomainCc0;
-    form.license = "CC0 1.0".to_string();
     form.may_package = true;
     form.source_note = "made by the test".to_string();
 
@@ -188,9 +186,7 @@ fn a_model_import_committed_without_review_is_a_success() {
     form.file = bench().display().to_string();
     form.name = "Bench".to_string();
     (form.width, form.depth, form.height) = ("48 in".into(), "24 in".into(), "36 in".into());
-    form.size_source = "the test's data sheet".to_string();
     form.license_class = LicenseClass::PublicDomainCc0;
-    form.license = "CC0 1.0".to_string();
     form.source_note = "made by the test".to_string();
     let before = version(&app);
     click_on(&ctx, &mut app, "Import model");

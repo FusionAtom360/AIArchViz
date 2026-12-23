@@ -33,7 +33,7 @@ pub struct TextureFolder {
     pub tile_size: TileSize,
     pub license_class: LicenseClass,
     pub license: String,
-    /// The user's note that lets an unknown license in.
+    /// The user's note on the license, if any.
     pub license_override_note: Option<String>,
     /// Whether the license lets the files go into a delivered Scene Package;
     /// None is unknown, which exports like a refusal.

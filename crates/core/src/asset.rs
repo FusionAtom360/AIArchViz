@@ -1,9 +1,10 @@
 //! Asset rules for models (spec 10.1, 10.2, 10.4, 12.3; Q-130).
 //!
-//! - License: Unknown is blocked unless the user recorded an override note.
+//! - License: an Unknown class is not blocked (DEC-140). The Scene Package
+//!   lists it among the Proposed items.
 //! - Packaging: a model whose license does not permit packaging, or whose
-//!   permission is unknown, or whose class is Restricted or blocked, exports
-//!   as its type's Proxy box.
+//!   permission is unknown, or whose class is Restricted, exports as its
+//!   type's Proxy box.
 //! - Normalization: a mesh is scaled per axis so its bounding box equals the
 //!   declared dimensions exactly. Equal ratios are a free uniform scale. Axis
 //!   ratios that differ by at most 2% (max over min, minus one) are a
@@ -32,34 +33,6 @@ use crate::units::format_length;
 /// variant's footprint (10.2).
 pub const TOLERANCE_PERCENT: u32 = 2;
 
-/// An Unknown license class with no recorded override note (10.4).
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub struct LicenseBlocked;
-
-impl fmt::Display for LicenseBlocked {
-    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
-        f.write_str("the license class is Unknown; record an override note to use it")
-    }
-}
-
-impl std::error::Error for LicenseBlocked {}
-
-/// Whether `asset` may be used at all: Unknown is blocked unless the user
-/// recorded a non-blank override note (10.4).
-pub fn check_license(asset: &Asset) -> Result<(), LicenseBlocked> {
-    if asset.license_class == LicenseClass::Unknown && !has_note(asset) {
-        return Err(LicenseBlocked);
-    }
-    Ok(())
-}
-
-fn has_note(asset: &Asset) -> bool {
-    asset
-        .license_override_note
-        .as_deref()
-        .is_some_and(|n| !n.trim().is_empty())
-}
-
 /// What an element type exports as.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum PackageForm {
@@ -76,8 +49,6 @@ pub fn package_form(model: Option<&Asset>) -> PackageForm {
     };
     let reason = if asset.license_class == LicenseClass::Restricted {
         Some(Reason::LicenseRestricted)
-    } else if check_license(asset).is_err() {
-        Some(Reason::LicenseUnknown)
     } else {
         match asset.may_package {
             Some(true) => None,

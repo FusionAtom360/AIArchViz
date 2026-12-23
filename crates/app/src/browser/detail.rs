@@ -8,7 +8,7 @@ use super::items::{Item, Key, Size};
 use super::thumbs::Pictures;
 use super::view::{UNCATEGORIZED, fidelity_name, size_words};
 use super::{Browse, CATEGORIES, Edit};
-use crate::assets_ui::class_name;
+use crate::assets_ui::license_line;
 
 /// The side of the larger preview.
 const PREVIEW: u32 = 160;
@@ -52,9 +52,7 @@ fn facts(ui: &mut egui::Ui, item: &Item) {
     }
     ui.label(format!("Fidelity: {}", fidelity_name(item.fidelity)));
     ui.label(match (&item.license, item.class) {
-        (Some(license), Some(class)) => {
-            format!("License: {license} ({})", class_name(class))
-        }
+        (Some(license), Some(class)) => license_line(license, class),
         _ => "License: none (a Proxy material)".to_string(),
     });
     ui.label(format!(

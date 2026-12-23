@@ -1,51 +1,66 @@
 //! The Proposed items, texture files, materials and lights of the package.
 
 use super::*;
-use archviz_core::{Fixture, quarter_turns};
+use archviz_core::{Fixture, Reason, quarter_turns};
+
+/// The reason and text of an asset's entry, if it has one: it exports in its
+/// Proxy form, or its license class is Unknown (10.4, DEC-140).
+fn license_item(
+    form: PackageForm,
+    asset: Option<&archviz_core::Asset>,
+    proxy: &str,
+    included: &str,
+) -> Option<(Reason, String)> {
+    let unknown = asset.is_some_and(|a| a.license_class == archviz_core::LicenseClass::Unknown);
+    let class = packaging_why(Reason::LicenseUnknown)?;
+    match form {
+        PackageForm::Proxy(Some(reason)) => {
+            let why = packaging_why(reason)?;
+            Some(if unknown {
+                (Reason::LicenseUnknown, format!("{proxy}: {class}; {why}"))
+            } else {
+                (reason, format!("{proxy}: {why}"))
+            })
+        }
+        PackageForm::Model if unknown => {
+            Some((Reason::LicenseUnknown, format!("{included}: {class}")))
+        }
+        PackageForm::Model | PackageForm::Proxy(None) => None,
+    }
+}
 
 /// The Proposed items of the package: every Proposed value, then each element
-/// type exported as its Proxy box because its model may not be packaged (10.4).
+/// type and material whose asset is exported in its Proxy form or has an
+/// Unknown license (10.4).
 pub(super) fn package_proposed_items(doc: &Document) -> Result<Vec<RequiredParameter>, SceneError> {
     let mut items = proposed_items(doc)?;
-    for (id, t) in &doc.element_types {
-        let Some(model) = t.model else { continue };
-        let PackageForm::Proxy(Some(reason)) = package_form(doc.assets.get(&model)) else {
-            continue;
-        };
-        let Some(why) = packaging_why(reason) else {
-            continue;
-        };
+    let mut add = |collection: &str, entity, field: &str, (reason, text): (Reason, String)| {
         items.push(RequiredParameter {
-            collection: "element_types".to_string(),
-            entity: *id,
+            collection: collection.to_string(),
+            entity,
             label: None,
-            field: "/model".to_string(),
+            field: field.to_string(),
             reason,
             proposed: None,
-            proposed_display: Some(format!("Proxy box: {why}")),
+            proposed_display: Some(text),
             unit: archviz_core::Unit::None,
             alternatives: Vec::new(),
         });
+    };
+    for (id, t) in &doc.element_types {
+        let Some(model) = t.model else { continue };
+        let asset = doc.assets.get(&model);
+        let form = package_form(asset);
+        if let Some(item) = license_item(form, asset, "Proxy box", "Model file included") {
+            add("element_types", *id, "/model", item);
+        }
     }
     for (id, m) in &doc.materials {
         let asset = m.asset.and_then(|a| doc.assets.get(&a));
-        let PackageForm::Proxy(Some(reason)) = material_package_form(m, asset) else {
-            continue;
-        };
-        let Some(why) = packaging_why(reason) else {
-            continue;
-        };
-        items.push(RequiredParameter {
-            collection: "materials".to_string(),
-            entity: *id,
-            label: None,
-            field: "/asset".to_string(),
-            reason,
-            proposed: None,
-            proposed_display: Some(format!("Proxy values: {why}")),
-            unit: archviz_core::Unit::None,
-            alternatives: Vec::new(),
-        });
+        let form = material_package_form(m, asset);
+        if let Some(item) = license_item(form, asset, "Proxy values", "Texture files included") {
+            add("materials", *id, "/asset", item);
+        }
     }
     Ok(items)
 }

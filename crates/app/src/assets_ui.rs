@@ -244,7 +244,7 @@ pub(crate) const CLASSES: [(LicenseClass, &str); 5] = [
     (LicenseClass::Attribution, "Attribution"),
     (LicenseClass::Commercial, "Commercial (purchased)"),
     (LicenseClass::Restricted, "Restricted"),
-    (LicenseClass::Unknown, "Unknown (needs a note)"),
+    (LicenseClass::Unknown, "Unknown"),
 ];
 
 pub(crate) fn class_name(class: LicenseClass) -> &'static str {
@@ -252,6 +252,17 @@ pub(crate) fn class_name(class: LicenseClass) -> &'static str {
         .iter()
         .find(|(c, _)| *c == class)
         .map_or("", |(_, n)| n)
+}
+
+/// An asset's license as the library shows it: an import records the class as
+/// the license text (T-590), and that is not said twice.
+pub(crate) fn license_line(license: &str, class: LicenseClass) -> String {
+    let name = class_name(class);
+    if license == name {
+        format!("License: {license}")
+    } else {
+        format!("License: {license} ({name})")
+    }
 }
 
 impl App {

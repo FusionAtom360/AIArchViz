@@ -141,11 +141,11 @@ fn an_unknown_packaging_permission_and_a_blocked_license_are_listed_with_their_r
         fallback_item(&scene).map(|i| &i["reason"]),
         Some(&json!("license_unknown"))
     );
-    if let Some(a) = doc.assets.get_mut(&uid(17, 0)) {
-        a.license_override_note = Some("owner approved".into());
-    }
-    let scene = scene_json(&package(&doc));
-    assert_eq!(fallback_item(&scene), None);
+    // DEC-140: the file goes in without a note, and stays listed as Unknown.
+    assert_eq!(
+        fallback_item(&scene).map(|i| &i["proposed_display"]),
+        Some(&json!("Model file included: its license class is Unknown"))
+    );
     assert_eq!(
         element(&scene, uid(14, 0))["occurrence"]["fidelity"],
         "library"

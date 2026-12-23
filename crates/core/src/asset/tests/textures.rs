@@ -87,17 +87,6 @@ fn the_hash_of_a_texture_set_is_the_sha256_of_its_map_kinds_and_hashes() {
     assert_ne!(changed.content_hash, texture_set().content_hash);
 }
 
-// Counterpart: unknown_is_blocked_without_a_note and the three after it.
-
-#[test]
-fn an_unknown_texture_set_is_blocked_unless_the_user_recorded_a_note() {
-    let mut set = texture_set();
-    set.license_class = LicenseClass::Unknown;
-    assert_eq!(check_license(&set), Err(LicenseBlocked));
-    set.license_override_note = Some("bought from the supplier".into());
-    assert_eq!(check_license(&set), Ok(()));
-}
-
 // Counterpart: a_permitted_model_exports_as_its_model and the five after.
 
 #[test]
@@ -132,7 +121,7 @@ fn a_texture_set_that_may_not_be_packaged_falls_back_to_the_proxy_values() {
 }
 
 #[test]
-fn a_restricted_or_blocked_texture_set_falls_back_even_when_marked_permitted() {
+fn a_restricted_texture_set_falls_back_and_an_unknown_one_does_not() {
     let m = material(Fidelity::Library, Some(tex_id()));
     let mut set = texture_set();
     set.license_class = LicenseClass::Restricted;
@@ -141,11 +130,6 @@ fn a_restricted_or_blocked_texture_set_falls_back_even_when_marked_permitted() {
         PackageForm::Proxy(Some(Reason::LicenseRestricted))
     );
     set.license_class = LicenseClass::Unknown;
-    assert_eq!(
-        material_package_form(&m, Some(&set)),
-        PackageForm::Proxy(Some(Reason::LicenseUnknown))
-    );
-    set.license_override_note = Some("approved".into());
     assert_eq!(material_package_form(&m, Some(&set)), PackageForm::Model);
 }
 

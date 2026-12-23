@@ -239,7 +239,9 @@ fn restricted_and_unknown_licenses_also_fall_back_to_proxy() {
     if let Some(a) = doc.assets.get_mut(&uid(17, 5)) {
         a.license_class = LicenseClass::Unknown;
     }
+    // DEC-140: an Unknown set goes in, and stays listed as Unknown.
     let scene = scene_json(&textured(&doc));
+    assert_eq!(oak(&scene)["fidelity"], "library");
     assert_eq!(
         material_item(&scene).map(|i| &i["reason"]),
         Some(&json!("license_unknown"))
