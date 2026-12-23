@@ -1511,7 +1511,23 @@ Rules that bind every task here:
 - The approved mockups are the design. A task that must differ from one says so and asks first.
 - A change to how the UE host looks is judged on before and after pictures of the same view, and keeps the frame time budget of T-582.
 
-Order: after T-508 and the Phase 5 review. T-600, T-601, T-602, then T-603. T-604 needs none of them and can run at any point. T-605 comes after T-601. Gate G-24 after T-602. Findings of the Phase 6 review use T-690 and up.
+Order: after T-508 and the Phase 5 review. T-665 and T-666 first, unless a critical issue is open. Then the bugs T-606 to T-612. Then T-600, T-601, T-602, then T-603. T-604 needs none of them and can run at any point. T-605 comes after T-601. Gate G-24 after T-602. Findings of the Phase 6 review use T-690 and up.
+
+### Change, then R: the scene package keeps itself up to date
+
+Added at the owner's request (2026-12-23). Today a change reaches the UE host by exporting to a new folder and opening it. T-613 would make that change, export over the old one, R. These two tasks make it change, R. The host still reloads only when R is pressed, and reloads everything, as built.
+
+**T-665 Update a scene package in place, writing only what changed.** Spec 11.3; DEC-56.
+
+- Today: an export builds the whole package twice, once to write it and once to list its files, and reads and writes every model and texture file each time.
+- Build: a function in the command API that brings a package folder up to date with a document. It builds the package once and writes only files that are new or differ. A model or texture file, which is named by its content hash, is not read again once it has been checked in this session. Files the last manifest lists and the new one does not are deleted; `selections.json` and any file the product did not write stay. It refuses a folder that is not empty and is not a package of this project. Each file is written under a temporary name and renamed. `manifest.sha256` is removed before the first change and written last, so a folder without one is not finished; an update that was cut short is repaired by the next. When nothing differs, nothing is written. The manual export also builds the package once.
+- Done when: a property test makes random edits, undo included, and after each the folder's files equal a fresh export byte for byte; tests show that moving one item writes only the files that differ and reads no model or texture file again, that an update cut short at each step is repaired, that a removed element's file goes, that `selections.json` and a stranger's file stay, and that another project's package is refused; the time to build the Scene Package alone, and to update the folder after a small edit, for the 500-element workload and for a project with large models and textures, are in DECISIONS.md with a proposed limit.
+
+**T-666 The scene package is exported after every change, by default.** Spec 3.1, 11.3, 12.2, 12.5; DEC-250. Depends on T-665.
+
+- Build: while a project is open in the app, its scene package is kept up to date in one fixed folder. The folder is `scene-package` inside the project folder (DEC-250), not included in "Save a copy as". It is updated when the project is opened, if it is out of date, and after every commit: from the app, the assistant, the CLI or MCP through the app, undo and redo. Proposals not yet committed are not in it. The work runs in the background on a copy of the document, without holding the project; changes that come while it runs are merged into one more update, so the last one always arrives. Closing the project waits for the update to finish. The status line says when the package is being updated and when it is up to date. A package that cannot be written says why and stays marked out of date until one succeeds. The Export menu has a switch, kept with the project and on by default, and "Copy scene package path". The other exports stay as they are.
+- Build, UE host: R on a folder whose manifest is missing, or changes while the package is read, keeps the scene on screen and tries again for a short time, then says that the package is still being written. R keeps a choice made with E in the host when the document's option for that slot has not changed since the last load; otherwise it shows the document's. Without this, each R would drop those choices.
+- Done when: app tests cover a commit from each source, undo, ten quick commits that end at the last version, a package out of date when the project is opened, the switch off, and a failure that is shown and then recovers; a test with a slow writer shows the project's version read in under 100 ms during an update; UE automation tests cover R during an unfinished update and both rules for choices; in the packaged host a wall is moved and a newly imported model is placed in the app, and each shows after R alone, with the time from commit to an up-to-date package in PROGRESS.md; docs/USER-GUIDE.md describes change, then R.
 
 ### UI polish and usability: the UE host's overlay
 
@@ -1552,7 +1568,7 @@ The design is docs/mockups/20 to 30 and ue-overlay-flow.md, approved as drawn (D
 
 ### The owner's list of 2026-12-23
 
-Added at the owner's request. The bugs (T-606 to T-612) run before the rest of the phase. None of these is started. A task that changes an approved decision or the spec starts with a DECISIONS.md entry.
+Added at the owner's request. The bugs (T-606 to T-612) run before the rest of the phase, after T-665 and T-666. None of these is started. A task that changes an approved decision or the spec starts with a DECISIONS.md entry.
 
 **T-606 A barn door is reported as a clearance conflict where there is none.** Repro: `test-projects/shop`.
 
@@ -1590,11 +1606,11 @@ Added at the owner's request. The bugs (T-606 to T-612) run before the rest of t
 - Build: bring DEC-240 to main. Drawn room geometry is a `UDynamicMeshComponent` on the static draw path, one per element, with the hit test reading it; on the dynamic path Lumen captures nothing. Model files get six cards from their bounds, padded by 2 cm. Set `r.Lumen.HardwareRayTracing.LightingMode=0` in `DefaultEngine.ini`. Leave out the trial's command line switch and its split mode. Door and window reveals get no cards of their own unless the owner finds them too dim.
 - Done when: an automation test fails when a room mesh or a model has no cards or a room mesh is not on the static path; the T-580 and T-581 probes and the other rendered probes pass; a material variant, a color variant and a model variant are switched in the packaged viewer and the lighting follows; frame times of a room with fixtures and a model-heavy package are in DECISIONS.md, with pictures of the same views before and after for the owner.
 
-**T-613 Exports overwrite, after a warning.** Today an export never overwrites. `selections.json` beside a scene package is kept.
+**T-613 Exports overwrite, after a warning.** Today an export never overwrites. `selections.json` beside a scene package is kept. This is for exports the user starts, to a folder they pick; the package T-666 keeps up to date never asks. A scene package is replaced with T-665's update.
 
 - Done when: app and CLI tests: a second export asks first, replaces the files, and keeps the choices.
 
-**T-614 "Launch in UE5" on the top toolbar.** Depends on T-613. Exports the scene package and starts the host on it; says why if no host is found.
+**T-614 "Launch in UE5" on the top toolbar.** Depends on T-666. Waits until the project's own scene package is up to date, also when automatic export is off, and starts the host on it; says why if no host is found.
 
 - Done when: an app test with a stand-in host receives the package's path.
 
@@ -1674,7 +1690,7 @@ Added at the owner's request. The bugs (T-606 to T-612) run before the rest of t
 
 Drafted at the owner's request (2026-12-23) from docs/REVIEW-4.md, which gives file and line for each finding. None is started. The numbers go on from T-631 because only ten are free from T-490 (section 12). Findings that need no new task are in the table at the end.
 
-Order: T-633, T-634 and T-632 first, and no installer goes to anyone before them. Then T-635 to T-640. T-636 waits for T-605, and T-641 for T-605 and T-614 as well. T-642 to T-647 can run at any point, except that T-644 waits for T-613 and T-614. T-648 comes last.
+Order: T-633, T-634 and T-632 first, and no installer goes to anyone before them. Then T-635 to T-640. T-636 waits for T-605, and T-641 for T-605 and T-614 as well. T-642 to T-647 can run at any point, except that T-644 waits for T-614 and T-666. T-648 comes last.
 
 **T-632 Uninstall removes only what the product wrote.** Spec 3.1; REVIEW-4 H-1, H-7; T-407. Depends on T-634, which decides where the viewer writes.
 
@@ -1704,13 +1720,13 @@ Order: T-633, T-634 and T-632 first, and no installer goes to anyone before them
 
 **T-637 Importing selections never undoes a newer choice.** Spec 12.3; REVIEW-4 H-5, M-5; Q-123. Starts with a DECISIONS.md entry, since it adds to the file format.
 
-- Build: each entry of `selections.json` also holds the option the document had when the choice was made, and keeps it when the package is exported again (T-613). On import: a slot the viewer did not change is skipped; one the document has not changed since is applied; one changed in both places is reported as a conflict and applied only when the user says so. A slot or option that no longer exists is reported by its label and skipped, and the rest is imported. A file without the new field still imports, but every slot that differs is a conflict. One import stays one commit and one undo.
+- Build: each entry of `selections.json` also holds the option the document had when the choice was made, and keeps it when the package is exported again (T-613) or updated (T-666). On import: a slot the viewer did not change is skipped; one the document has not changed since is applied; one changed in both places is reported as a conflict and applied only when the user says so. A slot or option that no longer exists is reported by its label and skipped, and the rest is imported. A file without the new field still imports, but every slot that differs is a conflict. One import stays one commit and one undo.
 - Done when: CLI tests for each case above, including REVIEW-4's two probes (a newer choice kept, a removed slot not refusing the file); a UE automation test writes a file from a package the CLI exported, and a Rust test imports that same file.
 
 **T-638 Bring viewer choices back in the app.** Spec 12.3; REVIEW-4 H-4. Depends on T-637.
 
-- Build: an "Import choices from UE5" action beside the scene package export. It looks in the last export folder first and lets the user pick a file. The choices appear as a proposal in the review bar, by label, with each conflict of T-637 as a choice between the document's option and the viewer's. The assistant gets no tool for it.
-- Done when: app tests import from the last export, from a picked file and with a conflict decided each way, and undo it in one step; a file of another project shows the reason; docs/USER-GUIDE.md no longer tells the client to ask the designer.
+- Build: an "Import choices from UE5" action beside the scene package export. It looks in the project's own scene package (T-666) first and lets the user pick a file. The choices appear as a proposal in the review bar, by label, with each conflict of T-637 as a choice between the document's option and the viewer's. The assistant gets no tool for it.
+- Done when: app tests import from the project's own package, from a picked file and with a conflict decided each way, and undo it in one step; a file of another project shows the reason; docs/USER-GUIDE.md no longer tells the client to ask the designer.
 
 **T-639 Commands for saved viewpoints and the walk start.** Spec 6, 8.2, 12.6; REVIEW-4 H-6. T-619 depends on it: this task is core and export, T-619 the app.
 
@@ -1730,7 +1746,7 @@ Order: T-633, T-634 and T-632 first, and no installer goes to anyone before them
 
 **T-642 The viewer checks the package's manifest.** Spec 11.3; REVIEW-4 M-4. Starts with a DECISIONS.md entry: 11.3 defines `manifest.sha256` but not who checks it.
 
-- Build: the loader compares each file it reads with the manifest and refuses the package with the name of the first file that differs or is missing from the list. `selections.json` is not in the manifest and is not checked. A reload does the same and keeps the scene on screen when it fails.
+- Build: the loader compares each file it reads with the manifest and refuses the package with the name of the first file that differs or is missing from the list. `selections.json` is not in the manifest and is not checked. A reload does the same and keeps the scene on screen when it fails. A missing manifest is T-666's unfinished update, not a damaged package, until its wait is over.
 - Done when: automation tests for a changed mesh, a changed scene.json, a missing entry and a good package; the load time of the 500-element package before and after is in DECISIONS.md.
 
 **T-643 IES profiles light the room.** Spec 6, 11.3, 12.4; REVIEW-4 M-7; Q-122 (a). Starts with a DECISIONS.md entry, since 11.3 names no place for the files.
@@ -1738,10 +1754,10 @@ Order: T-633, T-634 and T-632 first, and no installer goes to anyone before them
 - Build: importing an IES file stores it as an asset; the exporter copies it to `assets/<sha256>.ies`, lists it in the manifest and names it in scene.json; the viewer applies it at run time without the editor, with the light's lumens unchanged. First a spike: whether a packaged build can make an IES texture at run time. If it cannot, stop and write a QUESTIONS.md entry. A profile that cannot be read leaves the light as it is and stays on the list as not applied.
 - Done when: converter, export and automation tests, with a malformed file among them; the light is no longer listed as not applied; before and after pictures of one fixture on a wall for the owner.
 
-**T-644 The assistant's `push_to_ue`.** Spec 9.1 (T2); REVIEW-4 M-6. Depends on T-613 and T-614. Starts with a QUESTIONS.md entry: what the tool does when no viewer is open, and whether it may start one.
+**T-644 The assistant's `push_to_ue`.** Spec 9.1 (T2); REVIEW-4 M-6. Depends on T-614 and T-666. Starts with a QUESTIONS.md entry: what is left for the tool now that the package is always up to date, what it does when no viewer is open, and whether it may start one.
 
-- Build: the tool exports the scene package to the folder last used and has an open viewer reload it. It takes no path and overwrites only an export of this project. It says what it did, or why it could not.
-- Done when: tool tests at each tier, with no earlier export, with an open viewer (a stand-in) and with none; the result is within the 9.8 bound; `docs/MCP.md` and `crates/cli/src/tools/specs.rs` no longer say it is not available.
+- Build: the tool brings the project's own scene package up to date (T-665) and has an open viewer reload it. It takes no path. It says what it did, or why it could not.
+- Done when: tool tests at each tier, with automatic export off, with an open viewer (a stand-in) and with none; the result is within the 9.8 bound; `docs/MCP.md` and `crates/cli/src/tools/specs.rs` no longer say it is not available.
 
 **T-645 Close the open Unreal records.** Spec 12.5, 12.6, 17, D-19, S-2; REVIEW-4 M-8, M-9. No code.
 

@@ -1210,3 +1210,12 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Rationale: DEC-56's windows have no style, so they are drawn as plain slabs and none of the Phase 5 opening generators was timed.
 - Measured (release, this machine, ten runs, one run of the test): min 328,663 us, median 451,943 us, max 522,503 us. In the same run the unstyled export was max 405,477 us.
 - Not covered: light fixtures, placed library models, textured materials and ceiling light grids, in either workload; UE load time (DEC-40 to DEC-42, DEC-54 were not re-measured).
+
+## DEC-250: The scene package is exported after every change, into the project folder
+- Date: 2026-12-23
+- Task or spike: planning; T-665 and T-666
+- Spec section: 11.3, 12.2, 12.5 (they do not say when a package is written or where). docs/SPEC.md is not edited.
+- Status: Approved by the owner 2026-12-23 (automatic export by default, and the folder).
+- Decision: while a project is open in the app, its scene package is kept up to date after every commit, by default, in `scene-package` inside the project folder. "Save a copy as" leaves that folder out. The UE host shows the change when R is pressed.
+- Rationale: the workflow becomes change, then R, with no export step. The path is easy to find and stays the same.
+- Consequence: the project folder holds a second copy of the models and textures the package uses. DEC-240 is on the branch `trial/lumen-cache`, so this entry takes the next free number.
