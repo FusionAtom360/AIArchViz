@@ -15,6 +15,10 @@ use archviz_core::{Direction, Document, Length, Uuid, VariantKind, format_length
 
 use crate::camera::{Camera, P3, V3, cross, dot};
 
+pub mod meshes;
+
+use meshes::{Drawn, Meshes, OVER_BUDGET, VIEW_TRIANGLES};
+
 /// One element: its triangles and the edges of its faces.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Item {
@@ -30,21 +34,29 @@ pub struct Item {
     /// The base color of the material on each triangle (sRGB); None draws
     /// the kind's color.
     pub colors: Vec<Option<[u8; 3]>>,
+    /// The box around every vertex ([`around`] the triangles).
+    pub span: Option<(P3, P3)>,
+    /// Why a box stands where a model should, for the status line.
+    pub note: Option<&'static str>,
 }
 
 impl Item {
     /// The box around every vertex of the element.
     pub fn bounds(&self) -> Option<(P3, P3)> {
-        let mut points = self.triangles.iter().flatten();
-        let first = *points.next()?;
-        Some(points.fold((first, first), |(mut lo, mut hi), p| {
-            for k in 0..3 {
-                lo[k] = lo[k].min(p[k]);
-                hi[k] = hi[k].max(p[k]);
-            }
-            (lo, hi)
-        }))
+        self.span
     }
+}
+
+/// The box around every point of `points`.
+pub fn around<'a>(mut points: impl Iterator<Item = &'a P3>) -> Option<(P3, P3)> {
+    let first = *points.next()?;
+    Some(points.fold((first, first), |(mut lo, mut hi), p| {
+        for k in 0..3 {
+            lo[k] = lo[k].min(p[k]);
+            hi[k] = hi[k].max(p[k]);
+        }
+        (lo, hi)
+    }))
 }
 
 /// The color of each triangle of element `id`: the selected option of its
@@ -165,13 +177,51 @@ pub struct Hit {
 }
 
 impl Model {
+    /// The model with no project library: fixtures and templates are drawn,
+    /// imported models keep their boxes.
+    #[cfg(test)]
     pub fn build(doc: &Document) -> Result<Model, String> {
+        Model::build_with(doc, &mut Meshes::default())
+    }
+
+    /// The model, placed items drawn with their models from `meshes`, up to
+    /// [`VIEW_TRIANGLES`] model triangles (T-587, DEC-130).
+    pub fn build_with(doc: &Document, meshes: &mut Meshes) -> Result<Model, String> {
+        let mut room = VIEW_TRIANGLES;
         let mut solids = archviz_export::solids(doc).map_err(|e| e.to_string())?;
         // Coverings are drawn but not exported yet (Q-137 (b), T-506b).
         solids.extend(archviz_export::covering_solids(doc).map_err(|e| e.to_string())?);
         let items = solids
             .into_iter()
             .map(|s| {
+                let mut note = None;
+                if s.kind == "occurrence" {
+                    match meshes.item(doc, s.id) {
+                        Drawn::Model(placed) if placed.triangle_count() <= room => {
+                            room -= placed.triangle_count();
+                            let triangles = placed.triangles();
+                            // A material given to the item covers the model's own.
+                            let colors = paint(doc, s.id, s.kind, &triangles)
+                                .into_iter()
+                                .zip(placed.colors())
+                                .map(|(given, own)| given.or(Some(*own)))
+                                .collect();
+                            return Item {
+                                id: s.id,
+                                kind: s.kind,
+                                name: s.name,
+                                span: around(triangles.iter().flatten()),
+                                triangles,
+                                edges: placed.edges(),
+                                cuts: Vec::new(),
+                                colors,
+                                note: None,
+                            };
+                        }
+                        Drawn::Model(_) => note = Some(OVER_BUDGET),
+                        Drawn::Box(why) => note = why,
+                    }
+                }
                 let mut triangles = Vec::new();
                 let mut edges = BTreeSet::new();
                 for f in &s.faces {
@@ -193,10 +243,12 @@ impl Model {
                     id: s.id,
                     kind: s.kind,
                     name: s.name,
+                    span: around(triangles.iter().flatten()),
                     triangles,
                     edges: edges.into_iter().collect(),
                     cuts: Vec::new(),
                     colors,
+                    note,
                 }
             })
             .collect();
@@ -205,15 +257,12 @@ impl Model {
 
     /// The box around every vertex.
     pub fn bounds(&self) -> Option<(P3, P3)> {
-        let mut points = self.items.iter().flat_map(|i| i.triangles.iter().flatten());
-        let first = *points.next()?;
-        Some(points.fold((first, first), |(mut lo, mut hi), p| {
-            for k in 0..3 {
-                lo[k] = lo[k].min(p[k]);
-                hi[k] = hi[k].max(p[k]);
-            }
-            (lo, hi)
-        }))
+        around(
+            self.items
+                .iter()
+                .filter_map(|i| i.span.as_ref())
+                .flat_map(|(lo, hi)| [lo, hi]),
+        )
     }
 
     /// The model with everything beyond the section plane cut away, and the
@@ -270,10 +319,12 @@ impl Model {
                     id: item.id,
                     kind: item.kind,
                     name: item.name.clone(),
+                    span: around(triangles.iter().flatten()),
                     triangles,
                     edges,
                     cuts: cuts.into_iter().collect(),
                     colors,
+                    note: item.note,
                 }
             })
             .collect();
@@ -287,6 +338,15 @@ impl Model {
         let near = camera.near();
         let mut best: Option<Hit> = None;
         for (index, item) in self.items.iter().enumerate() {
+            // An element whose box the ray misses, or meets only beyond the
+            // hit found, is not walked through (T-587).
+            let before = best.map_or(f64::INFINITY, |h| h.depth);
+            let near_enough = item
+                .span
+                .is_some_and(|(lo, hi)| meets(d, camera.relative(lo), camera.relative(hi), before));
+            if !near_enough {
+                continue;
+            }
             for t in &item.triangles {
                 let [a, b, c] = t.map(|p| camera.relative(p));
                 if let Some(depth) = intersect(d, a, b, c)
@@ -303,11 +363,9 @@ impl Model {
     /// The vertex of item `index` nearest pixel `at` on screen.
     pub fn snap(&self, camera: &Camera, index: usize, at: [f64; 2], size: [f64; 2]) -> Option<P3> {
         let item = self.items.get(index)?;
-        let distance = |p: &P3| {
-            camera
-                .project(*p, size)
-                .map(|s| (s[0] - at[0]).powi(2) + (s[1] - at[1]).powi(2))
-        };
+        let project = camera.projector(size);
+        let distance =
+            |p: &P3| project(*p).map(|s| (s[0] - at[0]).powi(2) + (s[1] - at[1]).powi(2));
         item.triangles
             .iter()
             .flatten()
@@ -327,6 +385,20 @@ impl Model {
         let p = self.snap(camera, hit.item, at, size)?;
         Some((self.items.get(hit.item)?, p))
     }
+}
+
+/// Whether the ray from the origin along `d` meets the box from `lo` to `hi`,
+/// grown by 1 mm against rounding, no farther than `before`.
+fn meets(d: V3, lo: V3, hi: V3, before: f64) -> bool {
+    let (mut near, mut far) = (0.0f64, before);
+    for k in 0..3 {
+        let a = (lo[k] - 1e6) / d[k];
+        let b = (hi[k] + 1e6) / d[k];
+        // A ray along a face's plane gives NaN, which min and max pass over.
+        near = near.max(a.min(b));
+        far = far.min(a.max(b));
+    }
+    near <= far
 }
 
 /// Möller-Trumbore: the distance along unit `d` from the origin to

@@ -2247,3 +2247,8 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   8. Path boxes are 380 wide in the top bar, 300 in the import dialog and the default in Underlays, which alone has no Browse….
 - Options: (a) do 1, 3, 4 and 5 (small: make each like the more common form) and leave 2, 6, 7, 8; (b) do all, as its own task; (c) leave all.
 - Recommendation: (a). 6 is better done with the Project tab's own layout, and 7 is a choice by the number of entries.
+
+## Q-220: A new section on a large model takes seconds (status: open)
+- Observed (T-587): with the view's 500,000 model triangles, choosing or moving the section plane takes 1.4 to 1.9 s (`cargo test` profile), because the whole model is cut and written to the GPU again. Each step of the section slider does this. Turning, walking and picking are not affected. Before T-587 placed items were boxes, so the section was quick.
+- Options: (a) leave it until a real project has models that large; (b) keep the cut of each element and cut only those the plane newly crosses; (c) cut in the shader, leaving the red cut lines for the moment the slider is let go.
+- Recommendation: (a). 500,000 triangles is five imports of the largest size.

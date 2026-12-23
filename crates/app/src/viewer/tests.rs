@@ -36,8 +36,14 @@ fn the_shop_renders_on_the_gpu() {
         .shown(1, None)
         .cloned()
         .unwrap_or_else(|| panic!("no model"));
-    let (fills, lines) = v.vertices(&model);
+    let mut buffered = frame::Buffered::default();
+    let lit = frame::Lit::default();
+    let frame::Update::All(fills, lines) = buffered.update((1, None), &model, &v.decals, lit)
+    else {
+        panic!("the first frame writes everything")
+    };
     assert!(!fills.is_empty() && !lines.is_empty());
+    let origin = buffered.origin();
     let size = [640.0, 400.0];
     let scope = rs
         .device
@@ -46,7 +52,7 @@ fn the_shop_renders_on_the_gpu() {
     gpu.render(
         &rs,
         [640, 400],
-        v.camera.rows(size),
+        frame::rows(&v.camera, size, origin),
         [0.0, 0.0, 1.0],
         &fills,
         &lines,
@@ -68,7 +74,7 @@ fn the_shop_renders_on_the_gpu() {
     let id = gpu.render(
         &rs,
         [320, 200],
-        v.camera.rows([320.0, 200.0]),
+        frame::rows(&v.camera, [320.0, 200.0], origin),
         [0.0, 0.0, 1.0],
         &fills,
         &lines,
@@ -76,7 +82,7 @@ fn the_shop_renders_on_the_gpu() {
     let again = gpu.render(
         &rs,
         [300, 200],
-        v.camera.rows([300.0, 200.0]),
+        frame::rows(&v.camera, [300.0, 200.0], origin),
         [0.0, 0.0, 1.0],
         &fills,
         &lines,

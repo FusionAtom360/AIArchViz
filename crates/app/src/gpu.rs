@@ -80,6 +80,8 @@ pub struct Gpu {
     bind_group: wgpu::BindGroup,
     target: Option<Target>,
     vertices: Option<(wgpu::Buffer, u64)>,
+    /// The buffered triangle and line vertices.
+    counts: (u32, u32),
 }
 
 fn bytes(vertices: &[Vertex]) -> Vec<u8> {
@@ -199,6 +201,7 @@ impl Gpu {
             bind_group,
             target: None,
             vertices: None,
+            counts: (0, 0),
         }
     }
 
@@ -259,24 +262,11 @@ impl Gpu {
         }
     }
 
-    /// Draws `fills` (triangles) and `lines` with the camera rows and light
-    /// into a texture `size` px, and returns its egui id.
-    pub fn render(
-        &mut self,
-        rs: &RenderState,
-        size: [u32; 2],
-        rows: [[f32; 4]; 4],
-        light: [f32; 3],
-        fills: &[Vertex],
-        lines: &[Vertex],
-    ) -> egui::TextureId {
-        let size = [size[0].max(1), size[1].max(1)];
-        let mut uniform = Vec::with_capacity(UNIFORM_SIZE as usize);
-        for f in rows.iter().flatten().chain(&light).chain(&[0.0f32]) {
-            uniform.extend_from_slice(&f.to_le_bytes());
-        }
-        rs.queue.write_buffer(&self.uniform, 0, &uniform);
-        let data = bytes(&[fills, lines].concat());
+    /// Puts `fills` (triangles) and `lines` in the vertex buffer.
+    pub fn upload(&mut self, rs: &RenderState, fills: &[Vertex], lines: &[Vertex]) {
+        self.counts = (fills.len() as u32, lines.len() as u32);
+        let mut data = bytes(fills);
+        data.extend(bytes(lines));
         let needed = (data.len() as u64).max(VERTEX_SIZE);
         if self.vertices.as_ref().is_none_or(|(_, cap)| *cap < needed) {
             let buffer = rs.device.create_buffer(&wgpu::BufferDescriptor {
@@ -292,12 +282,40 @@ impl Gpu {
         {
             rs.queue.write_buffer(buffer, 0, &data);
         }
+    }
+
+    /// Rewrites the buffered vertices from index `first`.
+    pub fn patch(&mut self, rs: &RenderState, first: usize, vertices: &[Vertex]) {
+        if let Some((buffer, _)) = &self.vertices
+            && !vertices.is_empty()
+        {
+            rs.queue
+                .write_buffer(buffer, first as u64 * VERTEX_SIZE, &bytes(vertices));
+        }
+    }
+
+    /// Draws the buffered vertices with the camera rows and light into a
+    /// texture `size` px, and returns its egui id.
+    pub fn draw(
+        &mut self,
+        rs: &RenderState,
+        size: [u32; 2],
+        rows: [[f32; 4]; 4],
+        light: [f32; 3],
+    ) -> egui::TextureId {
+        let size = [size[0].max(1), size[1].max(1)];
+        let mut uniform = Vec::with_capacity(UNIFORM_SIZE as usize);
+        for f in rows.iter().flatten().chain(&light).chain(&[0.0f32]) {
+            uniform.extend_from_slice(&f.to_le_bytes());
+        }
+        rs.queue.write_buffer(&self.uniform, 0, &uniform);
         let (fill, line, bind_group) = (
             self.fill.clone(),
             self.line.clone(),
             self.bind_group.clone(),
         );
         let vertices = self.vertices.as_ref().map(|(b, _)| b.clone());
+        let (nf, nl) = self.counts;
         let target = self.target(rs, size);
         let mut encoder = rs
             .device
@@ -336,7 +354,6 @@ impl Gpu {
             if let Some(buffer) = &vertices {
                 pass.set_bind_group(0, &bind_group, &[]);
                 pass.set_vertex_buffer(0, buffer.slice(..));
-                let (nf, nl) = (fills.len() as u32, lines.len() as u32);
                 if nf > 0 {
                     pass.set_pipeline(&fill);
                     pass.draw(0..nf, 0..1);
@@ -354,6 +371,20 @@ impl Gpu {
 
 #[cfg(test)]
 impl Gpu {
+    /// [`Gpu::upload`] then [`Gpu::draw`].
+    pub(crate) fn render(
+        &mut self,
+        rs: &RenderState,
+        size: [u32; 2],
+        rows: [[f32; 4]; 4],
+        light: [f32; 3],
+        fills: &[Vertex],
+        lines: &[Vertex],
+    ) -> egui::TextureId {
+        self.upload(rs, fills, lines);
+        self.draw(rs, size, rows, light)
+    }
+
     /// The last frame's pixels, RGBA rows top down, and its size.
     pub(crate) fn read(&self, rs: &RenderState) -> Option<(Vec<u8>, [u32; 2])> {
         let t = self.target.as_ref()?;

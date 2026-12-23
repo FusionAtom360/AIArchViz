@@ -232,28 +232,29 @@ impl Camera {
         v
     }
 
-    /// `p` in camera space: (right, up, ahead) in nanometers.
-    pub fn to_view(&self, p: P3) -> V3 {
-        let d = self.relative(p);
-        [
-            dot(d, self.right()),
-            dot(d, self.up()),
-            dot(d, self.forward()),
-        ]
-    }
-
     /// The pixel `p` lands on in a view of `size` px (origin top left), or
     /// None when it is behind the near plane.
     pub fn project(&self, p: P3, size: [f64; 2]) -> Option<[f64; 2]> {
-        let v = self.to_view(p);
-        if v[2] < self.near() {
-            return None;
-        }
+        self.projector(size)(p)
+    }
+
+    /// [`Camera::project`] with the camera worked out once, for many points
+    /// (T-587).
+    pub fn projector(&self, size: [f64; 2]) -> impl Fn(P3) -> Option<[f64; 2]> + '_ {
+        let (r, u, f) = (self.right(), self.up(), self.forward());
+        let near = self.near();
         let t = (FOV_Y / 2.0).tan();
         let aspect = size[0] / size[1].max(1.0);
-        let nx = v[0] / (v[2] * t * aspect);
-        let ny = v[1] / (v[2] * t);
-        Some([(nx + 1.0) / 2.0 * size[0], (1.0 - ny) / 2.0 * size[1]])
+        move |p| {
+            let d = self.relative(p);
+            let ahead = dot(d, f);
+            if ahead < near {
+                return None;
+            }
+            let nx = dot(d, r) / (ahead * t * aspect);
+            let ny = dot(d, u) / (ahead * t);
+            Some([(nx + 1.0) / 2.0 * size[0], (1.0 - ny) / 2.0 * size[1]])
+        }
     }
 
     /// The direction (unit length) from the eye through pixel `at`.
