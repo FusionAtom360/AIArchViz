@@ -161,6 +161,8 @@ pub(crate) struct Job {
     done: Receiver<Result<PreparedModel, String>>,
     /// The answer, once it came and while it waits for the proposal.
     ready: Option<Result<PreparedModel, String>>,
+    /// The download being made a variant, when the job is not the dialog's.
+    pub(crate) variant: Option<crate::type_popup::variants::Variant>,
 }
 
 impl Job {
@@ -169,6 +171,7 @@ impl Job {
             project,
             done,
             ready: None,
+            variant: None,
         }
     }
 }
@@ -261,6 +264,17 @@ impl App {
                 }
                 Err(TryRecvError::Disconnected) => Err("the converter stopped".to_string()),
             });
+        }
+        // A variant's job is not the dialog's (T-588); it too waits while
+        // another proposal is under review.
+        if job.variant.is_some() {
+            if self.pending.is_none()
+                && let Some(job) = self.model_job.take()
+                && let (Some(variant), Some(result)) = (job.variant, job.ready)
+            {
+                self.propose_variant(&job.project, variant, result);
+            }
+            return;
         }
         let ok = job.ready.as_ref().is_some_and(Result::is_ok);
         let action = self.conversion_ended(ok);

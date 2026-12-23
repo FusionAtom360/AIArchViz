@@ -1090,3 +1090,11 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Status: Approved by the owner 2026-12-22 ("Allow without note"; and "Remove 'License' field with the textbox, keep the License class. Remove 'Why use it anyway'").
 - Decision: an asset of license class Unknown is not blocked, by the import forms, the CLI and MCP import tools, the review of a download, or core's import commands. It stays marked Unknown: in the library and the material picker, and in the Scene Package's Proposed-items list, where every Unknown asset has a `license_unknown` entry whether its files go into the package or not. Whether its files go in is decided by the packaging permission alone. `license_override_note` stays in the document and the CLI requests as an optional note.
 - Consequence: nothing but the packaging tick keeps a file of unknown license out of a delivered package. The tick is off by default.
+
+## DEC-150: What "Add a variant" lists
+- Date: 2026-12-23
+- Task or spike: T-588
+- Spec section: 12.3 (no text changed; docs/SPEC.md is not edited).
+- Status: Proposed (owner away: recommended taken). Replaces DEC-91's "which lists only the project's types".
+- Decision: "Add a variant…" lists the project's types; the catalog's fixtures the project has no type for, when the item's type is a light fixture or the item has a light; and the accepted model downloads the project has no type for, when the item's type is not a light fixture. A never-placed entry with another footprint is listed, marked "!", and says why when picked. A catalog fixture's type and the slot are one proposal. A download's model is converted in the background first (only one conversion runs at a time, and not beside an open import), then `import_model` and `set_variant_slot` are one proposal; the asset keeps the download's license, address and provenance, and its converter log names the download, so that it is not listed a second time there or in the Library.
+- Rationale: the plan asks for never-placed types; the filter keeps machines out of a light's list by downloads, and lights out of a machine's, as DEC-110 does for the grid.

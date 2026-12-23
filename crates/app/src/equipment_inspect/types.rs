@@ -4,12 +4,11 @@
 
 use archviz_core::{
     Action, Document, SetOccurrenceType, SetVariantSelection, SetVariantSlot, Uuid, VariantKind,
-    variant_refusal,
 };
 use eframe::egui;
 
 use crate::App;
-use crate::type_popup::entries;
+use crate::type_popup::{entries, variants};
 
 /// What a click in the two sections asks for.
 enum Asked {
@@ -87,22 +86,28 @@ impl App {
                 });
             }
         }
+        let session = self.session.as_ref();
+        let library = || session.map(|s| s.assets().library).unwrap_or_default();
         let added = self.swatches.type_field(
             ui,
             "variant-type",
             None,
             (None, "Add a variant…"),
             &|recent| {
-                let refused = |_, t: &_| variant_refusal(own_type, t);
-                let mut list = entries::types(doc, recent, false, &refused);
+                let mut list = variants::listed(doc, o, own_type, &library(), recent);
                 list.retain(|e| !options.contains(&e.id));
                 list
             },
         );
         if let Some(added) = added {
-            let mut more = options.clone();
-            more.push(added);
-            asked = Some(Asked::Offer(more, selected));
+            if let Some(found) = variants::download(doc, added, &library()) {
+                let ctx = ui.ctx().clone();
+                self.convert_variant(&ctx, id, found);
+            } else {
+                let mut more = options.clone();
+                more.push(added);
+                asked = Some(Asked::Offer(more, selected));
+            }
         }
         if let Some(asked) = asked {
             self.propose_type_edit(doc, id, asked);

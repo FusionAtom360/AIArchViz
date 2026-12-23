@@ -452,19 +452,13 @@ pub(crate) fn items(
     }
 
     for (hash, e) in library {
-        if e.asset.kind != AssetKind::Model || modelled.contains(e.asset.content_hash.as_str()) {
+        if e.asset.kind != AssetKind::Model
+            || modelled.contains(e.asset.content_hash.as_str())
+            || converted(doc, hash)
+        {
             continue;
         }
-        let thumb = model_request(&e.asset, 0);
-        let mut item = blank(Key::Download(hash.clone()), Section::Models, &e.name, thumb);
-        with_asset(&mut item, &e.asset);
-        let [width, depth, height] = e.declared;
-        item.size = Some(Size::Declared(DeclaredDimensions {
-            width,
-            depth,
-            height,
-            authority: archviz_core::Authority::ManufacturerSpec,
-        }));
+        let mut item = download_item(hash, e);
         item.note = Some(
             "An accepted download, kept as STEP. It is not in the project yet, so it has no \
              preview and cannot be placed or removed here.",
@@ -472,4 +466,32 @@ pub(crate) fn items(
         out.push(item);
     }
     out
+}
+
+/// The line of a model's converter log that names the download it was made
+/// from (T-588): the stored model has another hash than the STEP file.
+pub(crate) fn made_from(hash: &str) -> String {
+    format!("converted from the accepted download {hash}")
+}
+
+/// Whether the project already has the model of download `hash`.
+pub(crate) fn converted(doc: &Document, hash: &str) -> bool {
+    let line = made_from(hash);
+    doc.assets.values().any(|a| a.converter_log.contains(&line))
+}
+
+/// An accepted model download, without a note.
+pub(crate) fn download_item(hash: &str, e: &LibraryEntry) -> Item {
+    let thumb = model_request(&e.asset, 0);
+    let key = Key::Download(hash.to_string());
+    let mut item = blank(key, Section::Models, &e.name, thumb);
+    with_asset(&mut item, &e.asset);
+    let [width, depth, height] = e.declared;
+    item.size = Some(Size::Declared(DeclaredDimensions {
+        width,
+        depth,
+        height,
+        authority: archviz_core::Authority::ManufacturerSpec,
+    }));
+    item
 }

@@ -2274,3 +2274,9 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - The asset and the element type keep a `license` text. The forms record the class's name in it ("Unknown", "Attribution"), and the library shows it once. The CLI and MCP requests are unchanged and still take `license`.
 - Options: (a) as above; (b) leave the text empty.
 - Recommendation: (a). The IFC export writes the text, which should not be blank. The downloaded-model review keeps its "Note" box, now optional, since a Commercial purchase records where it was bought there (10.4).
+
+## Q-240: Which "library models" have no type yet (T-588) (status: Proposed (owner away: recommended taken))
+- An imported model gets its element type with the import, so it was already in the list. The only library models without a type are accepted downloads, kept as STEP in the project's library and shown in the Library window as not yet in the project. Nothing in the app could use one before.
+- Options: (a) offer them as variants and convert the one picked, creating its type in the same proposal; (b) offer the catalog's fixtures only, and leave downloads until there is a way to place them.
+- Recommendation: (a). The plan says "library models with no type yet, creating the type in the same proposal".
+- Not covered: a model asset left in the document after its type was deleted has no name or size to list.

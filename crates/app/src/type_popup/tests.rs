@@ -17,20 +17,20 @@ use archviz_core::{
 
 const FT: i64 = 304_800_000;
 
-fn inches(n: i64) -> Length {
+pub(super) fn inches(n: i64) -> Length {
     Length::from_nanometers(n * FT / 12)
 }
 
-fn words(ctx: &Context, app: &mut App) -> Vec<String> {
+pub(super) fn words(ctx: &Context, app: &mut App) -> Vec<String> {
     texts(ctx, app).into_iter().map(|(t, _)| t).collect()
 }
 
-fn has(drawn: &[String], text: &str) -> bool {
+pub(super) fn has(drawn: &[String], text: &str) -> bool {
     drawn.iter().any(|t| t == text)
 }
 
 /// The commands under review, as they would be committed.
-fn commands(app: &App) -> Vec<Value> {
+pub(super) fn commands(app: &App) -> Vec<Value> {
     let review = app.pending.as_ref().map(|(_, r)| r.clone());
     let confirmed = review
         .unwrap_or_else(|| panic!("no review: {}", app.message))
@@ -39,14 +39,14 @@ fn commands(app: &App) -> Vec<Value> {
     commands.as_array().cloned().unwrap_or_default()
 }
 
-fn kinds(app: &App) -> Vec<String> {
+pub(super) fn kinds(app: &App) -> Vec<String> {
     commands(app)
         .iter()
         .map(|c| c["kind"].as_str().unwrap_or_default().to_string())
         .collect()
 }
 
-fn make_type(app: &mut App, name: &str, [w, d, h]: [i64; 3]) -> Uuid {
+pub(super) fn make_type(app: &mut App, name: &str, [w, d, h]: [i64; 3]) -> Uuid {
     app.propose_actions(
         name,
         vec![Action::CreateElementType(CreateElementType {
@@ -67,7 +67,7 @@ fn make_type(app: &mut App, name: &str, [w, d, h]: [i64; 3]) -> Uuid {
     type_named(app, name)
 }
 
-fn type_named(app: &App, name: &str) -> Uuid {
+pub(super) fn type_named(app: &App, name: &str) -> Uuid {
     document(app)
         .element_types
         .iter()
@@ -77,7 +77,7 @@ fn type_named(app: &App, name: &str) -> Uuid {
 }
 
 /// An item of `element_type` on the floor, selected.
-fn placed(ctx: &Context, app: &mut App, element_type: Uuid) -> Uuid {
+pub(super) fn placed(ctx: &Context, app: &mut App, element_type: Uuid) -> Uuid {
     let storey = *document(app)
         .storeys
         .keys()

@@ -4,6 +4,7 @@
 use std::collections::BTreeMap;
 use std::sync::Arc;
 
+use archviz_cli::acquire::LibraryEntry;
 use archviz_cli::thumbs::{Subject, ThumbnailRequest, model_request};
 use archviz_core::{Document, ElementType, Fixture, Uuid};
 use archviz_export::type_model_glb;
@@ -44,6 +45,21 @@ fn item(doc: &Document, id: Uuid, t: &ElementType) -> Item {
     let lit = Fixture::from_element_type(t).is_some();
     item.category = Some(if lit { FIXTURES } else { EQUIPMENT }.to_string());
     item
+}
+
+/// An accepted download the project has no type for (T-588), under the id
+/// the popup hands back.
+pub(crate) fn download(
+    doc: &Document,
+    id: Uuid,
+    hash: &str,
+    e: &LibraryEntry,
+    refused: Option<String>,
+) -> Entry {
+    let mut item = items::download_item(hash, e);
+    item.category = Some(EQUIPMENT.to_string());
+    item.users = Users::of(doc).list(&[id]);
+    Entry { id, item, refused }
 }
 
 /// The light fixtures alone, the project's and the catalog's (DEC-110).

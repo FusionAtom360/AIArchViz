@@ -9,12 +9,18 @@ use crate::App;
 
 pub(crate) mod catalog;
 pub(crate) mod entries;
+pub(crate) mod variants;
 
 /// Every element type id an action names, to be changed in place.
 fn each_type(action: &mut Action, with: &mut dyn FnMut(Uuid) -> Uuid) {
     match action {
         Action::PlaceOccurrence(a) => a.element_type = with(a.element_type),
         Action::SetOccurrenceType(a) => a.element_type = with(a.element_type),
+        Action::SetVariantSlot(a) => {
+            for id in a.options.iter_mut().chain(a.selected.as_mut()) {
+                *id = with(*id);
+            }
+        }
         Action::ApplyOperator(a) => {
             for value in a.parameters.values_mut() {
                 if let PropertyValue::String(text) = value
@@ -79,3 +85,5 @@ impl App {
 
 #[cfg(test)]
 mod tests;
+#[cfg(test)]
+mod variant_tests;

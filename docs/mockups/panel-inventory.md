@@ -153,6 +153,8 @@ The material popup, listing element types. It is used to choose the type of an i
 
 The larger picture reads name, "Size: W x D x H", fidelity and license. A type with another footprint than the item's is marked "!" where a variant is added, and picking it shows why and proposes nothing. The catalog's light fixtures (cans of 4, 5 and 6 in; strips of 1, 2 and 4 tubes, 2, 4 and 8 ft) are listed under "Library" though the project has no type for them yet; picking one proposes its type with the change.
 
+"Add a variant…" (T-588, DEC-150) lists those fixtures for an item with a light, and for an item that is not a light fixture the accepted downloads the project has no type for. Picking a download converts its model first (the status line says so), then proposes its type and the variant together.
+
 ## Consistency audit (T-589)
 
 Rules the panels now follow:
