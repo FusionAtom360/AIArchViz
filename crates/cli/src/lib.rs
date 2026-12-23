@@ -17,6 +17,7 @@ pub mod materials;
 pub mod models;
 mod schema_files;
 pub mod selections;
+pub mod sources;
 pub mod store;
 pub mod thumbs;
 pub mod tools;

@@ -163,6 +163,8 @@ pub(crate) struct Job {
     ready: Option<Result<PreparedModel, String>>,
     /// The download being made a variant, when the job is not the dialog's.
     pub(crate) variant: Option<crate::type_popup::variants::Variant>,
+    /// The library download under review, when the file is one (T-574).
+    pub(crate) download: Option<u32>,
 }
 
 impl Job {
@@ -172,6 +174,7 @@ impl Job {
             done,
             ready: None,
             variant: None,
+            download: None,
         }
     }
 }
@@ -285,7 +288,10 @@ impl App {
             return;
         };
         match job.ready {
-            Some(Ok(prepared)) => self.propose_model(&job.project, prepared),
+            Some(Ok(prepared)) => match job.download {
+                Some(id) => self.propose_download(&job.project, id, prepared),
+                None => self.propose_model(&job.project, prepared),
+            },
             Some(Err(e)) => {
                 let why = e.strip_prefix("nothing was imported: ").unwrap_or(&e);
                 self.model_import_failed(why);
@@ -297,9 +303,32 @@ impl App {
     /// Says why on the status line and in the dialog, if it is still open.
     fn model_import_failed(&mut self, why: &str) {
         self.message = format!("{WHAT}: {why}");
-        if self.equipment.import_model.is_some() {
+        if self.equipment.import_model.is_some() || self.import_ui.review.is_some() {
             self.import_failed_with(why);
         }
+    }
+
+    /// A converted library model: recorded with its source and proposed,
+    /// unless the project has that model already (merged on entry, T-574).
+    fn propose_download(&mut self, project: &std::path::Path, id: u32, prepared: PreparedModel) {
+        let Some(session) = self.session.as_ref().filter(|s| s.dir() == project) else {
+            self.message = format!("{WHAT}: dropped, its project is no longer open.");
+            self.close_import_dialog();
+            return;
+        };
+        let prepared = match session.finish_model(id, Ok(prepared)) {
+            Ok(prepared) => prepared,
+            Err(why) => {
+                self.model_import_failed(&why.message);
+                return;
+            }
+        };
+        if let Some((_, name)) = session.type_with_model(&prepared.command.asset.content_hash) {
+            self.message = format!("That model is already in the library as {name}.");
+            self.close_import_dialog();
+            return;
+        }
+        self.propose_model(project, prepared);
     }
 
     fn propose_model(&mut self, project: &std::path::Path, prepared: PreparedModel) {

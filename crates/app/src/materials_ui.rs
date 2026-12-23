@@ -87,6 +87,8 @@ enum Ask {
     New(Target),
     /// The form for a folder of textures.
     Import(Target),
+    /// The sources' libraries.
+    Online,
 }
 
 /// The project's materials and the catalog's, by name.
@@ -206,6 +208,7 @@ fn picker_hinted(
             }
             Some(Picked::New) => *ask = Some(Ask::New(target)),
             Some(Picked::Import) => *ask = Some(Ask::Import(target)),
+            Some(Picked::Online) => *ask = Some(Ask::Online),
             Some(Picked::Choice(_)) | None => {}
         }
     });
@@ -427,6 +430,11 @@ impl App {
             }
             Some(Ask::Import(target)) => {
                 self.open_import(crate::import_ui::Kind::Folder(target));
+            }
+            Some(Ask::Online) => {
+                self.browser.online.media = archviz_cli::sources::Media::Material;
+                self.import_ui.library.tab = crate::import_ui::LibraryTab::Online;
+                self.import_ui.library.open = true;
             }
             None => {}
         }

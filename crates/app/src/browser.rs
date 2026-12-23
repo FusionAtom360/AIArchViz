@@ -21,7 +21,12 @@ use crate::statechart::ShellEvent;
 
 mod detail;
 pub(crate) mod items;
+pub(crate) mod online;
+#[cfg(test)]
+mod online_tests;
+pub(crate) mod online_view;
 mod query;
+pub(crate) mod sources;
 pub(crate) mod thumbs;
 pub(crate) mod view;
 
@@ -83,6 +88,9 @@ pub(crate) struct State {
     pub(crate) edit: Edit,
     built: Option<Built>,
     pictures: Option<Pictures>,
+    /// The Online tab and what is typed under "Add source" (T-574).
+    pub(crate) online: online::Online,
+    pub(crate) sources_form: sources::Form,
 }
 
 impl State {
@@ -121,6 +129,7 @@ pub(crate) fn show(ui: &mut egui::Ui, state: &mut State, section: Section) -> Ve
         edit,
         built,
         pictures,
+        ..
     } = state;
     let (Some(built), Some(pictures)) = (built, pictures) else {
         return acts;

@@ -11,7 +11,7 @@ use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
 use archviz_cli::CliError;
-use archviz_cli::acquire::{CREDIT, MaterialReview, PendingMaterial};
+use archviz_cli::acquire::{MaterialReview, PendingMaterial};
 use archviz_cli::materials::{Prepared, prepare_material};
 use archviz_converters::TextureConfig;
 use archviz_core::{
@@ -130,7 +130,8 @@ impl MaterialsReview {
             .entry(id)
             .or_insert_with(|| Form::for_material(&m));
         ui.label(format!("From: {}", m.source_url));
-        ui.label(format!("{CREDIT}. License: CC0 1.0."));
+        let credit = m.credit.map(|c| format!("{c}. ")).unwrap_or_default();
+        ui.label(format!("{credit}License: CC0 1.0."));
         ui.label(format!("{} bytes: {}", m.bytes, m.maps.join(", ")));
         match m.published {
             Some(size) => ui.label(format!(
@@ -266,6 +267,14 @@ impl App {
         };
         match session.finish_material(job.id, result) {
             Ok(prepared) => {
+                // The same maps from a second source are not a second
+                // material (merged on entry to the library, T-574).
+                let hash = &prepared.command.asset.content_hash;
+                if let Some((_, name)) = session.material_with_content(hash) {
+                    self.close_import_dialog();
+                    self.message = format!("Those maps are already in the library as {name}.");
+                    return;
+                }
                 let (id, idempotency_key) = session.ids();
                 self.close_import_dialog();
                 self.message.clear();

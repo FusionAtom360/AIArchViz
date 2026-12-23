@@ -54,6 +54,8 @@ pub(crate) enum Picked {
     Choice(Option<Uuid>),
     New,
     Import,
+    /// The Library window's Online tab (T-574).
+    Online,
 }
 
 /// The open popup.
@@ -354,8 +356,9 @@ impl State {
                 if ui.button("Import texture folder…").clicked() {
                     picked = Some(Picked::Import);
                 }
-                ui.add_enabled(false, egui::Button::new("Find online…"))
-                    .on_disabled_hover_text("Searching online from here is not built yet.");
+                if ui.button("Find online…").clicked() {
+                    picked = Some(Picked::Online);
+                }
             });
         }
         if let Some(cell) = clicked {

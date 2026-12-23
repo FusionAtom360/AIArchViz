@@ -29,11 +29,17 @@ impl App {
         };
         let view = session.assets();
         let materials = session.pending_materials();
-        let waiting =
-            view.requested.len() + view.fetches.len() + view.purchases.len() + materials.len();
+        let models = session.pending_models();
+        let rows = session.source_rows();
+        let waiting = view.requested.len()
+            + view.fetches.len()
+            + view.purchases.len()
+            + materials.len()
+            + models.len();
         self.refresh_browser(&view.library);
         let (mut acts, mut open_kind, mut cap_bad) = (Vec::new(), None, false);
         let mut browse = Vec::new();
+        let mut online = Vec::new();
         let mut close = false;
         let tab = self.import_ui.library.tab;
         let mut chosen = tab;
@@ -93,6 +99,18 @@ impl App {
                                 }
                             });
                         }
+                        for m in &models {
+                            ui.horizontal(|ui| {
+                                ui.label(format!("Model: {} from {}", m.name, m.source_url));
+                                let item = Item::Model(m.id);
+                                if ui.button("Review…").clicked() {
+                                    open_kind = Some(Kind::Review(item));
+                                }
+                                if ui.button("Reject").clicked() {
+                                    acts.push(Act::Reject(item));
+                                }
+                            });
+                        }
                         for (id, p) in &view.purchases {
                             ui.separator();
                             ui.strong("Purchase an agent asked for");
@@ -127,6 +145,7 @@ impl App {
                         (LibraryTab::Materials, "Materials"),
                         (LibraryTab::Models, "Models"),
                         (LibraryTab::Textures, "Textures"),
+                        (LibraryTab::Online, "Online"),
                         (LibraryTab::Rules, "Rules"),
                     ] {
                         if ui.selectable_label(tab == this, label).clicked() {
@@ -138,7 +157,7 @@ impl App {
                     LibraryTab::Materials => Some(Section::Materials),
                     LibraryTab::Models => Some(Section::Models),
                     LibraryTab::Textures => Some(Section::Textures),
-                    LibraryTab::Rules => None,
+                    LibraryTab::Online | LibraryTab::Rules => None,
                 };
                 // One size on every tab (T-589): the body is this high
                 // whatever it holds, and what does not fit scrolls.
@@ -150,6 +169,16 @@ impl App {
                     match section {
                         Some(section) => {
                             browse = crate::browser::show(ui, browser, section);
+                        }
+                        None if tab == LibraryTab::Online => {
+                            egui::ScrollArea::vertical()
+                                .id_salt("library-online")
+                                .auto_shrink(false)
+                                .show(ui, |ui| {
+                                    let form = &mut browser.sources_form;
+                                    let on = &mut browser.online;
+                                    online = crate::browser::online_view::show(ui, on, form, &rows);
+                                });
                         }
                         None => {
                             egui::ScrollArea::vertical()
@@ -179,6 +208,9 @@ impl App {
         }
         for act in browse {
             self.run_browse(ctx, act);
+        }
+        for act in online {
+            self.run_online(ctx, act);
         }
     }
 }

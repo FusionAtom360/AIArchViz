@@ -33,6 +33,7 @@ use crate::statechart::{ImportAction, ImportEvent, ImportState};
 
 #[path = "assets_materials.rs"]
 pub(crate) mod materials;
+mod models;
 #[path = "assets_money.rs"]
 mod money;
 pub(crate) use money::{dollars, parse_dollars};
@@ -106,6 +107,7 @@ pub(crate) struct AssetsUi {
     done: Receiver<Done>,
     sender: Sender<Done>,
     pub(crate) materials: materials::MaterialsReview,
+    pub(crate) models: models::ModelReviews,
     /// Which copy of each converter tool the app uses (T-519), read once.
     pub(crate) tools: Vec<String>,
 }
@@ -121,6 +123,7 @@ impl Default for AssetsUi {
             done,
             sender,
             materials: Default::default(),
+            models: Default::default(),
             tools: archviz_converters::tool_status(),
         }
     }
@@ -300,6 +303,7 @@ impl App {
             };
         }
         self.poll_material(ctx);
+        self.poll_online(ctx);
     }
 
     /// How many downloads, purchases, domains and materials wait for the
@@ -313,6 +317,7 @@ impl App {
             + view.fetches.len()
             + view.purchases.len()
             + session.pending_materials().len()
+            + session.pending_models().len()
     }
 
     /// The Project tab's line: how many wait, the spending cap, and the
@@ -421,6 +426,13 @@ impl App {
             Item::Material(id) => match session.reject_material(id) {
                 Ok(()) => {
                     self.assets.forget_material(id);
+                    "Download deleted.".to_string()
+                }
+                Err(e) => format!("Not rejected: {e}"),
+            },
+            Item::Model(id) => match session.reject_model(id) {
+                Ok(()) => {
+                    self.assets.models.forget(id);
                     "Download deleted.".to_string()
                 }
                 Err(e) => format!("Not rejected: {e}"),

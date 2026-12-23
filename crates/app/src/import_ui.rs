@@ -49,6 +49,8 @@ impl FieldError {
 pub(crate) enum Item {
     Download(u32),
     Material(u32),
+    /// A library model (T-574).
+    Model(u32),
 }
 
 /// What opens the dialog.
@@ -65,6 +67,8 @@ pub(crate) enum LibraryTab {
     Materials,
     Models,
     Textures,
+    /// The sources' own libraries (T-574).
+    Online,
     Rules,
 }
 
@@ -300,6 +304,9 @@ impl App {
         if let Some(Item::Material(id)) = self.import_ui.review {
             self.assets.forget_material(id);
         }
+        if let Some(Item::Model(id)) = self.import_ui.review {
+            self.assets.models.forget(id);
+        }
         self.import_ui.review = None;
         self.import_ui.field_error = None;
         self.import_ui.reason = None;
@@ -345,10 +352,12 @@ impl App {
             Shown::Review(Item::Material(_)) => {
                 ("Add downloaded material", "Convert and add material")
             }
+            Shown::Review(Item::Model(_)) => ("Add library model", "Convert and add model"),
         };
         let reject_label = match shown {
             Shown::Review(Item::Download(_)) => Some("Reject download"),
             Shown::Review(Item::Material(_)) => Some("Reject material"),
+            Shown::Review(Item::Model(_)) => Some("Reject model"),
             _ => None,
         };
         let error = self.import_ui.field_error.clone();
@@ -412,6 +421,13 @@ impl App {
                             error.as_ref(),
                         );
                     }
+                    Shown::Review(Item::Model(id)) => {
+                        gone =
+                            !self
+                                .assets
+                                .models
+                                .body(ui, self.session.as_ref(), id, error.as_ref());
+                    }
                 });
                 ui.separator();
                 ui.horizontal(|ui| {
@@ -455,6 +471,7 @@ impl App {
                 Shown::Folder => self.start_texture_import(ctx),
                 Shown::Review(Item::Download(id)) => self.accept_download(ctx, id),
                 Shown::Review(Item::Material(id)) => self.add_material(ctx, id),
+                Shown::Review(Item::Model(id)) => self.add_library_model(ctx, id),
             }
         }
         if matches!(
@@ -473,6 +490,7 @@ fn what_of(kind: Kind) -> &'static str {
         Kind::Folder(_) => "Import texture folder",
         Kind::Review(Item::Download(_)) => "Accept download",
         Kind::Review(Item::Material(_)) => "Add downloaded material",
+        Kind::Review(Item::Model(_)) => "Add library model",
     }
 }
 

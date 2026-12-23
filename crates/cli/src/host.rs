@@ -27,6 +27,7 @@ use serde::{Deserialize, Serialize};
 use crate::acquire::{self, Acquisitions, Transport, UreqTransport};
 use crate::exports::Exports;
 use crate::gate::Approvals;
+use crate::sources::Web;
 use crate::{CliError, ErrorCode, ExportResult, Host, respond, run, run_on, store, tools};
 
 /// The file a running host keeps in the project folder.
@@ -55,6 +56,9 @@ pub struct Shared {
     pub approvals: Approvals,
     /// How the asset tools reach the web (T-504). Tests replace it.
     pub transport: Box<dyn Transport>,
+    /// The rate limit and the cache every source is read through (T-574),
+    /// shared with the app's Online tab.
+    pub web: Web,
     /// Downloads in quarantine and the library (T-504).
     pub(crate) acquisitions: Acquisitions,
     /// Exports an agent asked for (Q-113).
@@ -108,6 +112,7 @@ impl Shared {
             view: None,
             approvals,
             transport: Box::new(UreqTransport::new()),
+            web: Web::default(),
             acquisitions,
             exports: Exports::default(),
             auto_commits: Vec::new(),

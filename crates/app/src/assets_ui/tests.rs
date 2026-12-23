@@ -293,7 +293,8 @@ fn accepting_a_download_runs_the_converter_and_fills_the_library() {
 }
 
 /// Only the panel approves a purchase, a domain or a cap, and accepts a
-/// download: the calls sit in session.rs and in this file.
+/// download: the calls sit in session.rs and in this file. A source is added,
+/// approved or turned off only by the Sources list (T-574).
 #[test]
 fn only_the_assets_panel_decides() {
     let files = [
@@ -306,8 +307,18 @@ fn only_the_assets_panel_decides() {
         ("review_ui.rs", include_str!("../review_ui.rs")),
         ("session.rs", include_str!("../session.rs")),
         ("view_ui.rs", include_str!("../view_ui.rs")),
+        ("browser/online.rs", include_str!("../browser/online.rs")),
+        (
+            "browser/online_view.rs",
+            include_str!("../browser/online_view.rs"),
+        ),
+        ("browser/sources.rs", include_str!("../browser/sources.rs")),
     ];
     let words = [
+        ".add_source(",
+        ".add_site(",
+        ".add_folder(",
+        ".turn_off(",
         ".approve_purchase(",
         ".approve_domain(",
         ".set_cap_cents(",
@@ -321,10 +332,13 @@ fn only_the_assets_panel_decides() {
         for line in code.lines() {
             for word in words {
                 if line.contains(word) {
-                    assert!(
-                        matches!(name, "session.rs" | "assets_ui.rs"),
-                        "{name}: {line}"
-                    );
+                    let may = match name {
+                        "session.rs" | "assets_ui.rs" => true,
+                        // Its clicks are the user's.
+                        "browser/sources.rs" => !word.contains("accept"),
+                        _ => false,
+                    };
+                    assert!(may, "{name}: {line}");
                 }
             }
         }

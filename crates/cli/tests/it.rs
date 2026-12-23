@@ -19,6 +19,7 @@ mod run_undo;
 mod script;
 mod security;
 mod selections;
+mod sources;
 mod thumbnails;
 mod tools;
 mod transcripts;

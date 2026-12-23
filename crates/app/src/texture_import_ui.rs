@@ -60,6 +60,9 @@ pub(crate) struct Form {
     pub(crate) normal_map: NormalMap,
     /// Wood, tile, stone and so on; blank is Uncategorized (T-571).
     pub(crate) category: String,
+    /// Opened from one of the user's own folder sources: maps the library
+    /// holds already are not added again (T-574).
+    pub(crate) from_source: bool,
 }
 
 impl Form {
@@ -76,6 +79,7 @@ impl Form {
             source_note: String::new(),
             normal_map: NormalMap::Opengl,
             category: String::new(),
+            from_source: false,
         }
     }
 
@@ -138,6 +142,7 @@ pub(crate) struct Job {
     /// The project it writes into.
     project: PathBuf,
     target: Target,
+    from_source: bool,
     done: Receiver<Result<Prepared, String>>,
     /// The answer, once it came and while it waits for the proposal.
     ready: Option<Result<Prepared, String>>,
@@ -200,7 +205,7 @@ impl App {
         let (Some(session), Some(f)) = (&self.session, &self.materials.import) else {
             return;
         };
-        let target = f.target;
+        let (target, from_source) = (f.target, f.from_source);
         let unit = session.document().project.default_unit;
         let project = session.dir().to_path_buf();
         let parsed = f.folder_and_request(unit);
@@ -218,6 +223,7 @@ impl App {
         self.texture_job = Some(Job {
             project: project.clone(),
             target,
+            from_source,
             done,
             ready: None,
         });
@@ -258,7 +264,19 @@ impl App {
             return;
         };
         match job.ready {
-            Some(Ok(prepared)) => self.propose_import(&job.project, job.target, prepared),
+            Some(Ok(prepared)) => {
+                let held = self.session.as_ref().and_then(|s| {
+                    let hash = &prepared.command.asset.content_hash;
+                    s.material_with_content(hash)
+                });
+                match held {
+                    Some((_, name)) if job.from_source && job.target == Target::Library => {
+                        self.close_import_dialog();
+                        self.message = format!("Those maps are already in the library as {name}.");
+                    }
+                    _ => self.propose_import(&job.project, job.target, prepared),
+                }
+            }
             Some(Err(e)) => {
                 let why = e.strip_prefix("nothing was imported: ").unwrap_or(&e);
                 self.import_failed(why);

@@ -23,4 +23,6 @@ sha2 = { version = "0.10.9", default-features = false }
 uuid = { version = "1.29.3", default-features = false, features = ["std", "v4"] }
 
 [dev-dependencies]
+# Test archives are written here (T-574).
+zip = { version = "9.10.1", default-features = false, features = ["deflate-flate2-zlib-rs"] }
 proptest = { version = "1.12.0", default-features = false, features = ["std"] }

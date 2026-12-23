@@ -107,6 +107,23 @@ fn the_popup_opens_for_both_faces_and_an_inner_layer_of_a_wall() {
     assert_popup(&ctx, &mut app, true);
 }
 
+/// T-574: "Find online…" opens the Library window on its Online tab.
+#[test]
+fn find_online_opens_the_online_tab() {
+    let (ctx, mut app) = open("pop-online");
+    let wall = wall_of(&app, "W-004");
+    select(&ctx, &mut app, Entity::Wall(wall));
+    click_on(&ctx, &mut app, "Gypsum board");
+    click_on(&ctx, &mut app, "Find online…");
+    assert!(app.import_ui.library.open);
+    assert_eq!(
+        app.import_ui.library.tab,
+        crate::import_ui::LibraryTab::Online
+    );
+    assert!(has(&ctx, &mut app, "Search"));
+    assert!(app.pending.is_none(), "nothing is proposed");
+}
+
 #[test]
 fn the_popup_opens_for_a_floor_a_ceiling_and_a_roof() {
     let (ctx, mut app) = open("pop-finish");

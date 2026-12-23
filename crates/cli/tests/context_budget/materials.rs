@@ -11,9 +11,13 @@ use super::bounded;
 pub fn reply(url: &str) -> Option<Hop> {
     let slug = |n: usize| format!("{}{n}", "s".repeat(78));
     let long = "\"n\" ".repeat(5000);
-    let body = if url.contains("polyhaven.com/search?") {
-        let results: Vec<Value> = (0..50).map(|n| json!({"slug": slug(n)})).collect();
-        json!({"results": results}).to_string().into_bytes()
+    let body = if url.contains("polyhaven.com/assets?") {
+        let text = "\"p\" ".repeat(500);
+        let info = json!({"name": text, "description": text, "tags": ["p".repeat(100)],
+                          "dimensions": [999_999, 999_999]});
+        let catalog: serde_json::Map<String, Value> =
+            (0..50).map(|n| (slug(n), info.clone())).collect();
+        Value::Object(catalog).to_string().into_bytes()
     } else if url.contains("polyhaven.com/info/") {
         json!({"type": 1, "name": long, "description": long, "dimensions": [999_999, 999_999]})
             .to_string()

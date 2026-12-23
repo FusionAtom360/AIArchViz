@@ -1,4 +1,5 @@
 use super::*;
+use crate::sources::{Maker, Media, Net};
 // ----- the tools
 
 #[derive(Deserialize, JsonSchema)]
@@ -35,7 +36,7 @@ pub(crate) struct PurchaseArgs {
     url: String,
 }
 
-pub(super) fn parse<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, CliError> {
+pub(crate) fn parse<T: serde::de::DeserializeOwned>(args: Value) -> Result<T, CliError> {
     serde_json::from_value(args).map_err(|e| bad(format!("invalid arguments: {e}")))
 }
 
@@ -46,10 +47,17 @@ pub(super) fn untrusted(s: &str) -> Value {
 /// `search_assets` (T3).
 pub(crate) fn search_assets(shared: &mut Shared, args: Value) -> Result<Value, CliError> {
     let a: SearchArgs = parse(args)?;
+    if a.domain.eq_ignore_ascii_case(super::LIBRARY_API) {
+        let query = a.query.as_deref().ok_or_else(|| {
+            bad("give a query: the library is searched, not read by page".to_string())
+        })?;
+        return super::models::search_models(shared, query);
+    }
     let url = match (&a.page_url, &a.query) {
         (Some(url), _) => url.clone(),
         (None, Some(q)) if !q.trim().is_empty() && q.chars().count() <= 200 => {
-            format!("https://{}/search?q={}", a.domain, encode_query(q.trim()))
+            let query = crate::sources::encode_query(q.trim());
+            format!("https://{}/search?q={query}", a.domain)
         }
         _ => return Err(bad("give a page_url or a query".to_string())),
     };
@@ -73,7 +81,7 @@ pub(crate) fn search_assets(shared: &mut Shared, args: Value) -> Result<Value, C
     }))
 }
 
-fn looks_like_step(body: &[u8]) -> bool {
+pub(crate) fn looks_like_step(body: &[u8]) -> bool {
     let body = body.strip_prefix(b"\xef\xbb\xbf").unwrap_or(body);
     let start = body
         .iter()
@@ -97,6 +105,9 @@ fn pending_fetch_json(f: &PendingFetch) -> Value {
 /// `fetch_asset` (T3): into quarantine only.
 pub(crate) fn fetch_asset(shared: &mut Shared, args: Value) -> Result<Value, CliError> {
     let a: FetchArgs = parse(args)?;
+    if a.domain.eq_ignore_ascii_case(super::LIBRARY_API) {
+        return super::models::fetch_model(shared, &a.url);
+    }
     let url = target(&a.url, &a.domain)?;
     if !extension(&url).is_some_and(|e| is_step(&e)) {
         return Err(bad("only .step and .stp files are fetched".to_string()));
@@ -107,46 +118,19 @@ pub(crate) fn fetch_asset(shared: &mut Shared, args: Value) -> Result<Value, Cli
             "too many downloads are waiting for review".to_string(),
         ));
     }
-    let fetched = fetch_confined(&mut *shared.transport, &a.domain, &url, MAX_DOWNLOAD_BYTES)?;
-    if fetched
-        .content_type
-        .trim()
-        .to_ascii_lowercase()
-        .starts_with("text/html")
-    {
-        return Err(
-            FetchError::WrongType("the reply is a web page, not a model".to_string()).into(),
-        );
-    }
-    if !looks_like_step(&fetched.body) {
-        return Err(FetchError::WrongType("the file is not a STEP file".to_string()).into());
-    }
-    let sha256 = sha256_hex(&fetched.body);
-    if shared.acquisitions.library.contains_key(&sha256) {
-        return Err(bad("that file is in the library already".to_string()));
-    }
-    if let Some(waiting) = shared
-        .acquisitions
-        .fetches
-        .values()
-        .find(|f| f.sha256 == sha256)
-    {
-        return Ok(pending_fetch_json(waiting));
-    }
-    let folder = shared.project.dir().join(QUARANTINE);
-    fs::create_dir_all(&folder).map_err(|e| io(&e))?;
-    fs::write(folder.join(format!("{sha256}.step")), &fetched.body).map_err(|e| io(&e))?;
-    let id = shared.acquisitions.next_fetch;
-    shared.acquisitions.next_fetch = id.saturating_add(1);
-    let waiting = PendingFetch {
-        id,
-        source_url: url,
-        sha256,
-        bytes: fetched.body.len(),
+    let maker = Maker {
+        domain: a.domain.clone(),
     };
-    let out = pending_fetch_json(&waiting);
-    shared.acquisitions.fetches.insert(id, waiting);
-    Ok(out)
+    let project = shared.project.dir().to_path_buf();
+    let mut net = Net::new(&mut *shared.transport, &shared.approvals, &shared.web);
+    let part = download(&mut net, &maker, Media::Model, &url, &project)?;
+    let id = shared.register(part)?;
+    shared
+        .pending_fetches()
+        .into_iter()
+        .find(|f| f.id == id)
+        .map(|f| pending_fetch_json(&f))
+        .ok_or_else(|| not_found("download"))
 }
 
 fn plain_line(s: &str, what: &str) -> Result<(), CliError> {

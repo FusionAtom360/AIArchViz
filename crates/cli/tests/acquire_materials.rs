@@ -101,11 +101,15 @@ fn library(script: &Script, slug: &str, dimensions: Option<[f64; 2]>) {
     );
 }
 
-fn found(script: &Script, query: &str, slugs: &[&str]) {
-    let results: Vec<Value> = slugs.iter().map(|s| json!({"slug": s})).collect();
+/// The library's catalog of textures, one request for every search.
+fn catalog(script: &Script, slugs: &[&str], dimensions: Option<[f64; 2]>) {
+    let entries: serde_json::Map<String, Value> = slugs
+        .iter()
+        .map(|s| (s.to_string(), info(dimensions)))
+        .collect();
     script.json(
-        &format!("https://{API}/search?q={query}&t=textures&limit=5"),
-        &json!({"results": results}),
+        &format!("https://{API}/assets?t=textures"),
+        &Value::Object(entries),
     );
 }
 
@@ -124,8 +128,7 @@ fn a_search_lists_cc0_before_paid_and_marks_library_text_untrusted() {
     let (root, _, mut shared, script) = fresh("search");
     approve(&mut shared, API);
     approve(&mut shared, "paid.example");
-    found(&script, "brick", &["red_brick"]);
-    library(&script, "red_brick", Some([1_919.999_957_084_655_8; 2]));
+    catalog(&script, &["red_brick"], Some([1_919.999_957_084_655_8; 2]));
     script.page(
         "https://paid.example/search?q=brick",
         "text/html",

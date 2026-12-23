@@ -51,10 +51,11 @@ struct Library;
 
 impl Transport for Library {
     fn get(&mut self, url: &str, _max: usize) -> Result<Hop, FetchError> {
-        let body = if url.contains("/search?") {
-            json!({"results": [{"slug": "brick"}]})
-                .to_string()
-                .into_bytes()
+        let body = if url.contains("/assets?t=textures") {
+            json!({"brick": {"name": NAME, "description": DESCRIPTION,
+                             "dimensions": [2000, 2000]}})
+            .to_string()
+            .into_bytes()
         } else if url.contains("/info/") {
             json!({"type": 1, "name": NAME, "description": DESCRIPTION,
                    "dimensions": [2000, 2000]})

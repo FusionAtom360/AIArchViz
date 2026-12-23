@@ -70,3 +70,4 @@ Every third-party dependency, with license and reason. Allowed licenses are list
 | archviz-timing | (workspace) | GPL-3.0-or-later | archviz-xtask | The timing step's limit and line prefix, shared with the test (T-521). |
 | cargo-nextest | 0.9.154 (`cargo install --locked`) | Apache-2.0 OR MIT | `cargo xtask check` (tool) | Runs the test step's tests in parallel, each in its own process (T-521). A build tool only, not in the Cargo graph, so `cargo deny` does not see it. CI installs and caches it at `CARGO_NEXTEST_VERSION` in `.github/workflows/ci.yml`. |
 | image | as above (`png`) | as above | archviz-cli | Reads the library PNGs for thumbnails and writes the thumbnail PNGs (T-570); was already a dev dependency. No new crate in the lock file. |
+| zip | 9.10.1 (`deflate-flate2-zlib-rs` only) | MIT | archviz-cli; dev of archviz-app | Reads the maps out of ambientCG's ZIP downloads, with our own limits on entries, sizes and names (T-574, DEC-180). |

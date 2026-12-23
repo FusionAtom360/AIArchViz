@@ -85,8 +85,13 @@ fn title_of(html: &str) -> Option<String> {
     (!text.is_empty()).then(|| text.chars().take(200).collect())
 }
 
+pub(crate) fn is_text(content_type: &str) -> bool {
+    let t = content_type.trim().to_ascii_lowercase();
+    t.starts_with("text/html") || t.starts_with("text/plain") || t.starts_with("application/xhtml")
+}
+
 /// The `href` values of a page, entities decoded.
-pub(super) fn hrefs(html: &str) -> Vec<String> {
+pub(crate) fn hrefs(html: &str) -> Vec<String> {
     let lower = html.to_ascii_lowercase();
     let mut out = Vec::new();
     let mut at = 0;
@@ -115,7 +120,7 @@ pub(super) fn hrefs(html: &str) -> Vec<String> {
 }
 
 /// The extension of the last path segment, if it looks like a file's.
-pub(super) fn extension(url: &str) -> Option<String> {
+pub(crate) fn extension(url: &str) -> Option<String> {
     let path = url.split(['?', '#']).next()?;
     let after = path.get(path.find("://").map_or(0, |i| i + 3)..)?;
     let path = after.get(after.find('/')?..)?;
@@ -125,9 +130,9 @@ pub(super) fn extension(url: &str) -> Option<String> {
     plain.then(|| ext.to_ascii_lowercase())
 }
 
-pub(super) const PAGE_EXTENSIONS: [&str; 6] = ["html", "htm", "php", "asp", "aspx", "jsp"];
+pub(crate) const PAGE_EXTENSIONS: [&str; 6] = ["html", "htm", "php", "asp", "aspx", "jsp"];
 
-pub(super) fn is_step(ext: &str) -> bool {
+pub(crate) fn is_step(ext: &str) -> bool {
     matches!(ext, "step" | "stp")
 }
 

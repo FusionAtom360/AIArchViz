@@ -167,6 +167,7 @@ impl App {
             .show(ui, |ui| {
                 self.unit_row(ui);
                 self.auto_commit_box(ui);
+                self.sources_settings(ui);
             });
         egui::CollapsingHeader::new("Project contents")
             .default_open(false)

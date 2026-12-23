@@ -157,7 +157,7 @@ pub fn target(url: &str, domain: &str) -> Result<String, FetchError> {
 
 /// Where a redirect or a link points, as an absolute address text (not yet
 /// checked).
-pub(super) fn resolve(base: &str, reference: &str) -> String {
+pub(crate) fn resolve(base: &str, reference: &str) -> String {
     let reference = reference.trim();
     if reference.contains("://") {
         return reference.to_string();

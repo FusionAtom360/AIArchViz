@@ -1114,3 +1114,23 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Status: Proposed (owner away: recommended taken)
 - Decision: Apply stays on for any number of clicks, until Cancel, Esc or another tool, and works in the plan and the 3D view. A wall face is the outer layer on the side clicked. In the plan, where floor and ceiling lie on each other, a click in a room sets the floor unless "Ceiling" is chosen in the right panel; in 3D the face clicked decides. Each click is its own proposal, reviewed or auto-committed as any other.
 - Consequence: while a proposal waits for review, the next click is refused as any second proposal is.
+
+## DEC-180: More sources and a source manager (T-574)
+- Date: 2026-12-23
+- Task or spike: T-574
+- Spec section: 9.1, 9.6, 10.3, 10.4 (no text changed; docs/SPEC.md is not edited). Extends DEC-51.
+- Status: Proposed (owner away: recommended taken). Approved by the owner before the task: a ZIP dependency with size and path limits; Sketchfab left out; duplicates merged by content hash, on entry to the library only; the material popup's "Find online…" opens the Online tab.
+- Decision, sources (terms and public API answers read 2026-12-23; no asset file was downloaded):
+  - Poly Haven, materials and now models: public API, no key; its terms ask for a User-Agent naming the software and a visible credit ("Powered by Poly Haven"). Its terms bind whoever accesses the API; this is the API DEC-51 already adopted, so nothing new was accepted.
+  - ambientCG, materials: all assets and previews CC0, public API, no key, no terms to accept. Downloads are ZIP archives from acg-download.struffelproductions.com and previews come from acg-media.struffelproductions.com; each host is approved on its own. Its published size is in centimeters and ranks as measured (D-11), although its page writes "ca.". This replaces DEC-51's refusal of ambientCG (ZIP and unit). Its 3D models publish no dimensions and are not taken.
+  - The user's own folders, a manufacturer's domain (its search page read, STEP files fetched) and a paid library's domain (links only).
+  - ShareTextures: left out, its license forbids automated downloads and embedded direct downloads. 3dtextures.me (no API, downloads through Google Drive) and cgbookcase (no documented API, no license page): linked only, opened in the user's browser. Kenney and Quaternius: left out (no API, packs, no dimensions; Kenney's terms ask to be agreed to). Sketchfab: left out by the owner.
+- Decision, behaviour:
+  - A source is added in the Sources list (Project, Settings, and on the Online tab) or not at all. "Add source" puts its hosts on the allowlist; each domain is then approved as T-504's. "Turn off" takes them away again. No tool does any of these.
+  - Order: CC0 libraries, the user's folders, manufacturers, paid libraries. 20 results to a page in the app; the assistant's search takes 5 of each source (spec 9.8's bound).
+  - At most one request a second to a host; answers and previews are kept 24 h in memory (64 MiB at most); downloads are not kept. Poly Haven's search reads its catalog once and filters it here.
+  - A source that cannot be reached or answers nonsense is listed as unavailable beside the others' results.
+  - ZIP: only the five maps are read, by the end of a plain file name; at most 64 entries, 64 MiB a file, 192 MiB in all; written under our names.
+  - Merged on entry: a download or own-folder import whose converted content the project already has proposes nothing and names what holds it; the second source's address is not recorded.
+  - The assistant's fetch holds the project while it downloads and waits for the rate limit; the Online tab does not.
+- Consequence: an ambientCG download at 4K is often above the 64 MiB limit, and 2K is then taken. Adding a further library means one adapter file and its injection test.

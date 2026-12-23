@@ -103,6 +103,7 @@ mod materials;
 
 mod assets;
 mod recent_use;
+pub(crate) mod sources;
 mod steps;
 use steps::step_extents;
 

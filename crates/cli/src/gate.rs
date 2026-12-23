@@ -132,6 +132,16 @@ impl Approvals {
         self.allowlist.insert(domain.to_string());
     }
 
+    /// Takes a domain's approval away, and takes it off the allowlist unless
+    /// the program ships it there. Only the user's side calls it.
+    pub fn disallow(&mut self, domain: &str) {
+        self.domains.remove(domain);
+        self.requested.remove(domain);
+        if !DEFAULT_ALLOWLIST.contains(&domain) {
+            self.allowlist.remove(domain);
+        }
+    }
+
     /// The user's approval of a domain on the allowlist.
     pub fn approve_domain(&mut self, domain: &str) -> Result<(), Refusal> {
         if !self.allowlist.contains(domain) {

@@ -5,24 +5,32 @@ use std::fs;
 use std::path::PathBuf;
 
 use archviz_converters::TextureConfig;
-use archviz_core::{Authority, LicenseClass, TileSize, format_length};
+use archviz_core::{Authority, ContentHash, LicenseClass, TileSize, Uuid, format_length};
 
-use super::{LICENSE, MAX_NAME_CHARS, quarantine};
 use crate::acquire::not_found;
+use crate::acquire::register::quarantine;
 use crate::host::Shared;
 use crate::materials::{NormalMap, Prepared, TextureFolder, prepare_material};
 use crate::{CliError, bad};
+
+const LICENSE: &str = "CC0 1.0";
+const MAX_NAME_CHARS: usize = 80;
 
 /// A downloaded material waiting for the user's review.
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PendingMaterial {
     pub id: u32,
+    /// The source's key, and its name for the user.
+    pub source: String,
+    pub source_label: String,
+    /// The credit the source's terms ask for.
+    pub credit: Option<&'static str>,
     pub slug: String,
-    /// The library's name and description. Untrusted.
+    /// The source's name and description. Untrusted.
     pub name: String,
     pub description: String,
     pub source_url: String,
-    /// The maps downloaded, by the library's key.
+    /// The maps downloaded, by the source's kind.
     pub maps: Vec<String>,
     pub bytes: usize,
     /// The size the library publishes, if it does (10.2).
@@ -54,10 +62,21 @@ impl Shared {
 
     /// Throws a downloaded material away.
     pub fn reject_material(&mut self, id: u32) -> Result<(), CliError> {
-        let slug = self.pending_material(id)?.slug.clone();
-        let _ = fs::remove_dir_all(quarantine(self, &slug));
+        let m = self.pending_material(id)?;
+        let folder = quarantine(self.project.dir(), &m.source, &m.slug);
+        let _ = fs::remove_dir_all(folder);
         self.acquisitions.materials.remove(&id);
         Ok(())
+    }
+
+    /// The project's material made of the files with `hash`, if it has one:
+    /// the same files from a second source are not added again (T-574).
+    pub fn material_with_content(&self, hash: &ContentHash) -> Option<(Uuid, String)> {
+        let doc = self.project.history.document();
+        doc.materials.iter().find_map(|(id, m)| {
+            let asset = m.asset.and_then(|a| doc.assets.get(&a))?;
+            (&asset.content_hash == hash).then(|| (*id, m.name.clone()))
+        })
     }
 
     /// Accepts a download: imports its maps into the project library
@@ -110,11 +129,11 @@ impl Shared {
             license: LICENSE.to_string(),
             license_override_note: None,
             may_package: Some(true),
-            source_note: format!("Poly Haven, {}", m.source_url),
+            source_note: format!("{}, {}", m.source_label, m.source_url),
             normal_map: NormalMap::Opengl,
             category: None,
         };
-        Ok((quarantine(self, &m.slug), given))
+        Ok((quarantine(self.project.dir(), &m.source, &m.slug), given))
     }
 
     /// The second half: records the source URL on the imported asset and

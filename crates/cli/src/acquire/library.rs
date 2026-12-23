@@ -20,6 +20,12 @@ struct StoredFile {
     approvals: StoredApprovals,
     #[serde(default)]
     pub(super) library: BTreeMap<String, LibraryEntry>,
+    /// The kind the user gave each domain added as a source (T-574).
+    #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
+    sites: BTreeMap<String, SourceKind>,
+    /// The user's folders added as sources (T-574).
+    #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
+    folders: BTreeSet<String>,
 }
 
 /// A download waiting for the user's review.
@@ -39,6 +45,10 @@ pub(crate) struct Acquisitions {
     pub(super) materials: BTreeMap<u32, PendingMaterial>,
     pub(super) next_material: u32,
     pub(super) library: BTreeMap<String, LibraryEntry>,
+    pub(super) models: BTreeMap<u32, PendingModel>,
+    pub(super) next_model: u32,
+    pub(crate) sites: BTreeMap<String, SourceKind>,
+    pub(crate) folders: BTreeSet<String>,
 }
 
 /// What the user decides about a download (10.2, 10.4). The agent supplies
@@ -73,6 +83,8 @@ pub(crate) fn load(dir: &Path) -> (Approvals, Acquisitions) {
     };
     let acquisitions = Acquisitions {
         library: stored.library,
+        sites: stored.sites,
+        folders: stored.folders,
         ..Acquisitions::default()
     };
     (Approvals::from_stored(stored.approvals), acquisitions)
@@ -82,10 +94,14 @@ fn write_file(
     dir: &Path,
     approvals: &Approvals,
     library: &BTreeMap<String, LibraryEntry>,
+    sites: &BTreeMap<String, SourceKind>,
+    folders: &BTreeSet<String>,
 ) -> Result<(), CliError> {
     let stored = StoredFile {
         approvals: approvals.to_stored(),
         library: library.clone(),
+        sites: sites.clone(),
+        folders: folders.clone(),
     };
     let mut text = serde_json::to_string_pretty(&stored)
         .map_err(|e| CliError::new(ErrorCode::Io, e.to_string()))?;
@@ -133,9 +149,29 @@ impl Shared {
     }
 
     /// Keeps `next` as the approvals, after storing them.
-    fn keep(&mut self, next: Approvals) -> Result<(), CliError> {
-        write_file(self.project.dir(), &next, &self.acquisitions.library)?;
+    pub(crate) fn keep(&mut self, next: Approvals) -> Result<(), CliError> {
+        let a = &self.acquisitions;
+        write_file(self.project.dir(), &next, &a.library, &a.sites, &a.folders)?;
         self.approvals = next;
+        Ok(())
+    }
+
+    /// Keeps these as the added sites and folders, after storing them.
+    pub(crate) fn keep_sources(
+        &mut self,
+        sites: BTreeMap<String, SourceKind>,
+        folders: BTreeSet<String>,
+    ) -> Result<(), CliError> {
+        let library = &self.acquisitions.library;
+        write_file(
+            self.project.dir(),
+            &self.approvals,
+            library,
+            &sites,
+            &folders,
+        )?;
+        self.acquisitions.sites = sites;
+        self.acquisitions.folders = folders;
         Ok(())
     }
 
@@ -295,7 +331,15 @@ impl Shared {
         };
         let mut library = self.acquisitions.library.clone();
         library.insert(fetch.sha256.clone(), entry);
-        if let Err(e) = write_file(self.project.dir(), &self.approvals, &library) {
+        let a = &self.acquisitions;
+        let written = write_file(
+            self.project.dir(),
+            &self.approvals,
+            &library,
+            &a.sites,
+            &a.folders,
+        );
+        if let Err(e) = written {
             let _ = fs::rename(&destination, &path);
             return Err(e);
         }

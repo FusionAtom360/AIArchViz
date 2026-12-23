@@ -17,7 +17,7 @@
 //! app does. What the user decided is kept in `assets.json` beside the
 //! project; what an agent asked for waits in memory, so asking writes nothing.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
 use std::fs::{self, File};
 use std::io::Write;
@@ -27,7 +27,6 @@ use std::time::Duration;
 use archviz_core::{
     Asset, AssetProvenance, ContentHash, Fidelity, Length, LicenseClass, normalize,
 };
-use archviz_export::sha256_hex;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
@@ -35,23 +34,27 @@ use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
 use crate::gate::{Approvals, Purchase, Refusal, StoredApprovals};
 use crate::host::Shared;
+use crate::sources::SourceKind;
 use crate::{CliError, ErrorCode, bad};
 
 mod materials;
+mod models;
+mod register;
 pub use materials::{CREDIT, LIBRARY_API, LIBRARY_DOWNLOADS, MaterialReview, PendingMaterial};
 pub(crate) use materials::{FETCH_MATERIAL, SEARCH_MATERIALS, material_call, material_schema};
-use materials::{encode_query, is_text};
+pub use models::{ModelReview, PendingModel};
+pub use register::{Part, download};
 
 /// The largest download taken, in bytes (10.3's size limit).
 pub const MAX_DOWNLOAD_BYTES: usize = 64 * 1024 * 1024;
 /// The largest page read, in bytes.
-const MAX_PAGE_BYTES: usize = 2 * 1024 * 1024;
+pub(crate) const MAX_PAGE_BYTES: usize = 2 * 1024 * 1024;
 const MAX_REDIRECTS: usize = 4;
 const MAX_URL: usize = 2000;
 /// Candidates a search returns, and the longest address kept, so a result
 /// stays well inside the 8 KB bound of 9.8.
 const MAX_CANDIDATES: usize = 10;
-const MAX_CANDIDATE_URL: usize = 300;
+pub(crate) const MAX_CANDIDATE_URL: usize = 300;
 const MAX_QUOTES: usize = 8;
 const MAX_QUOTE_CHARS: usize = 240;
 /// Downloads waiting for review at once.

@@ -321,8 +321,10 @@ fn a_preview_is_fetched_only_from_an_approved_domain() {
         Ok(body)
     );
     assert!(fetch_preview(&mut shared, "lib.example", "https://other.example/p.png").is_err());
-    script.page(url, "image/png", &vec![0; MAX_PREVIEW_BYTES + 1]);
-    assert!(fetch_preview(&mut shared, "lib.example", url).is_err());
+    // A fetched preview is kept a day (T-574); another is asked for.
+    let large = "https://lib.example/p/large.png";
+    script.page(large, "image/png", &vec![0; MAX_PREVIEW_BYTES + 1]);
+    assert!(fetch_preview(&mut shared, "lib.example", large).is_err());
 }
 
 fn texture_asset(maps_hash: ContentHash, license_class: LicenseClass) -> Asset {

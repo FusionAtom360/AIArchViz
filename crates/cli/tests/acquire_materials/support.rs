@@ -4,9 +4,11 @@
 use std::collections::BTreeMap;
 use std::path::{Path, PathBuf};
 use std::sync::{Arc, Mutex};
+use std::time::Duration;
 
 use archviz_cli::acquire::{FetchError, Hop, Transport};
 use archviz_cli::host::Shared;
+use archviz_cli::sources::{Clock, Web};
 use archviz_cli::{Host, store};
 use archviz_converters::TextureConfig;
 use archviz_core::Uuid;
@@ -44,6 +46,18 @@ impl Script {
         );
     }
 
+    pub fn redirect(&self, url: &str, to: &str) {
+        self.pages.lock().unwrap_or_else(|e| panic!("{e}")).insert(
+            url.to_string(),
+            Hop {
+                status: 302,
+                location: Some(to.to_string()),
+                content_type: String::new(),
+                body: Vec::new(),
+            },
+        );
+    }
+
     pub fn json(&self, url: &str, body: &Value) {
         self.page(url, "application/json", body.to_string().as_bytes());
     }
@@ -73,6 +87,38 @@ impl Transport for Script {
     }
 }
 
+/// A clock that only moves when slept on or told to, so the rate limit and
+/// the cache age are tested without waiting.
+#[derive(Clone, Default)]
+pub struct Time {
+    now: Arc<Mutex<Duration>>,
+    slept: Arc<Mutex<Vec<Duration>>>,
+}
+
+impl Time {
+    pub fn advance(&self, by: Duration) {
+        *self.now.lock().unwrap_or_else(|e| panic!("{e}")) += by;
+    }
+
+    pub fn slept(&self) -> Vec<Duration> {
+        self.slept.lock().unwrap_or_else(|e| panic!("{e}")).clone()
+    }
+}
+
+impl Clock for Time {
+    fn now(&self) -> Duration {
+        *self.now.lock().unwrap_or_else(|e| panic!("{e}"))
+    }
+
+    fn sleep(&self, wait: Duration) {
+        self.slept
+            .lock()
+            .unwrap_or_else(|e| panic!("{e}"))
+            .push(wait);
+        self.advance(wait);
+    }
+}
+
 pub fn fresh(name: &str) -> (PathBuf, PathBuf, Shared, Script) {
     let root = std::env::temp_dir().join(format!(
         "archviz-acquire-material-{name}-{}",
@@ -92,6 +138,7 @@ pub fn fresh(name: &str) -> (PathBuf, PathBuf, Shared, Script) {
     let project = store::open(&dir).unwrap_or_else(|e| panic!("{e:?}"));
     let mut shared = Shared::new(project, Box::new(Fixed(0)));
     shared.transport = Box::new(script.clone());
+    shared.web = Web::with_clock(Arc::new(Time::default()));
     (root, dir, shared, script)
 }
 
