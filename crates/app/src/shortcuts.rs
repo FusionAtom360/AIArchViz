@@ -182,7 +182,7 @@ mod tests {
             Command::ToggleView if view3d => "Plan",
             Command::ToggleView => "3D",
             Command::Fit => "Fit",
-            Command::Frame => "Frame sel.",
+            Command::Frame => "Frame selected",
             Command::Walls => "Walls",
             Command::Dimension => "Dimension",
             Command::Opening => "Opening",

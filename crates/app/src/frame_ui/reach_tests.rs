@@ -67,7 +67,7 @@ fn every_function_of_the_built_top_bar_and_bottom_bar_is_reachable() {
         at("3D view (Plan)", "Plan"),
         at("3D view (3D)", "3D"),
         at("Fit", "Fit"),
-        at("Frame selected", "Frame sel."),
+        at("Frame selected", "Frame selected"),
         at("Undo", "Undo"),
         at("Redo", "Redo"),
         // Bottom bar, plan.

@@ -1,8 +1,9 @@
 //! The top bar (T-204b; T-333b, DEC-57 1; docs/mockups/01): one row with the
-//! project name and version, Open…, Save copy…, Export…. The Plan/3D switch,
-//! Undo, Redo and Help are at the bottom of the left rail (rail_ui.rs, DEC-60). Open… and Save copy… are popups holding the folder
-//! boxes the bar once showed in four rows. With no project open the row has
-//! only Help, and the start screen (start_ui.rs) holds the rest.
+//! project name and version, Open…, Save copy…, Export…, Undo and Redo, and
+//! Help at the right (T-589). The Plan/3D switch is over the canvas
+//! (frame_ui.rs). Open… and Save copy… are popups holding the folder boxes
+//! the bar once showed in four rows. With no project open the row has only
+//! Help, and the start screen (start_ui.rs) holds the rest.
 
 use crate::App;
 use crate::recent;
@@ -127,17 +128,14 @@ impl App {
                 self.open_menu(ui);
                 self.save_copy_menu(ui);
                 self.export_menu(ui);
+                ui.separator();
+                self.step_buttons(ui);
             } else {
                 ui.strong("No project open");
             }
-            // With a project open, the Plan/3D switch, Undo, Redo and ? are
-            // at the bottom of the left rail (DEC-60 2); with none there is
-            // no rail, so ? stays here.
-            if self.session.is_none() {
-                ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
-                    self.help_button(ui, 0.0);
-                });
-            }
+            ui.with_layout(egui::Layout::right_to_left(egui::Align::Center), |ui| {
+                self.help_button(ui);
+            });
         });
     }
 
@@ -154,7 +152,7 @@ impl App {
             ui.label("Default unit");
             ui.horizontal(|ui| {
                 for (this, name) in [(ProjectUnit::Inches, "Inches"), (ProjectUnit::Feet, "Feet")] {
-                    if ui.selectable_label(unit == this, name).clicked() {
+                    if ui.add(crate::widgets::choice(unit == this, name)).clicked() {
                         chosen = Some(this);
                         ui.close();
                     }
@@ -215,17 +213,14 @@ impl App {
         }
     }
 
-    /// The Plan and 3D switch, each button `width` wide at least.
-    pub(crate) fn view_switch(&mut self, ui: &mut egui::Ui, width: f32) {
+    /// The Plan and 3D switch, drawn over the canvas.
+    pub(crate) fn view_switch(&mut self, ui: &mut egui::Ui) {
         for (label, to_3d, tip) in [
             ("Plan", false, "Show the plan"),
             ("3D", true, "Show the 3D view"),
         ] {
             if ui
-                .add(
-                    egui::Button::selectable(self.view3d == to_3d, label)
-                        .min_size(egui::vec2(width, 0.0)),
-                )
+                .add(crate::widgets::choice(self.view3d == to_3d, label))
                 .on_hover_text(hover(tip, Command::ToggleView))
                 .clicked()
                 && self.view3d != to_3d
@@ -235,12 +230,10 @@ impl App {
         }
     }
 
-    /// The ? button that opens the walkthrough, `width` wide at least.
-    pub(crate) fn help_button(&mut self, ui: &mut egui::Ui, width: f32) {
-        let button =
-            egui::Button::selectable(self.walkthrough.open, "?").min_size(egui::vec2(width, 0.0));
+    /// The ? button that opens the walkthrough.
+    pub(crate) fn help_button(&mut self, ui: &mut egui::Ui) {
         if ui
-            .add(button)
+            .add(egui::Button::selectable(self.walkthrough.open, "?"))
             .on_hover_text("Step by step: how ArchViz works, with a small shed")
             .clicked()
         {

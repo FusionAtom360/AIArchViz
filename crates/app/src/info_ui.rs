@@ -36,10 +36,9 @@ impl App {
             .on_hover_text("Draw existing walls instead of new ones (6.7).");
         ui.horizontal(|ui| {
             ui.label("Thickness");
-            ui.add(
-                egui::TextEdit::singleline(&mut self.wall_thickness)
-                    .desired_width(60.0)
-                    .hint_text("catalog"),
+            crate::widgets::value_box(
+                ui,
+                egui::TextEdit::singleline(&mut self.wall_thickness).hint_text("catalog"),
             )
             .on_hover_text(
                 "Total thickness of the walls you draw, e.g. 6\". Blank draws catalog \

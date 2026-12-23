@@ -2234,3 +2234,16 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   (c) A faint moon or a night sky light, so the outside is not black at night. Not asked for so far.
   (d) A higher exposure floor than 1 cd/m2, so an unlit twilight room reads darker.
 - Recommendation: (a), then judge at the gates.
+
+## Q-210: Inconsistencies the T-589 audit left (status: open)
+- Observed, each left as it is:
+  1. "Cancel is off: the result waits for the proposal." is the same kind of sentence as the one removed. Remove it too?
+  2. Inspect's tool options are headed in bold under a rule; a selection's sections are small grey captions.
+  3. The Dimension, Fixed, Retype and Split boxes have Cancel on its own line; Opening, Equipment, Room and Roof have Propose and Cancel side by side.
+  4. "Select" and "Retype" are small buttons in Inspect's rows and full size in Constraints and the Library.
+  5. An operator feature has "Remove"; every other element has "Delete".
+  6. The Room tool's list and Storey settings stack "value (source), new" over a box; Inspect uses rows of label, box and tag.
+  7. A short list is a drop-down in some places (wall Function, Rotation) and a row of buttons in others (opening kind, dimension kind).
+  8. Path boxes are 380 wide in the top bar, 300 in the import dialog and the default in Underlays, which alone has no Browse….
+- Options: (a) do 1, 3, 4 and 5 (small: make each like the more common form) and leave 2, 6, 7, 8; (b) do all, as its own task; (c) leave all.
+- Recommendation: (a). 6 is better done with the Project tab's own layout, and 7 is a choice by the number of entries.

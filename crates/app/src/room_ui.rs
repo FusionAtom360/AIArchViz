@@ -6,6 +6,7 @@ use crate::App;
 use crate::WARN;
 use crate::draw;
 use crate::info_ui::entity_id;
+use crate::inspect_rows::derived_tag;
 use crate::room;
 use crate::scene::Entity;
 use crate::scene::inside;
@@ -128,7 +129,7 @@ impl App {
                     ));
                     ui.horizontal(|ui| {
                         ui.label("Name");
-                        ui.add(egui::TextEdit::singleline(&mut draft.name).desired_width(140.0));
+                        crate::widgets::name_box(ui, &mut draft.name);
                     });
                     (true, true)
                 }
@@ -141,7 +142,7 @@ impl App {
                     ("Slab thickness", &mut draft.slab_thickness),
                     ("Slab elevation", &mut draft.slab_elevation),
                 ] {
-                    ui.label(format!("{name} (blank for the default):"));
+                    ui.label(format!("{name} (blank for the default)"));
                     length_text(ui, text, unit);
                 }
             }
@@ -153,7 +154,7 @@ impl App {
                     ("Ceiling thickness", &mut draft.ceiling_thickness),
                     ("Ceiling elevation", &mut draft.ceiling_elevation),
                 ] {
-                    ui.label(format!("{name} (blank for the default):"));
+                    ui.label(format!("{name} (blank for the default)"));
                     length_text(ui, text, unit);
                 }
             }
@@ -234,12 +235,12 @@ pub(crate) fn room_edit_row(
                 format_length(s.seed.y)
             ));
             ui.horizontal(|ui| {
-                ui.label("New name:");
-                ui.add(egui::TextEdit::singleline(&mut boxes[0]).desired_width(140.0));
+                ui.label("New name");
+                crate::widgets::name_box(ui, &mut boxes[0]);
             });
             let [_, x, y] = boxes;
             for (name, text) in [("seed X", x), ("seed Y", y)] {
-                ui.label(format!("New {name}:"));
+                ui.label(format!("New {name}"));
                 length_text_signed(ui, text, unit);
             }
             (
@@ -261,15 +262,15 @@ pub(crate) fn room_edit_row(
             };
             ui.strong(format!("Room {kind}"));
             ui.label(format!(
-                "Thickness {} ({:?}); new:",
+                "Thickness {} ({}), new",
                 format_length(thickness.value),
-                thickness.source
+                derived_tag(thickness.source)
             ));
             length_text(ui, &mut boxes[0], unit);
             ui.label(format!(
-                "Elevation {} ({:?}); new:",
+                "Elevation {} ({}), new",
                 format_length(elevation.value),
-                elevation.source
+                derived_tag(elevation.source)
             ));
             length_text_signed(ui, &mut boxes[1], unit);
             (

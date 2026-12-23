@@ -109,12 +109,7 @@ pub(crate) enum Browse {
 }
 
 /// The toolbar, the items of `section` and the detail pane.
-pub(crate) fn show(
-    ui: &mut egui::Ui,
-    state: &mut State,
-    section: Section,
-    height: f32,
-) -> Vec<Browse> {
+pub(crate) fn show(ui: &mut egui::Ui, state: &mut State, section: Section) -> Vec<Browse> {
     let mut acts = Vec::new();
     let State {
         layout,
@@ -133,7 +128,9 @@ pub(crate) fn show(
     let total = built.items.iter().filter(|i| i.section == section).count();
     ui.label(format!("{} of {total}", shown.len()));
     ui.separator();
-    // A row of this height, so the separator does not stretch the window.
+    // What is left under the toolbar, however many rows it wrapped to. A row
+    // of this height, so the separator does not stretch the window.
+    let height = ui.available_height();
     let row = egui::vec2(ui.available_width(), height);
     ui.allocate_ui_with_layout(row, egui::Layout::left_to_right(egui::Align::Min), |ui| {
         let detail_width = 340.0;

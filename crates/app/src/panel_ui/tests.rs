@@ -125,7 +125,7 @@ fn the_project_tab_holds_the_project_sections_closed() {
     }
     assert!(has_prefix(&drawn, "Underlays ("), "{drawn:?}");
     // Closed: nothing inside them is drawn.
-    for inside in ["Auto-commit:", "Commands sent to this folder"] {
+    for inside in ["Auto-commit", "Commands sent to this folder"] {
         assert!(!has_prefix(&drawn, inside), "{inside} is drawn closed");
     }
     click_in(&ctx, &mut app, SIZE, "Versions");
@@ -136,8 +136,8 @@ fn the_project_tab_holds_the_project_sections_closed() {
     );
     click_in(&ctx, &mut app, SIZE, "Settings");
     let drawn = texts_in(&ctx, &mut app, SIZE);
-    assert!(has(&drawn, "Auto-commit:"), "{drawn:?}");
-    assert!(has(&drawn, "Assistant waits for Confirm:"), "{drawn:?}");
+    assert!(has(&drawn, "Auto-commit"), "{drawn:?}");
+    assert!(has(&drawn, "Assistant waits for Confirm"), "{drawn:?}");
 }
 
 /// panel-inventory.md, Inspect: tool options above the selection.
@@ -306,10 +306,10 @@ fn the_project_tab_settings_hold_the_default_unit_row() {
     let (ctx, mut app) = open_shop("panel-default-unit");
     app.panel.tab = Tab::Project;
     let drawn = texts_in(&ctx, &mut app, SIZE);
-    assert!(!has(&drawn, "Default unit:"), "closed: {drawn:?}");
+    assert!(!has(&drawn, "Default unit"), "closed: {drawn:?}");
     click_in(&ctx, &mut app, SIZE, "Settings");
     let drawn = texts_in(&ctx, &mut app, SIZE);
-    assert!(has(&drawn, "Default unit:"), "{drawn:?}");
+    assert!(has(&drawn, "Default unit"), "{drawn:?}");
     let now = app
         .session
         .as_ref()

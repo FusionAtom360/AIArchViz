@@ -14,7 +14,7 @@ fn at_1280_px_every_frame_button_and_the_whole_status_line_are_on_screen_in_both
     app.message = "A long message that goes on and on to see that the status line \
                        is shown whole, and not cut off at the edge of the window. "
         .repeat(3);
-    let frame = ["Plan", "3D", "Fit", "Frame sel.", "Undo", "Redo"];
+    let frame = ["Plan", "3D", "Fit", "Frame selected", "Undo", "Redo"];
     let plan_buttons: Vec<&str> = frame
         .into_iter()
         .chain(PLAN_TOOLS)

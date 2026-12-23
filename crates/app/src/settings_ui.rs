@@ -20,9 +20,9 @@ impl App {
         let unit = session.document().project.default_unit;
         let mut chosen = None;
         ui.horizontal(|ui| {
-            ui.label("Default unit:");
+            ui.label("Default unit");
             for (this, name) in [(ProjectUnit::Inches, "Inches"), (ProjectUnit::Feet, "Feet")] {
-                if ui.selectable_label(unit == this, name).clicked() {
+                if ui.add(crate::widgets::choice(unit == this, name)).clicked() {
                     chosen = Some(this);
                 }
             }
@@ -58,8 +58,8 @@ impl App {
                     let boxes = self.settings_panel.storeys.entry(*id).or_default();
                     ui.strong(format!("Storey {}", storey.name));
                     ui.horizontal(|ui| {
-                        ui.label("New name:");
-                        ui.add(egui::TextEdit::singleline(&mut boxes[0]).desired_width(140.0));
+                        ui.label("New name");
+                        crate::widgets::name_box(ui, &mut boxes[0]);
                     });
                     let fields = [
                         ("Elevation", &storey.elevation),
@@ -68,9 +68,9 @@ impl App {
                     ];
                     for (n, (name, value)) in fields.into_iter().enumerate() {
                         ui.label(format!(
-                            "{name} {} ({:?}); new:",
+                            "{name} {} ({}), new",
                             format_length(value.value),
-                            value.source
+                            crate::inspect_rows::derived_tag(value.source)
                         ));
                         if n == 0 {
                             length_text_signed(ui, &mut boxes[1], unit);

@@ -201,10 +201,10 @@ fn fit_frame_and_the_scale_are_overlays_on_the_canvas() {
         }
         let drawn = texts_in(&ctx, &mut app, SIZE);
         let fit = rect_of(&drawn, "Fit");
-        let frame = rect_of(&drawn, "Frame sel.");
+        let frame = rect_of(&drawn, "Frame selected");
         let rail = rect_of(&drawn, if view3d { "Orbit" } else { "Walls" });
         assert!(fit.min.x > rail.max.x, "{fit:?} is not right of the rail");
-        assert!(frame.min.x > fit.max.x - 1.0, "Frame sel. follows Fit");
+        assert!(frame.min.x > fit.max.x - 1.0, "Frame selected follows Fit");
         assert!(fit.min.y > 40.0 && fit.max.y < SIZE.y - 40.0, "{fit:?}");
         assert!(fit.max.x < SIZE.x - 300.0, "{fit:?} is under the panel");
         let scale = drawn.iter().find(|(t, _)| t.starts_with("1 px = "));
@@ -245,7 +245,7 @@ fn the_status_line_is_the_only_bottom_bar() {
                 );
             }
         }
-        for label in ["Fit", "Frame sel.", "Undo", "Redo", "Plan", "3D"] {
+        for label in ["Fit", "Frame selected", "Undo", "Redo", "Plan", "3D"] {
             assert!(rect_of(&drawn, label).max.y < status.min.y, "{label}");
         }
     }

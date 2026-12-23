@@ -307,7 +307,7 @@ fn form(ui: &mut egui::Ui, new: &mut NewMaterial, cancel: &mut bool) -> bool {
         ui.strong("New material");
         ui.horizontal(|ui| {
             ui.label("Name");
-            ui.text_edit_singleline(&mut new.name);
+            crate::widgets::name_box(ui, &mut new.name);
         });
         ui.horizontal(|ui| {
             ui.label("Base color");

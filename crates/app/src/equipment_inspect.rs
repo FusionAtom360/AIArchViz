@@ -143,10 +143,9 @@ impl App {
                         tag_cell(ui, tag, warning);
                     } else {
                         let mut text = shown;
-                        ui.add(
-                            egui::TextEdit::singleline(&mut text)
-                                .desired_width(FIELD)
-                                .interactive(false),
+                        crate::widgets::value_box(
+                            ui,
+                            egui::TextEdit::singleline(&mut text).interactive(false),
                         );
                         tag_cell(ui, locked, None);
                     }

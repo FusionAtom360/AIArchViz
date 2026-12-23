@@ -15,8 +15,8 @@ use archviz_core::Uuid;
 use eframe::egui;
 use std::collections::BTreeMap;
 
-/// The width of a value field.
-pub(crate) const FIELD: f32 = 84.0;
+pub(crate) use crate::widgets::FIELD;
+use crate::widgets::value_box;
 /// What a dimension row keeps for its status and buttons.
 const ROW_TAIL: f32 = 150.0;
 
@@ -85,12 +85,7 @@ pub(crate) fn text_field(
     check: &dyn Fn(&str) -> Result<(), String>,
 ) -> (Option<String>, Option<String>) {
     let mut text = typed.get(key).cloned().unwrap_or_else(|| shown.to_string());
-    let edit = ui
-        .add(
-            egui::TextEdit::singleline(&mut text)
-                .desired_width(FIELD)
-                .hint_text(hint),
-        )
+    let edit = value_box(ui, egui::TextEdit::singleline(&mut text).hint_text(hint))
         .on_hover_text("Type a value and press Enter to propose it");
     if edit.changed() {
         typed.insert(key.to_string(), text.clone());
@@ -132,10 +127,9 @@ pub(crate) fn tag_cell(ui: &mut egui::Ui, tag: &str, warning: Option<String>) {
 pub(crate) fn read_only_row(ui: &mut egui::Ui, label: &str, value: &str, tag: &str) {
     ui.label(label);
     let mut shown = value.to_string();
-    ui.add(
-        egui::TextEdit::singleline(&mut shown)
-            .desired_width(FIELD)
-            .interactive(false),
+    value_box(
+        ui,
+        egui::TextEdit::singleline(&mut shown).interactive(false),
     );
     tag_cell(ui, tag, None);
     ui.end_row();

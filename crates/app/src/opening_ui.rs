@@ -148,9 +148,9 @@ impl App {
         if let Some(edge) = anchor {
             draft.set_anchor(edge);
         }
-        ui.label("Offset, positive toward the wall's far end:");
+        ui.label("Offset, positive toward the wall's far end");
         ui.horizontal(|ui| {
-            ui.add(egui::TextEdit::singleline(&mut draft.offset).desired_width(90.0));
+            crate::widgets::value_box(ui, egui::TextEdit::singleline(&mut draft.offset));
             match dimension::parse_signed(&draft.offset, unit) {
                 Ok(v) => ui.label(format!("reads as {}", format_length(v))),
                 Err(e) => ui.colored_label(WARN, e),
@@ -161,7 +161,7 @@ impl App {
             .into_iter()
             .chain(sill)
         {
-            ui.label(format!("{name} (blank for the catalog default):"));
+            ui.label(format!("{name} (blank for the catalog default)"));
             length_text(ui, text, unit);
         }
         draft.unit = unit;

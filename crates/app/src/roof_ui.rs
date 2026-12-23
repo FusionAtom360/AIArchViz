@@ -101,7 +101,7 @@ impl App {
         });
         ui.horizontal(|ui| {
             ui.label("Pitch rise:run");
-            ui.add(egui::TextEdit::singleline(&mut draft.pitch).desired_width(90.0));
+            crate::widgets::value_box(ui, egui::TextEdit::singleline(&mut draft.pitch));
             if !draft.pitch.trim().is_empty() {
                 match roof::parse_pitch(&draft.pitch) {
                     Ok(p) => ui.label(format!("reads as {}:{}", p.rise, p.run)),

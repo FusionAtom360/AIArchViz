@@ -109,8 +109,8 @@ impl App {
         self.report_view();
     }
 
-    /// Fit and Frame selected at the canvas's bottom left, the plan's scale
-    /// at its bottom right (DEC-57 2).
+    /// Plan, 3D, Fit and Frame selected at the canvas's bottom left, the
+    /// plan's scale at its bottom right (DEC-57 2, T-589).
     fn canvas_overlays(&mut self, ctx: &egui::Context, canvas: egui::Rect) {
         // Clear of the proposal bar, which sits on the canvas's bottom edge.
         let inset = egui::vec2(8.0, -8.0 - self.bar.height);
@@ -121,10 +121,13 @@ impl App {
             .pivot(egui::Align2::LEFT_BOTTOM)
             .show(ctx, |ui| {
                 ui.horizontal(|ui| {
+                    self.view_switch(ui);
+                    // Apart from the two that zoom.
+                    ui.add_space(12.0);
                     for (label, tip, command) in [
                         ("Fit", "Fit the whole model in the view", Command::Fit),
                         (
-                            "Frame sel.",
+                            "Frame selected",
                             "Zoom to the whole selected element",
                             Command::Frame,
                         ),
@@ -209,6 +212,8 @@ impl App {
     }
 }
 
+#[cfg(test)]
+mod consistency_tests;
 #[cfg(test)]
 mod layout_tests;
 #[cfg(test)]

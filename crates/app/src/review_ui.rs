@@ -230,7 +230,7 @@ impl App {
         let before = self.settings.auto_commit;
         let top = ui
             .horizontal(|ui| {
-                ui.label("Auto-commit:");
+                ui.label("Auto-commit");
                 egui::ComboBox::from_id_salt("auto-commit-level")
                     .selected_text(level_name(self.settings.auto_commit))
                     .show_ui(ui, |ui| {
@@ -278,7 +278,7 @@ impl App {
         let now = session.confirm_wait();
         let mut pick = now;
         ui.horizontal(|ui| {
-            ui.label("Assistant waits for Confirm:");
+            ui.label("Assistant waits for Confirm");
             egui::ComboBox::from_id_salt("confirm-wait")
                 .selected_text(wait_name(now))
                 .show_ui(ui, |ui| {

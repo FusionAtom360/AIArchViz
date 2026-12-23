@@ -334,7 +334,7 @@ fn the_old_forms_are_gone_and_the_tab_fits() {
                 !(t.starts_with("Selection: ")
                     || t.starts_with("Change ")
                     || t.starts_with("New ")
-                    || t.starts_with("Thickness ") && t.ends_with("new:")
+                    || t.starts_with("Thickness ") && t.ends_with(", new")
                     || t.starts_with("Seed (")),
                 "{kind:?}: {t} is drawn"
             );

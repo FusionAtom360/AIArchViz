@@ -77,14 +77,14 @@ impl App {
         if let Some(t) = &mut self.equipment.new_type {
             ui.horizontal(|ui| {
                 ui.label("Name");
-                ui.add(egui::TextEdit::singleline(&mut t.name).desired_width(140.0));
+                crate::widgets::name_box(ui, &mut t.name);
             });
             for (name, text) in [
                 ("Width", &mut t.width),
                 ("Depth", &mut t.depth),
                 ("Height", &mut t.height),
             ] {
-                ui.label(format!("{name}:"));
+                ui.label(name);
                 length_text(ui, text, unit);
             }
             let action = t.action(unit);
@@ -129,7 +129,7 @@ impl App {
             format_length(Length::from_nanometers(draft.center.1))
         ));
         if !draft.ceiling {
-            ui.label("Elevation (blank for 0):");
+            ui.label("Elevation (blank for 0)");
             length_text(ui, &mut draft.elevation, unit);
         }
         ui.checkbox(&mut draft.fixed, "Fixed")
@@ -154,8 +154,8 @@ impl App {
                 });
                 for (name, text) in [("Lumens", &mut draft.lumens), ("Kelvin", &mut draft.kelvin)] {
                     ui.horizontal(|ui| {
-                        ui.label(format!("{name} (blank for the default):"));
-                        ui.add(egui::TextEdit::singleline(text).desired_width(70.0));
+                        ui.label(format!("{name} (blank for the default)"));
+                        crate::widgets::value_box(ui, egui::TextEdit::singleline(text));
                     });
                 }
             }

@@ -324,7 +324,7 @@ fn only_a_door_shows_no_sill_in_its_form_and_when_selected() {
         let want: &[&str] = if kind == OpeningKind::Door {
             &[]
         } else {
-            &["Sill (blank for the catalog default):"]
+            &["Sill (blank for the catalog default)"]
         };
         assert_eq!(drawn, want, "the {kind:?} form");
     }

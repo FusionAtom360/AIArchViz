@@ -236,7 +236,7 @@ impl App {
                 ui.label("Image of the paper plan (PNG or JPEG file)");
                 ui.text_edit_singleline(&mut self.underlay_path);
                 ui.label("Name (default: the file name)");
-                ui.text_edit_singleline(&mut self.underlay_name);
+                crate::widgets::name_box(ui, &mut self.underlay_name);
                 import = ui.button("Import image").clicked();
             });
         if import {

@@ -1,14 +1,11 @@
-//! T-333p (DEC-60 1 to 3): Plan, 3D, Undo, Redo and ? at the bottom of the
-//! left rail, the 3D view line in the status bar's right slot, and a Split
-//! button that is visibly a button.
+//! T-333p (DEC-60 1 and 3): the 3D view line in the status bar's right slot,
+//! and a Split button that is visibly a button.
 
 use super::tests::SIZE;
 use crate::App;
-use crate::bar_ui::tests::click_in;
 use crate::bar_ui::tests::open_shop;
 use crate::bar_ui::tests::rect_of;
 use crate::bar_ui::tests::texts_in;
-use crate::rail_ui::RAIL_WIDTH;
 use crate::scene::Entity;
 use crate::status::COORDINATE_SLOT;
 use crate::test_support::collect;
@@ -20,71 +17,13 @@ use eframe::egui::Pos2;
 use eframe::egui::Rect;
 use eframe::egui::Shape;
 
-const GROUP: [&str; 5] = ["Plan", "3D", "Undo", "Redo", "?"];
 /// The status row and its margin under the rail.
 const STATUS: f32 = 40.0;
 /// The top bar's height.
 const TOP_BAR: f32 = 40.0;
 
-/// Every group button is inside the rail (left of its edge and the right
-/// of the window's left edge), in the order Plan 3D / Undo Redo / ?, below
-/// the last tool, and not in the top bar.
-fn check_group(drawn: &[(String, Rect)], last_tool: &str) {
-    let r = |l: &str| rect_of(drawn, l);
-    for label in GROUP {
-        let at = r(label);
-        assert!(
-            at.max.x <= RAIL_WIDTH + 16.0,
-            "{label} {at:?} is not in the rail"
-        );
-        assert!(at.min.y > TOP_BAR, "{label} {at:?} is in the top bar");
-        assert!(
-            at.max.y < SIZE.y - STATUS + 20.0 && at.min.y > SIZE.y - 220.0,
-            "{label} {at:?} is not at the bottom of the rail"
-        );
-        assert!(
-            at.min.y > r(last_tool).max.y,
-            "{label} is not under the tools"
-        );
-    }
-    let (plan, three_d, undo, redo, help) = (r("Plan"), r("3D"), r("Undo"), r("Redo"), r("?"));
-    assert!((plan.center().y - three_d.center().y).abs() < 3.0 && plan.max.x < three_d.min.x);
-    assert!((undo.center().y - redo.center().y).abs() < 3.0 && undo.max.x < redo.min.x);
-    assert!(plan.max.y < undo.min.y, "Undo is not under Plan");
-    assert!(undo.max.y < help.min.y, "? is not under Undo");
-}
-
-/// DEC-60 2, in the plan.
-#[test]
-fn the_plan_rail_ends_with_plan_3d_undo_redo_and_help() {
-    let (ctx, mut app) = open_shop("rail-bottom-plan");
-    let drawn = texts_in(&ctx, &mut app, SIZE);
-    check_group(&drawn, "Phases");
-}
-
-/// DEC-60 2, in 3D.
-#[test]
-fn the_3d_rail_ends_with_plan_3d_undo_redo_and_help() {
-    let (ctx, mut app) = open_shop("rail-bottom-3d");
-    app.view3d = true;
-    let drawn = texts_in(&ctx, &mut app, SIZE);
-    check_group(&drawn, "Section");
-}
-
-/// Every control still works from its new place.
-#[test]
-fn the_buttons_at_the_bottom_of_the_rail_still_work() {
-    let (ctx, mut app) = open_shop("rail-bottom-click");
-    click_in(&ctx, &mut app, SIZE, "3D");
-    assert!(app.view3d);
-    click_in(&ctx, &mut app, SIZE, "Plan");
-    assert!(!app.view3d);
-    assert!(!app.walkthrough.open);
-    click_in(&ctx, &mut app, SIZE, "?");
-    assert!(app.walkthrough.open);
-}
-
-/// With no project there is no rail, so the top bar keeps ?.
+/// With no project the top bar has ? alone (consistency_tests.rs has the
+/// places with one open).
 #[test]
 fn with_no_project_the_help_button_stays_in_the_top_bar() {
     let ctx = context();

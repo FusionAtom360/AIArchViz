@@ -13,7 +13,7 @@ move. The pictures below show the example shop that comes with the program.
   a sentence that says what will happen. If it is not what you meant, press Discard.
 - **Lengths are in feet and inches.** They are shown to 1/16 of an inch. A value with a `~`
   in front of it is not on that 1/16 inch grid, so it is a close figure, not an exact one.
-- **Everything can be undone.** Undo and Redo are at the bottom left, and `Ctrl+Z` and
+- **Everything can be undone.** Undo and Redo are on the top bar, and `Ctrl+Z` and
   `Ctrl+Y` work when no text box is selected.
 - **The program tells you what it has guessed.** A value ArchViz had to assume (a wall
   thickness you did not state, for example) is marked *proposed*, and it is listed on the
@@ -100,7 +100,7 @@ you are doing a long run of small edits you trust.
 
 ## 6. See it in 3D
 
-Press *3D view* at the bottom left.
+Press *3D* at the bottom left of the drawing.
 
 ![The shop in 3D](user-guide/05-3d.jpg)
 
@@ -111,7 +111,7 @@ Press *3D view* at the bottom left.
 - **Section:** tick *Section* and type a height, such as `4'`, to cut the building at that
   height. *Keep below* chooses which half you keep.
 
-Press *3D view* again to return to the plan.
+Press *Plan*, beside it, to return to the plan.
 
 ## 7. Export
 
@@ -142,7 +142,7 @@ two things, you will be asked which. You can ignore the assistant entirely.
 - **A message in the review panel:** read it before you confirm. It names what is in
   conflict, for example two measurements that cannot both be true.
 - **A value with `~`:** it is off the 1/16 inch grid. Retype it if you need it exact.
-- **You pressed Confirm by mistake:** press *Undo* at the bottom left.
+- **You pressed Confirm by mistake:** press *Undo* on the top bar.
 - **The program closed unexpectedly:** open the project again. Every confirmed change was
   saved when it was made.
 

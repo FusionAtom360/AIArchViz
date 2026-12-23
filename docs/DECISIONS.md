@@ -1055,3 +1055,11 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Spec section: 14 ("Phase 6 (v2): IFC import, Layer B, roofs"). docs/SPEC.md is not edited.
 - Status: the phase and its focus were asked for by the owner on 2026-12-22 (consistency, quality of life, UI polish, usability, photorealism, critical issues). Placing the spec's v2 work after it is Proposed.
 - Decision: Phase 6 of the plan is this work. The spec's v2 phase keeps its content and comes later, with a number given when it is planned.
+
+## DEC-123: The places of the view, step and help buttons, and the panels' rules
+- Date: 2026-12-22
+- Task or spike: T-589
+- Spec section: none changed.
+- Status: the places are the owner's own report; the rest is Proposed.
+- Decision (owner): Plan and 3D are over the canvas, left of Fit and Frame selected; Undo and Redo are on the top bar after Export…; ? is at the right of the top bar; "Door clearances" is a rail row like the others; the Library window keeps one size on every tab; "Cancel is off while it converts." is removed; value boxes are the wall's width. This supersedes DEC-60 (2).
+- Proposed: the rules in docs/mockups/panel-inventory.md, "Consistency audit": name boxes 140 wide; choices filled; "Library…" a rail row; no colon after a field's label; source words in place of internal names; "Frame sel." written out; Plan and 3D drawn as filled choices over the canvas, like the two buttons beside them.
