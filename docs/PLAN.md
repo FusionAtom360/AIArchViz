@@ -1665,6 +1665,120 @@ Added at the owner's request. The bugs (T-606 to T-612) run before the rest of t
 
 - Done when: tests for both of the last sentence's rules, and that a source works once added.
 
+### Fixes from the Phase 4 review
+
+Drafted at the owner's request (2026-12-23) from docs/REVIEW-4.md, which gives file and line for each finding. None is started. The numbers go on from T-631 because only ten are free from T-490 (section 12). Findings that need no new task are in the table at the end.
+
+Order: T-633, T-634 and T-632 first, and no installer goes to anyone before them. Then T-635 to T-640. T-636 waits for T-605, and T-641 for T-605 and T-614 as well. T-642 to T-647 can run at any point, except that T-644 waits for T-613 and T-614. T-648 comes last.
+
+**T-632 Uninstall removes only what the product wrote.** Spec 3.1; REVIEW-4 H-1, H-7; T-407. Depends on T-634, which decides where the viewer writes.
+
+- Build: the uninstaller removes the files it installed and the run-time files the app and viewer are known to write, named one by one; `[UninstallDelete]` no longer names `{app}`. Find those files by running both programs, not from memory. Screenshots and any file the product did not write stay, with their folder. Installing into a folder that already holds other files is refused or put in a subfolder. The recent list in `%APPDATA%\ArchViz` goes with the last installed version, not while another version is still there. `snapshot` in `xtask/src/package.rs` also looks at the app data folders, and `--verify` starts the app and the viewer before it uninstalls.
+- Done when: `--verify` passes with both programs having run; a file put in the install folder by hand and a screenshot both survive an uninstall; with two versions installed, removing one keeps the recent list and removing the other removes it; the test that asserts today's deletion of `{app}` is replaced.
+
+**T-633 The installer holds only the product, built from one commit.** REVIEW-4 H-2, M-3; T-407.
+
+- Build: `cargo xtask package` copies the viewer from a list of what belongs in it, without `Saved`, crash dumps, logs, screenshots or `.pdb` files; an unexpected file stops the build and is named. `ue-build` records the commit it was built from, and whether the tree was clean, beside the viewer; `package` refuses a viewer from another commit or an unclean tree. First unpack `ArchViz-Setup-0.4.0.exe` and record in DECISIONS.md whether it holds the owner's logs. If it does and it was given to anyone, tell the owner.
+- Done when: tests with a stand-in viewer folder show that `Saved` and a `.pdb` are left out, that an unknown file stops the build, and that a viewer from another commit is refused; the unpacked new installer has no file containing the Windows user name of the machine that built it.
+
+**T-634 Development or Shipping build for the client.** REVIEW-4 M-11. Starts with a DECISIONS.md entry for the owner's approval.
+
+- Build: package both and compare: that the viewer still takes its command line, that `-ArchVizReport` and the packaged test still work, where `Saved` and the screenshots go, the frame time and the size. Recommendation to confirm: the client gets Shipping, and the tests keep Development. Screenshots go to a folder the user can find, outside the install folder, in either case.
+- Done when: the comparison and the choice are in DECISIONS.md; the installer carries the chosen build; the packaged L-room test passes on it, or on Development with the reason recorded; a screenshot taken in the installed viewer is outside the install folder and the viewer says where.
+
+**T-635 License texts in the installer.** D-19; REVIEW-4 M-10. Depends on T-633.
+
+- Build: the installer places the GPLv3 text, the MIT text of the plugin, where to get the source of that exact version, and the notices of the Rust crates and of Unreal, with those of Blender and FreeCAD already there. The crates' notices are made from `Cargo.lock` by a tool, listed in docs/DEPENDENCIES.md, not by hand. The app shows where they are.
+- Done when: a test fails when a crate in the release binaries has no notice; the files are in the unpacked installer; two runs on one commit give the same bytes.
+
+**T-636 The installed viewer opens a scene without a command line.** Spec 1.1, 1.2; REVIEW-4 H-3; Q-128 3, Q-320, DEC-124. Depends on T-605. Mockup first, for the owner's review.
+
+- Today: the Start Menu entry passes no folder, so the viewer opens on nothing. T-605 adds a message and T-614 a launch from the app. This task is for a client who has the viewer and a package but not the project.
+- Build: a start without `-ArchVizPackage` offers "Open a scene folder" and the last packages opened, on T-605's screen. A folder that is not a package shows the loader's reason and can be chosen again. Changes DEC-124's "says how to give one", so it needs a DECISIONS.md entry. A run with `-ArchVizReport` or `-ArchVizSpike` never waits for a choice.
+- Done when: automation tests cover choosing a package, a folder that is not one, a last package that is gone, and an unattended run; the installed Start Menu entry reaches a loaded scene with the mouse alone; section 12 of docs/USER-GUIDE.md no longer needs a command line.
+
+**T-637 Importing selections never undoes a newer choice.** Spec 12.3; REVIEW-4 H-5, M-5; Q-123. Starts with a DECISIONS.md entry, since it adds to the file format.
+
+- Build: each entry of `selections.json` also holds the option the document had when the choice was made, and keeps it when the package is exported again (T-613). On import: a slot the viewer did not change is skipped; one the document has not changed since is applied; one changed in both places is reported as a conflict and applied only when the user says so. A slot or option that no longer exists is reported by its label and skipped, and the rest is imported. A file without the new field still imports, but every slot that differs is a conflict. One import stays one commit and one undo.
+- Done when: CLI tests for each case above, including REVIEW-4's two probes (a newer choice kept, a removed slot not refusing the file); a UE automation test writes a file from a package the CLI exported, and a Rust test imports that same file.
+
+**T-638 Bring viewer choices back in the app.** Spec 12.3; REVIEW-4 H-4. Depends on T-637.
+
+- Build: an "Import choices from UE5" action beside the scene package export. It looks in the last export folder first and lets the user pick a file. The choices appear as a proposal in the review bar, by label, with each conflict of T-637 as a choice between the document's option and the viewer's. The assistant gets no tool for it.
+- Done when: app tests import from the last export, from a picked file and with a conflict decided each way, and undo it in one step; a file of another project shows the reason; docs/USER-GUIDE.md no longer tells the client to ask the designer.
+
+**T-639 Commands for saved viewpoints and the walk start.** Spec 6, 8.2, 12.6; REVIEW-4 H-6. T-619 depends on it: this task is core and export, T-619 the app.
+
+- Build: commands that create, change and delete a camera bookmark (name, position, heading, eye height) and that set and clear the default walk start. An eye height not stated is the default and Proposed, as 12.6 says. Every length is a `Length`. The assistant is not offered them unless T-583's audit is extended to say so (DEC-190).
+- Done when: core tests for each command, its undo and its refusals; the bookmark and walk start are in scene.json; `ArchViz.Bookmarks` also runs on a package the CLI exported from a document built with these commands; existing golden files are unchanged.
+
+**T-640 One command runs the Unreal checks.** REVIEW-4 M-2, REVIEW-5 M-6.
+
+- Build: `cargo xtask check-ue` runs the editor automation suite and the packaged test, independent parts at the same time where the engine allows it, and writes the commit and the result to a tracked file. A test that skips itself is counted as skipped, not passed. `cargo xtask package` refuses when the record is missing, failed or from another commit of `ue/` or the Scene Package writer. `cargo xtask check` says when the record is out of date, without failing. CI stays without Unreal, since the hosted machines do not have it.
+- Done when: tests with stand-in results cover pass, fail, skipped and out of date; one real run is recorded; the six `...Probe` tests show as skipped.
+
+**T-641 Acceptance on the client's machine, G-11.** Spec 1.1; REVIEW-4 H-8. The owner runs it. Depends on T-632 to T-640, T-605 and T-614.
+
+- Today: T-408 is marked completed on the owner's instruction, with no G-11 result recorded. The v1 checklist in section 12 asks for one.
+- Build: the agent writes a one-page test card in the form of docs/G-5.md: install, open the first use case, change a choice in the viewer, bring it back, save a viewpoint, uninstall. The owner runs it with the client and reports.
+- Done when: the date, the installer version, each step's result and the client's words are in docs/PROGRESS.md, and each problem found is a task. Or the owner records in DECISIONS.md that v1 is accepted without it.
+
+**T-642 The viewer checks the package's manifest.** Spec 11.3; REVIEW-4 M-4. Starts with a DECISIONS.md entry: 11.3 defines `manifest.sha256` but not who checks it.
+
+- Build: the loader compares each file it reads with the manifest and refuses the package with the name of the first file that differs or is missing from the list. `selections.json` is not in the manifest and is not checked. A reload does the same and keeps the scene on screen when it fails.
+- Done when: automation tests for a changed mesh, a changed scene.json, a missing entry and a good package; the load time of the 500-element package before and after is in DECISIONS.md.
+
+**T-643 IES profiles light the room.** Spec 6, 11.3, 12.4; REVIEW-4 M-7; Q-122 (a). Starts with a DECISIONS.md entry, since 11.3 names no place for the files.
+
+- Build: importing an IES file stores it as an asset; the exporter copies it to `assets/<sha256>.ies`, lists it in the manifest and names it in scene.json; the viewer applies it at run time without the editor, with the light's lumens unchanged. First a spike: whether a packaged build can make an IES texture at run time. If it cannot, stop and write a QUESTIONS.md entry. A profile that cannot be read leaves the light as it is and stays on the list as not applied.
+- Done when: converter, export and automation tests, with a malformed file among them; the light is no longer listed as not applied; before and after pictures of one fixture on a wall for the owner.
+
+**T-644 The assistant's `push_to_ue`.** Spec 9.1 (T2); REVIEW-4 M-6. Depends on T-613 and T-614. Starts with a QUESTIONS.md entry: what the tool does when no viewer is open, and whether it may start one.
+
+- Build: the tool exports the scene package to the folder last used and has an open viewer reload it. It takes no path and overwrites only an export of this project. It says what it did, or why it could not.
+- Done when: tool tests at each tier, with no earlier export, with an open viewer (a stand-in) and with none; the result is within the 9.8 bound; `docs/MCP.md` and `crates/cli/src/tools/specs.rs` no longer say it is not available.
+
+**T-645 Close the open Unreal records.** Spec 12.5, 12.6, 17, D-19, S-2; REVIEW-4 M-8, M-9. No code.
+
+- Build: three DECISIONS.md entries for the owner. (1) Load and reload time for S-2: three runs of `cargo xtask ue-spike` with nothing else running, and a limit to accept. (2) The MIT plugin against the current Epic EULA: the clauses that matter, by number and link, and what is unclear. This is not legal advice; the owner decides whether to ask a lawyer. (3) Whether Movie Render Queue works in a packaged 5.8 build, from the engine's documentation and source.
+- Done when: the three entries have their sources and the owner's answer.
+
+**T-646 Adversarial review of T-320 to T-339.** REVIEW-4 M-12. A review: it fixes nothing, and runs in a session that wrote none of that code.
+
+- Build: the /review-phase steps for those tasks only, written to docs/REVIEW-3B.md. Auto-commit (T-322) comes first: try to get a change committed without the confirmation spec 8 asks for.
+- Done when: the report has every Done when line and MUST of those tasks with its proof, and each finding has a severity, a file and a line.
+
+**T-647 A test for each MUST that only reading proves.** Spec 12.1, 12.2, D-19; REVIEW-4, the Done-when table.
+
+- Build: tests in `cargo xtask check`, without Unreal: the plugin's modules and includes name nothing of `crates` (D-19); no runtime module depends on Python or an editor module (12.2). An automation test: the triangles on screen are the package's, by count and corner positions, for the L-room (12.1).
+- Done when: each test fails on a deliberate violation, shown once in the session, and passes on the code as it is.
+
+**T-648 Close Phase 4.** REVIEW-4 M-13. Depends on T-632 to T-647, except where the owner has recorded why one is not needed.
+
+- Build: check each finding of docs/REVIEW-4.md against what was done. The owner approves the `phase-4` tag; its message says that it is late and that `v0.4.0` already held Phase 5 work.
+- Done when: every finding has a closing task or a DECISIONS.md entry, and the tag is on origin.
+
+| REVIEW-4 finding | Task |
+| --- | --- |
+| H-1, H-7 | T-632 |
+| H-2, M-3 | T-633 |
+| H-3 | T-636, with T-605 and T-614 |
+| H-4 | T-638 |
+| H-5, M-5 | T-637 |
+| H-6 | T-639, with T-619 |
+| H-8 | T-641 |
+| M-1 | T-605, as already planned |
+| M-2 | T-640 |
+| M-4 | T-642 |
+| M-6 | T-644 |
+| M-7 | T-643 |
+| M-8, M-9 | T-645 |
+| M-10 | T-635 |
+| M-11 | T-634 |
+| M-12 | T-646 |
+| M-13 | T-648 |
+| M-14 | None: T-520 already split the files |
+
 ### Candidates, not tasks yet
 
 Open points already on record that fit this phase. Each becomes a task, with its own Build and Done when, only when the owner picks it.
