@@ -7,11 +7,33 @@ use archviz_core::ProjectUnit;
 use archviz_core::format_length;
 use eframe::egui;
 
+/// The width of every box that takes a length or a number: the wall's in
+/// Inspect (T-589).
+pub(crate) const FIELD: f32 = 84.0;
+/// The width of every box that takes a name.
+pub(crate) const NAME_FIELD: f32 = 140.0;
+
+/// A one-line box exactly `width` wide, whatever holds it: `desired_width`
+/// alone lets a grid shrink the box to its column (T-589).
+pub(crate) fn sized(ui: &mut egui::Ui, width: f32, edit: egui::TextEdit<'_>) -> egui::Response {
+    let height = ui.spacing().interact_size.y;
+    ui.add_sized([width, height], edit.desired_width(width))
+}
+
+/// `sized` at the width of a length or a number box.
+pub(crate) fn value_box(ui: &mut egui::Ui, edit: egui::TextEdit<'_>) -> egui::Response {
+    sized(ui, FIELD, edit)
+}
+
+/// `sized` at the width of a name box.
+pub(crate) fn name_box(ui: &mut egui::Ui, text: &mut String) -> egui::Response {
+    sized(ui, NAME_FIELD, egui::TextEdit::singleline(text))
+}
+
 /// A button for one choice of a group, or a switch such as Split: filled
 /// like every other button, and highlighted while it is the choice made or
 /// the mode on. `Button::selectable` has no fill while off, which on a panel
-/// reads as plain text (DEC-60 3). The rail and the Plan/3D switch keep the
-/// flat form their mockups draw.
+/// reads as plain text (DEC-60 3). The rail's rows and the tabs stay flat.
 pub(crate) fn choice<'a>(on: bool, text: impl egui::IntoAtoms<'a>) -> egui::Button<'a> {
     egui::Button::new(text).selected(on)
 }
@@ -38,7 +60,7 @@ pub(crate) fn length_input_with(
 ) -> Option<Length> {
     let mut out = None;
     ui.horizontal(|ui| {
-        ui.add(egui::TextEdit::singleline(text).desired_width(90.0));
+        value_box(ui, egui::TextEdit::singleline(text));
         let parsed = parse(text, unit);
         if !text.trim().is_empty() {
             match &parsed {
@@ -60,7 +82,7 @@ pub(crate) fn length_input_with(
 /// parser echo (5.2).
 pub(crate) fn length_text_signed(ui: &mut egui::Ui, text: &mut String, unit: ProjectUnit) {
     ui.horizontal(|ui| {
-        ui.add(egui::TextEdit::singleline(text).desired_width(90.0));
+        value_box(ui, egui::TextEdit::singleline(text));
         if !text.trim().is_empty() {
             match dimension::parse_signed(text, unit) {
                 Ok(v) => ui.label(format!("reads as {}", format_length(v))),
@@ -77,7 +99,7 @@ pub(crate) fn length_text(ui: &mut egui::Ui, text: &mut String, unit: ProjectUni
 
 /// `length_text` in the row the caller is laying out.
 pub(crate) fn length_text_inline(ui: &mut egui::Ui, text: &mut String, unit: ProjectUnit) {
-    ui.add(egui::TextEdit::singleline(text).desired_width(90.0));
+    value_box(ui, egui::TextEdit::singleline(text));
     if !text.trim().is_empty() {
         match dimension::parse_value(text, unit) {
             Ok(v) => ui.label(format!("reads as {}", format_length(v))),

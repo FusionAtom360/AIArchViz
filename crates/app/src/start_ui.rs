@@ -155,7 +155,7 @@ impl App {
             form_label(ui, "Default unit");
             for (feet, name) in [(false, "Inches"), (true, "Feet")] {
                 if ui
-                    .selectable_label(self.frame.new_feet == feet, name)
+                    .add(crate::widgets::choice(self.frame.new_feet == feet, name))
                     .clicked()
                 {
                     self.frame.new_feet = feet;

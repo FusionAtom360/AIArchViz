@@ -13,6 +13,9 @@ use crate::browser::items::Section;
 use crate::import_ui::{Item, Kind, LibraryTab};
 
 const CAP_HINT: &str = "A cap is dollars and cents, like 500 or 25.50.";
+/// The height the browser's buttons, search, filters and count take above
+/// its items.
+const BROWSER_HEAD: f32 = 110.0;
 
 impl App {
     /// The Library window, when it is open.
@@ -137,12 +140,27 @@ impl App {
                     LibraryTab::Textures => Some(Section::Textures),
                     LibraryTab::Rules => None,
                 };
-                match section {
-                    Some(section) => {
-                        browse = crate::browser::show(ui, browser, section, height);
+                // One size on every tab (T-589): the body is this high
+                // whatever it holds, and what does not fit scrolls.
+                let body = egui::vec2(width, height + BROWSER_HEAD);
+                let top_down = egui::Layout::top_down(egui::Align::Min);
+                ui.allocate_ui_with_layout(body, top_down, |ui| {
+                    ui.set_min_size(body);
+                    ui.set_max_size(body);
+                    match section {
+                        Some(section) => {
+                            browse = crate::browser::show(ui, browser, section);
+                        }
+                        None => {
+                            egui::ScrollArea::vertical()
+                                .id_salt("library-rules")
+                                .auto_shrink(false)
+                                .show(ui, |ui| {
+                                    rules(ui, &view, assets, &mut acts, &mut cap_bad);
+                                });
+                        }
                     }
-                    None => rules(ui, &view, assets, &mut acts, &mut cap_bad),
-                }
+                });
                 ui.separator();
                 if ui.button("Close").clicked() {
                     close = true;

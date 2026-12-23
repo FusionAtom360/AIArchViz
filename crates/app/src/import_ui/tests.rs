@@ -229,13 +229,14 @@ fn cancel_closes_the_dialog() {
 }
 
 #[test]
-fn cancel_and_esc_are_off_while_a_file_converts_and_the_dialog_says_why() {
+fn cancel_and_esc_are_off_while_a_file_converts() {
     let (ctx, mut app) = opened();
     fill(&mut app);
     let _held = running(&mut app);
     let drawn = texts(&ctx, &mut app);
     at(&drawn, "Converting in the sandbox…");
-    at(&drawn, "Cancel is off while it converts.");
+    // T-589: the owner had the sentence removed.
+    assert!(!drawn.iter().any(|(t, _)| t.starts_with("Cancel is off")));
     click_on(&ctx, &mut app, "Cancel");
     shapes_after(&ctx, &mut app, Pos2::new(1200.0, 600.0), escape_press());
     assert_eq!(app.import_ui.state, ImportState::Converting);

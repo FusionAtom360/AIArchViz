@@ -133,10 +133,9 @@ impl App {
             .show(ui, |ui| {
                 ui.label("Length");
                 let mut shown = length;
-                ui.add(
-                    egui::TextEdit::singleline(&mut shown)
-                        .desired_width(FIELD)
-                        .interactive(false),
+                crate::widgets::value_box(
+                    ui,
+                    egui::TextEdit::singleline(&mut shown).interactive(false),
                 );
                 tag_cell(ui, driven, None);
                 ui.end_row();

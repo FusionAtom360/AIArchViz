@@ -341,7 +341,7 @@ impl Viewer {
                 }
             });
         ui.label("at");
-        ui.add(egui::TextEdit::singleline(&mut self.section_text).desired_width(90.0));
+        crate::widgets::value_box(ui, egui::TextEdit::singleline(&mut self.section_text));
         match crate::dimension::parse_signed(&self.section_text, unit) {
             Ok(v) => ui.label(format!("reads as {}", format_length(v))),
             Err(e) => ui.colored_label(crate::WARN, e),

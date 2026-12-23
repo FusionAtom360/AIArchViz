@@ -426,14 +426,8 @@ impl App {
                     let button = egui::Button::new("Cancel");
                     clicks.cancel = ui.add_enabled(!locked, button).clicked();
                 });
-                match state {
-                    ImportState::Converting => {
-                        ui.label("Cancel is off while it converts.");
-                    }
-                    ImportState::Waiting => {
-                        ui.label("Cancel is off: the result waits for the proposal.");
-                    }
-                    _ => {}
+                if let ImportState::Waiting = state {
+                    ui.label("Cancel is off: the result waits for the proposal.");
                 }
             });
         if gone {

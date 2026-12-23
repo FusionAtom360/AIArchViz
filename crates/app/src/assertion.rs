@@ -155,10 +155,9 @@ impl App {
         });
         ui.horizontal(|ui| {
             ui.label("At least");
-            ui.add(
-                egui::TextEdit::singleline(&mut self.assertions.value)
-                    .desired_width(60.0)
-                    .hint_text("e.g. 3 ft"),
+            crate::widgets::value_box(
+                ui,
+                egui::TextEdit::singleline(&mut self.assertions.value).hint_text("e.g. 3 ft"),
             );
         });
         if ui.button("Propose clearance").clicked() {

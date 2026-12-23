@@ -104,7 +104,12 @@ pub(super) fn toolbar(
             (Layout::Large, "Large"),
             (Layout::List, "List"),
         ] {
-            ui.selectable_value(layout, this, label);
+            if ui
+                .add(crate::widgets::choice(*layout == this, label))
+                .clicked()
+            {
+                *layout = this;
+            }
         }
         ui.add_space(24.0);
         let (label, kind) = match section {

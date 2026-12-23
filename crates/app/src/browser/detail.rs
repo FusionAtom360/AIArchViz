@@ -81,9 +81,9 @@ fn editing(ui: &mut egui::Ui, item: &Item, edit: &mut Edit, acts: &mut Vec<Brows
     ui.separator();
     ui.horizontal(|ui| {
         ui.label("Width");
-        ui.add(egui::TextEdit::singleline(&mut edit.width).desired_width(90.0));
+        crate::widgets::value_box(ui, egui::TextEdit::singleline(&mut edit.width));
         ui.label("Height");
-        ui.add(egui::TextEdit::singleline(&mut edit.height).desired_width(90.0));
+        crate::widgets::value_box(ui, egui::TextEdit::singleline(&mut edit.height));
     });
     if ui.button("Edit tile size").clicked() {
         acts.push(Browse::TileSize(id));

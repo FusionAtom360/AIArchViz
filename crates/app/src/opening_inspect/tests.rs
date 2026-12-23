@@ -297,7 +297,7 @@ fn the_old_form_is_gone_and_the_tab_fits() {
                 || t == "Resize"
                 || t == "Move"
                 || t.starts_with("Offset from")
-                || t.ends_with("; new:")),
+                || t.ends_with(", new")),
             "{t} is drawn"
         );
         assert!(r.max.y <= 1080.0, "{t} is below the window: {r:?}");

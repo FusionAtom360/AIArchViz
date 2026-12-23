@@ -9,9 +9,9 @@ Source: `info()` in crates/app/src/info_ui.rs, `layout()` in main.rs, bar_ui.rs,
 | Top bar rows 1 to 4: project folder, Browse, Recent, Open, Close | Open project | Top bar: Open… (a popup with the folder field and Recent list); Close under the project name (a small menu) |
 | New project name, default unit, building name, Create in project folder | Start screen | 05-start.svg, only with no project open |
 | Save copy, Export | Top bar | Save copy…, Export… (popups) |
-| Walkthrough button | Help | Top bar `?` |
+| Walkthrough button | Help | Top bar `?`, at the right (T-589) |
 | Walkthrough panel (left) | Panel | Still `Panel::left` between the rail and the canvas, 260 wide; new frame, shed figure, Steps list, Done: 10-walkthrough-first-run.svg to 13, walkthrough-flow.md (approved) |
-| Bottom bar: 3D view, Fit, Frame selected, Undo, Redo | Bar | Plan/3D switch and Undo, Redo in the top bar; Fit and Frame selected as a canvas overlay |
+| Bottom bar: 3D view, Fit, Frame selected, Undo, Redo | Bar | Plan, 3D, Fit and Frame selected over the canvas, bottom left; Undo, Redo in the top bar after Export… (T-589, superseding DEC-60 (2)) |
 | Bottom bar: Draw walls, Dimension, Opening, Equipment, Room, Measure, Phases, Split | Bar | Left rail (Select, Draw group, Annotate group, Show group) |
 | Bottom bar in 3D: Orbit, Walk, Measure, Section and its axis, at, Keep below | Bar | Left rail (Camera, Inspect groups); section fields in Inspect |
 | Status line and pointer coordinates | Bar | Status line, unchanged |
@@ -152,3 +152,32 @@ The material popup, listing element types. It is used to choose the type of an i
 | Operator parameter "Fixture": a combo box of type names | The popup |
 
 The larger picture reads name, "Size: W x D x H", fidelity and license. A type with another footprint than the item's is marked "!" where a variant is added, and picking it shows why and proposes nothing. The catalog's light fixtures (cans of 4, 5 and 6 in; strips of 1, 2 and 4 tubes, 2, 4 and 8 ft) are listed under "Library" though the project has no type for them yet; picking one proposes its type with the change.
+
+## Consistency audit (T-589)
+
+Rules the panels now follow:
+
+| Rule | Where |
+| --- | --- |
+| A box for a length or a number is 84 wide (the wall's in Inspect); a box for a name is 140 | `widgets::value_box`, `name_box` |
+| A button that is one choice of a group is filled, and highlighted while chosen; rail rows and tabs stay flat | `widgets::choice` |
+| Every rail button is a flat row: label at the left, key at the right if it has one | `rail_ui::flat_button` |
+| A label before a box or a choice has no trailing colon; a line that introduces a list keeps it | all panels |
+| A value's source reads "stated", "Proposed" or "Derived" | all panels |
+
+Fixed:
+
+| Found | Was | Now |
+| --- | --- | --- |
+| Value boxes in Inspect | 60, 70, 90, and 84 shrunk by a grid to less than 84 | 84 |
+| Value boxes in Constraints, Project, the 3D section and the Library's tile size | 60 and 90 | 84 |
+| New material's name, underlay's name | the default width | 140 |
+| "Door clearances" | a tick box among rail buttons | a rail row |
+| "Library…" | a filled, centered button among flat rows | a rail row, highlighted while the window is open |
+| Default unit (start screen, project menu, Project settings), Small, Medium, Large, List | flat when off, reading as text | filled choices |
+| "Width:", "New name:", "Default unit:", "Auto-commit:" and the like beside "Name", "Thickness" | colons on some labels | no colons |
+| The Room tool's and Storey settings' current values | "(UserStated)", "(ProposedDefault)" | "(stated)", "(Proposed)" |
+| "Frame sel." | abbreviated; the messages say "Frame selected" | "Frame selected" |
+| Library window | height changed with the tab | one size |
+
+Left as they are and asked about: Q-210.

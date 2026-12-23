@@ -150,7 +150,7 @@ impl App {
         let mut chosen = None;
         ui.separator();
         ui.horizontal_wrapped(|ui| {
-            ui.label("Dimension kind:");
+            ui.label("Dimension kind");
             for kind in dimension::Kind::ALL {
                 let on = tool.kind() == kind;
                 if ui

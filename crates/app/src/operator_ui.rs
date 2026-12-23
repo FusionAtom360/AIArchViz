@@ -295,9 +295,9 @@ impl App {
                     match p.unit.as_str() {
                         "length" | "integer" => {
                             let hint = p.default.as_ref().map(|d| shown(&doc, p, d));
-                            ui.add(
+                            crate::widgets::value_box(
+                                ui,
                                 egui::TextEdit::singleline(text)
-                                    .desired_width(crate::inspect_rows::FIELD)
                                     .hint_text(hint.unwrap_or_default()),
                             );
                         }

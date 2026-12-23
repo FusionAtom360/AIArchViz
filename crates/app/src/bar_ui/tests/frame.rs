@@ -100,7 +100,7 @@ fn frame_selected_puts_the_whole_selection_on_screen_in_the_plan() {
             texts(&ctx, &mut app);
             app.plan.selected = Some(entity);
             if button {
-                click_on(&ctx, &mut app, "Frame sel.");
+                click_on(&ctx, &mut app, "Frame selected");
             } else {
                 press_f(&ctx, &mut app);
             }
@@ -151,7 +151,7 @@ fn frame_selected_puts_the_whole_selection_on_screen_in_the_3d_view() {
             app.viewer.selected = Some(id);
             let before = app.viewer.camera.pose();
             if button {
-                click_on(&ctx, &mut app, "Frame sel.");
+                click_on(&ctx, &mut app, "Frame selected");
             } else {
                 press_f(&ctx, &mut app);
             }
@@ -203,7 +203,7 @@ fn frame_selected_changes_nothing_without_a_selection() {
         app.viewer.selected = None;
         let (plan, camera) = (app.plan.visible, app.viewer.camera.pose());
         press_f(&ctx, &mut app);
-        click_on(&ctx, &mut app, "Frame sel.");
+        click_on(&ctx, &mut app, "Frame selected");
         assert_eq!(app.plan.visible, plan, "the plan moved (3D {view3d})");
         assert_eq!(app.viewer.camera.pose(), camera, "the camera moved");
         assert_eq!(crate::test_support::version(&app), version);

@@ -999,3 +999,11 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Status: Approved by the owner 2026-12-22. Supersedes DEC-92 in part.
 - Decision: the "Fixture" picker of "Add ceiling light grid" lists only light fixtures: the catalog's cans and strips, and the project's types that are fixtures. This replaces DEC-92 (8), by which it listed every type. The other uses of the type popup keep their lists, and core still takes any type in the command.
 - Rationale: the owner saw models that are not lights offered for a ceiling light grid.
+
+## DEC-120: The places of the view, step and help buttons, and the panels' rules
+- Date: 2026-12-22
+- Task or spike: T-589
+- Spec section: none changed.
+- Status: the places are the owner's own report; the rest is Proposed.
+- Decision (owner): Plan and 3D are over the canvas, left of Fit and Frame selected; Undo and Redo are on the top bar after Export…; ? is at the right of the top bar; "Door clearances" is a rail row like the others; the Library window keeps one size on every tab; "Cancel is off while it converts." is removed; value boxes are the wall's width. This supersedes DEC-60 (2).
+- Proposed: the rules in docs/mockups/panel-inventory.md, "Consistency audit": name boxes 140 wide; choices filled; "Library…" a rail row; no colon after a field's label; source words in place of internal names; "Frame sel." written out; Plan and 3D drawn as filled choices over the canvas, like the two buttons beside them.

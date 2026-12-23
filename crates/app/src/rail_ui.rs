@@ -256,12 +256,6 @@ impl App {
             .resizable(false)
             .exact_size(RAIL_WIDTH)
             .show(ui, |ui| {
-                // Panels before the content: the bottom group is laid out
-                // first and the tools take what is above it (DEC-60 2).
-                egui::Panel::bottom("rail-bottom")
-                    .resizable(false)
-                    .show_separator_line(false)
-                    .show(ui, |ui| self.rail_bottom(ui));
                 if self.view3d {
                     self.rail_groups(ui, &VIEW_GROUPS, None);
                     ui.add_space(4.0);
@@ -284,22 +278,12 @@ impl App {
         } else {
             format!("Library… ({waiting})")
         };
-        let button = egui::Button::new(label).min_size(egui::vec2(ui.available_width(), 0.0));
+        let open = self.import_ui.library.open;
+        let button = flat_button(open, &label, "", ui.available_width());
         let tip = "Materials, models and textures of the project";
         if ui.add(button).on_hover_text(tip).clicked() {
             self.import_ui.library.open = true;
         }
-    }
-
-    /// Plan and 3D, Undo and Redo, each pair on a row, then ?.
-    fn rail_bottom(&mut self, ui: &mut egui::Ui) {
-        let full = ui.available_width();
-        let half = ((full - ui.spacing().item_spacing.x) / 2.0).floor();
-        ui.add_space(4.0);
-        ui.horizontal(|ui| self.view_switch(ui, half));
-        ui.horizontal(|ui| self.step_buttons(ui, half));
-        self.help_button(ui, full);
-        ui.add_space(4.0);
     }
 
     fn rail_groups(&mut self, ui: &mut egui::Ui, groups: &[(&str, &[Row])], select: Option<&Row>) {
@@ -332,19 +316,39 @@ impl App {
 
     /// The door and window markings, the plan's layer and the 3D decals.
     fn markings_toggle(&mut self, ui: &mut egui::Ui) {
-        ui.checkbox(&mut self.plan.markings, "Door clearances")
-            .on_hover_text("Show door swings, tracks and slider panes");
+        let on = self.plan.markings;
+        let button = flat_button(on, "Door clearances", "", ui.available_width());
+        if ui
+            .add(button)
+            .on_hover_text("Show door swings, tracks and slider panes")
+            .clicked()
+        {
+            self.plan.markings = !on;
+        }
     }
 }
 
 /// The space above the rail's first tool (T-333m).
 const TOP_GAP: f32 = 8.0;
 
+/// The form of every button of the rail: the label at the left, its key, if
+/// it has one, at the right, highlighted while on.
+fn flat_button<'a>(on: bool, label: &'a str, key: &'a str, width: f32) -> egui::Button<'a> {
+    // With no key there is nothing to hold at the right, and the room for
+    // it would wrap "Door clearances".
+    let button = if key.is_empty() {
+        egui::Button::selectable(on, (label, egui::Atom::grow()))
+            .gap(0.0)
+            .wrap_mode(egui::TextWrapMode::Extend)
+    } else {
+        egui::Button::selectable(on, label).shortcut_text(key)
+    };
+    button.min_size(egui::vec2(width, 0.0))
+}
+
 /// One rail row: the label with its key at the right. True when clicked.
 fn rail_button(ui: &mut egui::Ui, row: &Row, on: bool, width: f32) -> bool {
-    let button = egui::Button::selectable(on, row.label)
-        .shortcut_text(row.key)
-        .min_size(egui::vec2(width, 0.0));
+    let button = flat_button(on, row.label, row.key, width);
     let tip = match row.command {
         Some(command) => hover(row.tip, command),
         None => format!("{} ({})", row.tip, row.key),
