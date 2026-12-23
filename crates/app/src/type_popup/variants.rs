@@ -22,17 +22,21 @@ use crate::browser::items;
 use crate::material_popup::Entry;
 use crate::model_import_ui::Job;
 
-/// A download chosen as a variant of `item`.
+/// A download chosen as a variant of `item`, or, with no item, to be placed
+/// from the library (T-592).
 #[derive(Debug, Clone)]
 pub(crate) struct Variant {
-    item: Uuid,
+    item: Option<Uuid>,
     hash: String,
     download: LibraryEntry,
 }
 
 impl Variant {
     fn what(&self, doc: &Document) -> String {
-        let label = doc.occurrences.get(&self.item).map(|o| o.label.to_string());
+        let Some(item) = self.item else {
+            return format!("Place {}", self.download.name);
+        };
+        let label = doc.occurrences.get(&item).map(|o| o.label.to_string());
         let label = label.unwrap_or_else(|| "a removed item".to_string());
         format!("Add {} as a variant of {label}", self.download.name)
     }
@@ -116,12 +120,32 @@ pub(crate) fn download(
 }
 
 impl App {
+    /// "Place" on an accepted download of the library: its model is converted
+    /// and proposed, and placed once it is in the project (T-592).
+    pub(crate) fn place_download(&mut self, ctx: &egui::Context, hash: &str) {
+        let Some(session) = &self.session else {
+            return;
+        };
+        let doc = session.document();
+        let library = session.assets().library;
+        let found = unmade(&doc, &library).find(|(h, _)| h == hash).cloned();
+        let Some(found) = found else {
+            self.message = "Place: that download is no longer listed.".to_string();
+            return;
+        };
+        self.convert_variant(ctx, None, found);
+        // The window stays when the conversion did not start.
+        if self.model_job.is_some() {
+            self.import_ui.library.open = false;
+        }
+    }
+
     /// Converts the download `hash` in the background, to be proposed as a
-    /// variant of `item` when it is ready.
+    /// variant of `item`, or alone to be placed, when it is ready.
     pub(crate) fn convert_variant(
         &mut self,
         ctx: &egui::Context,
-        item: Uuid,
+        item: Option<Uuid>,
         (hash, download): (String, LibraryEntry),
     ) {
         let Some(session) = &self.session else {
@@ -201,10 +225,11 @@ impl App {
                 return;
             }
         };
-        let Some(item) = doc.occurrences.get(&variant.item) else {
+        let item = variant.item.map(|id| (id, doc.occurrences.get(&id)));
+        if let Some((_, None)) = item {
             self.message = format!("{what}: dropped, the item is gone.");
             return;
-        };
+        }
         // The stored model keeps what is known of the download.
         let mut import = prepared.command;
         let from = variant.download.asset;
@@ -224,20 +249,27 @@ impl App {
         };
         let import = command(Action::ImportModel(Box::new(import)));
         let added = Uuid::derive(import.idempotency_key, "command", "0");
-        let slot = doc
-            .variant_slots
-            .iter()
-            .find(|(_, s)| s.kind == VariantKind::Model && s.owner == variant.item);
-        let mut options = slot.map_or_else(|| vec![item.element_type], |(_, s)| s.options.clone());
-        options.push(added);
-        let offer = command(Action::SetVariantSlot(SetVariantSlot {
-            slot: slot.map(|(id, _)| *id),
-            kind: VariantKind::Model,
-            owner: variant.item,
-            options,
-            selected: Some(slot.map_or(item.element_type, |(_, s)| s.selected)),
-        }));
+        let mut commands = vec![import];
+        if let Some((owner, Some(item))) = item {
+            let slot = doc
+                .variant_slots
+                .iter()
+                .find(|(_, s)| s.kind == VariantKind::Model && s.owner == owner);
+            let mut options =
+                slot.map_or_else(|| vec![item.element_type], |(_, s)| s.options.clone());
+            options.push(added);
+            commands.push(command(Action::SetVariantSlot(SetVariantSlot {
+                slot: slot.map(|(id, _)| *id),
+                kind: VariantKind::Model,
+                owner,
+                options,
+                selected: Some(slot.map_or(item.element_type, |(_, s)| s.selected)),
+            })));
+        }
         self.message.clear();
-        self.propose(&what, vec![import, offer]);
+        // True when it waits for review and when it committed at once.
+        if self.propose(&what, commands) && variant.item.is_none() {
+            self.library_use.placing = Some(added);
+        }
     }
 }

@@ -37,6 +37,9 @@ impl App {
         if let Some(c) = &self.calibration {
             return c.instruction();
         }
+        if let Some(apply) = self.apply_instruction() {
+            return apply;
+        }
         if let (Some(d), false) = (&self.opening, self.view3d) {
             let next = if d.second().is_some() {
                 "Propose at the right, or click a wall to start again"

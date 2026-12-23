@@ -102,7 +102,7 @@ impl App {
         if let Some(added) = added {
             if let Some(found) = variants::download(doc, added, &library()) {
                 let ctx = ui.ctx().clone();
-                self.convert_variant(&ctx, id, found);
+                self.convert_variant(&ctx, Some(id), found);
             } else {
                 let mut more = options.clone();
                 more.push(added);

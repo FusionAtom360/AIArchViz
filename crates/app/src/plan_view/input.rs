@@ -119,6 +119,17 @@ impl PlanView {
             {
                 event = Event::Split(point);
             }
+        } else if self.applying {
+            // Apply mode: a click reports where; nothing is selected or
+            // dragged (T-592).
+            self.next = None;
+            self.drag = None;
+            self.preview = None;
+            if response.clicked_by(PointerButton::Primary)
+                && let Some(at) = at
+            {
+                event = Event::Apply(at, viewport.nm(PICK_PX));
+            }
         } else if let Some(tool) = &mut self.walls {
             // Wall mode: clicks place points; nothing is selected or dragged.
             self.drag = None;

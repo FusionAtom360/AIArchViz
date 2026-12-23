@@ -106,6 +106,9 @@ pub(crate) enum Browse {
     TileSize(Uuid),
     Category(Uuid),
     Remove(BTreeSet<Uuid>),
+    /// "Place" on a model, "Apply" on a material (T-592).
+    Place(Key),
+    Apply(Uuid),
 }
 
 /// The toolbar, the items of `section` and the detail pane.
@@ -215,9 +218,19 @@ impl App {
 
     /// Carries out a click of the browser. A proposal or a selection closes
     /// the window, so the proposal bar or the selection is in view.
-    pub(crate) fn run_browse(&mut self, act: Browse) {
+    pub(crate) fn run_browse(&mut self, ctx: &egui::Context, act: Browse) {
         let had_proposal = self.pending.is_some();
         match act {
+            Browse::Place(Key::Model(id)) => {
+                self.import_ui.library.open = false;
+                self.start_place(id);
+            }
+            Browse::Place(Key::Download(hash)) => self.place_download(ctx, &hash),
+            Browse::Place(Key::Material(_) | Key::Texture(_)) => {}
+            Browse::Apply(material) => {
+                self.import_ui.library.open = false;
+                self.start_apply(material);
+            }
             Browse::Import(kind) => self.open_import(kind),
             Browse::Select(entity) => {
                 self.plan.selected = Some(entity);

@@ -12,8 +12,8 @@ use crate::assets_ui::license_line;
 
 /// The side of the larger preview.
 const PREVIEW: u32 = 160;
-/// The height kept for the remove button under the scrolled text.
-const REMOVE_ROW: f32 = 36.0;
+/// The height kept for the row of buttons under the scrolled text.
+const ACTION_ROW: f32 = 36.0;
 
 /// Where a size came from (10.2, D-11).
 fn authority_words(authority: Authority) -> &'static str {
@@ -117,7 +117,7 @@ pub(super) fn show(
     // The last row stays below the scrolled text, so it is always in view.
     egui::ScrollArea::vertical()
         .id_salt("browser-detail")
-        .max_height(ui.available_height() - REMOVE_ROW)
+        .max_height(ui.available_height() - ACTION_ROW)
         .auto_shrink(false)
         .show(ui, |ui| {
             let picture = pictures.get(&item.key, PREVIEW, &item.thumb);
@@ -167,6 +167,24 @@ pub(super) fn show(
             }
         });
     ui.separator();
+    ui.horizontal(|ui| actions(ui, item, acts));
+}
+
+/// The row of buttons: using the item first, then removing it.
+fn actions(ui: &mut egui::Ui, item: &Item, acts: &mut Vec<Browse>) {
+    match &item.key {
+        Key::Material(id) => {
+            if ui.button("Apply").clicked() {
+                acts.push(Browse::Apply(*id));
+            }
+        }
+        Key::Model(_) | Key::Download(_) => {
+            if ui.button("Place").clicked() {
+                acts.push(Browse::Place(item.key.clone()));
+            }
+        }
+        Key::Texture(_) => {}
+    }
     match &item.remove {
         Some(ids) => {
             if ui.button("Remove from project").clicked() {

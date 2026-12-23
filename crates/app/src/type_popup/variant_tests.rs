@@ -184,15 +184,15 @@ fn finish(ctx: &Context, app: &mut App) {
     }
 }
 
-#[test]
-fn a_download_becomes_a_type_and_a_variant_in_one_proposal() {
+/// An open room whose one accepted download, "Box jig", is a real STEP box
+/// of 100 x 200 x 300 mm made by FreeCAD; None without the converters.
+fn box_jig(tag: &str) -> Option<(Context, App)> {
     let config = ModelConfig::discover();
     if !config.tools.freecadcmd.exists() || !config.tools.blender.exists() {
         eprintln!("SKIPPED: FreeCAD and Blender are needed");
-        return;
+        return None;
     }
-    // A real STEP box of 100 x 200 x 300 mm, made by FreeCAD.
-    let dir = std::env::temp_dir().join(format!("archviz-variant-step-{}", std::process::id()));
+    let dir = std::env::temp_dir().join(format!("archviz-{tag}-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap_or_else(|e| panic!("{e}"));
     let script = "import Part\nPart.makeBox(100, 200, 300).exportStep('box.step')\n";
     std::fs::write(dir.join("setup.py"), script).unwrap_or_else(|e| panic!("{e}"));
@@ -205,12 +205,72 @@ fn a_download_becomes_a_type_and_a_variant_in_one_proposal() {
     assert!(made.status.success());
 
     let (hex, download) = entry("Box jig", [3; 32], [mm(100), mm(200), mm(300)]);
-    let (ctx, mut app, project) = open_with("variant-step", &[(hex.clone(), download)]);
+    let (ctx, mut app, project) = open_with(tag, &[(hex.clone(), download)]);
     let library = project.join("library");
     std::fs::create_dir_all(&library).unwrap_or_else(|e| panic!("{e}"));
     std::fs::copy(dir.join("box.step"), library.join(format!("{hex}.step")))
         .unwrap_or_else(|e| panic!("{e}"));
     app.model_config = Some(config);
+    Some((ctx, app))
+}
+
+/// Clicks "Place" on the download `name` in the library.
+fn place_from_library(ctx: &Context, app: &mut App, name: &str) {
+    app.import_ui.library.open = true;
+    let _ = words(ctx, app);
+    click_on(ctx, app, "Models");
+    click_on(ctx, app, name);
+    click_on(ctx, app, "Place");
+}
+
+/// T-592: a download never imported is converted, proposed, and placed once
+/// it is confirmed; a discarded one is not.
+#[test]
+fn place_on_a_download_adds_it_and_starts_the_equipment_tool() {
+    let Some((ctx, mut app)) = box_jig("place-step") else {
+        return;
+    };
+    for confirm in [false, true] {
+        place_from_library(&ctx, &mut app, "Box jig");
+        assert!(!app.import_ui.library.open, "{}", app.message);
+        finish(&ctx, &mut app);
+        assert_eq!(kinds(&app), ["import_model"], "{}", app.message);
+        assert!(!app.plan.equipment, "nothing to place before Confirm");
+        if confirm {
+            confirm_offscreen(&mut app);
+        } else {
+            click_on(&ctx, &mut app, "Discard");
+        }
+        let _ = words(&ctx, &mut app);
+        assert_eq!(app.plan.equipment, confirm, "{}", app.message);
+    }
+    let added = super::tests::type_named(&app, "Box jig");
+    assert_eq!(app.equipment.chosen, Some(added));
+}
+
+#[test]
+fn place_on_a_download_that_cannot_be_converted_says_why() {
+    let lathe = entry("Gum lathe", [1; 32], [inches(24), inches(20), inches(50)]);
+    let (ctx, mut app, _) = open_with("place-broken", &[lathe]);
+    let mut config = ModelConfig::discover();
+    config.tools.freecadcmd = PathBuf::from("no-such-freecadcmd");
+    app.model_config = Some(config);
+
+    place_from_library(&ctx, &mut app, "Gum lathe");
+    finish(&ctx, &mut app);
+    assert!(app.pending.is_none() && !app.plan.equipment);
+    assert!(
+        app.message.starts_with("Place Gum lathe: "),
+        "{}",
+        app.message
+    );
+}
+
+#[test]
+fn a_download_becomes_a_type_and_a_variant_in_one_proposal() {
+    let Some((ctx, mut app)) = box_jig("variant-step") else {
+        return;
+    };
     app.propose_actions(
         "Jig",
         vec![Action::CreateElementType(CreateElementType {

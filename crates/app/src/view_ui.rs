@@ -117,6 +117,12 @@ impl App {
             previewed.map_or_else(|| session.document(), |(_, d)| d.clone())
         });
         if let viewer::Event::Select(picked) = event {
+            // While Apply is on a click assigns and selects nothing (T-592).
+            if self.applying() {
+                self.viewer.selected = None;
+                self.apply_in_3d(ui.ctx());
+                return;
+            }
             self.plan.selected_dimension = None;
             let doc = session.document();
             // A covering or a light an operator derived selects its feature.
@@ -234,6 +240,7 @@ impl App {
             Event::OpeningReference(picked) => self.opening_reference(picked),
             Event::Center(center) => self.equipment_click(center),
             Event::Room(seed) => self.room_click(seed),
+            Event::Apply(at, tolerance) => self.apply_in_plan(at, tolerance),
             Event::Refused(why) => self.message = format!("Point not placed: {why}."),
             Event::Edit(id) => self.edit_dimension(id),
             Event::Picked(pick) => self.picked(pick),

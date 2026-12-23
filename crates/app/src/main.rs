@@ -128,6 +128,7 @@ mod interview;
 mod interview_ui;
 mod join;
 mod library_ui;
+mod library_use;
 mod material_popup;
 mod materials_ui;
 mod measure;
@@ -284,6 +285,7 @@ struct App {
     /// The Equipment panel: the type chosen, "New type" and the item being
     /// placed (T-216).
     equipment: equipment::Panel,
+    library_use: library_use::State,
     /// The room being proposed in the Room tool (T-217).
     room: room::Panel,
     /// The shed roof being proposed over the selected space (T-218).
@@ -378,6 +380,7 @@ impl App {
             opening: None,
             draft_preview: None,
             equipment: equipment::Panel::default(),
+            library_use: library_use::State::default(),
             room: room::Panel::default(),
             roof: None,
             settings_panel: settings::Panel::default(),

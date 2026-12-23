@@ -30,6 +30,8 @@ impl App {
             let config = self.texture_config.as_ref();
             self.swatches.follow(ui.ctx(), session, config);
         }
+        // Apply works in both views (T-592).
+        self.apply_panel(ui);
         // The plan's tools and their forms are not shown in the 3D view.
         if !self.view3d {
             self.wall_tool_panel(ui);

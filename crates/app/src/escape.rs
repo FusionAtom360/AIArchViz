@@ -19,6 +19,7 @@ pub(crate) enum Tool {
     Opening,
     Dimension,
     Measure,
+    Apply,
     Section,
     Walk,
 }
@@ -34,6 +35,7 @@ impl Tool {
             Tool::Opening => "Opening",
             Tool::Dimension => "Dimension",
             Tool::Measure => "Measure",
+            Tool::Apply => "Apply material",
             Tool::Section => "Section",
             Tool::Walk => "Walk",
         }
@@ -64,6 +66,7 @@ impl App {
             Tool::Dimension => self.plan.dimensions.is_some(),
             Tool::Measure if self.view3d => self.viewer.measuring,
             Tool::Measure => self.plan.measure.is_some(),
+            Tool::Apply => self.applying(),
             Tool::Section => self.viewer.section_on,
             Tool::Walk => self.viewer.camera.mode == Mode::Walk,
         }
@@ -94,7 +97,7 @@ impl App {
             }
             Tool::Measure if self.view3d => self.viewer.measure_in_progress(),
             Tool::Measure => self.plan.measure.as_ref().is_some_and(|t| t.in_progress()),
-            Tool::Section | Tool::Walk => false,
+            Tool::Apply | Tool::Section | Tool::Walk => false,
         }
     }
 
@@ -103,9 +106,10 @@ impl App {
     /// selection is cleared.
     pub(crate) fn escape_step(&self) -> Step {
         let tools: &[Tool] = if self.view3d {
-            &[Tool::Measure, Tool::Section, Tool::Walk]
+            &[Tool::Apply, Tool::Measure, Tool::Section, Tool::Walk]
         } else {
             &[
+                Tool::Apply,
                 Tool::Calibration,
                 Tool::Split,
                 Tool::Walls,
@@ -189,7 +193,7 @@ impl App {
                             t.cancel();
                         }
                     }
-                    Tool::Section | Tool::Walk => {}
+                    Tool::Apply | Tool::Section | Tool::Walk => {}
                 }
                 let what = if side {
                     "second side dropped"
@@ -209,6 +213,7 @@ impl App {
                     Tool::Dimension => self.plan.dimensions = None,
                     Tool::Measure if self.view3d => self.viewer.leave_measure(),
                     Tool::Measure => self.plan.measure = None,
+                    Tool::Apply => self.stop_apply(),
                     Tool::Section => self.viewer.section_on = false,
                     Tool::Walk => self.viewer.camera.mode = Mode::Orbit,
                 }

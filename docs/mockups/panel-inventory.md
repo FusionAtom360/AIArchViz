@@ -113,6 +113,8 @@ One window, opened by "Library" in the left rail (under an "Assets" group) or "O
 | Detail pane: larger preview, name, tile size or declared dimensions with their source, license, source URL, provenance | Right side, for the selected item |
 | "Used by", one Select button per user | Detail pane. Select closes the window and selects the user (from the Constraints tab it opens Inspect, as a row there does) |
 | Edit tile size, Set category | Detail pane of a material. Each is a proposal |
+| Place (T-592) | First button of the detail pane's bottom row, on a model or an accepted download. Closes the window and starts the Equipment tool with it chosen (a download is converted and proposed first) |
+| Apply (T-592) | The same place, on a material. Closes the window; Inspect shows "Apply material" with the Floor or Ceiling choice (plan) and Cancel. Each click on a wall face, floor or ceiling is a proposal |
 | Remove from project | Detail pane of an unused item only. A proposal; a used item says what uses it instead |
 
 Lengths are feet-inches-fractions at 1/16 in, `~` off the grid. Thumbnails are drawn on their own thread (T-570); until one arrives its cell is blank.

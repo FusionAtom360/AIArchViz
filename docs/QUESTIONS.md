@@ -2285,3 +2285,14 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Three texts near the removed list mark nothing on the plan: the built-in assistant's chat lines ("Committed without review: ..." with its Proposed values and moves), the status line after the user's own automatic commit ("committed as version N without review"), and "Undo reverses N commits at once.", which stood inside the list and which T-323 requires the panel to say.
 - Options: (a) keep all three, the Undo line on its own in the Assistant tab; (b) remove the two "without review" texts too; (c) also remove the Undo line, leaving the Undo button's hover to give the count.
 - Recommendation: (a). The first two are the record of what was done, and the third is another task's requirement.
+
+## Q-260: "Place" on a download that is not in the project (T-592) (status: Proposed (owner away: recommended taken))
+- An accepted download is listed under Models before the project has a type for it, and the equipment tool places only types.
+- Options: (a) "Place" converts it, proposes adding it, and starts the tool once that is committed; (b) no "Place" until it was added some other way (there is none but "Add a variant").
+- Recommendation: (a). It reuses the T-588 conversion; a discarded proposal places nothing.
+
+## Q-261: What "Apply" leaves alone (T-592) (status: Proposed (owner away: recommended taken))
+- A texture set selected on the Textures tab has no "Apply" (its material on the Materials tab does), and a roof takes no material by clicking (the task names wall faces, floors and ceilings).
+- A wall or ceiling with material options shows the selected option over its own material, so applying to it changes the document but not the view until the options are removed. The right panel's material fields behave the same.
+- Options: (a) leave all three; (b) add "Apply" to texture sets and roofs, and have Apply say when options cover the face.
+- Recommendation: (a) for now.

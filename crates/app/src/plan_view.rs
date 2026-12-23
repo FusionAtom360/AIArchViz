@@ -132,6 +132,8 @@ pub enum Event {
     Center(World),
     /// A click in room mode: the seed of a space (T-217).
     Room(World),
+    /// A click while Apply is on: where, and how near a wall counts (T-592).
+    Apply(World, i64),
     /// A click while an underlay is calibrated: where, and that point
     /// snapped as a plan point (T-205).
     Calibrate {
@@ -229,6 +231,8 @@ pub struct PlanView {
     pub equipment_preview: Option<(equipment::Corners, equipment::Corners)>,
     /// Room mode (T-217).
     pub room: bool,
+    /// A material of the library is being applied (T-592).
+    pub applying: bool,
     /// Measure mode, with the points picked (T-288).
     pub measure: Option<Measure>,
     /// Measure mode: where a click at the pointer would pick.
@@ -321,6 +325,7 @@ impl PlanView {
             equipment_hover: None,
             equipment_preview: None,
             room: false,
+            applying: false,
             measure: None,
             measure_hover: None,
             framing: false,

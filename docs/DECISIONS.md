@@ -1106,3 +1106,11 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Status: Approved by the owner ("Remove the 'committed without review' functionality in the assistant tab that marks objects in the plan").
 - Decision: the Assistant tab has no "Committed without review" list and the plan marks nothing after such a commit. Replaces DEC-42's "shown as Proposed" for the list and the plan. The `auto_commit` levels are unchanged, and each commit is still in the project's log. What the owner did not name is kept, see Q-250.
 - Consequence: an outside agent's (MCP) automatic commit is no longer announced in the app; it shows in the plan itself, the version number and the log.
+
+## DEC-170: How "Apply" assigns a library material (T-592)
+- Date: 2026-12-23
+- Task or spike: T-592
+- Spec section: 11.1 (docs/SPEC.md is not edited).
+- Status: Proposed (owner away: recommended taken)
+- Decision: Apply stays on for any number of clicks, until Cancel, Esc or another tool, and works in the plan and the 3D view. A wall face is the outer layer on the side clicked. In the plan, where floor and ceiling lie on each other, a click in a room sets the floor unless "Ceiling" is chosen in the right panel; in 3D the face clicked decides. Each click is its own proposal, reviewed or auto-committed as any other.
+- Consequence: while a proposal waits for review, the next click is refused as any second proposal is.

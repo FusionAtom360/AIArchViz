@@ -203,6 +203,8 @@ impl App {
     /// A tool's key or rail row: the chart says what happens (C2.04 to
     /// C2.06); this carries it out with the built tool switches.
     pub(crate) fn pick_tool(&mut self, tool: Tool) {
+        // Any tool's key or row ends Apply, Select's too (T-592).
+        self.stop_apply();
         let current = self.current_tool();
         let wall = match self.plan.selected {
             Some(crate::scene::Entity::Wall(id)) => Some(id),
@@ -291,7 +293,7 @@ impl App {
         // Clear of the top bar (DEC-58 5).
         ui.add_space(TOP_GAP);
         if let Some(row) = select {
-            let on = self.current_tool() == Tool::Select;
+            let on = self.current_tool() == Tool::Select && !self.applying();
             if rail_button(ui, row, on, width) {
                 self.pick_tool(Tool::Select);
             }

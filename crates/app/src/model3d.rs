@@ -11,11 +11,12 @@
 
 use std::collections::BTreeSet;
 
-use archviz_core::{Direction, Document, Length, Uuid, VariantKind, format_length};
+use archviz_core::{Document, Length, Uuid, VariantKind, format_length};
 
 use crate::camera::{Camera, P3, V3, cross, dot};
 
 pub mod meshes;
+pub(crate) mod strike;
 
 use meshes::{Drawn, Meshes};
 
@@ -85,13 +86,7 @@ fn paint(doc: &Document, id: Uuid, kind: &str, triangles: &[[P3; 3]]) -> Vec<Opt
         let one = slots.values().next().and_then(color);
         return vec![one; triangles.len()];
     };
-    // The plan normal 90 degrees counterclockwise from the wall's direction.
-    let (nx, ny) = match direction {
-        Direction::PosX => (0, 1),
-        Direction::PosY => (-1, 0),
-        Direction::NegX => (0, -1),
-        Direction::NegY => (1, 0),
-    };
+    let (nx, ny) = strike::left_normal(direction);
     triangles
         .iter()
         .map(|[a, b, c]| {

@@ -178,7 +178,7 @@ impl App {
             self.open_import(kind);
         }
         for act in browse {
-            self.run_browse(act);
+            self.run_browse(ctx, act);
         }
     }
 }

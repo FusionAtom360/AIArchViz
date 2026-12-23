@@ -48,17 +48,7 @@ impl App {
             })
             .inner;
         if let Some(c) = picked.and_then(|id| catalog::lookup(&doc, id)) {
-            self.equipment.chosen = Some(c.id);
-            // A fixture hangs from the ceiling and anything else goes back to
-            // the floor (T-586); the box below still changes it by hand.
-            self.equipment.ceiling = Fixture::from_element_type(&c.kind).is_some();
-            if let Some(draft) = self.equipment.draft.take() {
-                let mut draft = draft.of(&c.kind);
-                draft.element_type = c.id;
-                draft.type_name = c.kind.name.clone();
-                draft.ceiling = self.equipment.ceiling;
-                self.equipment.draft = Some(draft);
-            }
+            self.choose_equipment(&c);
         } else if let Some(c) = &chosen {
             let d = &c.kind.declared_dimensions;
             ui.label(format!(
@@ -186,6 +176,22 @@ impl App {
         {
             self.equipment.draft = None;
             self.propose_with_types(&what, vec![action]);
+        }
+    }
+
+    /// Makes `c` the type being placed, in the tool's field or from the
+    /// library (T-592).
+    pub(crate) fn choose_equipment(&mut self, c: &catalog::Chosen) {
+        self.equipment.chosen = Some(c.id);
+        // A fixture hangs from the ceiling and anything else goes back to
+        // the floor (T-586); the panel's box still changes it by hand.
+        self.equipment.ceiling = Fixture::from_element_type(&c.kind).is_some();
+        if let Some(draft) = self.equipment.draft.take() {
+            let mut draft = draft.of(&c.kind);
+            draft.element_type = c.id;
+            draft.type_name = c.kind.name.clone();
+            draft.ceiling = self.equipment.ceiling;
+            self.equipment.draft = Some(draft);
         }
     }
 

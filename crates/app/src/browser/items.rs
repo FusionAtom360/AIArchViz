@@ -460,8 +460,8 @@ pub(crate) fn items(
         }
         let mut item = download_item(hash, e);
         item.note = Some(
-            "An accepted download, kept as STEP. It is not in the project yet, so it has no \
-             preview and cannot be placed or removed here.",
+            "An accepted download, kept as STEP, with no preview until it is in the project. \
+             Place converts it and proposes adding it.",
         );
         out.push(item);
     }

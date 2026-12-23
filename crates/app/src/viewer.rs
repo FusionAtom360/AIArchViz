@@ -24,6 +24,7 @@ use crate::shortcuts::{Command, hover};
 
 mod draw;
 mod frame;
+mod strike;
 
 /// Walking speed: 4 ft per second, four times that with Shift.
 const WALK_SPEED: f64 = 4.0 * 304_800_000.0;
