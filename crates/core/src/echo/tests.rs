@@ -359,10 +359,12 @@ fn ceiling_outline() -> Boundary {
 mod asset_import;
 mod table_a;
 mod table_b;
+mod table_c;
 mod table_d;
 
 use table_a::table;
-use table_b::{table_b, table_c};
+use table_b::table_b;
+use table_c::table_c;
 
 /// Done when: a table test covers one rendering per command kind, and
 /// the text uses labels, never ids, where a label exists.
