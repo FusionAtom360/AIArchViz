@@ -1550,6 +1550,121 @@ The design is docs/mockups/20 to 30 and ue-overlay-flow.md, approved as drawn (D
 - Build: a command that changes a preset's name and entries under the same id, checked as `create_lighting_preset` checks them, so a room that offers it keeps it. In the app, a room's Inspect tab gets a Lighting section: its presets, with add, rename, edit and delete, and for each light of the room on or off, lumens and Kelvin, starting from the light's own values; which presets the room offers in the UE host (two or more), and which one is selected. Every change is a proposal in the review bar. A refusal (a preset in use, fewer than two offered, a light outside the room) shows core's reason at the control. The app's 3D view does not light the scene, so the section says the result is seen in the UE host.
 - Done when: core tests for the new command, including undo, a preset in use and a light outside the room; app tests make two presets from nothing, offer them, select one, edit it and are refused a delete while it is in use; the exported scene.json holds them and the UE host cycles them with E in an automation test; the command is on T-583's list; existing documents and golden files are unchanged; screenshots for the owner.
 
+### The owner's list of 2026-12-23
+
+Added at the owner's request. The bugs (T-606 to T-612) run before the rest of the phase. None of these is started. A task that changes an approved decision or the spec starts with a DECISIONS.md entry.
+
+**T-606 A barn door is reported as a clearance conflict where there is none.** Repro: `test-projects/shop`.
+
+- Done when: a test built from that project's geometry reports no conflict, and a real conflict at the same door is still reported.
+
+**T-607 A ceiling cannot be created on a room that has a floor.**
+
+- Done when: an app test creates a ceiling on such a room.
+
+**T-608 Ceiling lights in a room with no ceiling are invisible.** They attach to the roof instead.
+
+- Done when: export and UE tests show each fixture on the roof's underside, lit and visible; a flat and a sloped roof are covered.
+
+**T-609 Own-folder search finds nothing.** A search for "DeWalt" returns nothing with `Documents/Assets/Models` added as a folder.
+
+- Build: find the cause; search file and folder names, nested folders included, without regard to case.
+- Done when: a test with a nested folder finds the file by part of its name.
+
+**T-610 Texture folder import reads nested folders.** Spec 10.2.
+
+- Done when: a test imports a texture set whose maps are in subfolders.
+
+**T-611 UE warns of a non-Nanite marking job queue overflow and of ray tracing memory over 20 percent of the budget.** Models are built at run time, with no Nanite data and no LODs.
+
+- Build: reproduce both with a model-heavy package and record the counts. Try, in this order, and keep what measures better: instancing repeated models; LODs made at export; leaving small parts out of shadows and ray tracing; the ray tracing pool size. Record whether Nanite data can be built in a packaged host (a spike: `NaniteBuilder` is an engine Developer module). Do not only hide the messages.
+- Done when: neither message appears on that package, and frame times before and after are in DECISIONS.md.
+
+**T-612 Dark rings around can lights, and splotchy surfaces.**
+
+- Build: reproduce in one room; change one setting at a time (local exposure, bloom, Lumen screen traces and final gather quality, the fixture light's distance from the ceiling) and record which causes each.
+- Done when: before and after pictures of the same view, within the T-582 budget, and the causes in DECISIONS.md, including what is noise that cannot be removed.
+
+**T-613 Exports overwrite, after a warning.** Today an export never overwrites. `selections.json` beside a scene package is kept.
+
+- Done when: app and CLI tests: a second export asks first, replaces the files, and keeps the choices.
+
+**T-614 "Launch in UE5" on the top toolbar.** Depends on T-613. Exports the scene package and starts the host on it; says why if no host is found.
+
+- Done when: an app test with a stand-in host receives the package's path.
+
+**T-615 Copy, paste and duplicate equipment.**
+
+- Done when: core and app tests, including undo; a copy keeps type, rotation, mounting and chosen options.
+
+**T-616 Models keep their own size and proportions.** Spec 10.2. No model is scaled to fit a clearance box, and none is scaled non-uniformly by default. A model larger than its box gives a warning that offers to grow the box or to scale the model down uniformly.
+
+- Done when: tests for a smaller and a larger model, both offers, and that existing documents export unchanged.
+
+**T-617 Placing and labelling equipment.** Left and right arrows rotate the item being placed by 90 degrees. Hover text shows only while the mouse is still. An item's name is never drawn larger than the item.
+
+- Done when: app tests for each.
+
+**T-618 Rename library assets and equipment.** An equipment item's own name overrides its asset's.
+
+- Done when: core and app tests, including undo and what the exports and the host show.
+
+**T-619 Saved viewpoints are made, edited and deleted in the app.**
+
+- Done when: app tests, and the viewpoint is in the exported scene.json.
+
+**T-620 Re-import a model or texture whose file has changed.** The library holds a converted copy, so editing the original changes nothing today.
+
+- Build: remember each import's source file on this machine (not in the project, which must not carry folder names); offer "Reload from file", which converts again and replaces the asset in one proposal.
+- Done when: a test edits the file, reloads, and sees every occurrence and the next export change.
+
+**T-621 Faster model conversion.** Choosing a file converts it to read its size, and Import converts it again.
+
+- Build: time each stage on a large GLB; reuse the first conversion; then the slowest stage.
+- Done when: times before and after are recorded, and the stored model is byte for byte the same.
+
+**T-622 Clearance boxes or models in the 3D view.** A toggle draws boxes instead of models.
+
+- Done when: app tests for both states and that picking works in each.
+
+**T-623 Window frames are white in the 3D view.** They are blue.
+
+- Done when: a render test.
+
+**T-624 Ceiling light grid preview, and spacing that ignores the walls.** The grid is drawn before it is proposed, as doors and windows are. The distance to the walls plays no part in the spacing.
+
+- Build: first a QUESTIONS.md entry that states today's rule and the new one with an example, then build.
+- Done when: core tests of the positions and an app test of the preview.
+
+**T-625 E switches the ceiling lights off and on by default.** Spec 12.3. Looking at a ceiling needs no preset.
+
+- Done when: a UE automation test on a package with no lighting preset.
+
+**T-626 Doors open and close with E, and a closed door blocks the way.** Spec 12.3.
+
+- Build: swing, sliding, barn and garage doors move as their kind does; collision follows the leaf.
+- Done when: UE automation tests for each kind, open and closed; screenshots.
+
+**T-627 Door materials.** A door's material can be set. Defaults are textures made by our own code: wood veneer for the barn door, painted wood for the hinged door, and a metal.
+
+- Done when: core, export, app and UE tests; the textures are deterministic.
+
+**T-628 Garage door tracks** run up the jambs and along the ceiling.
+
+- Done when: geometry tests and screenshots.
+
+**T-629 Blinds and curtains for windows.** Mockup first.
+
+- Done when: core, export, app and UE tests; screenshots.
+
+**T-630 Model materials keep emission and transparency.** Emissive maps glow and light the room; alpha cuts out or blends.
+
+- Done when: converter, app and UE tests with one model of each.
+
+**T-631 A source needs no per-domain approval.** Remove the approve and disapprove controls of a source's domains; adding or turning on a source is the user's approval of its hosts. This changes T-504 and DEC-180. A redirect to a host that is not the source's is still refused, and nothing on a page or from the assistant can add a source.
+
+- Done when: tests for both of the last sentence's rules, and that a source works once added.
+
 ### Candidates, not tasks yet
 
 Open points already on record that fit this phase. Each becomes a task, with its own Build and Done when, only when the owner picks it.
@@ -1560,6 +1675,7 @@ Open points already on record that fit this phase. Each becomes a task, with its
 | Photorealism | Door, floor and ceiling surfaces draw as a checker in the G-22 pictures. | docs/mockups/20 |
 | Photorealism | The wall around a window gets one bounce of light and stays dim. | Q-163 |
 | Photorealism | Night outside is black, and a room seen from outside by day is dim. | Q-190 |
+| Photorealism | The world outside the windows: ground, sky with clouds, context, or a photograph of the site (the owner asked for research, 2026-12-23). | chat |
 | Consistency, usability | T-584 to T-593 cover the owner's feedback of 2026-12-22. They stay in Phase 5b. | section 10 |
 
 ## 12. Phase reviews and release
