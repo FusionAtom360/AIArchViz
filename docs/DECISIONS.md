@@ -992,6 +992,15 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Decision: ArchViz.ExposureProbe reads one spot of the north wall of the L-room's north arm from two eyes, one with the west window in view and one without, in a running game, with the sun at 55, 16, 3 and -4 degrees and the lamps on and off (the sun below the horizon with the lamps off is only reported). The two readings differ by at most 25 of 255, and each lies from 40 to 225. The bound was first set at 20; an intermediate setting read 22 in one case (lamps off, default sun), and the bound was widened to 25 after that measurement. With the final settings the largest difference measured is 18, in that case; the others are 12 or less.
 - Rationale: before the change the difference was up to 60 (lamps off); 25 levels at middle gray is about half a stop.
 
+## DEC-102: The UE host's cached lighting covers daylight
+- Date: 2026-12-22
+- Task or spike: T-581 (owner's feedback at gate G-19)
+- Spec section: none changed.
+- Status: Approved by the owner 2026-12-22.
+- Cause: outdoors the packaged build warned on screen that cached lighting in Lumen and real-time sky capture lighting was going to be clipped (exposure 13.8, safe range -8 to 12).
+- Decision: the host sets `r.EyeAdaptation.CachedLightingPreExposure=8` (the engine's default is 4) in `DefaultEngine.ini`, which holds exposures from -4 to 16. The owner tried the value on the command line first and the warning went away. The indoor exposure of DEC-100 is accepted as it is (the inside is seen from anywhere; adapting while one looks out is fine if the inside is visible on looking back) and is not changed.
+- Measured: ArchViz.ExposureProbe now also sets the sun 18 degrees below the horizon and checks every view's exposure against that range. It failed at 4 (13.8, 13.9, 14.0 and 14.1 outdoors). At 8 the exposures run from -0.7 to 14.1, and the night with the lamps off reads 2.5. The 40 readings the two runs share differ by at most 0.6 of 255, but for one at 4.1 (the pane from inside, sun 4 degrees below, lamps on).
+
 ## DEC-110: A light grid's "Fixture" lists light fixtures only
 - Date: 2026-12-22
 - Task or spike: T-586 (owner's feedback at gate G-23)

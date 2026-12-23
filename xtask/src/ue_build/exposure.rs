@@ -8,6 +8,27 @@
 #[cfg(windows)]
 use super::glass::{run_rendered, scratch};
 
+/// At the engine's 4 the cached lighting holds exposures up to 12, which
+/// daylight passes: the packaged build said so on screen at 13.8. At 8 it
+/// holds -4 to 16 (DEC-102).
+#[test]
+fn the_host_caches_lighting_for_daylight() -> Result<(), String> {
+    let config = crate::workspace_root()
+        .join("ue")
+        .join("ArchVizHost")
+        .join("Config")
+        .join("DefaultEngine.ini");
+    let text = std::fs::read_to_string(&config).map_err(|e| e.to_string())?;
+    let set = text
+        .lines()
+        .skip_while(|l| l.trim() != "[/Script/Engine.RendererSettings]")
+        .skip(1)
+        .take_while(|l| !l.starts_with('['))
+        .any(|l| l.trim() == "r.EyeAdaptation.CachedLightingPreExposure=8");
+    assert!(set, "{} does not set it", config.display());
+    Ok(())
+}
+
 /// The wall's two readings are within the bound of DEC-101, and both sides of
 /// the window are seen.
 #[cfg(windows)]
