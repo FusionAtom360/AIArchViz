@@ -1,0 +1,112 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+<title>UE overlay: states</title>
+<style>
+text{font-family:Roboto,'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
+.s{fill:#fff}.m{fill:#909090}.sm{font-size:11px}.h{font-size:18px;fill:#fff;font-weight:700}.e{text-anchor:end}.c{text-anchor:middle}
+.am{fill:#d77d00}.btn{fill:#3c3c3c}.sel{fill:#005c80}.fld{fill:#0a0a0a}.ln{stroke:#3a3a3a;stroke-width:1;fill:none}.pill{fill:#1b1b1b;fill-opacity:.82}
+.err{fill:#ff6b6b}
+</style>
+<defs><filter id="blur" x="0" y="0" width="1" height="1"><feGaussianBlur stdDeviation="9" edgeMode="duplicate"/></filter></defs>
+<rect width="1280" height="720" fill="#101010"/>
+<text x="24" y="34" class="h">UE overlay: every state of the reticle, the lines and the menu notices</text>
+<text x="24" y="68" class="m sm">Reticle</text>
+<rect x="24" y="78" width="88" height="72" fill="#dde4e8"/><rect x="112" y="78" width="88" height="72" fill="#3a2f24"/>
+<circle cx="68" cy="114" r="6" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="3.5"/><circle cx="68" cy="114" r="6" fill="none" stroke="#fff" stroke-width="1.5"/>
+<circle cx="156" cy="114" r="6" fill="none" stroke="#000" stroke-opacity=".45" stroke-width="3.5"/><circle cx="156" cy="114" r="6" fill="none" stroke="#fff" stroke-width="1.5"/>
+<text x="24" y="168" class="s">ring</text>
+<text x="24" y="184" class="m sm">Nothing to change here</text>
+<rect x="214" y="78" width="88" height="72" fill="#dde4e8"/><rect x="302" y="78" width="88" height="72" fill="#3a2f24"/>
+<circle cx="258" cy="114" r="8" fill="#000" fill-opacity=".45"/><circle cx="258" cy="114" r="6" fill="#008cff" stroke="#fff" stroke-width="1.5"/>
+<circle cx="346" cy="114" r="8" fill="#000" fill-opacity=".45"/><circle cx="346" cy="114" r="6" fill="#008cff" stroke="#fff" stroke-width="1.5"/>
+<text x="214" y="168" class="s">solid</text>
+<text x="214" y="184" class="m sm">E changes this</text>
+<rect x="404" y="78" width="88" height="72" fill="#dde4e8"/><rect x="492" y="78" width="88" height="72" fill="#3a2f24"/>
+<text x="404" y="168" class="s">hidden</text>
+<text x="404" y="184" class="m sm">Menu open, or T held</text>
+<text x="24" y="222" class="m sm">Prompt, under the reticle while it is solid</text>
+<rect x="24" y="234" width="213" height="28" rx="2" class="pill"/>
+<rect x="36" y="239" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="46.0" y="252" class="c s sm">E</text>
+<text x="66" y="253" class="s">Color temperature</text>
+<text x="183.6" y="253" class="">3000 K</text>
+<text x="330" y="253" class="m sm">a light (built, new look)</text>
+<rect x="24" y="272" width="188" height="28" rx="2" class="pill"/>
+<rect x="36" y="277" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="46.0" y="290" class="c s sm">E</text>
+<text x="66" y="291" class="s">Material</text>
+<text x="125.4" y="291" class="">option 2 of 3</text>
+<text x="330" y="291" class="m sm">a wall, floor or door with material options</text>
+<rect x="24" y="310" width="176" height="28" rx="2" class="pill"/>
+<rect x="36" y="315" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="46.0" y="328" class="c s sm">E</text>
+<text x="66" y="329" class="s">Model</text>
+<text x="112.8" y="329" class="">option 1 of 2</text>
+<text x="330" y="329" class="m sm">an item with model options</text>
+<rect x="24" y="348" width="174" height="28" rx="2" class="pill"/>
+<rect x="36" y="353" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="46.0" y="366" class="c s sm">E</text>
+<text x="66" y="367" class="s">Lighting</text>
+<text x="125.7" y="367" class="">Lamps on</text>
+<text x="330" y="367" class="m sm">an item that switches a lighting preset</text>
+<rect x="24" y="386" width="262" height="28" rx="2" class="pill"/>
+<rect x="36" y="391" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="46.0" y="404" class="c s sm">E</text>
+<text x="66" y="405" class="s">Material</text>
+<text x="125.4" y="405" class="">option 2 of 3</text>
+<rect x="210.28000000000003" y="391" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="220.28000000000003" y="404" class="c s sm">Q</text>
+<text x="240.3" y="405" class="">1 of 2</text>
+<text x="330" y="405" class="m sm">more than one thing to change: Q picks the next</text>
+<text x="24" y="452" class="m sm">Status line, bottom center, 3 s (an error stays until the next key)</text>
+<rect x="24" y="464" width="229" height="28" rx="2" class="pill"/>
+<text x="36" y="483" class="s">Color temperature 3500 K, 8 lights</text>
+<text x="430" y="483" class="m sm">after E</text>
+<rect x="24" y="502" width="83" height="28" rx="2" class="pill"/>
+<text x="36" y="521" class="s">North arm</text>
+<text x="430" y="521" class="m sm">after a number key</text>
+<rect x="24" y="540" width="302" height="28" rx="2" class="pill"/>
+<text x="36" y="559" class="s">Sun: bearing 270°, elevation 3° (plan-relative)</text>
+<text x="430" y="559" class="m sm">while T is held and 2 s after</text>
+<rect x="24" y="578" width="76" height="28" rx="2" class="pill"/>
+<text x="36" y="597" class="s">reloaded</text>
+<text x="430" y="597" class="m sm">after R</text>
+<rect x="24" y="616" width="247" height="28" rx="2" class="pill"/>
+<text x="36" y="635" class="err">not reloaded: cannot read scene.json</text>
+<text x="430" y="635" class="m sm">R failed; the old scene stays</text>
+<rect x="24" y="654" width="383" height="28" rx="2" class="pill"/>
+<text x="36" y="673" class="err">cannot write C:\Projects\L-room\package\selections.json</text>
+<text x="430" y="673" class="m sm">the choice is on screen but not saved</text>
+<text x="850" y="70" class="m sm">Light tab, the project has no site</text>
+<rect x="850" y="78" width="360" height="150" fill="#1b1b1b"/>
+<g transform="translate(-70 -20)">
+<text x="940" y="122" class="m sm">Sun</text>
+<line x1="970" y1="118" x2="1260" y2="118" class="ln"/>
+<rect x="940.0" y="134" width="159.0" height="24" rx="2" class="sel"/>
+<text x="1019.5" y="151" class="c s">Date and time</text>
+<rect x="1101.0" y="134" width="159.0" height="24" rx="2" class="btn"/>
+<text x="1180.5" y="151" class="c">Direction</text>
+<text x="940" y="184" class="s">This project has no site.</text>
+<text x="940" y="204" class="m sm">Set the location and north in the app, on the</text>
+<text x="940" y="220" class="m sm">Project tab, then export again.</text>
+</g>
+<text x="850" y="256" class="m sm">Light tab, started with -ArchVizNoSky</text>
+<rect x="850" y="264" width="360" height="96" fill="#1b1b1b"/>
+<g transform="translate(-70 166)">
+<text x="940" y="122" class="m sm">Sun</text>
+<line x1="970" y1="118" x2="1260" y2="118" class="ln"/>
+<text x="940" y="148" class="s">Off, no sky (-ArchVizNoSky)</text>
+</g>
+<text x="850" y="388" class="m sm">Project tab, the package did not load</text>
+<rect x="850" y="396" width="360" height="120" fill="#1b1b1b"/>
+<g transform="translate(-70 298)">
+<text x="940" y="122" class="m sm">Loaded</text>
+<line x1="988" y1="118" x2="1260" y2="118" class="ln"/>
+<text x="940" y="148" class="err">Not loaded: cannot read scene.json</text>
+<text x="940" y="172" class="">Folder</text>
+<text x="1040" y="172" class="s">C:\Projects\L-room\package</text>
+<rect x="940" y="182" width="120" height="28" rx="2" class="btn"/>
+<text x="964.3" y="201" class="s">Reload</text>
+<rect x="1015.7" y="187" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="1025.7" y="200" class="c s sm">R</text>
+</g>
+<text x="850" y="544" class="m sm">Project tab, a scene with nothing left to confirm</text>
+<rect x="850" y="552" width="360" height="104" fill="#1b1b1b"/>
+<g transform="translate(-70 454)">
+<text x="940" y="122" class="m sm">Proposed values  0</text>
+<line x1="1048" y1="118" x2="1260" y2="118" class="ln"/>
+<text x="940" y="148" class="s">None. Every value is confirmed.</text>
+</g>
+</svg>

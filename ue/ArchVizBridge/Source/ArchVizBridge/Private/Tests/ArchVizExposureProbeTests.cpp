@@ -2,7 +2,8 @@
 // The exposure of the running game (T-581): a wall of a room reads the same
 // whether a window is in the view or not, and what is outdoors and what is
 // indoors can both be seen through that window, under a high, a default, a
-// low and a set sun, with the lamps on and off.
+// low, a set and a night sun, with the lamps on and off. Every view's
+// exposure stays where the cached light holds it.
 //
 // It needs `-game -RenderOffscreen`, the room of T-565 as
 // `-ArchVizPackage=<dir>` and `-ArchVizExposureShots=<dir>`, which
@@ -17,13 +18,17 @@
 #include "Camera/CameraComponent.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
+#include "Engine/LocalPlayer.h"
 #include "Engine/World.h"
 #include "EngineUtils.h"
 #include "GameFramework/PlayerController.h"
+#include "HAL/IConsoleManager.h"
 #include "ImageUtils.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/CommandLine.h"
 #include "Misc/Parse.h"
+#include "SceneManagement.h"
+#include "SceneView.h"
 #include "UnrealClient.h"
 
 namespace
@@ -56,6 +61,9 @@ namespace
 		{ TEXT("default-off"), 313.731944, 16.285559, false },
 		{ TEXT("low-off"), 290, 3, false },
 		{ TEXT("below-off"), 290, -4, false },
+		// Night: the lowest the exposure goes (DEC-102).
+		{ TEXT("night-on"), 290, -18, true },
+		{ TEXT("night-off"), 290, -18, false },
 	};
 
 	struct FView
@@ -221,13 +229,40 @@ namespace
 			}
 			Shown[View] = Sum / Count;
 			Clipped[View] = 100.0 * White / Pixels.Num();
+			const double Exposed = ExposureStops(Player);
 			const FString Line = FString::Printf(
-				TEXT("ExposureProbe %s %s: shown %.1f of 255, screen mean %.1f, %.2f%% clipped"), Now.Name, At.Name,
-				Shown[View], Mean / Pixels.Num(), Clipped[View]);
+				TEXT("ExposureProbe %s %s: shown %.1f of 255, screen mean %.1f, %.2f%% clipped, exposure %.1f"),
+				Now.Name, At.Name, Shown[View], Mean / Pixels.Num(), Clipped[View], Exposed);
+			// The engine holds Lumen's and the sky capture's cached light from
+			// 12 stops below this setting to 8 above it, and says so on screen
+			// past that (DEC-102).
+			const IConsoleVariable* Cached =
+				IConsoleManager::Get().FindConsoleVariable(TEXT("r.EyeAdaptation.CachedLightingPreExposure"));
+			Test.TestTrue(*FString::Printf(TEXT("%s %s: the cached light holds exposure %.1f"), Now.Name, At.Name,
+					Exposed),
+				Cached && Exposed >= Cached->GetFloat() - 12 && Exposed <= Cached->GetFloat() + 8);
 			Test.AddInfo(Line);
 			UE_LOG(LogTemp, Display, TEXT("%s"), *Line);
 			FImageUtils::SaveImageByExtension(*(Shots / FString(Now.Name) + TEXT("-") + At.Name + TEXT(".png")),
 				FImageView(Pixels.GetData(), Size.X, Size.Y));
+		}
+
+		/** The number the engine's clipping warning prints for the last frame. */
+		double ExposureStops(APlayerController& Player)
+		{
+			ULocalPlayer* Local = Player.GetLocalPlayer();
+			FViewport* Viewport = Local && Local->ViewportClient ? Local->ViewportClient->Viewport : nullptr;
+			if (!Viewport)
+			{
+				Test.AddError(TEXT("no view"));
+				return 0;
+			}
+			FSceneViewFamilyContext Family(FSceneViewFamily::ConstructionValues(
+				Viewport, World->Scene, Local->ViewportClient->EngineShowFlags));
+			FVector From;
+			FRotator Facing;
+			const FSceneView* Seen = Local->CalcSceneView(&Family, From, Facing, Viewport);
+			return Seen && Seen->State ? FMath::Log2(1.0 / Seen->State->GetPreExposure()) : 0;
 		}
 
 		void Must(const TCHAR* What, bool bHolds)

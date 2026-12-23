@@ -992,6 +992,15 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Decision: ArchViz.ExposureProbe reads one spot of the north wall of the L-room's north arm from two eyes, one with the west window in view and one without, in a running game, with the sun at 55, 16, 3 and -4 degrees and the lamps on and off (the sun below the horizon with the lamps off is only reported). The two readings differ by at most 25 of 255, and each lies from 40 to 225. The bound was first set at 20; an intermediate setting read 22 in one case (lamps off, default sun), and the bound was widened to 25 after that measurement. With the final settings the largest difference measured is 18, in that case; the others are 12 or less.
 - Rationale: before the change the difference was up to 60 (lamps off); 25 levels at middle gray is about half a stop.
 
+## DEC-102: The UE host's cached lighting covers daylight
+- Date: 2026-12-22
+- Task or spike: T-581 (owner's feedback at gate G-19)
+- Spec section: none changed.
+- Status: Approved by the owner 2026-12-22.
+- Cause: outdoors the packaged build warned on screen that cached lighting in Lumen and real-time sky capture lighting was going to be clipped (exposure 13.8, safe range -8 to 12).
+- Decision: the host sets `r.EyeAdaptation.CachedLightingPreExposure=8` (the engine's default is 4) in `DefaultEngine.ini`, which holds exposures from -4 to 16. The owner tried the value on the command line first and the warning went away. The indoor exposure of DEC-100 is accepted as it is (the inside is seen from anywhere; adapting while one looks out is fine if the inside is visible on looking back) and is not changed.
+- Measured: ArchViz.ExposureProbe now also sets the sun 18 degrees below the horizon and checks every view's exposure against that range. It failed at 4 (13.8, 13.9, 14.0 and 14.1 outdoors). At 8 the exposures run from -0.7 to 14.1, and the night with the lamps off reads 2.5. The 40 readings the two runs share differ by at most 0.6 of 255, but for one at 4.1 (the pane from inside, sun 4 degrees below, lamps on).
+
 ## DEC-110: A light grid's "Fixture" lists light fixtures only
 - Date: 2026-12-22
 - Task or spike: T-586 (owner's feedback at gate G-23)
@@ -1000,7 +1009,31 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Decision: the "Fixture" picker of "Add ceiling light grid" lists only light fixtures: the catalog's cans and strips, and the project's types that are fixtures. This replaces DEC-92 (8), by which it listed every type. The other uses of the type popup keep their lists, and core still takes any type in the command.
 - Rationale: the owner saw models that are not lights offered for a ceiling light grid.
 
-## DEC-120: The places of the view, step and help buttons, and the panels' rules
+## DEC-120: The UE host lists Proposed items in its menu, not on the walking view
+- Date: 2026-12-22
+- Task or spike: T-601; the UE overlay mockups (docs/mockups/20 to 27, ue-overlay-flow.md)
+- Spec section: 12.4 ("Provisional state is shown by an on-screen list of Proposed items"). docs/SPEC.md is not edited.
+- Status: Approved by the owner 2026-12-22 ("Remove the proposed list from the screen entirely, yes to the pause menu under an option"; then, on seeing a "Show list" option drawn, "You can leave the proposed values how they were before with the list on that screen"). The rest of the mockups is DEC-121.
+- Decision: the walking view shows no Proposed list and no count. The Esc menu's Project tab shows the list directly, with no option to switch it on. The list keeps everything 12.4 asks for, Generated models and materials included.
+- Rationale: as built the list covers the left of the view, 25 lines for a small room.
+- Consequence: a screenshot (P) no longer shows that a scene holds Proposed values. The host keeps the built list until T-601 builds the menu.
+
+## DEC-121: The UE host's overlay, as drawn in mockups 20 to 27
+- Date: 2026-12-22
+- Task or spike: T-600 to T-602; docs/mockups/20 to 27 and ue-overlay-flow.md
+- Spec section: 12.3, 12.4 and 12.6 (they name no reticle, menu or display settings; this adds them). docs/SPEC.md is not edited.
+- Status: Approved by the owner 2026-12-22 ("Approve as drawn").
+- Decision: the walking view shows a reticle (a white ring, filled blue when E would change something), a prompt under it, and one line at the bottom center after a key does something; no key hints. Esc blurs the scene and opens a panel at the right with the tabs Project, Light, Display and Controls, and Resume and Quit. The rules are the tables of ue-overlay-flow.md.
+- Settled with it: (1) the sun is set by direction first; date and time wait for T-603 (was T-566). (2) Display and Controls settings are kept over a restart; the sun is not (DEC-95). (3) Quit asks no question. (4) There is no Low quality, which would turn off bounced light (T-580); Medium is offered only if it passes the T-580 and T-581 probes.
+
+## DEC-122: Phase 6 is polish, usability and photorealism
+- Date: 2026-12-22
+- Task or spike: planning; docs/PLAN.md section 11
+- Spec section: 14 ("Phase 6 (v2): IFC import, Layer B, roofs"). docs/SPEC.md is not edited.
+- Status: the phase and its focus were asked for by the owner on 2026-12-22 (consistency, quality of life, UI polish, usability, photorealism, critical issues). Placing the spec's v2 work after it is Proposed.
+- Decision: Phase 6 of the plan is this work. The spec's v2 phase keeps its content and comes later, with a number given when it is planned.
+
+## DEC-123: The places of the view, step and help buttons, and the panels' rules
 - Date: 2026-12-22
 - Task or spike: T-589
 - Spec section: none changed.
