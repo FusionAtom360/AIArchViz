@@ -1585,6 +1585,11 @@ Added at the owner's request. The bugs (T-606 to T-612) run before the rest of t
 - Build: reproduce in one room; change one setting at a time (local exposure, bloom, Lumen screen traces and final gather quality, the fixture light's distance from the ceiling) and record which causes each.
 - Done when: before and after pictures of the same view, within the T-582 budget, and the causes in DECISIONS.md, including what is noise that cannot be removed.
 
+**T-664 Room geometry and models use Lumen's surface cache.** Spec 12.3, 12.4; added at the owner's request (2026-12-23, from a spike). Depends on the owner approving DEC-240, which is on the local branch `trial/lumen-cache` (commit 844b046) with a working trial. It supersedes DEC-71 (2). Related: T-612, Q-163.
+
+- Build: bring DEC-240 to main. Drawn room geometry is a `UDynamicMeshComponent` on the static draw path, one per element, with the hit test reading it; on the dynamic path Lumen captures nothing. Model files get six cards from their bounds, padded by 2 cm. Set `r.Lumen.HardwareRayTracing.LightingMode=0` in `DefaultEngine.ini`. Leave out the trial's command line switch and its split mode. Door and window reveals get no cards of their own unless the owner finds them too dim.
+- Done when: an automation test fails when a room mesh or a model has no cards or a room mesh is not on the static path; the T-580 and T-581 probes and the other rendered probes pass; a material variant, a color variant and a model variant are switched in the packaged viewer and the lighting follows; frame times of a room with fixtures and a model-heavy package are in DECISIONS.md, with pictures of the same views before and after for the owner.
+
 **T-613 Exports overwrite, after a warning.** Today an export never overwrites. `selections.json` beside a scene package is kept.
 
 - Done when: app and CLI tests: a second export asks first, replaces the files, and keeps the choices.
