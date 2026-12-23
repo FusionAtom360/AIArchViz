@@ -1779,13 +1779,119 @@ Order: T-633, T-634 and T-632 first, and no installer goes to anyone before them
 | M-13 | T-648 |
 | M-14 | None: T-520 already split the files |
 
+### Fixes from the Phase 5 review
+
+Drafted at the owner's request (2026-12-23) from docs/REVIEW-5.md, which gives file and line for each finding. None is started. The numbers go on from T-648. Findings that need no new task are in the table at the end.
+
+Order: T-649 first, and before T-631, which would otherwise make a planted project folder easier to misuse. Then T-650 (before T-624), T-651 to T-654, and T-655 to T-657. T-656 comes before T-657. T-658 to T-661 and T-520i can run at any point, except that T-659 waits for T-606. T-662 is the owner's and can start now. T-663 comes last.
+
+**T-649 A project folder cannot approve anything.** Spec 9.6, 10.4; REVIEW-5 H-1; DEC-47. Starts with a DECISIONS.md entry, since it changes where DEC-47 keeps approvals.
+
+- Build: what only the user may grant leaves the project folder: the allowlist, approved domains, added sources and own folders, the assistant's tier, the cap and approved purchases. It is kept for this Windows user on this machine, for one project at one folder path. The project's id alone is not enough, because a copy sent by someone else has the same id. The library stays in `assets.json`. Approvals found there are never used: the app lists them once and the user grants them again or not. A project that was moved or copied asks again. The app and the MCP server read the same record, and no tool can write it. The uninstaller (T-632) is told of the new file.
+- Done when: a test opens a project with REVIEW-5's planted `assets.json` and finds tier T2, no approved domain, no cap and no request sent; tests cover a copied folder with the same project id, a moved folder, an existing project whose approvals are granted again, and an unreadable record, which approves nothing; the library of an existing project is unchanged.
+
+**T-650 A light grid has a limit.** Spec 8.5, 9.8; REVIEW-5 H-5. Before T-624. Starts with a DECISIONS.md entry for the number.
+
+- Build: count the lights from the room's size and the spacing before any is made, and refuse a grid over the limit with the count, the limit and the smallest spacing that would fit. The same check runs when a grid is made, edited or made again because the room grew. Recommendation to confirm: 1,000 lights in one operator, after timing that size. A stored document over the limit still loads and says so. Look at the other operators for a count that a parameter can drive without limit, and record what was found.
+- Done when: core tests at the limit, one over it, at 1/16 in, and for a room that grows past it; the refusal at 1/16 in on the shop's main room takes under 50 ms in a release build and its result is within the 9.8 bound; existing golden files are unchanged.
+
+**T-651 A door or window that does not fit its style is reported, and exports go on.** Spec 7.7, 10.1; REVIEW-5 H-6. Starts with a DECISIONS.md entry, since a test fixes today's refusal on purpose.
+
+- Build: recommendation to confirm: a new advisory violation, `opening_style`, says which opening does not fit its style and why. It is listed when the change is proposed and by `validate`, and does not block. The GLB and Scene Package draw that opening in a plain form (a flat leaf or a single pane in the opening's size) and list it in Proposed items with the reason, as a barn door without room for its rail already is. Core decides whether it fits, once, and the export asks core. Openings are named by their label or description, never by UUID alone.
+- Done when: core and CLI tests for REVIEW-5's four openings, each listed before export and each exported; a property test over sizes and styles finds none that commits and then fails to export; a style that fits exports the same bytes as before; `a_window_too_small_for_its_style_stops_the_export` is replaced.
+
+**T-652 The app stays usable while the assistant searches or downloads.** Spec 9.1, 9.6; REVIEW-5 H-4; DEC-180.
+
+- Build: `search_assets`, `search_materials`, `fetch_asset` and `fetch_material` do their network work with the project unlocked, as `commit_proposal` waits today: check the gate and copy what is needed, release, fetch, lock again, check the gate and that the project is still open, then record. An approval taken back during the download means nothing is kept. Only one download runs at a time, and the rate limit still holds across the app and the assistant. The user can stop a download. Update DEC-180's sentence that the fetch holds the project.
+- Done when: tests with a server that answers after 4 s show the project's version read in under 100 ms during each of the four tools; tests cover an edit made during a fetch, an approval withdrawn, the project closed, and a stop, with no file left in quarantine in the last three.
+
+**T-653 Manufacturer searches use the shared path, and a page cannot stall it.** Spec 9.6; REVIEW-5 M-3, M-4; T-574. Depends on T-652.
+
+- Build: `search_assets` goes through the cache and the rate limit that the other sources use. `has_measure` reads a line once, so its time grows with the line's length and not its square.
+- Done when: ten equal searches send one request, and ten different ones on one host are a second apart (test clock); a 2 MB page of one line is read in under 1 s in a release build; the existing page tests give the same candidates and quotes.
+
+**T-654 Search results stay within 8 KB.** Spec 9.8; REVIEW-5 H-7. Depends on T-653.
+
+- Build: one helper fits a result to 8,192 bytes of the JSON as sent, cutting whole entries first and text only on a character boundary, and says how many were left out and how to see more. Both search tools use it. The dispatcher also measures every tool's result, so a new tool cannot pass the bound unnoticed; what it does then is part of the task's DECISIONS.md entry.
+- Done when: tests for `search_assets` on a page of four-byte characters and `search_materials` with 60 folders; `crates/cli/tests/context_budget.rs` gives every tool multi-byte text and many entries, and a tool missing from it fails the test.
+
+**T-655 IFC export in the app and the CLI.** Spec 11.2; REVIEW-5 H-2; DEC-49. After T-613, which changes how exports overwrite.
+
+- Build: IFC beside DXF, GLB and the Scene Package in `export` and in the app's export dialog, with the same overwrite rule, hash and Proposed notice. The MCP `export` tool offers it too, if T-583's rule allows. The dialog and docs/USER-GUIDE.md say what the file leaves out (DEC-49).
+- Done when: CLI and app tests export the same bytes, twice; a test with the commands in another order gives the same bytes; the L-room file from the CLI passes DEC-49's two FreeCAD checks, recorded in PROGRESS.md; docs/README-A.md is true as written.
+
+**T-656 Make a model from a photo in the app.** Spec 9.1, 10.4, 10.6; REVIEW-5 H-3, M-7; DEC-48. Mockup first, for the owner's review.
+
+- Build: "Generate from photo" in the asset browser: pick a PNG or JPEG, state one length and its axis, start. It runs in the background with progress and Cancel. The result is shown for review before anything is proposed, is marked Generated, and has the other two sizes as Proposed. Before the start the dialog shows 10.4's warning that use of a manufacturer's photo is the user's responsibility. If the generator is not installed it says what is missing and where the setup is described. The assistant gets no tool for it (9.1), and the hosted adapter stays a stub.
+- Done when: app tests with a stand-in generator cover a result accepted, rejected and cancelled, a failure, a generator that is not installed, and that nothing starts before the warning has been shown; a test shows no tool offers generation; one real run on the owner's machine with a screenshot; the setup is in docs/USER-GUIDE.md.
+
+**T-657 Make a material from a photo or text in the app.** Spec 9.1, 10.4, 10.6; REVIEW-5 H-3, M-7; DEC-52. Depends on T-656, whose dialog and background run it uses.
+
+- Build: "Generate" in the material picker: a photo with one known dimension, or a description with a tile size. Seam warnings are shown with a repeated preview before the user accepts. The photo mode says that the result can look unlike the photo, as G-14 found. The same warning, marks and limits as T-656.
+- Done when: app tests as T-656's for both inputs, and a seam warning accepted and refused; one real run of each input with screenshots.
+
+**T-658 Library files survive a crash, and waiting downloads survive a restart.** Spec 10.3; REVIEW-5 M-8, M-9.
+
+- Build: library files are written under a temporary name, flushed and then renamed, by one function that models, textures and downloads share. A file already there is hashed, and replaced if it is wrong. The list of waiting downloads is kept with the project, and shown again after a restart. It is untrusted: a listed file is hashed again on accept and refused if it differs, and its details are shown for review, not taken as approved. A file in quarantine that no entry names is listed so the user can delete it, and is never deleted silently.
+- Done when: tests for a short library file repaired by importing again, a download accepted after reopening the project, a quarantined file changed while waiting and refused, and a file nobody lists.
+
+**T-659 The barn door zone covers the leaf and the rail.** REVIEW-5 M-10; DEC-62, DEC-66. Depends on T-606, which must not come back.
+
+- Build: the zone's height runs to the top of the leaf for the leaf's area and to the top of the rail for the track's, from the same numbers the door's model uses.
+- Done when: core tests for an item just above the head in the leaf's path and one at the rail, both reported, and one just above the rail, not reported; T-606's test still passes.
+
+**T-660 The check says which proofs were skipped.** REVIEW-5 M-5. The converter, generator and photo tests.
+
+- Build: `cargo xtask check` ends with a list of the tests that skipped themselves, each with what it needs, instead of counting them as passed without a word. A `--require-proofs` option fails on any of them, and `cargo xtask package` uses it or a record of such a run on the same commit, written as T-640 writes its own. The G-9, G-10, G-12 and G-14 files stay outside the repository.
+- Done when: tests with stand-in results for a run with and without skips, and with the option; one full run with every tool and file present is recorded in PROGRESS.md, with S-4's figures.
+
+**T-661 The export budget on mains and on battery.** REVIEW-5 M-14; DEC-56, DEC-131.
+
+- Build: measure the two export tests three times each on mains power and on battery, with nothing else running, and at the commit DEC-56 was measured on. If it is slower on mains too, find the cause and fix it. If only the battery explains it, propose to the owner how the check treats a machine on battery; the limit is not raised to make it pass. In the same sitting, take the release timing of a large model in the 3D view that T-587 still lacks.
+- Done when: the figures, the power state and the cause are in DECISIONS.md; `cargo xtask check` passes three times in a row on mains power; the owner has approved or changed the budgets of DEC-56 and DEC-230.
+
+**T-520i Split the three files Phase 5 left over 500 lines.** CLAUDE.md, which lets only T-520 tasks split files; REVIEW-5 M-11, M-12, M-13. Optional: the limit is a guideline.
+
+- Build: by T-520's rules, moving code only: `crates/cli/tests/sources.rs`, `crates/core/src/echo/tests/table_b.rs` and `crates/app/src/browser/items.rs`.
+- Done when: each file and each new one is within 500 lines, the number of tests run is the same, and no golden file changes.
+
+**T-662 The owner's open answers for Phase 5.** REVIEW-5 M-2 and the Done-when table. No code.
+
+- Build: one page, docs/PHASE-5-OPEN.md. For each decision still Proposed: what was chosen, in one line, what changes if the owner says no, and a place for the answer. It also lists gates G-19 to G-22, the screenshots of T-571, T-572, T-573 and T-578, the frame time budget of T-582, and the review of T-508's documents. The agent then records each answer in DECISIONS.md or PROGRESS.md, in the owner's words.
+- Done when: no Phase 5 decision is still Proposed; each gate has a recorded outcome; each "no" has a task. An item the owner puts off is recorded as put off, not as passed.
+
+**T-663 Close Phase 5.** Section 12. Depends on T-648 (the `phase-4` tag comes first), T-640, T-649 to T-662 and T-520i, except where the owner has recorded why one is not needed.
+
+- Build: check each finding of docs/REVIEW-5.md against what was done, and run its probes again. The owner approves the `phase-5` tag.
+- Done when: every finding has a closing task or a DECISIONS.md entry, and the tag is on origin.
+
+| REVIEW-5 finding | Task |
+| --- | --- |
+| H-1 | T-649, before T-631 |
+| H-2 | T-655 |
+| H-3 | T-656, T-657 |
+| H-4 | T-652 |
+| H-5 | T-650 |
+| H-6 | T-651 |
+| H-7 | T-654 |
+| M-1 | None: docs/REVIEW-4.md now exists, and T-648 makes the tag |
+| M-2 | T-662; DEC-56 and DEC-230 in T-661 |
+| M-3, M-4 | T-653 |
+| M-5 | T-660 |
+| M-6 | T-640, as already planned |
+| M-7 | T-656, T-657 |
+| M-8, M-9 | T-658 |
+| M-10 | T-659 |
+| M-11, M-12, M-13 | T-520i |
+| M-14 | T-661 |
+
 ### Candidates, not tasks yet
 
 Open points already on record that fit this phase. Each becomes a task, with its own Build and Done when, only when the owner picks it.
 
 | Theme | Point | Where |
 | --- | --- | --- |
-| Critical issues | None is recorded as open now. The critical and high findings of the Phase 5 review come here. | section 12 |
+| Critical issues | None beyond the tasks above. The high findings of the Phase 5 review are T-649 to T-657. | section 12 |
 | Photorealism | Door, floor and ceiling surfaces draw as a checker in the G-22 pictures. | docs/mockups/20 |
 | Photorealism | The wall around a window gets one bounce of light and stays dim. | Q-163 |
 | Photorealism | Night outside is black, and a room seen from outside by day is dim. | Q-190 |
