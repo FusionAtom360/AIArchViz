@@ -1,0 +1,15 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1280 720" width="1280" height="720">
+<title>UE host: loading a package</title>
+<style>
+text{font-family:Roboto,'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
+.s{fill:#fff}.m{fill:#909090}.sm{font-size:11px}.h{font-size:18px;fill:#fff;font-weight:700}.e{text-anchor:end}.c{text-anchor:middle}
+.am{fill:#d77d00}.btn{fill:#3c3c3c}.sel{fill:#005c80}.fld{fill:#0a0a0a}.ln{stroke:#3a3a3a;stroke-width:1;fill:none}.pill{fill:#1b1b1b;fill-opacity:.82}
+.err{fill:#ff6b6b}.n{font-size:22px;fill:#fff;font-weight:700}
+</style>
+<defs><filter id="blur" x="0" y="0" width="1" height="1"><feGaussianBlur stdDeviation="9" edgeMode="duplicate"/></filter></defs>
+<rect width="1280" height="720" fill="#101010"/>
+<text x="480" y="350" class="n">L-room</text>
+<rect x="480" y="368" width="320" height="2" fill="#3a3a3a"/><rect x="480" y="368" width="198" height="2" fill="#fff"/>
+<text x="480" y="392" class="">Building the scene</text>
+<text x="800" y="392" class="e m">9 of 16</text>
+</svg>

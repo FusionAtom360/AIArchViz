@@ -84,3 +84,41 @@ The menu does not stop the world: nothing in the scene moves by itself, and the 
 
 1. **Date and time.** T-603 (was T-566) comes after this UI. The menu is built with Direction first; T-603 fills in Date and time.
 2. **What is remembered.** Display and Controls settings are kept over a restart; the sun is not (DEC-95).
+
+## Loading screen (mockups 28 to 30)
+
+Approved by the owner 2026-12-23, as drawn (DEC-124). T-605 builds it. Sources: `ArchVizHostGameMode.cpp`, `ArchVizBufferLoader.cpp`, `ArchVizModelSet.cpp`, DEC-40, DEC-54.
+
+| File | Shows |
+| --- | --- |
+| 28-ue-loading.svg | Loading: the project's name, one thin line, the step and its count |
+| 29-ue-loading-settle.svg | Loaded: the blurred scene behind the same block, just before it clears |
+| 30-ue-loading-states.svg | Every state, with a failed load and a start without a package |
+
+- **Direction:** a dark screen and one block in the middle, in the overlay's type and colors. No logo, picture, tips or spinner. The block does not move between steps.
+- **The end:** the scene appears behind the block with the Esc menu's blur, then clears to the ring. No key to press. The blur covers the first moments, in which the exposure and the bounced light adjust.
+- **No added wait:** the screen goes as soon as the scene is ready. The recorded loads of a whole package are 0.4 to 0.7 s (500 elements, DEC-40; 50 large models, DEC-54), so the steps may pass in a blink; Unreal's own start comes before them and has not been measured.
+
+| Part | Status | Rests on |
+| --- | --- | --- |
+| Name | New | `project.name` in scene.json, which the host does not read yet; the folder name without it |
+| Starting | New | Unreal's startup screen, before any of our code has read the package |
+| Steps and counts | New | the loader's own order: scene.json and meshes, model files, elements. It runs in one go before the first frame as built, so it must be split over frames to draw anything |
+| Settling | New | how long it holds must be measured; it needs an upper limit so it can never hang |
+| Failed load | New display of a built error | the loader's text goes only to the log as built; R loads again as built |
+| No package | New | as built the host starts with nothing loaded and says so nowhere |
+
+```mermaid
+stateDiagram-v2
+    [*] --> Starting
+    Starting --> NoPackage: no -ArchVizPackage
+    Starting --> Loading: a package folder
+    Loading --> Failed: the loader gives an error
+    Failed --> Loading: R or Reload
+    Loading --> Settling: everything is placed
+    Settling --> Walking: the light is steady, or the limit is reached
+    Failed --> [*]: Quit
+    NoPackage --> [*]: Quit
+```
+
+R while walking shows no loading screen: the old scene stays until the new one is ready, as built. A failed first load stays on this screen, so the "Not loaded" notice of 22 would no longer be reached from a start.

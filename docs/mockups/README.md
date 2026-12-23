@@ -36,6 +36,7 @@ Same look (egui dark theme, the app's own plan colors, plain widgets, no icons, 
 | 10 to 13 (walkthrough) | The first-run walkthrough: first run, a step, the Steps list, the last page; see walkthrough-flow.md (approved; task T-333n) |
 | 17-library-browser.svg | Library browser (T-571); see panel-inventory.md |
 | 20 to 27 (UE overlay) | The Unreal host: reticle, status lines, Esc menu; see ue-overlay-flow.md (approved, DEC-121) |
+| 28 to 30 (UE loading screen) | The Unreal host while it starts and loads a package; see ue-overlay-flow.md (approved, DEC-124) |
 | import-flow.md | The import statechart, the built paths, open questions |
 | statecharts.md | Statecharts and event tables for the shell, plan tools, 3D controls, proposals, tabs |
 | panel-inventory.md | Every existing panel and dialog and where it goes |

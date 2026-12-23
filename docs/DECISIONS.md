@@ -1064,6 +1064,14 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Decision (owner): Plan and 3D are over the canvas, left of Fit and Frame selected; Undo and Redo are on the top bar after Export…; ? is at the right of the top bar; "Door clearances" is a rail row like the others; the Library window keeps one size on every tab; "Cancel is off while it converts." is removed; value boxes are the wall's width. This supersedes DEC-60 (2).
 - Proposed: the rules in docs/mockups/panel-inventory.md, "Consistency audit": name boxes 140 wide; choices filled; "Library…" a rail row; no colon after a field's label; source words in place of internal names; "Frame sel." written out; Plan and 3D drawn as filled choices over the canvas, like the two buttons beside them.
 
+## DEC-124: The UE host's loading screen, as drawn in mockups 28 to 30
+- Date: 2026-12-23
+- Task or spike: T-605; docs/mockups/28 to 30 and ue-overlay-flow.md
+- Spec section: 12.3 and 12.6 (they name no loading screen; this adds one). docs/SPEC.md is not edited.
+- Status: Approved by the owner 2026-12-23 ("Approve as drawn").
+- Decision: while the host starts and loads a package it shows a dark screen with one block in the middle: the project's name, a thin progress line, the step and its count. The loaded scene then appears behind the block with the Esc menu's blur and clears to the reticle, with no key to press. A failed first load stays on this screen with the loader's reason, Reload and Quit; a start without a package says how to give one. R while walking shows no loading screen.
+- Consequence: the loader, which runs in one go before the first frame, must be split over frames. No wait is added to make the steps readable. How long the blur holds, and its upper limit, are measured in T-605.
+
 ## DEC-130: The models the app's 3D view draws, and their budget
 - Date: 2026-12-22
 - Task or spike: T-587 (owner's report: "Lights don't show their 3D models in 3D preview, but doors/windows do")

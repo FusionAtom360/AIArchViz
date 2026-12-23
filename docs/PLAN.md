@@ -1511,11 +1511,11 @@ Rules that bind every task here:
 - The approved mockups are the design. A task that must differ from one says so and asks first.
 - A change to how the UE host looks is judged on before and after pictures of the same view, and keeps the frame time budget of T-582.
 
-Order: after T-508 and the Phase 5 review. T-600, T-601, T-602, then T-603. T-604 needs none of them and can run at any point. Gate G-24 after T-602. Findings of the Phase 6 review use T-690 and up.
+Order: after T-508 and the Phase 5 review. T-600, T-601, T-602, then T-603. T-604 needs none of them and can run at any point. T-605 comes after T-601. Gate G-24 after T-602. Findings of the Phase 6 review use T-690 and up.
 
 ### UI polish and usability: the UE host's overlay
 
-The design is docs/mockups/20 to 27 and ue-overlay-flow.md, approved as drawn (DEC-120, DEC-121).
+The design is docs/mockups/20 to 30 and ue-overlay-flow.md, approved as drawn (DEC-120, DEC-121; the loading screen, 28 to 30, DEC-124).
 
 **T-600 Reticle, prompt and status line.** Spec 12.3; DEC-85, DEC-95, DEC-121; docs/mockups/20, 21 and 22. Depends on T-562, T-565, T-582.
 
@@ -1531,6 +1531,11 @@ The design is docs/mockups/20 to 27 and ue-overlay-flow.md, approved as drawn (D
 
 - Build: Light: sliders for the sun's bearing and elevation that set the same sun as T, Default sun, and the lighting presets, one row for each lighting slot, which do what E does and write selections.json. "Date and time" is not shown until T-603. Display: quality (Medium, High, Epic, Cinematic), render scale, field of view, frame time, full screen or window, V-Sync, Default display. Changes apply at once. While a slider on either tab is held, the blur and dimming go. Display settings are kept over a restart; the sun is not. There is no Low quality: it turns off bounced light (DEC-121).
 - Done when: automation tests show the slider and T agree on one sun, a preset picked in the menu writes the same selections.json as E, and the settings survive a restart; the T-580 and T-581 probes pass at each quality offered, and one that fails is left out and recorded in DECISIONS.md; the frame time at each quality is recorded; screenshots with a slider held and released; then gate G-24.
+
+**T-605 The loading screen.** Spec 12.3, 12.6; DEC-40, DEC-54, DEC-124; docs/mockups/28, 29 and 30. Depends on T-601 (the blur and the buttons).
+
+- Build: the seven states of mockup 30. First measure, in the packaged build, the time from start to the first frame, the load, and how long the exposure and bounced light take to settle. Unreal's startup shows "Starting". The first load is split over frames so the line, step and count can be drawn; the name is `project.name` from scene.json, or the folder name. When everything is placed the scene shows blurred behind the block, then clears to the reticle when the light is steady or an upper limit is reached. A failed first load shows the loader's reason with Reload (R) and Quit; a start without `-ArchVizPackage` says how to give one. No wait is added. R while walking stays as built, with no loading screen. Runs with `-ArchVizReport` or `-ArchVizSpike` still finish without anyone at the keyboard.
+- Done when: automation tests cover each transition of the loading statechart in ue-overlay-flow.md, including a failed load that is fixed and loaded with R, a light that never settles, and a package without models; the split load gives the same scene and the same errors as the one-go load; the measured times and the chosen limit are in DECISIONS.md, and the split adds no more than 10 percent to the load of the 500-element package; screenshots of each state at 1280x720 and 1920x1080.
 
 ### Quality of life
 
