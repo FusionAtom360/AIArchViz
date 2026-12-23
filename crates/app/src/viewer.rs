@@ -15,19 +15,19 @@ use archviz_core::{Document, Length, ProjectUnit, Uuid, ViewContext, format_leng
 use eframe::egui::{self, Color32, Pos2, Rect, Sense, Stroke};
 use eframe::egui_wgpu::RenderState;
 
-use crate::camera::{Camera, Mode, P3, V3, cross, dot};
-use crate::gpu::{Gpu, Vertex};
+use crate::camera::{Camera, Mode, P3, dot};
+use crate::gpu::Gpu;
 use crate::grab::Grab;
+use crate::model3d::meshes::Meshes;
 use crate::model3d::{Measure, Model, Section};
 use crate::shortcuts::{Command, hover};
 
 mod draw;
+mod frame;
 
 /// Walking speed: 4 ft per second, four times that with Shift.
 const WALK_SPEED: f64 = 4.0 * 304_800_000.0;
 const MEASURE: Color32 = Color32::from_rgb(200, 40, 160);
-const CUT: [f32; 4] = [0.85, 0.1, 0.1, 1.0];
-const EDGE: [f32; 4] = [0.15, 0.15, 0.18, 1.0];
 
 /// What a frame of the viewer asks of the app.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -67,37 +67,14 @@ pub struct Viewer {
     /// Measure mode: the vertex a click would pick.
     snap: Option<P3>,
     gpu: Option<Gpu>,
+    /// The models placed items are drawn with (T-587).
+    meshes: Meshes,
+    /// What the GPU's vertex buffer holds.
+    buffered: frame::Buffered,
     /// The cursor grab of an orbit or look drag (T-232).
     grab: Grab,
     /// Where the canvas was drawn last frame.
     pub rect: Option<Rect>,
-}
-
-fn color(kind: &str) -> [f32; 4] {
-    match kind {
-        "wall" => [0.92, 0.9, 0.86, 1.0],
-        "door" => [0.62, 0.45, 0.3, 1.0],
-        "window" => [0.55, 0.75, 0.9, 1.0],
-        "slab" => [0.6, 0.6, 0.62, 1.0],
-        "ceiling" => [0.95, 0.95, 0.95, 1.0],
-        "roof" => [0.7, 0.42, 0.36, 1.0],
-        "covering" => [0.67, 0.39, 0.16, 1.0],
-        _ => [0.5, 0.72, 0.55, 1.0],
-    }
-}
-
-/// A material's sRGB base color as a vertex color, which the screen shows
-/// as given.
-fn srgb([r, g, b]: [u8; 3]) -> [f32; 4] {
-    [r, g, b, 255].map(|v| f32::from(v) / 255.0)
-}
-
-fn meters(v: V3) -> [f32; 3] {
-    [
-        (v[0] / 1e9) as f32,
-        (v[1] / 1e9) as f32,
-        (v[2] / 1e9) as f32,
-    ]
 }
 
 impl Viewer {
@@ -120,6 +97,8 @@ impl Viewer {
             hovered: None,
             snap: None,
             gpu: None,
+            meshes: Meshes::default(),
+            buffered: frame::Buffered::default(),
             grab: Grab::default(),
             rect: None,
         }
@@ -224,7 +203,10 @@ impl Viewer {
         let hovered = self.hovered.and_then(|id| {
             self.model()
                 .and_then(|m| m.items.iter().find(|i| i.id == id))
-                .map(|i| format!("{} {}", i.kind, i.name))
+                .map(|i| match i.note {
+                    Some(note) => format!("{} {}, {note}", i.kind, i.name),
+                    None => format!("{} {}", i.kind, i.name),
+                })
         });
         hovered.unwrap_or_default()
     }
@@ -242,12 +224,22 @@ impl Viewer {
         self.model()
     }
 
+    /// Where the open project keeps its model files.
+    pub fn set_library(&mut self, library: &std::path::Path) {
+        if self.meshes.library() != Some(library) {
+            self.meshes.set_library(library);
+            self.built = None;
+        }
+    }
+
     /// Builds the model when the document changed; fits the camera the
     /// first time there is something to see.
     fn refresh(&mut self, version: u64, document: impl FnOnce() -> Document) {
         if self.built.as_ref().is_none_or(|(v, _)| *v != version) {
-            self.built = Some((version, Model::build(&document())));
+            let model = Model::build_with(&document(), &mut self.meshes);
+            self.built = Some((version, model));
             self.cut = None;
+            self.buffered.clear();
         }
         if !self.fitted
             && let Some((lo, hi)) = self.model().and_then(Model::bounds)
@@ -483,5 +475,7 @@ impl Viewer {
     }
 }
 
+#[cfg(test)]
+mod model_tests;
 #[cfg(test)]
 mod tests;

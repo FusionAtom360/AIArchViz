@@ -1,0 +1,308 @@
+//! The models of placed items in the 3D view (T-587, spec 11.1, DEC-130):
+//! the library file, light fixture or template the Scene Package draws for the
+//! type shown, the model variant's choice included. An item with none of
+//! these keeps its box.
+
+use std::collections::{BTreeMap, BTreeSet};
+use std::path::{Path, PathBuf};
+use std::sync::Arc;
+
+use archviz_core::{
+    ContentHash, Document, Fixture, StoredModel, Template, Uuid, VariantKind, height_range,
+    quarter_turns, template_model,
+};
+use archviz_export::{read_model_mesh, sha256_hex};
+
+use crate::camera::P3;
+
+/// The most model triangles one view draws; items past it keep their boxes.
+/// One imported model has at most 100,000 (`TRIANGLE_BUDGET`).
+pub const VIEW_TRIANGLES: usize = 500_000;
+
+/// The note on an item drawn as a box for want of its file.
+pub const NO_FILE: &str = "shown as a box: its model file cannot be read";
+/// The note on an item drawn as a box to keep the view quick.
+pub const OVER_BUDGET: &str = "shown as a box: the view draws at most 500,000 model triangles";
+
+/// A face turns enough for its edge to be drawn past 30 degrees.
+const CREASE: f64 = 0.866;
+
+/// A point in element-local nanometers: x width, y depth, z up, from the
+/// center of the footprint on the model's floor.
+type Local = [i64; 3];
+
+/// One model, ready to be placed.
+#[derive(Debug, PartialEq, Eq)]
+pub struct Mesh {
+    pub triangles: Vec<[Local; 3]>,
+    /// The sRGB color of each triangle.
+    pub colors: Vec<[u8; 3]>,
+    pub edges: Vec<[Local; 2]>,
+}
+
+/// A model where an item stands.
+pub struct Placed {
+    mesh: Arc<Mesh>,
+    at: [i128; 3],
+    /// Quarter turns counterclockwise.
+    turns: u8,
+}
+
+impl Placed {
+    pub fn triangle_count(&self) -> usize {
+        self.mesh.triangles.len()
+    }
+
+    pub fn colors(&self) -> &[[u8; 3]] {
+        &self.mesh.colors
+    }
+
+    fn world(&self, p: &Local) -> P3 {
+        let [x, y, z] = p.map(i128::from);
+        let (x, y) = match self.turns % 4 {
+            0 => (x, y),
+            1 => (-y, x),
+            2 => (-x, -y),
+            _ => (y, -x),
+        };
+        [self.at[0] + x, self.at[1] + y, self.at[2] + z]
+    }
+
+    pub fn triangles(&self) -> Vec<[P3; 3]> {
+        self.mesh
+            .triangles
+            .iter()
+            .map(|t| t.map(|p| self.world(&p)))
+            .collect()
+    }
+
+    pub fn edges(&self) -> Vec<[P3; 2]> {
+        self.mesh
+            .edges
+            .iter()
+            .map(|e| e.map(|p| self.world(&p)))
+            .collect()
+    }
+}
+
+/// Reads models, keeping each library file once it is read.
+#[derive(Default)]
+pub struct Meshes {
+    /// The project's library folder; None draws no imported model.
+    library: Option<PathBuf>,
+    /// By content hash.
+    files: BTreeMap<String, Arc<Mesh>>,
+}
+
+/// What an item is drawn as.
+pub enum Drawn {
+    Model(Placed),
+    /// Its box, with why when it has a model that is not shown.
+    Box(Option<&'static str>),
+}
+
+impl Meshes {
+    pub fn set_library(&mut self, library: &Path) {
+        if self.library.as_deref() != Some(library) {
+            self.library = Some(library.to_path_buf());
+            self.files.clear();
+        }
+    }
+
+    pub fn library(&self) -> Option<&Path> {
+        self.library.as_deref()
+    }
+
+    /// The model of item `id`, of the type its model variant slot shows.
+    pub fn item(&mut self, doc: &Document, id: Uuid) -> Drawn {
+        let Some(o) = doc.occurrences.get(&id) else {
+            return Drawn::Box(None);
+        };
+        let shown = doc
+            .variant_slots
+            .values()
+            .find(|s| s.kind == VariantKind::Model && s.owner == id)
+            .map_or(o.element_type, |s| s.selected);
+        let Some(t) = doc.element_types.get(&shown) else {
+            return Drawn::Box(None);
+        };
+        let mesh = if let Some(asset) = t.model.and_then(|m| doc.assets.get(&m)) {
+            match self.file(&asset.content_hash) {
+                Some(mesh) => Some(mesh),
+                None => return Drawn::Box(Some(NO_FILE)),
+            }
+        } else if let Some(fixture) = Fixture::from_element_type(t) {
+            fixture.model().ok().map(|m| stored(&m.stored()))
+        } else if let Some(template) = Template::from_element_type(t) {
+            template.mesh().ok().map(|m| stored(&template_model(&m)))
+        } else if shown != o.element_type {
+            // A plain variant is a box of its own size, as in the package.
+            let d = &t.declared_dimensions;
+            let plain = Template::MachineBox {
+                width: d.width,
+                depth: d.depth,
+                height: d.height,
+                label: "box".to_string(),
+            };
+            plain.mesh().ok().map(|m| stored(&template_model(&m)))
+        } else {
+            None
+        };
+        // The box stands where the item's own type does, and so does a
+        // variant (the Scene Package places both alike).
+        match (mesh, height_range(doc, id), quarter_turns(doc, id)) {
+            (Some(mesh), Ok((z0, _)), Ok(turns)) => Drawn::Model(Placed {
+                mesh,
+                at: [o.center.x, o.center.y, z0].map(|l| i128::from(l.nanometers())),
+                turns,
+            }),
+            _ => Drawn::Box(None),
+        }
+    }
+
+    /// The library model of `hash`, if the file is there, is the one its
+    /// name says and reads as a stored model.
+    fn file(&mut self, hash: &ContentHash) -> Option<Arc<Mesh>> {
+        if let Some(found) = self.files.get(hash.as_str()) {
+            return Some(found.clone());
+        }
+        let library = self.library.as_deref()?;
+        let hex = hash.as_str().strip_prefix("sha256:")?;
+        let bytes = std::fs::read(library.join(format!("{hex}.glb"))).ok()?;
+        if sha256_hex(&bytes) != hex {
+            return None;
+        }
+        let mut textures = BTreeMap::new();
+        let mut triangles = Vec::new();
+        let mut colors = Vec::new();
+        for p in read_model_mesh(&bytes)? {
+            let texture = p.base_color_texture.as_ref().and_then(|name| {
+                textures
+                    .entry(name.clone())
+                    .or_insert_with(|| {
+                        let path = library.join(format!("{name}.png"));
+                        image::open(path).ok().map(|i| i.to_rgb8())
+                    })
+                    .as_ref()
+            });
+            for corners in p.indices.as_chunks::<3>().0 {
+                let at = corners.map(|i| usize::try_from(i).unwrap_or(usize::MAX));
+                let points = at.map(|i| p.positions.get(i).copied().unwrap_or([0.0; 3]));
+                // glTF meters (x, up, -depth) to local nanometers.
+                triangles.push(
+                    points.map(|[x, y, z]| [x, -z, y].map(|v| (f64::from(v) * 1e9).round() as i64)),
+                );
+                let texel = texture.map(|image| {
+                    let uv = at.map(|i| p.uvs.get(i).copied().unwrap_or([0.0; 2]));
+                    let pick = |k: usize, size: u32| {
+                        let middle = (uv[0][k] + uv[1][k] + uv[2][k]) / 3.0;
+                        ((middle.rem_euclid(1.0) * size as f32) as u32).min(size - 1)
+                    };
+                    image
+                        .get_pixel(pick(0, image.width()), pick(1, image.height()))
+                        .0
+                });
+                colors.push(srgb(std::array::from_fn(|k| {
+                    p.base_color[k] * texel.map_or(1.0, |t| linear(t[k]))
+                })));
+            }
+        }
+        let mesh = Arc::new(Mesh {
+            edges: creases(&triangles),
+            triangles,
+            colors,
+        });
+        self.files.insert(hash.as_str().to_string(), mesh.clone());
+        Some(mesh)
+    }
+}
+
+/// A linear value as an sRGB byte.
+fn srgb(color: [f32; 3]) -> [u8; 3] {
+    color.map(|l| {
+        let s = if l <= 0.003_130_8 {
+            12.92 * l
+        } else {
+            1.055 * l.powf(1.0 / 2.4) - 0.055
+        };
+        (s.clamp(0.0, 1.0) * 255.0).round() as u8
+    })
+}
+
+fn linear(byte: u8) -> f32 {
+    let s = f32::from(byte) / 255.0;
+    if s <= 0.040_45 {
+        s / 12.92
+    } else {
+        ((s + 0.055) / 1.055).powf(2.4)
+    }
+}
+
+/// The mesh of a fixture's or template's model, in its exact nanometers.
+fn stored(model: &StoredModel) -> Arc<Mesh> {
+    let mut triangles = Vec::new();
+    let mut colors = Vec::new();
+    for p in &model.primitives {
+        let color = srgb(p.material.base_color.map(|v| v as f32 / 1e6));
+        for corners in p.indices.as_chunks::<3>().0 {
+            triangles.push(corners.map(|i| {
+                usize::try_from(i)
+                    .ok()
+                    .and_then(|i| p.positions.get(i))
+                    .map_or([0; 3], |p| p.map(|l| l.nanometers()))
+            }));
+            colors.push(color);
+        }
+    }
+    Arc::new(Mesh {
+        edges: creases(&triangles),
+        triangles,
+        colors,
+    })
+}
+
+fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
+    a[0] * b[0] + a[1] * b[1] + a[2] * b[2]
+}
+
+/// The edges where the surface turns more than 30 degrees, or ends.
+fn creases(triangles: &[[Local; 3]]) -> Vec<[Local; 2]> {
+    let mut at: BTreeMap<[Local; 2], Vec<[f64; 3]>> = BTreeMap::new();
+    for t in triangles {
+        let side = |p: Local| [0, 1, 2].map(|k| (p[k] - t[0][k]) as f64);
+        let n = crate::camera::cross(side(t[1]), side(t[2]));
+        let length = dot(n, n).sqrt();
+        if length == 0.0 {
+            continue;
+        }
+        for i in 0..3 {
+            let (a, b) = (t[i], t[(i + 1) % 3]);
+            let edge = if a <= b { [a, b] } else { [b, a] };
+            at.entry(edge).or_default().push(n.map(|v| v / length));
+        }
+    }
+    let edges: BTreeSet<[Local; 2]> = at
+        .into_iter()
+        .filter(|(_, normals)| turns(normals))
+        .map(|(edge, _)| edge)
+        .collect();
+    edges.into_iter().collect()
+}
+
+fn turns(normals: &[[f64; 3]]) -> bool {
+    // Two faces back to back are where solids of a model touch: inside it.
+    let mut outer: Vec<[f64; 3]> = Vec::new();
+    for n in normals {
+        match outer.iter().position(|m| dot(*m, *n) < -0.999_999) {
+            Some(i) => {
+                outer.swap_remove(i);
+            }
+            None => outer.push(*n),
+        }
+    }
+    match outer.as_slice() {
+        [] => false,
+        [_] => true,
+        [first, rest @ ..] => rest.iter().any(|n| dot(*first, *n) < CREASE),
+    }
+}

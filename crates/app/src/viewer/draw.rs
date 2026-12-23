@@ -1,34 +1,20 @@
 use super::*;
-use crate::model3d::Item;
+#[cfg(test)]
+use crate::gpu::Vertex;
+use crate::model3d::{Item, around};
 use crate::plan_view::{CONFLICT, DOOR};
 use crate::scene::doors::{DoorMark, MarkShape};
 use crate::viewport::World;
 
-/// How see-through a floor decal is.
-const DECAL_ALPHA: f32 = 0.35;
 /// How far above the floor a decal lies, so the floor does not show through
 /// it: 1/8 in, drawn only.
 const DECAL_LIFT: i128 = 3_175_000;
 
 impl Viewer {
-    /// The translucent floor decals, cut by `section`, as triangles.
+    /// The decals' triangles, cut by `section`.
+    #[cfg(test)]
     pub(crate) fn decal_vertices(&self, section: Option<Section>) -> Vec<Vertex> {
-        let cut = section.map(|s| self.decals.cut(&s));
-        let model = cut.as_ref().unwrap_or(&self.decals);
-        let cam = &self.camera;
-        model
-            .items
-            .iter()
-            .flat_map(|item| item.triangles.iter().zip(&item.colors))
-            .flat_map(|(t, c)| {
-                let [r, g, b, _] = c.map_or([1.0; 4], srgb);
-                t.iter().map(move |p| Vertex {
-                    pos: meters(cam.relative(*p)),
-                    normal: [0.0, 0.0, 1.0],
-                    color: [r, g, b, DECAL_ALPHA],
-                })
-            })
-            .collect()
+        frame::decals(&self.decals, section, [0; 3])
     }
 
     /// The swept sector of each hinged door, a flat fan from the hinge just
@@ -56,63 +42,15 @@ impl Viewer {
                     kind: "swing",
                     name: String::new(),
                     colors: vec![Some([r, g, b]); triangles.len()],
+                    span: around(triangles.iter().flatten()),
                     triangles,
                     edges: Vec::new(),
                     cuts: Vec::new(),
+                    note: None,
                 })
             })
             .collect();
         self.decals = Model { items };
-    }
-
-    /// The vertices to draw, relative to the eye in meters.
-    pub(super) fn vertices(&self, model: &Model) -> (Vec<Vertex>, Vec<Vertex>) {
-        let cam = &self.camera;
-        let (mut fills, mut lines) = (Vec::new(), Vec::new());
-        for item in &model.items {
-            for (index, t) in item.triangles.iter().enumerate() {
-                let mut c = item
-                    .colors
-                    .get(index)
-                    .copied()
-                    .flatten()
-                    .map_or_else(|| color(item.kind), srgb);
-                if Some(item.id) == self.selected {
-                    c = [1.0, 0.6, 0.2, 1.0];
-                } else if Some(item.id) == self.hovered {
-                    c = [
-                        c[0] * 0.85 + 0.15,
-                        c[1] * 0.85 + 0.15,
-                        c[2] * 0.85 + 0.15,
-                        1.0,
-                    ];
-                }
-                // The normal from exact edge vectors.
-                let e = |p: &P3, q: &P3| [0, 1, 2].map(|k| (q[k] - p[k]) as f64);
-                let n = cross(e(&t[0], &t[1]), e(&t[0], &t[2]));
-                let len = dot(n, n).sqrt().max(f64::MIN_POSITIVE);
-                let normal = n.map(|v| (v / len) as f32);
-                for p in t {
-                    fills.push(Vertex {
-                        pos: meters(cam.relative(*p)),
-                        normal,
-                        color: c,
-                    });
-                }
-            }
-            for (segments, c) in [(&item.edges, EDGE), (&item.cuts, CUT)] {
-                for s in segments {
-                    for p in s {
-                        lines.push(Vertex {
-                            pos: meters(cam.relative(*p)),
-                            normal: [0.0; 3],
-                            color: c,
-                        });
-                    }
-                }
-            }
-        }
-        (fills, lines)
     }
 
     pub(super) fn paint(
@@ -126,29 +64,13 @@ impl Viewer {
         let painter = ui.painter_at(rect);
         let size = [f64::from(rect.width()), f64::from(rect.height())];
         let pixels = ui.ctx().pixels_per_point();
-        let drawn = match render {
-            Some(rs) => {
-                let model = self.shown(version, section).cloned();
-                model.map(|m| {
-                    let (mut fills, lines) = self.vertices(&m);
-                    fills.extend(self.decal_vertices(section));
-                    let light = {
-                        let (f, u, r) =
-                            (self.camera.forward(), self.camera.up(), self.camera.right());
-                        let l = [0, 1, 2].map(|k| -f[k] + 0.6 * u[k] + 0.3 * r[k]);
-                        let n = dot(l, l).sqrt();
-                        l.map(|v| (v / n) as f32)
-                    };
-                    let px = [
-                        (rect.width() * pixels).round() as u32,
-                        (rect.height() * pixels).round() as u32,
-                    ];
-                    let gpu = self.gpu.get_or_insert_with(|| Gpu::new(rs));
-                    gpu.render(rs, px, self.camera.rows(size), light, &fills, &lines)
-                })
-            }
-            None => None,
-        };
+        let drawn = render.and_then(|rs| {
+            let px = [
+                (rect.width() * pixels).round() as u32,
+                (rect.height() * pixels).round() as u32,
+            ];
+            self.draw_gpu(rs, px, size, version, section)
+        });
         match drawn {
             Some(texture) => {
                 painter.image(
@@ -175,6 +97,51 @@ impl Viewer {
             }
         }
         self.overlay(&painter, rect, size);
+    }
+
+    /// Draws the model into a texture `px` in size for a view `size` points,
+    /// writing to the GPU only what changed since the last frame. None when
+    /// there is no model.
+    pub(super) fn draw_gpu(
+        &mut self,
+        rs: &RenderState,
+        px: [u32; 2],
+        size: [f64; 2],
+        version: u64,
+        section: Option<Section>,
+    ) -> Option<egui::TextureId> {
+        self.shown(version, section)?;
+        let model = match section {
+            Some(_) => self.cut.as_ref().map(|(_, _, m)| m),
+            None => match &self.built {
+                Some((_, Ok(m))) => Some(m),
+                _ => None,
+            },
+        }?;
+        let lit = frame::Lit {
+            selected: self.selected,
+            hovered: self.hovered,
+        };
+        let update = self
+            .buffered
+            .update((version, section), model, &self.decals, lit);
+        let light = {
+            let (f, u, r) = (self.camera.forward(), self.camera.up(), self.camera.right());
+            let l = [0, 1, 2].map(|k| -f[k] + 0.6 * u[k] + 0.3 * r[k]);
+            let n = dot(l, l).sqrt();
+            l.map(|v| (v / n) as f32)
+        };
+        let gpu = self.gpu.get_or_insert_with(|| Gpu::new(rs));
+        match update {
+            frame::Update::All(fills, lines) => gpu.upload(rs, &fills, &lines),
+            frame::Update::Parts(parts) => {
+                for (first, vertices) in parts {
+                    gpu.patch(rs, first, &vertices);
+                }
+            }
+        }
+        let rows = frame::rows(&self.camera, size, self.buffered.origin());
+        Some(gpu.draw(rs, px, rows, light))
     }
 
     /// Measurement points, the line between them and its length.

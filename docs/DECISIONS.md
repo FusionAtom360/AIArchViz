@@ -1063,3 +1063,14 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Status: the places are the owner's own report; the rest is Proposed.
 - Decision (owner): Plan and 3D are over the canvas, left of Fit and Frame selected; Undo and Redo are on the top bar after Export…; ? is at the right of the top bar; "Door clearances" is a rail row like the others; the Library window keeps one size on every tab; "Cancel is off while it converts." is removed; value boxes are the wall's width. This supersedes DEC-60 (2).
 - Proposed: the rules in docs/mockups/panel-inventory.md, "Consistency audit": name boxes 140 wide; choices filled; "Library…" a rail row; no colon after a field's label; source words in place of internal names; "Frame sel." written out; Plan and 3D drawn as filled choices over the canvas, like the two buttons beside them.
+
+## DEC-130: The models the app's 3D view draws, and their budget
+- Date: 2026-12-22
+- Task or spike: T-587 (owner's report: "Lights don't show their 3D models in 3D preview, but doors/windows do")
+- Spec section: none changed.
+- Status: Proposed.
+- What is drawn: a placed item is drawn with the file the Scene Package would draw for the type shown, its model variant slot's selected option included: the library model, the light fixture's model or the template's. The item's box stays where there is none, and where the model file cannot be read or does not match its hash; the status line then says so under the pointer. A material given to the item covers the model's own colors. An imported model's texture is not mapped: each triangle takes its base color times the texel at the middle of its corners. Edges are drawn where the surface turns more than 30 degrees or ends.
+- Triangle limit: one view draws at most 500,000 model triangles (five imports of the largest size, `TRIANGLE_BUDGET`). Items past it keep their boxes, and say so.
+- What keeps it quick: the GPU's vertex buffer is kept while the model, section and decals are unchanged, so turning and walking upload nothing and a highlight writes only its elements; a pick skips elements whose box the ray misses.
+- Budget: with the view's 500,000 model triangles, the middle of ten frames, a pick under the pointer included, takes under 200 ms. Measured (this machine: Core Ultra 7 155H, RTX 4050 Laptop; `cargo test` profile, opt-level 1 with overflow checks): a middle frame of 83 ms (slowest of ten 158 ms) with the app's other tests running beside it, and a slowest of 46 ms in a quieter run. The limit is twice the slower middle, rounded up to 0.1 s, as in DEC-56. `viewer::model_tests::budget` fails at it.
+- Not covered: the build after a change to the document (0.4 to 1.0 s at the triangle limit), a new section (1.4 to 1.9 s, Q-220), release builds, and other machines. Without a GPU adapter the test judges the pick alone.

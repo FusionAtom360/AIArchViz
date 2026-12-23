@@ -105,6 +105,8 @@ impl App {
         let Some(session) = &self.session else {
             return;
         };
+        self.viewer
+            .set_library(&session.dir().join(archviz_cli::acquire::LIBRARY));
         let (version, unit) = (session.version(), session.document().project.default_unit);
         // A material pointed at in a popup is shown in place of the
         // project's model, under a version no commit has (T-572).
