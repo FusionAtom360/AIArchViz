@@ -88,6 +88,7 @@ names the clearance: tell the user and ask where else, never nudge it yourself.
 models, set_variant_slot with kind \"model\" (the item's own type is one of the options, all of \
 one footprint). Find the types with find_entities kind \"element_type\"; if several could be \
 meant, ask. set_material sets a material's category.
+- A floor or ceiling finish: set_surface_material on the slab or ceiling.
 - Only the user imports files, gives licenses, states a material's tile size on an existing \
 material, accepts a violation, and adds or calibrates a drawing: say so, and that they do it in \
 the app.

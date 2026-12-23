@@ -1,6 +1,7 @@
 //! The echo of one command.
 
 use super::*;
+use crate::surface::{SetSurfaceMaterial, surface_material, surface_materials_differ};
 
 impl<'a> Names<'a> {
     pub(super) fn command(&self, command: &Command) -> String {
@@ -104,6 +105,7 @@ impl<'a> Names<'a> {
                 self.set_surface(a.slab, a.thickness, a.elevation, a.spaces.as_deref())
             }
             Action::SetCeiling(a) => self.set_surface(a.ceiling, a.thickness, a.elevation, None),
+            Action::SetSurfaceMaterial(a) => self.set_surface_material(a),
             Action::SetRoof(a) => self.set_roof(a),
             Action::SetVariantSlot(a) => self.set_variant_slot(a),
             Action::CreateLightingPreset(a) => self.create_lighting_preset(a),
@@ -266,6 +268,26 @@ impl<'a> Names<'a> {
                 len(a.declared_dimensions.height)
             ),
         }
+    }
+
+    /// `Set the floor finish of slab ... to material "Oak" (was none)`
+    /// (T-585).
+    fn set_surface_material(&self, a: &SetSurfaceMaterial) -> String {
+        let part = if self.before.slabs.contains_key(&a.surface) {
+            "floor"
+        } else {
+            "ceiling"
+        };
+        let was = if surface_materials_differ(self.before, a.surface) {
+            "mixed".to_string()
+        } else {
+            self.material_or_none(surface_material(self.before, a.surface))
+        };
+        format!(
+            "Set the {part} finish of {} to {} (was {was})",
+            self.entity(a.surface, 0),
+            self.material_or_none(a.material)
+        )
     }
 }
 

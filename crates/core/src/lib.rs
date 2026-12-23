@@ -74,6 +74,7 @@ mod set_type;
 mod solver;
 mod space;
 mod split;
+mod surface;
 mod template;
 mod text_limit;
 mod texture_import;
@@ -205,6 +206,7 @@ pub use space::{
     enclosed_areas, polygon_area, space_boundary, spaces_outline, update_spaces,
 };
 pub use split::{MergeRefusal, MergeWalls, SplitRefusal, SplitWall, WallEnd};
+pub use surface::{SetSurfaceMaterial, surface_material, surface_materials_differ, surface_rooms};
 pub use template::{MAX_LABEL_CHARS, Template, TemplateError, TemplateMesh};
 pub use text_limit::{MAX_MESSAGE_BYTES, MAX_TEXT_CHARS, bound_message};
 pub use texture_import::{

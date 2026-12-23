@@ -47,6 +47,7 @@ use crate::set_material::SetMaterial;
 use crate::set_type::SetOccurrenceType;
 use crate::solver::{LayerA, SolveError, Solver};
 use crate::split::{MergeRefusal, MergeWalls, SplitRefusal, SplitWall};
+use crate::surface::SetSurfaceMaterial;
 use crate::underlay::{self, CreateUnderlay, SetUnderlayCalibration};
 use crate::units::ProjectUnit;
 use crate::variant_slot::SetVariantSlot;

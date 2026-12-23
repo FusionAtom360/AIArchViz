@@ -131,7 +131,7 @@ On the Inspect tab of a selected item with a light, below Geometry:
 
 ## Material popup (T-572; 18-material-popup.svg)
 
-It takes the place of every material combo box: the wall's faces and inner layers, a room's floor and ceiling finishes, the roof, and an operator's material parameter.
+It takes the place of every material combo box: the wall's faces and inner layers, a slab's floor finish and a ceiling's finish, the roof, and an operator's material parameter.
 
 | Built (combo box) | In the popup |
 | --- | --- |

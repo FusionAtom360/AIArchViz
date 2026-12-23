@@ -304,6 +304,7 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
         Action::SetSpace(args) => crate::room_edit::set_space(&mut doc, args)?,
         Action::SetSlab(args) => crate::room_edit::set_slab(&mut doc, args)?,
         Action::SetCeiling(args) => crate::room_edit::set_ceiling(&mut doc, args)?,
+        Action::SetSurfaceMaterial(args) => crate::surface::set_surface_material(&mut doc, args)?,
         Action::SetWallTop(args) => crate::wall_top::set_wall_top(&mut doc, args)?,
         Action::SetRoof(args) => crate::roof_edit::set_roof(&mut doc, args)?,
         Action::SetVariantSlot(args) => {

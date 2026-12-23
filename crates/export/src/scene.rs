@@ -277,4 +277,6 @@ mod opening_material_tests;
 #[cfg(test)]
 mod opening_tests;
 #[cfg(test)]
+mod surface_tests;
+#[cfg(test)]
 mod tests;

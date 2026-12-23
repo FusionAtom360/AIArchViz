@@ -32,7 +32,7 @@ pub(crate) fn after(document: &Document, actions: &[Action]) -> Option<Document>
     for action in actions {
         let (owner, faces) = match action {
             Action::SetWallLayers(a) => (Some(a.wall), repainted(document, a)),
-            Action::SetSpace(a) => (Some(a.space), vec![None]),
+            Action::SetSurfaceMaterial(a) => (Some(a.surface), vec![None]),
             Action::SetRoof(a) => (Some(a.roof), vec![None]),
             _ => (None, Vec::new()),
         };

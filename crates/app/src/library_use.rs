@@ -5,7 +5,7 @@
 
 use std::path::PathBuf;
 
-use archviz_core::{Direction, Document, Uuid};
+use archviz_core::{Direction, Document, Uuid, surface_material, surface_rooms};
 use eframe::egui;
 
 use crate::App;
@@ -36,9 +36,14 @@ struct Applying {
 /// What a click hit that can take a material.
 #[derive(Debug, Clone, Copy)]
 enum Face {
-    Wall { wall: Uuid, left: bool },
-    Floor { space: Uuid },
-    Ceiling { space: Uuid },
+    Wall {
+        wall: Uuid,
+        left: bool,
+    },
+    /// A slab's floor or a ceiling.
+    Surface {
+        surface: Uuid,
+    },
 }
 
 const NOTHING: &str = "Apply: click a wall face, a floor or a ceiling.";
@@ -52,10 +57,6 @@ fn name_of(doc: &Document, material: Uuid) -> String {
 /// The target of `face` and the material on it now. A wall's face is its
 /// outer layer on that side; layers are listed left to right.
 fn target(doc: &Document, face: Face) -> Option<(Target, Option<Uuid>, String)> {
-    let room = |space| {
-        let s = doc.spaces.get(&space)?;
-        Some((s.finishes.clone(), format!("{:?}", s.name)))
-    };
     match face {
         Face::Wall { wall, left } => {
             let w = doc.walls.get(&wall)?;
@@ -70,23 +71,33 @@ fn target(doc: &Document, face: Face) -> Option<(Target, Option<Uuid>, String)> 
             let words = format!("the {side} face of {}", w.label);
             Some((Target::Layer { wall, index }, Some(now), words))
         }
-        Face::Floor { space } => {
-            let (finishes, name) = room(space)?;
-            let words = format!("the floor of {name}");
-            Some((Target::Floor { space }, finishes.floor, words))
-        }
-        Face::Ceiling { space } => {
-            let (finishes, name) = room(space)?;
-            let words = format!("the ceiling of {name}");
-            Some((Target::Ceiling { space }, finishes.ceiling, words))
+        Face::Surface { surface } => {
+            let floor = doc.slabs.contains_key(&surface);
+            let part = if floor { "floor" } else { "ceiling" };
+            let rooms: Vec<String> = surface_rooms(doc, surface)
+                .iter()
+                .filter_map(|r| doc.spaces.get(r))
+                .map(|s| format!("{:?}", s.name))
+                .collect();
+            let words = if rooms.is_empty() {
+                format!("the drawn {part}")
+            } else {
+                format!("the {part} of {}", rooms.join(" and "))
+            };
+            let now = surface_material(doc, surface);
+            Some((Target::Surface { surface }, now, words))
         }
     }
 }
 
-/// The room whose outline holds `at`.
-fn room_at(scene: &Scene, at: World) -> Option<Uuid> {
-    let space = scene.spaces.iter().find(|s| inside(&s.outline, at));
-    space.map(|s| s.id)
+/// The slab or ceiling whose outline holds `at`.
+fn surface_at(scene: &Scene, ceiling: bool, at: World) -> Option<Uuid> {
+    let shapes = if ceiling {
+        &scene.ceilings
+    } else {
+        &scene.slabs
+    };
+    shapes.iter().find(|s| inside(&s.outline, at)).map(|s| s.id)
 }
 
 impl App {
@@ -203,7 +214,7 @@ impl App {
     }
 
     /// A click on the plan while Apply is on: a wall's nearer face, else the
-    /// floor or ceiling of the room.
+    /// floor or ceiling there.
     pub(crate) fn apply_in_plan(&mut self, at: World, tolerance: i64) {
         let Some((_, Ok(scene))) = &self.scene else {
             return;
@@ -216,10 +227,7 @@ impl App {
             let left = across.abs_diff(w.left) <= across.abs_diff(w.right);
             Some(Face::Wall { wall: w.id, left })
         } else {
-            room_at(scene, at).map(|space| match self.library_use.ceiling {
-                true => Face::Ceiling { space },
-                false => Face::Floor { space },
-            })
+            surface_at(scene, self.library_use.ceiling, at).map(|surface| Face::Surface { surface })
         };
         self.apply_to(face);
     }
@@ -234,14 +242,7 @@ impl App {
         let struck = ctx
             .input(|i| i.pointer.interact_pos())
             .and_then(|at| self.viewer.strike(unit, at));
-        let Some((_, Ok(scene))) = &self.scene else {
-            return;
-        };
         let face = struck.and_then(|s| {
-            let at = (
-                i64::try_from(s.point[0]).ok()?,
-                i64::try_from(s.point[1]).ok()?,
-            );
             match s.kind {
                 "wall" => {
                     let direction: Direction = doc.walls.get(&s.id)?.direction;
@@ -253,8 +254,7 @@ impl App {
                         left: side > 0,
                     })
                 }
-                "slab" => room_at(scene, at).map(|space| Face::Floor { space }),
-                "ceiling" => room_at(scene, at).map(|space| Face::Ceiling { space }),
+                "slab" | "ceiling" => Some(Face::Surface { surface: s.id }),
                 _ => None,
             }
         });

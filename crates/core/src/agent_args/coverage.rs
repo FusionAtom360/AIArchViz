@@ -41,6 +41,8 @@ pub(super) const OFFERED: &[&str] = &[
     "set_space",
     "set_slab",
     "set_ceiling",
+    // The floor or ceiling finish (T-585).
+    "set_surface_material",
     "set_wall_top",
     "set_roof",
     // Material, lighting, color temperature and model slots (DEC-91).

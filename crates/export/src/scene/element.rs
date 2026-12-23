@@ -1,7 +1,7 @@
 //! One scene element from an export element, and its collision and slots.
 
 use super::*;
-use archviz_core::Fixture;
+use archviz_core::{Fixture, surface_material};
 
 pub(super) fn length(v: i128) -> Result<Length, SceneError> {
     i64::try_from(v)
@@ -37,25 +37,12 @@ pub(super) fn mesh_path(id: Uuid) -> String {
     format!("assets/{id}.glb")
 }
 
-/// The space a boundary follows, if any.
-pub(super) fn boundary_space(b: &Boundary) -> Option<Uuid> {
-    match b {
-        Boundary::FromSpace { space } => Some(*space),
-        _ => None,
-    }
-}
-
 /// The material on each named surface of element `id` of `kind` (as
 /// [`crate::Solid::kind`]): a wall's outer layers, a slab's floor finish, a
 /// ceiling's ceiling finish and a roof's own slots. Other kinds have none.
 /// The Scene Package writes these, and the app's 3D view draws them.
 pub fn material_slots(doc: &Document, id: Uuid, kind: &str) -> BTreeMap<String, Uuid> {
     let mut slots = BTreeMap::new();
-    let finish = |b: &Boundary| {
-        boundary_space(b)
-            .and_then(|id| doc.spaces.get(&id))
-            .map(|sp| &sp.finishes)
-    };
     match kind {
         "wall" => {
             let layers = doc
@@ -69,26 +56,12 @@ pub fn material_slots(doc: &Document, id: Uuid, kind: &str) -> BTreeMap<String, 
             }
         }
         "slab" => {
-            // A slab under several rooms shows one finish only when they
-            // all have the same.
-            let floor = match doc.slabs.get(&id).map(|s| &s.boundary) {
-                Some(Boundary::FromSpaces { spaces }) => {
-                    let mut found = spaces
-                        .iter()
-                        .map(|id| doc.spaces.get(id).and_then(|s| s.finishes.floor));
-                    let first = found.next().flatten();
-                    first.filter(|m| found.all(|other| other == Some(*m)))
-                }
-                Some(b) => finish(b).and_then(|f| f.floor),
-                None => None,
-            };
-            if let Some(m) = floor {
+            if let Some(m) = surface_material(doc, id) {
                 slots.insert("floor".to_string(), m);
             }
         }
         "ceiling" => {
-            let ceiling = doc.ceilings.get(&id).and_then(|c| finish(&c.boundary));
-            if let Some(m) = ceiling.and_then(|f| f.ceiling) {
+            if let Some(m) = surface_material(doc, id) {
                 slots.insert("ceiling".to_string(), m);
             }
         }

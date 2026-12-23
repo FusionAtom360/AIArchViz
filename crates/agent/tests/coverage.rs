@@ -242,6 +242,51 @@ fn the_assistant_offers_model_variants_of_one_footprint_only() {
     assert!(doc.element_types.values().any(|t| width(t) == 60 * INCH));
 }
 
+/// T-585: the floor finish is set on the slab, not on a wall.
+#[test]
+fn the_assistant_sets_a_slabs_floor_finish_and_is_refused_a_wall() {
+    let mut p = project("t585-finish");
+    let doc = document(&p.shared);
+    let storey = doc.storeys.keys().next().map(ToString::to_string);
+    let wall = doc.walls.keys().next().map(ToString::to_string);
+    let at = |x: &str, y: &str| json!({"at": {"x": x, "y": y}});
+    let made = propose(
+        &mut p.tools,
+        vec![command(
+            231,
+            "create_slab",
+            json!({"storey": storey, "boundary": {"kind": "explicit", "points":
+                [at("1 ft", "1 ft"), at("3 ft", "1 ft"), at("3 ft", "3 ft"), at("1 ft", "3 ft")]}}),
+        )],
+    );
+    let slab = made["created"][0]["id"]
+        .as_str()
+        .unwrap_or_else(|| panic!("{made}"))
+        .to_string();
+    confirm(&p.shared, &mut p.tools, &made);
+    let set = |n: u32, surface: &Value| {
+        command(
+            n,
+            "set_surface_material",
+            json!({"surface": surface, "material": p.oak}),
+        )
+    };
+    let (on_wall, on_slab) = (set(232, &json!(wall)), set(233, &json!(slab)));
+
+    let out = refused(&mut p.tools, on_wall);
+    assert!(out.contains("only a slab or a ceiling"), "{out}");
+
+    let proposal = propose(&mut p.tools, vec![on_slab]);
+    only_untrusted(&proposal, false);
+    let line = echo(&proposal);
+    assert!(line.contains("floor finish"), "{line}");
+    assert!(line.contains(ORDER), "{line}");
+    confirm(&p.shared, &mut p.tools, &proposal);
+    let doc = document(&p.shared);
+    let slab = doc.slabs.values().find_map(|s| s.material);
+    assert_eq!(slab.map(|m| m.to_string()), Some(p.oak.clone()));
+}
+
 #[test]
 fn stored_names_stay_out_of_the_tool_descriptions_and_are_marked_in_results() {
     let mut p = project("t583-untrusted");
@@ -263,6 +308,7 @@ fn the_prompt_names_the_new_commands_and_what_only_the_user_does() {
         "set_occurrence_type",
         "set_material",
         "set_variant_slot",
+        "set_surface_material",
         "kind \"element_type\"",
         "Only the user",
     ] {

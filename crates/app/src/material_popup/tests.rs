@@ -129,15 +129,16 @@ fn the_popup_opens_for_a_floor_a_ceiling_and_a_roof() {
     let (ctx, mut app) = open("pop-finish");
     furnish(&mut app);
     let doc = document(&app);
-    let space = *doc.spaces.keys().next().unwrap_or_else(|| panic!("space"));
+    let slab = *doc.slabs.keys().next().unwrap_or_else(|| panic!("slab"));
+    let ceiling = *doc
+        .ceilings
+        .keys()
+        .next()
+        .unwrap_or_else(|| panic!("ceiling"));
     let roof = *doc.roofs.keys().next().unwrap_or_else(|| panic!("roof"));
-    select(&ctx, &mut app, Entity::Space(space));
-    for ceiling in [false, true] {
-        if ceiling {
-            click_last(&ctx, &mut app, "None");
-        } else {
-            click_on(&ctx, &mut app, "None");
-        }
+    for surface in [Entity::Slab(slab), Entity::Ceiling(ceiling)] {
+        select(&ctx, &mut app, surface);
+        click_on(&ctx, &mut app, "None");
         assert_popup(&ctx, &mut app, true);
         close(&ctx, &mut app);
     }
@@ -199,13 +200,12 @@ fn pointing_at_a_swatch_shows_it_in_3d_without_proposing_until_the_pointer_leave
     let (ctx, mut app) = open("pop-preview");
     furnish(&mut app);
     let doc = document(&app);
-    let space = *doc.spaces.keys().next().unwrap_or_else(|| panic!("space"));
     let slab = *doc.slabs.keys().next().unwrap_or_else(|| panic!("slab"));
     let stud = catalog(&app)[1];
     let color = Some(doc.materials[&stud].proxy.base_color);
     let before = canonical(&app);
     app.view3d = true;
-    select(&ctx, &mut app, Entity::Space(space));
+    select(&ctx, &mut app, Entity::Slab(slab));
     let plain = shown(&app, slab);
     assert!(!plain.contains(&color));
     click_on(&ctx, &mut app, "None");
@@ -267,13 +267,14 @@ fn typing_filters_and_enter_picks_and_esc_only_closes() {
     furnish(&mut app);
     let doc = document(&app);
     let space = *doc.spaces.keys().next().unwrap_or_else(|| panic!("space"));
+    let slab = *doc.slabs.keys().next().unwrap_or_else(|| panic!("slab"));
     let [gypsum, stud] = catalog(&app);
-    select(&ctx, &mut app, Entity::Space(space));
+    select(&ctx, &mut app, Entity::Slab(slab));
 
     click_on(&ctx, &mut app, "None");
     close(&ctx, &mut app);
     assert!(app.pending.is_none());
-    assert_eq!(app.plan.selected, Some(Entity::Space(space)));
+    assert_eq!(app.plan.selected, Some(Entity::Slab(slab)));
 
     click_on(&ctx, &mut app, "None");
     let text = Event::Text("wood".to_string());
@@ -303,7 +304,7 @@ fn sections_are_used_then_recent_then_library_and_chips_narrow_them() {
     let (ctx, mut app) = open("pop-sections");
     furnish(&mut app);
     let doc = document(&app);
-    let space = *doc.spaces.keys().next().unwrap_or_else(|| panic!("space"));
+    let slab = *doc.slabs.keys().next().unwrap_or_else(|| panic!("slab"));
     let [_, stud] = catalog(&app);
     for (name, inches) in [("Old paint", 1), ("Never used", 2)] {
         app.propose_actions(
@@ -333,7 +334,7 @@ fn sections_are_used_then_recent_then_library_and_chips_narrow_them() {
     confirm_offscreen(&mut app);
     // Used once, then taken off again: no longer used, but recent.
     for floor in [Some(old), None] {
-        let target = crate::materials_ui::Target::Floor { space };
+        let target = crate::materials_ui::Target::Surface { surface: slab };
         let action = crate::materials_ui::assign(&document(&app), target, floor);
         app.propose_actions("Floor", action.into_iter().collect());
         confirm_offscreen(&mut app);
@@ -372,7 +373,7 @@ fn sections_are_used_then_recent_then_library_and_chips_narrow_them() {
     );
     assert_eq!(names("zzz", None), []);
 
-    select(&ctx, &mut app, Entity::Space(space));
+    select(&ctx, &mut app, Entity::Slab(slab));
     click_on(&ctx, &mut app, "None");
     for heading in ["Used in this project", "Recent", "Library", "All"] {
         assert!(has(&ctx, &mut app, heading), "{heading}");

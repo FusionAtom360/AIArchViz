@@ -304,6 +304,10 @@ pub struct Slab {
     pub boundary: Boundary,
     pub thickness: Sourced<Length>,
     pub elevation: Sourced<Length>,
+    /// The floor's finish on a slab drawn from its own polygon (DEC-210).
+    /// One made from rooms takes theirs, and this is absent.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<Uuid>,
 }
 
 /// A ceiling (IfcCovering).
@@ -315,6 +319,9 @@ pub struct Ceiling {
     pub thickness: Sourced<Length>,
     /// None means the storey's default ceiling height (DEC-21).
     pub elevation: Option<Sourced<Length>>,
+    /// The finish on a ceiling that is not made from one room (DEC-210).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<Uuid>,
 }
 
 /// Finish materials of a space.

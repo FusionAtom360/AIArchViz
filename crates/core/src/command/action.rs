@@ -56,6 +56,7 @@ pub enum Action {
     ImportModel(Box<ImportModel>),
     SetMaterial(SetMaterial),
     SetOccurrenceType(SetOccurrenceType),
+    SetSurfaceMaterial(SetSurfaceMaterial),
 }
 
 impl Action {
@@ -107,6 +108,7 @@ impl Action {
             Action::ImportModel(_) => "import_model",
             Action::SetMaterial(_) => "set_material",
             Action::SetOccurrenceType(_) => "set_occurrence_type",
+            Action::SetSurfaceMaterial(_) => "set_surface_material",
         }
     }
 }

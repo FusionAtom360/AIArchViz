@@ -267,13 +267,15 @@ fn operators_is_a_closed_row_with_a_count() {
     );
 }
 
-/// The materials stay in the tab for each kind.
+/// A slab and a ceiling have their finish in the tab; a room has none
+/// (T-585).
 #[test]
 fn the_materials_are_still_reachable() {
     for kind in [Kind::Space, Kind::Slab, Kind::Ceiling] {
         let (ctx, mut app, _) = select(&format!("rmi-materials-{kind:?}"), kind);
         let drawn = texts_in(&ctx, &mut app, SIZE);
-        assert!(has(&drawn, "Materials"), "{kind:?}: {drawn:?}");
+        let expected = !matches!(kind, Kind::Space);
+        assert_eq!(has(&drawn, "Finish"), expected, "{kind:?}: {drawn:?}");
     }
 }
 

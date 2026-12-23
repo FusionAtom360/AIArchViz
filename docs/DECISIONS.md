@@ -1165,3 +1165,17 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - The app shows each face's options under that face's picker.
 - Also changed: the host painted a whole wall with the left layer's material, so a right layer's material never showed. With per-face sections it now shows on every wall, with or without variants.
 - Gate (owner): the package is target/g23 and the host target/ue/Windows. Steps are in the T-584 line of docs/PROGRESS.md.
+
+## DEC-210: A floor or ceiling finish is set on the slab or ceiling
+- Date: 2026-12-23
+- Task or spike: T-585
+- Spec section: 6 (Slab, Ceiling, Space finishes), 8.2. A deviation; docs/SPEC.md is not edited.
+- Status: Proposed (owner away: recommended taken). The choices to check are in Q-300.
+- Decision:
+  - A new command, `set_surface_material {surface, material}`, sets the finish of a slab's floor or of a ceiling; a null material takes it off. The app, Apply and the assistant use it.
+  - Storage stays on the room where the export already read it from: a slab made from a room or rooms (every one of its rooms is set) and a ceiling made from one room. Otherwise `Slab` or `Ceiling` holds it in a new `material`, absent when none, so an existing document's bytes and exports do not change.
+  - A ceiling made from several rooms keeps its own material: the export never read those rooms' finishes, and reading them now would change existing exports.
+  - A slab over rooms with different floor finishes shows "Mixed", and any choice sets all of them.
+  - The selected slab and ceiling show "Finish": the material picker and, under it, the material options. The selected roof's section has the same title. The room has no finish rows.
+  - `set_space` keeps its `finishes`, for the CLI, old logs and the wall finish.
+  - The command is offered to the assistant (DEC-190's list grows to 41).

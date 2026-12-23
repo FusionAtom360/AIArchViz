@@ -388,6 +388,7 @@ pub(super) fn fields(doc: &Document, kind: EntityKind, id: Uuid) -> Result<Vec<F
             f.entity("storey", s.storey)?;
             f.sourced("thickness", &s.thickness);
             f.sourced("elevation", &s.elevation);
+            f.optional("floor_finish", s.material)?;
             f.boundary(&s.boundary)?;
         }
         K::Ceiling => {
@@ -397,6 +398,7 @@ pub(super) fn fields(doc: &Document, kind: EntityKind, id: Uuid) -> Result<Vec<F
             if let Some(elevation) = doc.ceiling_elevation(c) {
                 f.sourced("elevation", &elevation);
             }
+            f.optional("ceiling_finish", c.material)?;
             f.boundary(&c.boundary)?;
         }
         K::Roof => {

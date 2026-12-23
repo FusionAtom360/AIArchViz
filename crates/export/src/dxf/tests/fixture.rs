@@ -170,6 +170,7 @@ pub(super) fn plan() -> Document {
             boundary: Boundary::FromSpace { space },
             thickness: user(4 * IN),
             elevation: user(0),
+            material: None,
         },
     );
     let bench_type = uid(13, 0);

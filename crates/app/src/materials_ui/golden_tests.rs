@@ -1,6 +1,6 @@
 //! T-572: what a click on a material proposes for each target, held against
-//! what the combo box before the popup proposed (recorded from it, then not
-//! changed).
+//! what the combo box before the popup proposed (recorded from it). T-585
+//! moved the floor and ceiling picks to their own command.
 
 use std::collections::BTreeMap;
 
@@ -37,7 +37,12 @@ fn proposed(app: &App) -> String {
     }
     names.extend(doc.materials.iter().map(|(id, m)| (*id, m.name.clone())));
     names.extend(doc.walls.iter().map(|(id, w)| (*id, w.label.to_string())));
-    names.extend(doc.spaces.keys().map(|id| (*id, "the space".to_string())));
+    names.extend(doc.slabs.keys().map(|id| (*id, "the slab".to_string())));
+    names.extend(
+        doc.ceilings
+            .keys()
+            .map(|id| (*id, "the ceiling".to_string())),
+    );
     names.extend(doc.roofs.keys().map(|id| (*id, "the roof".to_string())));
     names.extend(
         doc.features
@@ -76,16 +81,20 @@ fn a_floor_and_a_ceiling_pick_propose_as_before() {
     let (ctx, mut app) = open("gold-finish");
     furnish(&mut app);
     let doc = document(&app);
-    let space = *doc.spaces.keys().next().unwrap_or_else(|| panic!("space"));
-    select(&ctx, &mut app, Entity::Space(space));
+    let slab = *doc.slabs.keys().next().unwrap_or_else(|| panic!("slab"));
+    let ceiling = *doc
+        .ceilings
+        .keys()
+        .next()
+        .unwrap_or_else(|| panic!("ceiling"));
+    select(&ctx, &mut app, Entity::Slab(slab));
     click_on(&ctx, &mut app, "None");
     click_on(&ctx, &mut app, "Wood stud");
     assert_eq!(proposed(&app), FLOOR);
     confirm_offscreen(&mut app);
+    select(&ctx, &mut app, Entity::Ceiling(ceiling));
     let _ = texts(&ctx, &mut app);
-    // The floor now names its material, so the one "None" left is the
-    // ceiling's.
-    click_last(&ctx, &mut app, "None");
+    click_on(&ctx, &mut app, "None");
     click_on(&ctx, &mut app, "Gypsum board");
     assert_eq!(proposed(&app), CEILING);
 }
@@ -125,8 +134,9 @@ fn an_operator_parameter_pick_proposes_as_before() {
 }
 
 const WALL: &str = r#"[{"args":{"layers":[{"core":false,"material":"Wood stud","thickness":{"source":"proposed","value":12700000}},{"core":true,"material":"Wood stud","thickness":{"source":"proposed","value":88900000}},{"core":false,"material":"Gypsum board","thickness":{"source":"proposed","value":12700000}}],"left_extent":{"source":"proposed","value":57150000},"wall":"W-004"},"kind":"set_wall_layers"}]"#;
-const FLOOR: &str = r#"[{"args":{"finishes":{"ceiling":null,"floor":"Wood stud","walls":null},"name":null,"seed":null,"space":"the space"},"kind":"set_space"}]"#;
-const CEILING: &str = r#"[{"args":{"finishes":{"ceiling":"Gypsum board","floor":"Wood stud","walls":null},"name":null,"seed":null,"space":"the space"},"kind":"set_space"}]"#;
+const FLOOR: &str =
+    r#"[{"args":{"material":"Wood stud","surface":"the slab"},"kind":"set_surface_material"}]"#;
+const CEILING: &str = r#"[{"args":{"material":"Gypsum board","surface":"the ceiling"},"kind":"set_surface_material"}]"#;
 const ROOF: &str = r#"[{"args":{"fascia_depth":null,"high_edge_height":null,"low_edge_height":null,"material_slots":{"roof":"Gypsum board"},"overhang":null,"pitch":null,"roof":"the roof","thickness":null},"kind":"set_roof"}]"#;
 const OPERATOR: &str = r#"[{"args":{"operator":"baseboard","parameters":{"material":{"string":"New wall"}},"targets":["W-008"],"version":1},"kind":"apply_operator"}]"#;
 const EDIT: &str = r#"[{"args":{"feature":"the feature"},"kind":"remove_operator"},{"args":{"operator":"baseboard","parameters":{"material":{"string":"Existing wall"}},"targets":["W-008"],"version":1},"kind":"apply_operator"}]"#;

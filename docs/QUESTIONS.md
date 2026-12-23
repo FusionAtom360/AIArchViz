@@ -2304,3 +2304,11 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   2. create_underlay and set_underlay_calibration were offered. Both take pixel points on an image the assistant cannot see. (a) withhold both; (b) keep them.
   3. set_material: DEC-68 kept it from the assistant because it may not state a tile size. (a) offer the category only; (b) also let it pass on a tile size the user says in words, as it already can when it creates a material (create_material takes tile_size, which this task leaves as it is).
 - Recommendation: (a), (a), (a). Each keeps a user-only step with the user; (b) of the third is a one-line change to the schema if wanted.
+
+
+## Q-300: Choices made for floor and ceiling finishes (T-585) (status: Proposed (owner away: recommended taken))
+- Context: the finish is now picked on the selected slab and ceiling (DEC-210).
+  1. One slab can cover several rooms (DEC-24), so its picker sets all of their floors. A room's own floor finish can no longer be chosen apart from its neighbours'; before, a slab showed one only when they all matched, so a lone choice was never visible. (a) one finish per slab; (b) split the slab's floor by room, in the export and the views.
+  2. The roof's section was "Materials" and is now "Finish", as on walls, slabs and ceilings. (a) keep "Finish"; (b) restore "Materials".
+  3. Apply in the plan puts the material on the slab (or, with "Ceiling" chosen, the ceiling) under the click. A room with no slab or ceiling now takes nothing there; before, the finish was stored and shown nowhere. (a) keep; (b) store it on the room as before.
+- Recommendation: (a), (a), (a).

@@ -251,6 +251,7 @@ pub(crate) fn labeled_chain() -> (Document, [Uuid; 3], [Uuid; 3], Uuid) {
             boundary: ceiling_outline(),
             thickness: prop(4 * IN),
             elevation: user(0),
+            material: None,
         },
     );
     doc.ceilings.insert(
@@ -260,6 +261,7 @@ pub(crate) fn labeled_chain() -> (Document, [Uuid; 3], [Uuid; 3], Uuid) {
             boundary: ceiling_outline(),
             thickness: prop(IN / 2),
             elevation: Some(prop(96 * IN)),
+            material: None,
         },
     );
     doc.roofs.insert(
@@ -390,7 +392,7 @@ fn one_rendering_per_command_kind() {
     rows.extend(table_d::table_d());
     let covered: BTreeSet<String> = rows.iter().map(|(a, _)| a.kind().to_string()).collect();
     assert_eq!(covered, all_kinds());
-    assert_eq!(covered.len(), 45);
+    assert_eq!(covered.len(), 46);
     for (action, expected) in rows {
         let (text, c, after) = echo(&doc, action);
         assert_eq!(text, expected, "{}", c.action.kind());

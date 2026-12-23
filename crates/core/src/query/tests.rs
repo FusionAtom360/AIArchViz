@@ -207,6 +207,7 @@ pub(super) fn row(rooms: u16, openings: u16, items: u16, text: &str) -> Document
                 boundary: Boundary::FromSpace { space },
                 thickness: proposed(4),
                 elevation: user(0),
+                material: None,
             },
         );
         doc.ceilings.insert(
@@ -216,6 +217,7 @@ pub(super) fn row(rooms: u16, openings: u16, items: u16, text: &str) -> Document
                 boundary: Boundary::FromSpace { space },
                 thickness: user(1),
                 elevation: None,
+                material: None,
             },
         );
         for k in 0..openings {

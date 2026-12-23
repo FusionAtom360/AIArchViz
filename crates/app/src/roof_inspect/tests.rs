@@ -176,7 +176,8 @@ fn operators_is_a_closed_row_with_a_count() {
 fn the_materials_are_still_reachable() {
     let (ctx, mut app, _) = select_roof("ri-materials");
     let drawn = texts_in(&ctx, &mut app, SIZE);
-    assert!(has(&drawn, "Materials"), "{drawn:?}");
+    assert!(has(&drawn, "Finish"), "{drawn:?}");
+    assert!(has(&drawn, "Roof material"), "{drawn:?}");
 }
 
 /// Delete proposes what the Delete key proposes.

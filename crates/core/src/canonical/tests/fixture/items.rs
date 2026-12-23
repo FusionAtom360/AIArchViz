@@ -53,6 +53,7 @@ pub(super) fn space_assets_and_items(doc: &mut Document, labels: &mut LabelAlloc
             boundary: Boundary::FromSpace { space: room },
             thickness: proposed(4 * IN),
             elevation: user(0),
+            material: None,
         },
     );
     doc.ceilings.insert(
@@ -62,6 +63,7 @@ pub(super) fn space_assets_and_items(doc: &mut Document, labels: &mut LabelAlloc
             boundary: Boundary::Explicit { points: rect },
             thickness: proposed(half_inch),
             elevation: None,
+            material: None,
         },
     );
 

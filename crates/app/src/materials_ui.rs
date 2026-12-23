@@ -1,5 +1,5 @@
-//! Materials and variants of the selected wall, space, slab, ceiling or roof
-//! (T-510b; spec 6, 10.1, 12.3; DEC-50): material pickers, a form for a new
+//! Materials and variants of the selected wall, slab, ceiling or roof
+//! (T-510b, T-585; spec 6, 10.1, 12.3; DEC-50): material pickers, a form for a new
 //! Proxy material and the variant selector, each proposing through the
 //! review panel. The pickers are the popup of `material_popup` (T-572).
 
@@ -11,8 +11,8 @@ use crate::material_popup::{self, Picked};
 use crate::scene::Entity;
 use crate::texture_import_ui;
 use archviz_core::{
-    Action, Command, CreateMaterial, Document, ProxyValues, SetRoof, SetSpace, SetWallLayers, Uuid,
-    WallSide, catalog_materials,
+    Action, Command, CreateMaterial, Document, ProxyValues, SetRoof, SetSurfaceMaterial,
+    SetWallLayers, Uuid, WallSide, catalog_materials, surface_material, surface_materials_differ,
 };
 use eframe::egui;
 
@@ -67,11 +67,9 @@ pub(crate) enum Target {
         wall: Uuid,
         index: usize,
     },
-    Floor {
-        space: Uuid,
-    },
-    Ceiling {
-        space: Uuid,
+    /// A slab's floor or a ceiling.
+    Surface {
+        surface: Uuid,
     },
     Roof {
         roof: Uuid,
@@ -132,19 +130,10 @@ pub(crate) fn assign(doc: &Document, target: Target, material: Option<Uuid>) -> 
                 left_extent: w.left_extent.clone(),
             }))
         }
-        Target::Floor { space } | Target::Ceiling { space } => {
-            let mut finishes = doc.spaces.get(&space)?.finishes.clone();
-            if matches!(target, Target::Floor { .. }) {
-                finishes.floor = material;
-            } else {
-                finishes.ceiling = material;
-            }
-            Some(Action::SetSpace(SetSpace {
-                space,
-                name: None,
-                seed: None,
-                finishes: Some(finishes),
-            }))
+        Target::Surface { surface } => {
+            (doc.slabs.contains_key(&surface) || doc.ceilings.contains_key(&surface)).then_some(
+                Action::SetSurfaceMaterial(SetSurfaceMaterial { surface, material }),
+            )
         }
         Target::Roof { roof } => {
             let mut slots = doc.roofs.get(&roof)?.material_slots.clone();
@@ -190,6 +179,10 @@ fn picker_hinted(
     current: Option<Uuid>,
     ask: &mut Option<Ask>,
 ) {
+    // A slab over rooms with different floors shows no one material, and
+    // any choice, "None" too, then changes it.
+    let mixed = matches!(target, Target::Surface { surface }
+        if surface_materials_differ(doc, surface));
     ui.horizontal(|ui| {
         let caption = ui.label(label);
         if !hint.is_empty() {
@@ -198,7 +191,7 @@ fn picker_hinted(
         let field = material_popup::Field {
             salt: label,
             current,
-            blank: "None",
+            blank: if mixed { "Mixed" } else { "None" },
             // A wall layer always has a material.
             none: (!matches!(target, Target::Layer { .. })).then_some("None"),
             project_only: false,
@@ -206,7 +199,7 @@ fn picker_hinted(
         };
         let actions = |m| assign(doc, target, m).into_iter().collect();
         match swatches.field(ui, doc, &field, &actions) {
-            Some(Picked::Choice(chosen)) if chosen != current => {
+            Some(Picked::Choice(chosen)) if mixed || chosen != current => {
                 if let Some(action) = assign(doc, target, chosen) {
                     *ask = Some(Ask::Propose(label.to_string(), Box::new(action)));
                 }
@@ -250,15 +243,16 @@ fn form(ui: &mut egui::Ui, new: &mut NewMaterial, cancel: &mut bool) -> bool {
 }
 
 impl App {
-    /// For a selected wall, space, slab, ceiling or roof: its material
-    /// pickers and variant selector. Each change is a proposal.
+    /// For a selected slab, ceiling or roof: its material picker and
+    /// variant selector. Each change is a proposal. A room has none: its
+    /// finishes are set on its slab and ceiling (T-585).
     pub(crate) fn material_boxes(&mut self, ui: &mut egui::Ui) {
         let (Some(session), Some(entity)) = (&self.session, self.plan.selected) else {
             return;
         };
-        if matches!(
+        if !matches!(
             entity,
-            Entity::Wall(_) | Entity::Opening(_) | Entity::Occurrence(_) | Entity::Feature(_)
+            Entity::Slab(_) | Entity::Ceiling(_) | Entity::Roof(_)
         ) {
             return;
         }
@@ -272,41 +266,19 @@ impl App {
         }
         let list = materials(&doc);
         let mut ask = None;
-        crate::widgets::section(ui, "Materials");
-        match entity {
-            Entity::Space(space) => {
-                if let Some(finishes) = doc.spaces.get(&space).map(|s| &s.finishes) {
-                    for (label, target, now) in [
-                        ("Floor finish", Target::Floor { space }, finishes.floor),
-                        (
-                            "Ceiling finish",
-                            Target::Ceiling { space },
-                            finishes.ceiling,
-                        ),
-                    ] {
-                        let swatches = &mut self.swatches;
-                        picker(ui, swatches, &doc, label, target, now, &mut ask);
-                    }
-                }
-            }
+        crate::widgets::section(ui, "Finish");
+        let surface = Target::Surface { surface: id };
+        let (label, target, now) = match entity {
             Entity::Roof(roof) => {
-                if let Some(r) = doc.roofs.get(&roof) {
-                    let now = r.material_slots.get(ROOF_SLOT).copied();
-                    let target = Target::Roof { roof };
-                    let swatches = &mut self.swatches;
-                    picker(ui, swatches, &doc, "Roof material", target, now, &mut ask);
-                }
+                let slot = doc.roofs.get(&roof);
+                let now = slot.and_then(|r| r.material_slots.get(ROOF_SLOT).copied());
+                ("Roof material", Target::Roof { roof }, now)
             }
-            Entity::Slab(_) => {
-                ui.label("The floor finish is set on the room.");
-            }
-            Entity::Ceiling(_) => {
-                ui.label("The ceiling finish is set on the room.");
-            }
-            Entity::Wall(_) | Entity::Opening(_) | Entity::Occurrence(_) | Entity::Feature(_) => {}
-        }
-        let with_variants = !matches!(entity, Entity::Space(_));
-        self.material_tail(ui, &doc, id, &list, ask, with_variants);
+            Entity::Slab(_) => ("Floor finish", surface, surface_material(&doc, id)),
+            _ => ("Ceiling finish", surface, surface_material(&doc, id)),
+        };
+        picker(ui, &mut self.swatches, &doc, label, target, now, &mut ask);
+        self.material_tail(ui, &doc, id, &list, ask, true);
     }
 
     /// What follows the pickers of an element: its variant selector (if
@@ -423,5 +395,7 @@ mod wall;
 
 #[cfg(test)]
 mod golden_tests;
+#[cfg(test)]
+mod surface_tests;
 #[cfg(test)]
 pub(crate) mod tests;

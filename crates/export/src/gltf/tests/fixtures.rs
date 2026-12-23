@@ -187,6 +187,7 @@ pub(crate) fn l_room(with_openings: bool) -> Document {
             boundary: Boundary::FromSpace { space },
             thickness: user(4 * IN),
             elevation: user(0),
+            material: None,
         },
     );
     doc.ceilings.insert(
@@ -196,6 +197,7 @@ pub(crate) fn l_room(with_openings: bool) -> Document {
             boundary: Boundary::FromSpace { space },
             thickness: user(IN / 2),
             elevation: Some(user(108 * IN)),
+            material: None,
         },
     );
     doc.roofs.insert(

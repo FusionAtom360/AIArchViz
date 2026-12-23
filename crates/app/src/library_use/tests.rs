@@ -5,8 +5,9 @@
 use std::collections::BTreeMap;
 
 use archviz_core::{
-    Action, Asset, AssetKind, AssetProvenance, Authority, Axis, ContentHash, CreateMaterial,
-    DeclaredDimensions, Document, Fidelity, ImportModel, Length, LicenseClass, Uuid,
+    Action, Asset, AssetKind, AssetProvenance, Authority, Axis, Boundary, ContentHash,
+    CreateMaterial, CreateSlab, DeclaredDimensions, DeleteEntity, Document, EntitySet, Fidelity,
+    ImportModel, Length, LicenseClass, Point, Uuid,
 };
 use eframe::egui::{Context, Pos2};
 
@@ -252,6 +253,57 @@ fn apply_assigns_the_floor_or_the_ceiling_of_the_room_clicked() {
     click_at(&ctx, &mut app, at);
     confirm_offscreen(&mut app);
     assert_eq!(finishes(&app, space), (Some(teal), Some(teal)));
+}
+
+/// T-585: a slab drawn from its own polygon takes the material itself.
+#[test]
+fn apply_assigns_a_drawn_slabs_own_floor() {
+    let (ctx, mut app, center, [space, slab, _]) = room("use-apply-drawn");
+    let storey = document(&app).spaces[&space].storey;
+    let at = |dx: i64, dy: i64| Point {
+        x: Length::from_nanometers(center.0 + dx),
+        y: Length::from_nanometers(center.1 + dy),
+    };
+    let half = inches(12).nanometers();
+    let remove = DeleteEntity {
+        entities: EntitySet::new([slab]).unwrap_or_else(|| panic!("a set")),
+    };
+    let draw = CreateSlab {
+        storey,
+        boundary: Boundary::Explicit {
+            points: vec![
+                at(-half, -half),
+                at(half, -half),
+                at(half, half),
+                at(-half, half),
+            ],
+        },
+        thickness: None,
+        elevation: None,
+    };
+    for (what, action) in [
+        ("Remove slab", Action::DeleteEntity(remove)),
+        ("Draw slab", Action::CreateSlab(draw)),
+    ] {
+        app.propose_actions(what, vec![action]);
+        confirm_offscreen(&mut app);
+    }
+    app.message.clear();
+    let _ = texts(&ctx, &mut app);
+    let slab = *document(&app)
+        .slabs
+        .keys()
+        .next()
+        .unwrap_or_else(|| panic!("a slab"));
+    select(&ctx, &mut app, "Materials", "Teal tile");
+    click_on(&ctx, &mut app, APPLY);
+    let (teal, at) = (teal(&app), at_plan(&app, center));
+
+    click_at(&ctx, &mut app, at);
+    confirm_offscreen(&mut app);
+    let doc = document(&app);
+    assert_eq!(doc.slabs[&slab].material, Some(teal), "{}", app.message);
+    assert_eq!(finishes(&app, space), (None, None));
 }
 
 #[test]

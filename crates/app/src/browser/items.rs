@@ -206,6 +206,13 @@ impl<'a> Users<'a> {
                 users.add(*m, *id);
             }
         }
+        let slabs = doc.slabs.iter().map(|(id, s)| (id, s.material));
+        let ceilings = doc.ceilings.iter().map(|(id, c)| (id, c.material));
+        for (id, m) in slabs.chain(ceilings) {
+            if let Some(m) = m {
+                users.add(m, *id);
+            }
+        }
         for c in doc.coverings.values() {
             if let Some(m) = c.material {
                 users.add(m, c.feature);

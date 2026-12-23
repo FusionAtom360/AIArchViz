@@ -23,7 +23,7 @@ pub(crate) fn open(tag: &str) -> (Context, App) {
     (ctx, app)
 }
 
-fn commit(app: &mut App, what: &str, action: Action) {
+pub(crate) fn commit(app: &mut App, what: &str, action: Action) {
     app.propose_actions(what, vec![action]);
     confirm_offscreen(app);
 }
@@ -39,7 +39,7 @@ fn first_wall(app: &App) -> Uuid {
 }
 
 /// The colors the 3D view gives element `id`, each once.
-fn colors(app: &App, id: Uuid) -> std::collections::BTreeSet<Option<[u8; 3]>> {
+pub(crate) fn colors(app: &App, id: Uuid) -> std::collections::BTreeSet<Option<[u8; 3]>> {
     let model = Model::build(&document(app)).unwrap_or_else(|e| panic!("{e}"));
     let item: &Item = model
         .items
@@ -322,28 +322,6 @@ pub(crate) fn furnish(app: &mut App) {
             fascia_depth: None,
             material_slots: Default::default(),
         }),
-    );
-}
-
-#[test]
-fn an_existing_rooms_floor_finish_is_picked_and_shows_on_its_slab() {
-    let (ctx, mut app) = open("mat-finish");
-    furnish(&mut app);
-    let doc = document(&app);
-    let space = *doc.spaces.keys().next().unwrap_or_else(|| panic!("space"));
-    let slab = *doc.slabs.keys().next().unwrap_or_else(|| panic!("slab"));
-    let [_, (stud, _)] = catalog_materials(doc.project.id);
-    select(&ctx, &mut app, Entity::Space(space));
-    // The first "None" is the floor finish's.
-    click_on(&ctx, &mut app, "None");
-    click_on(&ctx, &mut app, "Wood stud");
-    confirm_offscreen(&mut app);
-    let doc = document(&app);
-    assert_eq!(doc.spaces[&space].finishes.floor, Some(stud));
-    assert_eq!(doc.spaces[&space].finishes.ceiling, None);
-    assert_eq!(
-        colors(&app, slab),
-        [Some(doc.materials[&stud].proxy.base_color)].into()
     );
 }
 

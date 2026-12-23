@@ -136,6 +136,7 @@ fn room() -> Document {
             boundary: Boundary::FromSpace { space: uid(11, 0) },
             thickness: sourced(4 * IN),
             elevation: sourced(0),
+            material: None,
         },
     );
     doc

@@ -5,12 +5,11 @@ use archviz_core::{Direction, Uuid};
 use super::{Model, intersect};
 use crate::camera::{Camera, P3};
 
-/// The element a ray met, the point, and the normal of the triangle there.
+/// The element a ray met and the normal of the triangle there.
 #[derive(Debug, Clone, Copy)]
 pub(crate) struct Strike {
     pub(crate) id: Uuid,
     pub(crate) kind: &'static str,
-    pub(crate) point: P3,
     pub(crate) normal: P3,
 }
 
@@ -26,7 +25,7 @@ pub(crate) fn left_normal(direction: Direction) -> (i128, i128) {
 }
 
 impl Model {
-    /// [`Model::pick`], with the point met and the face's normal.
+    /// [`Model::pick`], with the face's normal.
     pub(crate) fn strike(&self, camera: &Camera, at: [f64; 2], size: [f64; 2]) -> Option<Strike> {
         let hit = self.pick(camera, at, size)?;
         let item = self.items.get(hit.item)?;
@@ -42,13 +41,9 @@ impl Model {
             u[2] * v[0] - u[0] * v[2],
             u[0] * v[1] - u[1] * v[0],
         ];
-        // From a corner, since the camera sees points relative to its eye.
-        let corner = camera.relative(a);
-        let point = std::array::from_fn(|k| a[k] + (d[k] * hit.depth - corner[k]).round() as i128);
         Some(Strike {
             id: item.id,
             kind: item.kind,
-            point,
             normal,
         })
     }

@@ -317,6 +317,17 @@
           ],
           "description": "None means the storey's default ceiling height (DEC-21)."
         },
+        "material": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The finish on a ceiling that is not made from one room (DEC-210)."
+        },
         "storey": {
           "$ref": "#/$defs/Uuid"
         },
@@ -2155,6 +2166,17 @@
         },
         "elevation": {
           "$ref": "#/$defs/Sourced"
+        },
+        "material": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The floor's finish on a slab drawn from its own polygon (DEC-210).\nOne made from rooms takes theirs, and this is absent."
         },
         "storey": {
           "$ref": "#/$defs/Uuid"

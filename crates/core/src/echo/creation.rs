@@ -227,7 +227,7 @@ impl<'a> Names<'a> {
         format!("Edit {}: {}", self.entity(a.roof, 0), parts.join(", "))
     }
 
-    fn material_or_none(&self, id: Option<Uuid>) -> String {
+    pub(super) fn material_or_none(&self, id: Option<Uuid>) -> String {
         id.map_or_else(|| "none".to_string(), |id| self.entity(id, 0))
     }
 

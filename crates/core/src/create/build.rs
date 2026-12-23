@@ -305,6 +305,7 @@ pub fn create_slab(doc: &mut Document, args: &CreateSlab, id: Uuid) -> Result<()
             boundary: a.boundary,
             thickness,
             elevation,
+            material: None,
         },
     );
     Ok(())
@@ -329,6 +330,7 @@ pub fn create_ceiling(
             boundary: a.boundary,
             thickness,
             elevation: a.elevation,
+            material: None,
         },
     );
     Ok(())

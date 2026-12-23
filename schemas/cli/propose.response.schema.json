@@ -1608,6 +1608,31 @@
             "idempotency_key"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetSurfaceMaterial"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_surface_material",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -5052,6 +5077,31 @@
         "elevation",
         "floor_to_floor",
         "default_ceiling_height"
+      ],
+      "type": "object"
+    },
+    "SetSurfaceMaterial": {
+      "additionalProperties": false,
+      "description": "Sets the finish material of a slab's floor or a ceiling.",
+      "properties": {
+        "material": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The material; null takes it off."
+        },
+        "surface": {
+          "$ref": "#/$defs/Uuid",
+          "description": "The slab or ceiling."
+        }
+      },
+      "required": [
+        "surface"
       ],
       "type": "object"
     },

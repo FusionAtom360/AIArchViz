@@ -146,6 +146,7 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
         | Action::MergeWalls(_)
         | Action::RotateOccurrence(_)
         | Action::SetOccurrenceType(_)
+        | Action::SetSurfaceMaterial(_)
         | Action::DeleteEntity(_)
         | Action::RemoveConstraint(_)
         | Action::SetWallFunction(_)

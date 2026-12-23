@@ -214,10 +214,12 @@ pub(crate) fn uses(doc: &Document) -> Vec<(Uuid, Uuid)> {
     for (id, s) in &doc.slabs {
         add(*id, &[s.storey]);
         add(*id, &boundary_spaces(&s.boundary));
+        add(*id, &s.material.into_iter().collect::<Vec<_>>());
     }
     for (id, c) in &doc.ceilings {
         add(*id, &[c.storey]);
         add(*id, &boundary_spaces(&c.boundary));
+        add(*id, &c.material.into_iter().collect::<Vec<_>>());
     }
     for (id, s) in &doc.spaces {
         add(*id, &[s.storey]);
