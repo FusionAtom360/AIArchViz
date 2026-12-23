@@ -1155,7 +1155,7 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Date: 2026-12-23
 - Task or spike: T-584
 - Spec section: 6 (VariantSlot), 8.2 (set_variant_slot), 12.3 (selections.json). A deviation; docs/SPEC.md is not edited.
-- Status: Proposed (owner away: recommended taken)
+- Status: Approved by the owner 2026-12-23 ("Approve DEC-200").
 - Decision:
   - `VariantSlot` and `set_variant_slot` gain `face` (`left` or `right`). Only a wall's material slot has one, and an owner has one material slot per face. Every other slot has no face and stores none.
   - A wall slot without a face, in a stored document or in a replayed `set_variant_slot`, becomes two slots with the same options and selection. Their ids are derived from the old id and the face. The old id still names both, in set_variant_selection, set_variant_slot, delete_entity and `import-selections`, so an old log and an old selections.json mean what they meant.
