@@ -15,6 +15,8 @@ public class ArchVizBridge : ModuleRules
 			"GeometryCore", "GeometryAlgorithms",
 			// Static meshes of the model files, built from mesh descriptions at runtime.
 			"MeshDescription", "StaticMeshDescription",
+			// The GPU's time of a frame, for the frame sweep.
+			"RHI",
 			// The plugin's folder, for the fixture of the model tests.
 			"Projects" });
 	}

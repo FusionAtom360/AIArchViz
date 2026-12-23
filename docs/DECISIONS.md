@@ -1001,6 +1001,29 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Decision: the host sets `r.EyeAdaptation.CachedLightingPreExposure=8` (the engine's default is 4) in `DefaultEngine.ini`, which holds exposures from -4 to 16. The owner tried the value on the command line first and the warning went away. The indoor exposure of DEC-100 is accepted as it is (the inside is seen from anywhere; adapting while one looks out is fine if the inside is visible on looking back) and is not changed.
 - Measured: ArchViz.ExposureProbe now also sets the sun 18 degrees below the horizon and checks every view's exposure against that range. It failed at 4 (13.8, 13.9, 14.0 and 14.1 outdoors). At 8 the exposures run from -0.7 to 14.1, and the night with the lamps off reads 2.5. The 40 readings the two runs share differ by at most 0.6 of 255, but for one at 4.1 (the pane from inside, sun 4 degrees below, lamps on).
 
+## DEC-103: Frame times with fixtures lit, and a budget
+- Date: 2026-12-22
+- Task or spike: T-582
+- Spec section: none changed. It reads 12.3.
+- Status: Proposed. The owner accepted the frame times as they are ("I think the frame times are okay. Wrap up the task and I'll come back to it if needed later"). No budget number is approved. Gate G-20 was not run again.
+- Report: at G-20 the frame rate was poor, with much stuttering. After a restart of the laptop the owner reported the stutter gone and a high frame rate.
+- Method: the packaged Development build, 1920x1080 window, no vsync or frame cap, RTX 4050 Laptop and Core Ultra 7 155H, on mains power (Win32_Battery BatteryStatus 2), Balanced power plan. `-ExecCmds="ArchViz.FrameSweep"` stands at every bookmark for 8 s, then turns once round in 12 s while stepping 30 cm to each side. Two runs a room, "before" and "after" in turn. No cargo or rustc process was seen in any run. GPU clock while busy: median 2340 MHz in both, up to 2415; at most 84 C. CPU "% Processor Performance" per run: mean 97 to 136, lowest sample 42.
+- Before and after: no rendering setting changed for speed. "Before" is the sample as it was at G-20 (the window meeting the cased opening) with `r.EyeAdaptation.CachedLightingPreExposure=4`; "after" is the fixed sample with 8 (DEC-102). Rooms: g19 (openings, no fixtures), g20 (6 fixtures), g20-24 (24 fixtures).
+
+| Room | When | Frame ms median | p95 | p99 | max | Over 33 ms | Over 100 ms | GPU ms median |
+|---|---|---|---|---|---|---|---|---|
+| g19 | before | 12.6 | 46.2 | 58.1 | 94 | 14.6% | 0 | 9.5 |
+| g19 | after | 12.8 | 45.3 | 60.9 | 119 | 10.8% | 6 | 9.8 |
+| g20 | before | 16.6 | 59.1 | 107.8 | 294 | 24.0% | 94 | 14.4 |
+| g20 | after | 17.2 | 55.8 | 80.7 | 406 | 17.4% | 24 | 14.6 |
+| g20-24 | before | 25.3 | 84.0 | 128.4 | 274 | 31.8% | 164 | 22.8 |
+| g20-24 | after | 23.2 | 54.9 | 71.4 | 118 | 13.2% | 8 | 22.3 |
+
+- Reading: the median follows the GPU time and the number of fixtures. The long frames do not: the GPU time of a long frame is that of a short one, and they appear in g19, which has no fixture. In an earlier capture with Unreal's CSV profiler, taken while a build ran, the game, render and RHI threads were all slow together. Their cause is on the processor side and is not identified. The differences between before and after in the long frames are within what the same build did from one run to another, and are not claimed as an improvement.
+- Method note: a first version ran the sweep as an automation test. The automation controller itself stalled about one frame in every 0.1 s (p95 55 to 85 ms), so those runs were discarded and the sweep is a console command.
+- Proposed budget, at this resolution on this machine: a median frame of at most 30 ms (33 frames a second) at every bookmark of the 24-fixture room, and at most 20 ms in the 6-fixture room. Measured: at most 25.9 and 21.4 ms. No bound on the long frames is proposed while their cause is unknown.
+- Not measured: walking by hand, vsync or a frame cap, other resolutions, the processor-side cause, MegaLights and the other causes the plan lists (the median is within the budget, so none was tried).
+
 ## DEC-110: A light grid's "Fixture" lists light fixtures only
 - Date: 2026-12-22
 - Task or spike: T-586 (owner's feedback at gate G-23)

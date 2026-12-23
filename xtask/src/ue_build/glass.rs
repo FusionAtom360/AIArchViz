@@ -36,12 +36,21 @@ pub(super) fn said<T>(value: T) -> Sourced<T> {
     }
 }
 
-/// The committed L-room.
+/// The committed L-room, its cased opening 2 ft further from the samples'
+/// window: as built, the two meet and read as one overlapping hole (T-582).
 pub(super) fn l_room(root: &Path, out: &Path) -> Result<Document, String> {
     let project = out.join("project");
     crate::slice::replay(&crate::slice::script(root, "l-room")?, &project)?;
     let open = store::open(&project).map_err(|e| e.message)?;
-    Ok(open.history.document().clone())
+    let mut doc = open.history.document().clone();
+    // It is on the west wall, which runs south from the reference node.
+    for o in doc.openings.values_mut() {
+        if o.kind == OpeningKind::Opening {
+            o.offset.value = Length::from_nanometers(o.offset.value.nanometers() + 2 * FT);
+            o.start = Length::from_nanometers(o.start.nanometers() - 2 * FT);
+        }
+    }
+    Ok(doc)
 }
 
 /// The wall whose two ends are at `x` (when `along_y`) or at `y`, both in

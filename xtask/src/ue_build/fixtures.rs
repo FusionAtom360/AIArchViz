@@ -9,8 +9,8 @@
 //! `target/g20-24`, the same room with 24 fixtures for the frame time.
 
 use archviz_core::{
-    Authority, Document, Fixture, Label, Length, LightingEntry, LightingPreset, Placement, Point,
-    Source, Sourced, Uuid, VariantKind, VariantSlot,
+    Authority, Direction, Document, Fixture, Label, Length, LightingEntry, LightingPreset,
+    Placement, Point, Source, Sourced, Uuid, VariantKind, VariantSlot,
 };
 
 use super::glass::{IN, bookmark, l_room, run_rendered, said, scratch, with_window, write};
@@ -194,6 +194,33 @@ fn the_fixture_rooms_export() -> Result<(), String> {
         });
         assert_eq!(dark, fixtures.len(), "{name}");
         assert_eq!(scene["lighting_presets"].as_array().map_or(0, Vec::len), 3);
+    }
+    std::fs::remove_dir_all(&out).map_err(|e| e.to_string())
+}
+
+/// The samples' window abutted the L-room's cased opening, which read as one
+/// hole overlapping the other: openings of one wall stand a foot apart or
+/// more (T-582).
+#[test]
+fn the_sample_openings_stand_apart() -> Result<(), String> {
+    let root = crate::workspace_root();
+    let out = scratch("openings-apart");
+    let doc = room(l_room(&root, &out)?, &one_of_each()?)?;
+    let mut spans = Vec::new();
+    for o in doc.openings.values() {
+        let wall = doc.walls.get(&o.host).ok_or("an opening without a wall")?;
+        let (start, width) = (o.start.nanometers(), o.width.value.nanometers());
+        let low = match wall.direction {
+            Direction::PosX | Direction::PosY => start,
+            Direction::NegX | Direction::NegY => start - width,
+        };
+        spans.push((o.host, low, low + width));
+    }
+    for (n, a) in spans.iter().enumerate() {
+        for b in spans.iter().skip(n + 1).filter(|b| b.0 == a.0) {
+            let gap = (a.1 - b.2).max(b.1 - a.2);
+            assert!(gap >= 12 * IN, "two openings of a wall are {gap} nm apart");
+        }
     }
     std::fs::remove_dir_all(&out).map_err(|e| e.to_string())
 }
