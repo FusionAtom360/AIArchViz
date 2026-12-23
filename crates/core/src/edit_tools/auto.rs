@@ -83,7 +83,7 @@ pub struct AutoCommitted {
     pub proposed: Vec<Untrusted>,
     /// Each entity that moved or was removed as a consequence.
     pub consequences: Vec<Untrusted>,
-    /// The entities behind both lists, sorted, for the plan to mark.
+    /// The entities behind both lists, sorted.
     pub entities: Vec<Uuid>,
 }
 

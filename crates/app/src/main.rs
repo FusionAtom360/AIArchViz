@@ -227,8 +227,6 @@ struct App {
     bar: proposal_bar_ui::Memory,
     /// Review settings; auto-commit is off until the user turns it on.
     settings: review::Settings,
-    /// How many commits without review the user has marked seen (DEC-42).
-    auto_seen: usize,
     /// Two picked references and the value being typed for them.
     dimension: Option<(dimension::Pair, String)>,
     /// A Fixed dimension's reference and the value being typed for it, from
@@ -355,7 +353,6 @@ impl App {
             pending: None,
             bar: proposal_bar_ui::Memory::default(),
             settings: review::Settings::default(),
-            auto_seen: 0,
             dimension: None,
             fixed: None,
             diagonal: None,
@@ -442,8 +439,6 @@ impl App {
         self.settings_panel = settings::Panel::default();
         self.report = None;
         self.reported = self.session.as_ref().map(|s| (s.version(), s.document()));
-        self.auto_seen = 0;
-        self.plan.auto_marked.clear();
         self.chat.clear();
         self.panel = panel_ui::Panel::default();
     }

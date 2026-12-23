@@ -47,7 +47,6 @@ impl PlanView {
             v,
             scene,
             proposal,
-            auto_marked: &self.auto_marked,
             selection: self.selected,
             rect,
             lo,

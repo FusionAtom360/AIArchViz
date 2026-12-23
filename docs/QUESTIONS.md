@@ -2280,3 +2280,8 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Options: (a) offer them as variants and convert the one picked, creating its type in the same proposal; (b) offer the catalog's fixtures only, and leave downloads until there is a way to place them.
 - Recommendation: (a). The plan says "library models with no type yet, creating the type in the same proposal".
 - Not covered: a model asset left in the document after its type was deleted has no name or size to list.
+
+## Q-250: What else says "without review" after the list is gone (T-591) (status: Proposed (owner away: recommended taken))
+- Three texts near the removed list mark nothing on the plan: the built-in assistant's chat lines ("Committed without review: ..." with its Proposed values and moves), the status line after the user's own automatic commit ("committed as version N without review"), and "Undo reverses N commits at once.", which stood inside the list and which T-323 requires the panel to say.
+- Options: (a) keep all three, the Undo line on its own in the Assistant tab; (b) remove the two "without review" texts too; (c) also remove the Undo line, leaving the Undo button's hover to give the count.
+- Recommendation: (a). The first two are the record of what was done, and the third is another task's requirement.

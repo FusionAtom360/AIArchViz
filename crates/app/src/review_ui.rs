@@ -4,7 +4,6 @@ use crate::App;
 use crate::review::Choice;
 use crate::review::Review;
 use crate::session::Pending;
-use archviz_cli::host::AutoCommitRecord;
 use archviz_core::{Action, AutoCommit};
 use eframe::egui;
 use std::time::Duration;
@@ -43,8 +42,7 @@ fn level_help(level: AutoCommit) -> &'static str {
         }
         AutoCommit::AllButBlocked => {
             "Commit any proposal that is not blocked, including Proposed values and \
-             entities that move as a consequence. They are listed afterwards as Proposed; \
-             undo reverses them."
+             entities that move as a consequence; undo reverses them."
         }
     }
 }
@@ -98,17 +96,6 @@ impl App {
         if may_commit && let Some(confirmed) = review.auto(&self.settings) {
             let done = match session.commit(&confirmed) {
                 Ok(version) => {
-                    // Logged as the user's, with what the review listed as
-                    // Proposed and as consequences (DEC-42).
-                    session.note_auto_commit(AutoCommitRecord {
-                        sequence: version,
-                        actor: "user".to_string(),
-                        level: self.settings.auto_commit,
-                        echo: review.echo.clone(),
-                        proposed: review.proposed.clone(),
-                        consequences: review.consequences.clone(),
-                        entities: review.auto_entities(),
-                    });
                     let extra = match (review.proposed.len(), review.consequences.len()) {
                         (0, 0) => String::new(),
                         (p, c) => format!(" ({p} Proposed, {c} moved as a consequence)"),

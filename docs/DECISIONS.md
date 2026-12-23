@@ -1098,3 +1098,11 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Status: Proposed (owner away: recommended taken). Replaces DEC-91's "which lists only the project's types".
 - Decision: "Add a variant…" lists the project's types; the catalog's fixtures the project has no type for, when the item's type is a light fixture or the item has a light; and the accepted model downloads the project has no type for, when the item's type is not a light fixture. A never-placed entry with another footprint is listed, marked "!", and says why when picked. A catalog fixture's type and the slot are one proposal. A download's model is converted in the background first (only one conversion runs at a time, and not beside an open import), then `import_model` and `set_variant_slot` are one proposal; the asset keeps the download's license, address and provenance, and its converter log names the download, so that it is not listed a second time there or in the Library.
 - Rationale: the plan asks for never-placed types; the filter keeps machines out of a light's list by downloads, and lights out of a machine's, as DEC-110 does for the grid.
+
+## DEC-160: No list or plan marks for commits without review
+- Date: 2026-12-23
+- Task or spike: T-591
+- Spec section: 8, 9.4; DEC-42 (docs/SPEC.md is not edited).
+- Status: Approved by the owner ("Remove the 'committed without review' functionality in the assistant tab that marks objects in the plan").
+- Decision: the Assistant tab has no "Committed without review" list and the plan marks nothing after such a commit. Replaces DEC-42's "shown as Proposed" for the list and the plan. The `auto_commit` levels are unchanged, and each commit is still in the project's log. What the owner did not name is kept, see Q-250.
+- Consequence: an outside agent's (MCP) automatic commit is no longer announced in the app; it shows in the plan itself, the version number and the log.

@@ -94,7 +94,6 @@ pub(super) fn commit_proposal(
                 echo,
                 proposed: text(&auto.proposed),
                 consequences: text(&auto.consequences),
-                entities: auto.entities.clone(),
             });
         }
     }

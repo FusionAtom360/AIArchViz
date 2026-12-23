@@ -76,19 +76,4 @@ impl Review {
         };
         allowed.then(|| Confirmed(self.pending.clone()))
     }
-
-    /// The entities behind `proposed` and `consequences`, sorted, so the
-    /// plan can mark what a commit without review left as Proposed (DEC-42).
-    pub fn auto_entities(&self) -> Vec<Uuid> {
-        let result = &self.pending.result;
-        let proposed = array(&result["flags"])
-            .iter()
-            .filter_map(|f| uuid(&f["proposed_value"]["id"]));
-        let moved = array(&result["consequences"]).iter().filter_map(uuid);
-        proposed
-            .chain(moved)
-            .collect::<std::collections::BTreeSet<_>>()
-            .into_iter()
-            .collect()
-    }
 }

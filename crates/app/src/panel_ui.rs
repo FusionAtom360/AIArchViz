@@ -121,8 +121,7 @@ impl App {
     }
 
     /// What the panel keeps current whichever tab is shown: the plan's
-    /// orange walls, the marks of commits without review, the answers of
-    /// conversions.
+    /// orange walls, the answers of conversions.
     fn every_frame(&mut self, ctx: &egui::Context) {
         self.refresh_checked();
         self.poll_assets(ctx);

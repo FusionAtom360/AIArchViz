@@ -10,7 +10,6 @@ pub(super) struct Canvas<'a> {
     /// The scene drawn: the proposal's when one is under review.
     pub scene: &'a Scene,
     pub proposal: Option<&'a Proposed>,
-    pub auto_marked: &'a BTreeSet<Uuid>,
     pub selection: Option<Entity>,
     pub rect: egui::Rect,
     pub lo: Screen,
@@ -29,11 +28,8 @@ pub(super) fn rect_of(r: &(World, World)) -> Vec<World> {
 
 impl<'a> Canvas<'a> {
     pub(super) fn marked(&self) -> impl Fn(Uuid) -> bool + 'a {
-        let (auto_marked, proposal) = (self.auto_marked, self.proposal);
-        move |id: Uuid| {
-            auto_marked.contains(&id)
-                || proposal.is_some_and(|p| p.added.contains(&id) || p.changed.contains(&id))
-        }
+        let proposal = self.proposal;
+        move |id: Uuid| proposal.is_some_and(|p| p.added.contains(&id) || p.changed.contains(&id))
     }
 
     pub(super) fn outline(&self) -> impl Fn(&[World], Stroke, Option<Color32>) + 'a {

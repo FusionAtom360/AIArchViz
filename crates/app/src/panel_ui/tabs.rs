@@ -95,18 +95,20 @@ impl App {
         self.out_of_square_panel(ui);
     }
 
-    /// The details of the proposals the bar shows, the commits made without
-    /// review, then the conversation (T-333d, 03).
+    /// The details of the proposals the bar shows, then the conversation
+    /// (T-333d, 03).
     ///
     /// The details are in an area of fixed height that scrolls inside, so
     /// they growing or opening never moves the conversation below them
     /// (T-333k, DEC-58 7); the panel does not scroll this tab.
     fn assistant_tab(&mut self, ui: &mut egui::Ui) {
+        let run_undo = self.agent_run_undo();
         let has_details = self.pending.is_some()
+            || run_undo.is_some()
             || self
                 .session
                 .as_ref()
-                .is_some_and(|s| !s.proposals().is_empty() || !s.auto_commits().is_empty());
+                .is_some_and(|s| !s.proposals().is_empty());
         if has_details {
             let height = (ui.available_height() * DETAILS_SHARE).floor();
             egui::ScrollArea::vertical()
@@ -116,7 +118,9 @@ impl App {
                 .show(ui, |ui| {
                     self.review_details(ui);
                     self.agent_details(ui);
-                    self.auto_commit_log(ui);
+                    if let Some(n) = run_undo {
+                        ui.label(format!("Undo reverses {n} commits at once."));
+                    }
                 });
             ui.separator();
         }

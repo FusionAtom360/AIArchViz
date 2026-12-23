@@ -246,15 +246,10 @@ impl Session {
         self.lock().confirm_all(ids, commit)
     }
 
-    /// The commits made without the user's confirmation, oldest first.
+    /// The agents' commits made without the user's confirmation, oldest
+    /// first.
     pub fn auto_commits(&self) -> Vec<AutoCommitRecord> {
         self.lock().auto_commits.clone()
-    }
-
-    /// Records a commit the review panel made at the user's level, as the
-    /// host records an agent's.
-    pub fn note_auto_commit(&self, record: AutoCommitRecord) {
-        self.lock().auto_commits.push(record);
     }
 
     /// Whether the level lets the agent proposal `id` commit without the

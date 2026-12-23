@@ -44,5 +44,6 @@ fn shown(ctx: &eframe::egui::Context, app: &mut crate::App) -> Vec<String> {
     texts(ctx, app).into_iter().map(|(t, _)| t).collect()
 }
 
+mod auto;
 mod blocked;
 mod panel;

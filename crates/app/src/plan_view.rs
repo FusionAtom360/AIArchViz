@@ -182,9 +182,6 @@ pub struct PlanView {
     /// Constraints named by a pending proposal's conflicts; their
     /// dimensions are drawn red.
     pub conflicting_dimensions: BTreeSet<Uuid>,
-    /// Entities a commit made without review left as Proposed values or
-    /// moved as a consequence, until the user has seen them (DEC-42).
-    pub auto_marked: BTreeSet<Uuid>,
     /// The entity the last click selected where another click would select
     /// something else (T-247).
     pub stacked: Option<Entity>,
@@ -304,7 +301,6 @@ impl PlanView {
             free: BTreeSet::new(),
             conflicting: BTreeSet::new(),
             conflicting_dimensions: BTreeSet::new(),
-            auto_marked: BTreeSet::new(),
             stacked: None,
             selected_dimension: None,
             dimension_hits: Vec::new(),

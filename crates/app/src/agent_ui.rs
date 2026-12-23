@@ -23,66 +23,14 @@ impl App {
         }
     }
 
-    /// Commits without the user's confirmation, newest last, each with what
-    /// it left as Proposed and what moved (DEC-42), and marks those
-    /// entities on the plan until the user has seen them.
-    pub(crate) fn mark_auto_commits(&mut self) {
-        let Some(session) = &self.session else {
-            self.plan.auto_marked.clear();
-            return;
-        };
-        let records = session.auto_commits();
-        let unseen = records.get(self.auto_seen..).unwrap_or(&[]);
-        self.plan.auto_marked = unseen
-            .iter()
-            .flat_map(|r| r.entities.iter().copied())
-            .collect();
-    }
-
-    /// The log of those commits, in the Assistant tab.
-    pub(crate) fn auto_commit_log(&mut self, ui: &mut egui::Ui) {
-        let Some(session) = &self.session else {
-            return;
-        };
-        let records = session.auto_commits();
-        let unseen = records.get(self.auto_seen..).unwrap_or(&[]);
-        if records.is_empty() {
-            return;
+    /// How many commits of one agent run the next Undo reverses, when the
+    /// run made more than one without the user's confirmation (T-323).
+    pub(crate) fn agent_run_undo(&self) -> Option<usize> {
+        let session = self.session.as_ref()?;
+        if session.auto_commits().is_empty() {
+            return None;
         }
-        let mut seen = false;
-        let proposed = crate::plan_view::PROPOSED;
-        egui::CollapsingHeader::new(format!(
-            "Committed without review ({}, {} not yet seen)",
-            records.len(),
-            unseen.len()
-        ))
-        .default_open(!unseen.is_empty())
-        .show(ui, |ui| {
-            let undo = session.step_len(crate::session::Step::Undo);
-            if undo > 1 {
-                ui.label(format!("Undo reverses {undo} commits at once."));
-            }
-            for r in records.iter().rev().take(10) {
-                ui.label(format!(
-                    "Version {} by {}: {}",
-                    r.sequence,
-                    r.actor,
-                    r.echo.join(" ")
-                ));
-                for line in &r.proposed {
-                    ui.colored_label(proposed, format!("  Proposed: {line}"));
-                }
-                for line in &r.consequences {
-                    ui.colored_label(proposed, format!("  Moved as a consequence: {line}"));
-                }
-            }
-            if !unseen.is_empty() && ui.button("Seen: stop marking them on the plan").clicked() {
-                seen = true;
-            }
-        });
-        if seen {
-            self.auto_seen = records.len();
-        }
+        Some(session.step_len(crate::session::Step::Undo)).filter(|n| *n > 1)
     }
 
     /// Commits the built-in agent's proposals the level allows, with no
@@ -151,11 +99,10 @@ impl App {
     }
 
     /// What runs every frame whichever tab is shown: the commits the user's
-    /// Confirm or the auto-commit level allows, and the marks on the plan.
+    /// Confirm or the auto-commit level allows.
     pub(crate) fn agent_housekeeping(&mut self) {
         self.commit_confirmed_chat_proposals();
         self.auto_commit_chat_proposals();
-        self.mark_auto_commits();
     }
 
     /// The details of the agent's proposals, in the Assistant tab (T-333d):

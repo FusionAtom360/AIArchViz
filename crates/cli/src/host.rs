@@ -93,8 +93,6 @@ pub struct AutoCommitRecord {
     pub proposed: Vec<String>,
     /// Entities that moved or were removed as a consequence.
     pub consequences: Vec<String>,
-    /// The entities behind both lists, for the plan to mark as Proposed.
-    pub entities: Vec<Uuid>,
 }
 
 impl Shared {
