@@ -26,7 +26,6 @@ fn the_section_reads_its_offset_on_the_grid() {
 #[test]
 fn the_shop_renders_on_the_gpu() {
     let Some(rs) = crate::gpu::tests::headless() else {
-        eprintln!("no wgpu adapter here: skipped");
         return;
     };
     let (_, doc) = crate::scene::tests::shop("viewer-gpu");

@@ -16,6 +16,7 @@ fn limited(max: u64) -> Option<RenderState> {
         },
         ..wgpu::DeviceDescriptor::default()
     }))
+    .map_err(|e| eprintln!("SKIPPED: no wgpu device with a {max} byte buffer limit: {e}"))
     .ok()?;
     let renderer = eframe::egui_wgpu::Renderer::new(&device, rs.target_format, Default::default());
     rs.renderer = std::sync::Arc::new(eframe::egui::mutex::RwLock::new(renderer));

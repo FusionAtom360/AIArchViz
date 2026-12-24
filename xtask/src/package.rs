@@ -146,8 +146,9 @@ pub fn iscc_path(from_env: Option<OsString>, local_appdata: Option<OsString>) ->
     PathBuf::from(r"C:\Program Files (x86)\Inno Setup 6\ISCC.exe")
 }
 
-/// Builds the release app, then the installer. Returns its path.
-pub fn build(root: &Path) -> Result<PathBuf, String> {
+/// Runs `proofs` (the check with `--require-proofs`, T-660), builds the
+/// release app, then the installer. Returns its path.
+pub fn build(root: &Path, proofs: impl FnOnce() -> Result<(), String>) -> Result<PathBuf, String> {
     let mut layout = Layout::of(root);
     if !layout.viewer_dir.join("ArchVizHost.exe").is_file() {
         return Err(format!(
@@ -155,6 +156,7 @@ pub fn build(root: &Path) -> Result<PathBuf, String> {
             layout.viewer_dir.display()
         ));
     }
+    proofs()?;
     layout.tools = stage(&layout.out_dir)?;
     let cargo = std::env::var("CARGO").unwrap_or_else(|_| "cargo".to_string());
     run(

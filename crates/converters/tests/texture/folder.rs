@@ -222,7 +222,10 @@ fn the_g12_material_normalizes_to_its_declared_tile_size() {
         PathBuf::from,
     );
     if !dir.is_dir() {
-        eprintln!("SKIPPED: the G-12 material is not at {}", dir.display());
+        eprintln!(
+            "SKIPPED: the G-12 material is not at {}; set ARCHVIZ_G12_DIR",
+            dir.display()
+        );
         return;
     }
     let store = scratch("g12-store");

@@ -12,6 +12,7 @@ mod package_scenarios;
 mod package_tools;
 #[cfg(test)]
 mod package_tools_tests;
+mod proofs;
 mod release;
 mod slice;
 mod spike;
@@ -24,12 +25,12 @@ mod ue_build;
 use std::path::{Path, PathBuf};
 use std::process::{Command, ExitCode};
 
-const USAGE: &str = "usage: cargo xtask <check | golden | slice | ue-build | ue-spike [--render] [--megalights] [--look C] | package [--verify]>
-  check  float lint, fmt, cargo deny, clippy, tests, one release build, release solver timing, release overflow check, wasm32 build of core
+const USAGE: &str = "usage: cargo xtask <check [--require-proofs] | golden | slice | ue-build | ue-spike [--render] [--megalights] [--look C] | package [--verify]>
+  check  float lint, fmt, cargo deny, clippy, tests, one release build, release solver timing, release overflow check, wasm32 build of core; ends with the tests that skipped themselves, and --require-proofs fails on any
   golden  regenerate schemas/ (document and cli), fixtures/*/commands.txt and the insta snapshots
   slice   replay fixtures/shop and fixtures/l-room and write their DXF, GLB and Scene Package to target/slice
   ue-build  package ue/ArchVizHost for Win64 with UE 5.8 (ARCHVIZ_UE_DIR) into target/ue
-  package  build the per-user Windows installer (Inno Setup) for the app and the packaged viewer into target/package; --verify installs and uninstalls it in a temp folder and fails on residue (T-407)
+  package  run check --require-proofs, then build the per-user Windows installer (Inno Setup) for the app and the packaged viewer into target/package; --verify installs and uninstalls it in a temp folder and fails on residue (T-407)
   ue-spike  run the packaged build on the 500-element packages with ingest path C (DEC-41) and print the table (T-402); --render opens a window and measures frame times; --look stays open with the performance overlay";
 
 fn workspace_root() -> PathBuf {
@@ -42,7 +43,7 @@ fn workspace_root() -> PathBuf {
 fn main() -> ExitCode {
     let args: Vec<String> = std::env::args().skip(1).collect();
     let result = match args.first().map(String::as_str) {
-        Some("check") => check(),
+        Some("check") => proofs::parse_args(args.get(1..).unwrap_or_default()).and_then(check),
         Some("golden") => golden::golden(),
         Some("slice") => slice_step(),
         Some("ue-build") => ue_build_step(),
@@ -142,17 +143,24 @@ impl Step {
     }
 }
 
-/// Runs every gate in `STEPS` order, stops at the first failure and says how
-/// long the run took either way.
-fn check() -> Result<(), String> {
+/// Runs every gate in `STEPS` order, stops at the first failure, says how
+/// long the run took either way, and ends with the tests that skipped
+/// themselves. With `require_proofs`, any such test fails the run (T-660).
+fn check(require_proofs: bool) -> Result<(), String> {
     let root = workspace_root();
     let started = std::time::Instant::now();
-    let result = STEPS.iter().try_for_each(|s| s.run(&root));
+    let report = proofs::report_path(&root);
+    let (skipped, result) = proofs::around(&report, require_proofs, || {
+        STEPS.iter().try_for_each(|s| s.run(&root))
+    });
     if result.is_ok() {
         println!("xtask check: all steps passed");
     }
     let secs = started.elapsed().as_secs();
     println!("xtask check: took {}m {:02}s", secs / 60, secs % 60);
+    if let Some(list) = skipped {
+        println!("{list}");
+    }
     result
 }
 
@@ -198,7 +206,7 @@ fn ue_build_step() -> Result<(), String> {
 
 fn package_step(args: &[String]) -> Result<(), String> {
     let options = package::parse_args(args)?;
-    let installer = package::build(&workspace_root())?;
+    let installer = package::build(&workspace_root(), || check(true))?;
     println!("xtask package: installer {}", installer.display());
     if options.verify {
         package::verify(&installer, package::VERSION)?;

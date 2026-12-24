@@ -189,7 +189,9 @@ fn finish(ctx: &Context, app: &mut App) {
 fn box_jig(tag: &str) -> Option<(Context, App)> {
     let config = ModelConfig::discover();
     if !config.tools.freecadcmd.exists() || !config.tools.blender.exists() {
-        eprintln!("SKIPPED: FreeCAD and Blender are needed");
+        eprintln!(
+            "SKIPPED: FreeCAD and Blender are needed; set ARCHVIZ_FREECADCMD and ARCHVIZ_BLENDER"
+        );
         return None;
     }
     let dir = std::env::temp_dir().join(format!("archviz-{tag}-{}", std::process::id()));

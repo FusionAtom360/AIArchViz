@@ -439,13 +439,17 @@ pub(crate) mod tests {
     }
 
     /// A renderer on this machine's default adapter with no window, or None
-    /// where there is no adapter (the caller then skips).
+    /// where there is no adapter (the caller then skips, and this has said so).
     pub(crate) fn headless() -> Option<RenderState> {
+        let skipped = |_| eprintln!("SKIPPED: no wgpu adapter on this machine");
         let instance = wgpu::Instance::new(wgpu::InstanceDescriptor::new_without_display_handle());
-        let adapter =
-            block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default())).ok()?;
-        let (device, queue) =
-            block_on(adapter.request_device(&wgpu::DeviceDescriptor::default())).ok()?;
+        let adapter = block_on(instance.request_adapter(&wgpu::RequestAdapterOptions::default()))
+            .map_err(skipped)
+            .ok()?;
+        let skipped = |_| eprintln!("SKIPPED: the wgpu adapter gives no device");
+        let (device, queue) = block_on(adapter.request_device(&wgpu::DeviceDescriptor::default()))
+            .map_err(skipped)
+            .ok()?;
         let target_format = wgpu::TextureFormat::Rgba8UnormSrgb;
         let renderer = eframe::egui_wgpu::Renderer::new(&device, target_format, Default::default());
         Some(RenderState {
