@@ -34,6 +34,7 @@ pub use models::ModelFileProblem;
 use models::Models;
 
 mod assemble;
+mod checked;
 mod element;
 mod errors;
 mod materials;
@@ -186,6 +187,7 @@ impl From<CanonicalError> for SceneError {
     }
 }
 
+pub use checked::{Checked, PackageFiles};
 pub use element::material_slots;
 pub use types::*;
 
@@ -197,7 +199,32 @@ use materials::{lights, materials, package_proposed_items, texture_file};
 /// A material that would carry textures is an error here, as in
 /// [`write_scene_package`].
 pub fn scene(document: &Document) -> Result<Scene, SceneError> {
-    Ok(scene_and_assets(document, &|_| None, OPENING_GENERATORS)?.0)
+    let checked = &mut Checked::default();
+    Ok(scene_and_assets(document, &|_| None, OPENING_GENERATORS, checked)?.0)
+}
+
+/// Every file of the package but the manifest, by path. A library file
+/// already in `checked` is not read and has no bytes; its path names its
+/// content hash.
+pub fn build_scene_package(
+    document: &Document,
+    textures: TextureSource<'_>,
+    checked: &mut Checked,
+) -> Result<PackageFiles, SceneError> {
+    let (scene, mut files) = scene_and_assets(document, textures, OPENING_GENERATORS, checked)?;
+    files.insert(
+        SCENE_FILE.to_string(),
+        Some(to_canonical_json(&scene)?.into_bytes()),
+    );
+    Ok(files)
+}
+
+/// The text of manifest.sha256, from each file's path and SHA-256 (hex).
+pub fn manifest_text(hashes: &BTreeMap<String, String>) -> String {
+    hashes
+        .iter()
+        .map(|(path, hex)| format!("{hex}  {path}\n"))
+        .collect()
 }
 
 /// Lowercase hex SHA-256 of `bytes`.
@@ -223,16 +250,20 @@ pub fn write_scene_package_with(
     document: &Document,
     textures: TextureSource<'_>,
 ) -> Result<BTreeMap<String, Vec<u8>>, SceneError> {
-    let (scene, mut files) = scene_and_assets(document, textures, OPENING_GENERATORS)?;
-    files.insert(
-        SCENE_FILE.to_string(),
-        to_canonical_json(&scene)?.into_bytes(),
-    );
-    let manifest: String = files
+    // Nothing is checked yet, so every file comes with its bytes.
+    let mut files = BTreeMap::new();
+    for (path, bytes) in build_scene_package(document, textures, &mut Checked::default())? {
+        let bytes = bytes.ok_or_else(|| SceneError::Io(format!("{path} was not read")))?;
+        files.insert(path, bytes);
+    }
+    let hashes = files
         .iter()
-        .map(|(path, bytes)| format!("{}  {path}\n", sha256_hex(bytes)))
+        .map(|(path, bytes)| (path.clone(), sha256_hex(bytes)))
         .collect();
-    files.insert(MANIFEST_FILE.to_string(), manifest.into_bytes());
+    files.insert(
+        MANIFEST_FILE.to_string(),
+        manifest_text(&hashes).into_bytes(),
+    );
     Ok(files)
 }
 
@@ -248,7 +279,12 @@ pub fn write_scene_package_dir_with(
     dir: &Path,
     textures: TextureSource<'_>,
 ) -> Result<(), SceneError> {
-    let files = write_scene_package_with(document, textures)?;
+    write_package_dir(&write_scene_package_with(document, textures)?, dir)
+}
+
+/// Writes a built package into `dir`, which must not exist or be empty. The
+/// manifest goes last, so a folder without one is not finished.
+pub fn write_package_dir(files: &BTreeMap<String, Vec<u8>>, dir: &Path) -> Result<(), SceneError> {
     let io = |p: &Path, e: std::io::Error| SceneError::Io(format!("{}: {e}", p.display()));
     if dir.exists() {
         let mut entries = std::fs::read_dir(dir).map_err(|e| io(dir, e))?;
@@ -256,7 +292,11 @@ pub fn write_scene_package_dir_with(
             return Err(SceneError::NotEmpty(dir.display().to_string()));
         }
     }
-    for (path, bytes) in &files {
+    let manifest_last = files
+        .iter()
+        .filter(|(path, _)| *path != MANIFEST_FILE)
+        .chain(files.get_key_value(MANIFEST_FILE));
+    for (path, bytes) in manifest_last {
         let target = path.split('/').fold(dir.to_path_buf(), |p, s| p.join(s));
         if let Some(parent) = target.parent() {
             std::fs::create_dir_all(parent).map_err(|e| io(parent, e))?;

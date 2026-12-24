@@ -103,6 +103,16 @@ fn export_500_styled_elements_under_budget() -> Result<(), String> {
     Ok(())
 }
 
+/// Writes the solved workload to the file `ARCHVIZ_WORKLOAD` names, for the
+/// package update times of T-665 (`archviz_cli::package`).
+#[test]
+#[ignore = "writes a file for a measurement in archviz-cli"]
+fn write_the_workload() -> Result<(), String> {
+    let path = std::env::var("ARCHVIZ_WORKLOAD").map_err(|e| e.to_string())?;
+    let text = to_canonical_json(&solved()?).map_err(|e| e.to_string())?;
+    std::fs::write(path, text).map_err(|e| e.to_string())
+}
+
 /// [`solved`] with the openings cycled through the four styles. A style does
 /// not enter the solve, so the positions are the same.
 fn styled() -> Result<Document, String> {

@@ -14,9 +14,10 @@ pub use gltf::{
 pub use ifc::{IfcError, write_ifc};
 pub use model_glb::{MeshPrimitive, ModelFile, read_model_glb, read_model_mesh, write_model_glb};
 pub use scene::{
-    MANIFEST_FILE, ModelFileProblem, Scene, SceneError, TextureFileProblem, TextureSource,
-    material_slots, scene, scene_schema_json, sha256_hex, write_scene_package,
-    write_scene_package_dir, write_scene_package_dir_with, write_scene_package_with,
+    Checked, MANIFEST_FILE, ModelFileProblem, PackageFiles, SCENE_FILE, Scene, SceneError,
+    TextureFileProblem, TextureSource, build_scene_package, manifest_text, material_slots, scene,
+    scene_schema_json, sha256_hex, write_package_dir, write_scene_package, write_scene_package_dir,
+    write_scene_package_dir_with, write_scene_package_with,
 };
 pub use type_model::type_model_glb;
 

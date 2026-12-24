@@ -68,17 +68,24 @@ pub(super) fn package_proposed_items(doc: &Document) -> Result<Vec<RequiredParam
 pub(super) const PNG_SIGNATURE: [u8; 8] = [0x89, b'P', b'N', b'G', 0x0d, 0x0a, 0x1a, 0x0a];
 
 /// One texture file for the package: its path, named by content hash, and its
-/// bytes exactly as the library holds them (11.3).
+/// bytes exactly as the library holds them (11.3). A file in `checked` is
+/// not read, and has no bytes here.
 pub(super) fn texture_file(
     material: &str,
     hash: &ContentHash,
     source: TextureSource<'_>,
-) -> Result<(String, Vec<u8>), SceneError> {
+    checked: &mut Checked,
+) -> Result<(String, Option<Vec<u8>>), SceneError> {
     let fail = |problem| SceneError::TextureFile {
         material: material.to_string(),
         hash: hash.clone(),
         problem,
     };
+    let path = |hex: &str| format!("assets/textures/{hex}.png");
+    if checked.pngs.contains(hash.as_str()) {
+        let hex = hash.as_str().strip_prefix("sha256:");
+        return Ok((path(hex.unwrap_or(hash.as_str())), None));
+    }
     let bytes = source(hash).ok_or_else(|| fail(TextureFileProblem::Missing))?;
     let hex = sha256_hex(&bytes);
     if hash.as_str().strip_prefix("sha256:") != Some(hex.as_str()) {
@@ -87,11 +94,12 @@ pub(super) fn texture_file(
     if !bytes.starts_with(&PNG_SIGNATURE) {
         return Err(fail(TextureFileProblem::NotPng));
     }
-    Ok((format!("assets/textures/{hex}.png"), bytes))
+    checked.pngs.insert(hash.as_str().to_string());
+    Ok((path(&hex), Some(bytes)))
 }
 
 /// The package's materials and the texture files they need, by path.
-pub(super) type Materials = (Vec<SceneMaterial>, BTreeMap<String, Vec<u8>>);
+pub(super) type Materials = (Vec<SceneMaterial>, PackageFiles);
 
 /// The materials of the package and the texture files they need. A material
 /// whose texture set may be packaged carries its textures; any other is
@@ -101,9 +109,10 @@ pub(super) fn materials(
     doc: &Document,
     source: TextureSource<'_>,
     elements: &[SceneElement],
+    checked: &mut Checked,
 ) -> Result<Materials, SceneError> {
     let mut out = Vec::new();
-    let mut files = BTreeMap::new();
+    let mut files = PackageFiles::new();
     for (id, m) in &doc.materials {
         let asset = m.asset.and_then(|a| doc.assets.get(&a));
         let mut textures = BTreeMap::new();
@@ -111,8 +120,8 @@ pub(super) fn materials(
         if let (PackageForm::Model, Some(a)) = (material_package_form(m, asset), asset) {
             fidelity = m.fidelity;
             for (kind, map) in &a.maps {
-                let (path, bytes) = texture_file(&m.name, &map.content_hash, source)?;
-                files.insert(path.clone(), bytes);
+                let (path, bytes) = texture_file(&m.name, &map.content_hash, source, checked)?;
+                checked::add(&mut files, path.clone(), bytes);
                 textures.insert(*kind, path);
             }
         }

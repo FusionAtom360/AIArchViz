@@ -1219,3 +1219,32 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Decision: while a project is open in the app, its scene package is kept up to date after every commit, by default, in `scene-package` inside the project folder. "Save a copy as" leaves that folder out. The UE host shows the change when R is pressed.
 - Rationale: the workflow becomes change, then R, with no export step. The path is easy to find and stays the same.
 - Consequence: the project folder holds a second copy of the models and textures the package uses. DEC-240 is on the branch `trial/lumen-cache`, so this entry takes the next free number.
+
+## DEC-261: Time limits for building and updating the Scene Package
+- Date: 2026-12-23
+- Task or spike: T-665
+- Spec section: 11.3, 13.2. docs/SPEC.md is not edited.
+- Status: Proposed. No test holds these limits until the owner approves them.
+- Proposed: on DEC-56's machine, release build, the slowest of ten runs, 2 x the slowest measured, rounded up to 0.1 s (DEC-56's rule):
+  - Build the Scene Package alone: under 300 ms for the 500-element workload; under 800 ms for the large project with no library file checked yet.
+  - Update the folder after a small edit (one item moved), in a session that has updated it before: under 500 ms, both projects.
+- Measured (release, Core Ultra 7 155H, ten runs, one run of `package::measure::update_times`, `crates/cli/src/package/measure.rs`). The large project is the workload with 10 models of 100,000 triangles (50 placements) and 5 materials of three 20 MB maps each.
+
+| | 500 elements: min / median / max | large: min / median / max |
+|---|---|---|
+| Build, library not yet checked | 75 / 89 / 110 ms | 324 / 342 / 398 ms |
+| Build, library checked | 80 / 88 / 93 ms | 50 / 60 / 73 ms |
+| Update after a small edit | 118 / 156 / 222 ms | 88 / 127 / 151 ms |
+| Up to date, new session (every file read) | 126 / 201 / 235 ms | 726 / 814 / 822 ms |
+| First update into an empty folder, one run | 1,771 ms (502 files) | 1,183 ms (472 files) |
+
+- Not covered: a slower disk, a cold file cache (the library files were written just before), and a host reading the folder during the update.
+
+## DEC-262: An update in progress is recorded in `update.pending`
+- Date: 2026-12-23
+- Task or spike: T-665
+- Spec section: 11.3 (the files of a package). docs/SPEC.md is not edited.
+- Status: Proposed (owner away: recommended taken)
+- Decision: while a package folder is being updated it also holds `update.pending`: the project id, then every file the last package and the new one list. It is written before `manifest.sha256` is removed and deleted after the new manifest is written, so a finished package holds only spec 11.3's files. Files are written as `<name>.archviz-tmp` and renamed. A folder is this project's package when `update.pending`, or else `scene.json`, names the project.
+- Rationale: once the manifest is gone, nothing else says which files the last package had, so a cut-short update could not delete them; and a first update cut short before `scene.json` would leave a folder the next one refuses.
+- Consequence: a reader of the folder ignores `update.pending`; a missing manifest still means unfinished.

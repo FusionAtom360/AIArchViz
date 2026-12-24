@@ -9,7 +9,8 @@ pub(super) fn scene_and_assets(
     doc: &Document,
     source: TextureSource<'_>,
     generators: &[OpeningGenerator],
-) -> Result<(Scene, BTreeMap<String, Vec<u8>>), SceneError> {
+    checked: &mut Checked,
+) -> Result<(Scene, PackageFiles), SceneError> {
     if let Some(problem) = model_slot_problems(doc).into_iter().next() {
         return Err(SceneError::ModelSlot(problem));
     }
@@ -30,8 +31,8 @@ pub(super) fn scene_and_assets(
     let all = gltf::elements_with(doc, generators)?;
     let mut fiducials = Vec::new();
     let mut elements = Vec::new();
-    let mut assets = BTreeMap::new();
-    let mut models = Models::new(doc, source);
+    let mut assets = PackageFiles::new();
+    let mut models = Models::new(doc, source, checked);
     for e in &all {
         if e.kind == "datum" {
             let [x, y, z] = point3(e.origin())?;
@@ -48,7 +49,7 @@ pub(super) fn scene_and_assets(
             continue;
         };
         if let (Some(path), None) = (&se.mesh, se.rotation) {
-            assets.insert(path.clone(), gltf::element_glb(e)?);
+            assets.insert(path.clone(), Some(gltf::element_glb(e)?));
         }
         elements.push(se);
     }
@@ -63,8 +64,8 @@ pub(super) fn scene_and_assets(
             return Err(SceneError::UnknownMaterial(*missing));
         }
     }
-    let (materials, texture_files) = materials(doc, source, &elements)?;
-    assets.extend(texture_files);
+    let (materials, texture_files) = materials(doc, source, &elements, models.checked)?;
+    checked::merge(&mut assets, texture_files);
     let storeys = doc
         .storeys
         .iter()
@@ -135,7 +136,7 @@ pub(super) fn scene_and_assets(
                 .collect(),
         })
         .collect();
-    assets.extend(models.files);
+    checked::merge(&mut assets, models.files);
     let scene = Scene {
         schema_version: SCENE_SCHEMA_VERSION,
         unit: Unit::Nanometer,

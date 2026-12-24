@@ -16,6 +16,7 @@ pub mod gate;
 pub mod host;
 pub mod materials;
 pub mod models;
+pub mod package;
 mod schema_files;
 pub mod selections;
 pub mod sources;

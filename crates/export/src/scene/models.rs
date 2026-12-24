@@ -17,6 +17,7 @@ use archviz_core::{
     template_model,
 };
 
+use super::checked::{self, Checked, ModelFacts, PackageFiles};
 use super::element::point3;
 use super::{SceneError, TextureSource, sha256_hex, texture_file};
 use crate::gltf::{GltfError, PlacedOpening};
@@ -77,7 +78,8 @@ pub(super) struct Models<'a> {
     doc: &'a Document,
     source: TextureSource<'a>,
     /// Package files, by path.
-    pub files: BTreeMap<String, Vec<u8>>,
+    pub files: PackageFiles,
+    pub checked: &'a mut Checked,
     /// The file of each element type already looked at.
     drawn: BTreeMap<Uuid, Option<String>>,
 }
@@ -131,11 +133,16 @@ fn check_size(t: &ElementType, extents: [f64; 3]) -> Result<(), SceneError> {
 }
 
 impl<'a> Models<'a> {
-    pub(super) fn new(doc: &'a Document, source: TextureSource<'a>) -> Self {
+    pub(super) fn new(
+        doc: &'a Document,
+        source: TextureSource<'a>,
+        checked: &'a mut Checked,
+    ) -> Self {
         Models {
             doc,
             source,
-            files: BTreeMap::new(),
+            files: PackageFiles::new(),
+            checked,
             drawn: BTreeMap::new(),
         }
     }
@@ -143,7 +150,7 @@ impl<'a> Models<'a> {
     /// Adds a built model, named by its hash.
     fn add(&mut self, bytes: Vec<u8>) -> String {
         let path = format!("assets/{}.glb", sha256_hex(&bytes));
-        self.files.insert(path.clone(), bytes);
+        self.files.insert(path.clone(), Some(bytes));
         path
     }
 
@@ -173,23 +180,44 @@ impl<'a> Models<'a> {
         Ok(self.add(bytes))
     }
 
-    /// The library model of `t`, checked, with its textures.
-    fn library(&mut self, t: &ElementType, hash: &ContentHash) -> Result<String, SceneError> {
+    /// What the library's file for `hash` holds. It is read and checked
+    /// once; its bytes come back only then.
+    fn facts(
+        &mut self,
+        t: &ElementType,
+        hash: &ContentHash,
+    ) -> Result<(ModelFacts, Option<Vec<u8>>), SceneError> {
+        if let Some(facts) = self.checked.models.get(hash.as_str()) {
+            return Ok((facts.clone(), None));
+        }
         let bytes = (self.source)(hash).ok_or_else(|| fail(t, ModelFileProblem::Missing))?;
         let hex = sha256_hex(&bytes);
         if hash.as_str().strip_prefix("sha256:") != Some(hex.as_str()) {
             return Err(fail(t, ModelFileProblem::HashMismatch));
         }
         let file = read_model_glb(&bytes).ok_or_else(|| fail(t, ModelFileProblem::NotAModel))?;
+        let facts = ModelFacts {
+            extents: file.extents,
+            textures: file.textures,
+        };
+        let key = hash.as_str().to_string();
+        self.checked.models.insert(key, facts.clone());
+        Ok((facts, Some(bytes)))
+    }
+
+    /// The library model of `t`, checked, with its textures.
+    fn library(&mut self, t: &ElementType, hash: &ContentHash) -> Result<String, SceneError> {
+        let (file, bytes) = self.facts(t, hash)?;
         check_size(t, file.extents)?;
         for texture in &file.textures {
             let texture = ContentHash::parse(&format!("sha256:{texture}"))
                 .ok_or_else(|| fail(t, ModelFileProblem::NotAModel))?;
-            let (path, png) = texture_file(&t.name, &texture, self.source)?;
-            self.files.insert(path, png);
+            let (path, png) = texture_file(&t.name, &texture, self.source, self.checked)?;
+            checked::add(&mut self.files, path, png);
         }
-        let path = format!("assets/{hex}.glb");
-        self.files.insert(path.clone(), bytes);
+        let hex = hash.as_str().strip_prefix("sha256:");
+        let path = format!("assets/{}.glb", hex.unwrap_or(hash.as_str()));
+        checked::add(&mut self.files, path.clone(), bytes);
         Ok(path)
     }
 

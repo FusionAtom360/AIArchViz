@@ -277,9 +277,10 @@ fn a_style_in_a_test_table_is_packaged_like_the_slider() {
         },
     });
     let table = [OPENING_GENERATORS[0], GARAGE];
-    let (scene, files) = scene_and_assets(&doc, &|_| None, &table).unwrap();
+    let (scene, files) =
+        scene_and_assets(&doc, &|_| None, &table, &mut Checked::default()).unwrap();
     let e = scene.elements.iter().find(|e| e.id == door).unwrap();
-    let bytes = &files[e.mesh.as_ref().unwrap()];
+    let bytes = files[e.mesh.as_ref().unwrap()].as_ref().unwrap();
     assert_eq!(e.rotation, Some(0));
     assert_eq!(glb_json(bytes)["materials"][0]["name"], json!("panel"));
     assert!(read_model_glb(bytes).is_some());

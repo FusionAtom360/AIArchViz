@@ -10,7 +10,7 @@ use std::path::Path;
 
 use archviz_core::{ContentHash, Document, proposed_items};
 use archviz_export::{
-    MANIFEST_FILE, sha256_hex, unrailed_doors, write_dxf, write_glb, write_scene_package_dir_with,
+    MANIFEST_FILE, sha256_hex, unrailed_doors, write_dxf, write_glb, write_package_dir,
     write_scene_package_with,
 };
 use schemars::JsonSchema;
@@ -210,7 +210,7 @@ pub fn export(
         ExportFormat::ScenePackage => {
             let textures = |hash: &ContentHash| library_file(project, hash);
             let package = write_scene_package_with(document, &textures).map_err(failed)?;
-            write_scene_package_dir_with(document, destination, &textures).map_err(failed)?;
+            write_package_dir(&package, destination).map_err(failed)?;
             package.iter().map(|(p, b)| listed(p.clone(), b)).collect()
         }
     };
