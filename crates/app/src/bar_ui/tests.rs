@@ -25,6 +25,8 @@ pub(crate) fn open_shop(name: &str) -> (Context, App) {
     let (dir, _) = shop(name);
     app.opened(Session::open(&dir, Box::new(|| {})));
     assert!(app.session.is_some(), "{}", app.message);
+    // Its scene package is written first, so the status row holds still.
+    package_written(&app);
     (ctx, app)
 }
 

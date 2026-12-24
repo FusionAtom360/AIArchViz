@@ -6,6 +6,7 @@
 use std::path::{Path, PathBuf};
 
 use crate::App;
+use crate::session::Session;
 use archviz_cli::ExportFormat;
 use eframe::egui;
 
@@ -58,10 +59,21 @@ impl App {
         };
     }
 
+    /// Puts the path of the project's own scene package on the clipboard.
+    pub(crate) fn copy_package_path(&mut self, ctx: &egui::Context) {
+        if let Some(session) = &self.session {
+            let path = session.package_folder().display().to_string();
+            ctx.copy_text(path.clone());
+            self.message = format!("Copied {path}");
+        }
+    }
+
     /// The Export menu of the top bar.
     pub(crate) fn export_menu(&mut self, ui: &mut egui::Ui) {
         let open = self.session.is_some();
         let mut chosen = None;
+        let mut keep = self.session.as_ref().is_some_and(Session::auto_package);
+        let (mut switched, mut copy) = (false, false);
         ui.add_enabled_ui(open, |ui| {
             ui.menu_button("Export…", |ui| {
                 for (format, label) in FORMATS {
@@ -69,6 +81,15 @@ impl App {
                         chosen = Some(format);
                         ui.close();
                     }
+                }
+                ui.separator();
+                switched = ui
+                    .checkbox(&mut keep, "Keep the scene package up to date")
+                    .on_hover_text("Written into the project folder after every change")
+                    .changed();
+                if ui.button("Copy scene package path").clicked() {
+                    copy = true;
+                    ui.close();
                 }
             })
             .response
@@ -79,13 +100,21 @@ impl App {
         {
             self.export_to(format, &folder);
         }
+        if switched
+            && let Some(session) = &self.session
+            && let Err(e) = session.set_auto_package(keep)
+        {
+            self.message = e;
+        }
+        if copy {
+            self.copy_package_path(ui.ctx());
+        }
     }
 }
 
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::session::Session;
     use crate::session::dimension_tests::bare_room;
     use archviz_export::{write_dxf, write_glb, write_scene_package};
     use std::collections::BTreeMap;

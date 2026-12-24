@@ -43,6 +43,8 @@ public:
 	void NextSlot();
 	/** R: loads the package again. */
 	void ReloadScene();
+	/** Tries again, for a short time, a reload that found the package being written. */
+	void UpdateReload(float DeltaSeconds);
 	/** P: saves a screenshot under Saved/Screenshots. */
 	void TakeScreenshot();
 
@@ -68,6 +70,9 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
+	/** One try of a reload; `bLast` gives up if the package is still being written. */
+	void TryReload(bool bLast);
+
 	/** Picks the element looked at; false when it has no slot. */
 	bool Focus(TArray<FString>& Slots);
 
@@ -89,6 +94,10 @@ private:
 	FString FocusedFace;
 	FString Prompt;
 	int32 Picked = 0;
+	/** Seconds left to wait for a package being written; zero when not waiting. */
+	float ReloadFor = 0;
+	/** Seconds until the next try. */
+	float ReloadIn = 0;
 	/** Seconds until the prompt is read again. */
 	float PromptIn = 0;
 	FString SunLine;

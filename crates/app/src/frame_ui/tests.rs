@@ -240,7 +240,9 @@ fn the_status_line_is_the_only_bottom_bar() {
         for (text, rect) in &drawn {
             if rect.min.y >= status.min.y - 1.0 {
                 assert!(
-                    *text == app.status_parts().0 || *text == app.status_parts().1,
+                    *text == app.status_parts().0
+                        || *text == app.status_parts().1
+                        || app.package_text().is_some_and(|(short, _)| *text == short),
                     "{text:?} {rect:?} is drawn in the status row"
                 );
             }

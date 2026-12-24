@@ -13,6 +13,12 @@ pub const ROW_HEIGHT: f32 = 22.0;
 /// coordinates (T-235).
 pub const COORDINATE_SLOT: f32 = 440.0;
 
+/// The most the scene package's state takes of the coordinate slot (T-666).
+pub const PACKAGE_SLOT: f32 = 200.0;
+
+/// The words for a package that is up to date.
+pub const PACKAGE_CURRENT: &str = "Package up to date";
+
 /// The space between the instruction and message and the coordinate slot.
 pub const GAP: f32 = 12.0;
 

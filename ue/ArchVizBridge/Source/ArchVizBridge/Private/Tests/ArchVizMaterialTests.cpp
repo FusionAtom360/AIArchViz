@@ -19,6 +19,7 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
+#include "Misc/SecureHash.h"
 #include "Misc/Paths.h"
 #include "Modules/ModuleManager.h"
 
@@ -143,7 +144,9 @@ namespace
 		return WriteTextures() &&
 			FFileHelper::SaveStringToFile(Json, *(PackageDir() / TEXT("scene.json")),
 				FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) &&
-			Put(TEXT("assets/e1.glb"), ArchViz::Tests::TetrahedronGlb());
+			Put(TEXT("assets/e1.glb"), ArchViz::Tests::TetrahedronGlb()) &&
+			// What R reads to know the package is finished (T-666).
+			FFileHelper::SaveStringToFile(FMD5::HashAnsiString(*Json), *(PackageDir() / TEXT("manifest.sha256")));
 	}
 
 	FString Selections()

@@ -2330,3 +2330,8 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Context: `settings.json` in the project folder holds the auto-commit level (DEC-42). A folder received from someone else can set `all_but_blocked`, so the assistant's proposals commit without Confirm. PLAN.md's T-649 list, and the owner's approval of it, do not include it.
   - (a) Keep the level in the DEC-271 record too, so a moved or received project starts at off; (b) keep it in the folder and have the app say the level when it opens a project with no record; (c) leave it.
 - Recommendation: (a), as its own task. Not done here.
+
+## Q-336: selections.json after R keeps or drops a choice (T-666) (status: Proposed (owner away: recommended taken))
+- Context: R keeps a choice made with E only while the document's option is unchanged. When the document's option changed, the screen shows the document's, but selections.json still holds the old choice until E is next pressed.
+  - (a) Leave the file: R writes nothing, and T-637 reports such a slot as a conflict when the file holds what the slot held at export. (b) R rewrites selections.json to what is on screen.
+- Recommendation: (a). Taken: R writes nothing.

@@ -145,8 +145,9 @@ bool FArchVizReloadTest::RunTest(const FString&)
 	TestEqual(TEXT("no door"), Test.Tagged(TEXT("door")), 0);
 	TestTrue(TEXT("the document's selection shows"), Colored(*Viewer, TEXT("wall"), TEXT("m2")));
 	Viewer->Cycle(TEXT("s1"), Status);
-	TestEqual(TEXT("the file starts again from the document"), Selections(),
-		Expected(TEXT("m1"), TEXT("l1"), TEXT("m3"), TEXT("v2"), TEXT("m5")));
+	// The lighting chosen before the reload is kept (T-666).
+	TestEqual(TEXT("the file holds what shows"), Selections(),
+		Expected(TEXT("m1"), TEXT("l2"), TEXT("m3"), TEXT("v2"), TEXT("m5")));
 
 	// A package that cannot be read leaves the scene alone.
 	if (!TestTrue(TEXT("broken"), WriteScene(TEXT("{"))))

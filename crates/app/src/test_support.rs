@@ -33,6 +33,22 @@ use eframe::egui::vec2;
 
 pub(crate) mod doors;
 
+/// Waits until the open project's scene package is up to date (T-666).
+pub(crate) fn package_written(app: &App) {
+    let Some(session) = &app.session else { return };
+    let start = std::time::Instant::now();
+    while session.package_state()
+        != crate::session::package::PackageState::Current(session.version())
+    {
+        assert!(
+            start.elapsed().as_secs() < 60,
+            "{:?}",
+            session.package_state()
+        );
+        std::thread::sleep(std::time::Duration::from_millis(5));
+    }
+}
+
 pub(crate) const WIDTH: f32 = 3000.0;
 pub(crate) const HEIGHT: f32 = 1200.0;
 

@@ -106,6 +106,21 @@ namespace
 		}
 	}
 
+	/**
+	 * What changes when a package is written: its manifest's text and time,
+	 * or unset while there is none (T-665).
+	 */
+	TOptional<TPair<FString, FDateTime>> Manifest(const FString& Dir)
+	{
+		const FString File = Dir / TEXT("manifest.sha256");
+		FString Text;
+		if (!FFileHelper::LoadFileToString(Text, *File))
+		{
+			return {};
+		}
+		return TPair<FString, FDateTime>(MoveTemp(Text), IFileManager::Get().GetTimeStamp(*File));
+	}
+
 	/** The distance squared to where the segment meets a model's triangles, or none. */
 	TOptional<double> ModelHit(const UStaticMeshComponent& Mesh, const ArchViz::FModel& Model,
 		const FVector& Start, const FVector& End)
@@ -162,12 +177,8 @@ namespace
 bool AArchVizViewer::Open(const FString& PackageDir, FString& Error)
 {
 	Dir = PackageDir;
-	return Reload(Error);
-}
-
-bool AArchVizViewer::Reload(FString& Error)
-{
-	// The new scene is made beside the old one, which stays if it fails.
+	FromDocument.Empty();
+	// A first load takes what the folder holds: there is no scene to keep.
 	AActor* Next = GetWorld()->SpawnActor<AActor>();
 	ArchViz::FLoadResult Loading;
 	if (!ArchViz::MakeBufferLoader()->Load(Dir, *Next, Loading, Error))
@@ -175,11 +186,73 @@ bool AArchVizViewer::Reload(FString& Error)
 		ArchViz::DestroyScene(*Next);
 		return false;
 	}
+	Adopt(*Next, MoveTemp(Loading));
+	return true;
+}
+
+bool AArchVizViewer::Reload(FString& Error, bool* bStillWriting)
+{
+	const auto Writing = [&]() {
+		Error = TEXT("the package is still being written");
+		if (bStillWriting)
+		{
+			*bStillWriting = true;
+		}
+		return false;
+	};
+	if (bStillWriting)
+	{
+		*bStillWriting = false;
+	}
+	const TOptional<TPair<FString, FDateTime>> Before = Manifest(Dir);
+	if (!Before)
+	{
+		return Writing();
+	}
+	// The new scene is made beside the old one, which stays if it fails.
+	AActor* Next = GetWorld()->SpawnActor<AActor>();
+	ArchViz::FLoadResult Loading;
+	const bool bLoaded = ArchViz::MakeBufferLoader()->Load(Dir, *Next, Loading, Error);
+#if WITH_DEV_AUTOMATION_TESTS
+	if (AfterRead)
+	{
+		AfterRead();
+	}
+#endif
+	// Read while it was written, the files may be of two versions.
+	const TOptional<TPair<FString, FDateTime>> After = Manifest(Dir);
+	const bool bChanged = !After || After->Key != Before->Key || After->Value != Before->Value;
+	if (!bLoaded || bChanged)
+	{
+		ArchViz::DestroyScene(*Next);
+		return bChanged ? Writing() : false;
+	}
+	Adopt(*Next, MoveTemp(Loading));
+	return true;
+}
+
+void AArchVizViewer::Adopt(AActor& Next, ArchViz::FLoadResult&& Loading)
+{
+	TMap<FString, FString> Documents;
+	for (ArchViz::FVariantSlot& Slot : Loading.Scene.VariantSlots)
+	{
+		Documents.Add(Slot.Id, Slot.Selected);
+		const ArchViz::FVariantSlot* Old = Result.Scene.VariantSlots.FindByPredicate(
+			[&](const ArchViz::FVariantSlot& S) { return S.Id == Slot.Id; });
+		const FString* Last = FromDocument.Find(Slot.Id);
+		// Chosen here with E, and the document has said nothing new since.
+		if (Old && Last && Old->Selected != *Last && Slot.Selected == *Last &&
+			Slot.Options.Contains(Old->Selected))
+		{
+			Slot.Selected = Old->Selected;
+		}
+	}
+	FromDocument = MoveTemp(Documents);
 	if (SceneOwner)
 	{
 		ArchViz::DestroyScene(*SceneOwner);
 	}
-	SceneOwner = Next;
+	SceneOwner = &Next;
 	Result = MoveTemp(Loading);
 	for (const ArchViz::FVariantSlot& Slot : Result.Scene.VariantSlots)
 	{
@@ -187,7 +260,6 @@ bool AArchVizViewer::Reload(FString& Error)
 	}
 	EnsureSky();
 	EnsureExposure();
-	return true;
 }
 
 void AArchVizViewer::EnsureSky()

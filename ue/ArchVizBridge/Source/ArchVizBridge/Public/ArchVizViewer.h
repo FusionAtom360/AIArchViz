@@ -20,8 +20,19 @@ public:
 	/** Loads the package folder; `Error` says why it cannot. */
 	bool Open(const FString& PackageDir, FString& Error);
 
-	/** Loads the folder again; on failure the scene stays as it is. */
-	bool Reload(FString& Error);
+	/**
+	 * Loads the folder again; on failure the scene stays as it is. A folder
+	 * whose manifest.sha256 is missing, or changes while it is read, is still
+	 * being written (T-666): it fails and sets `bStillWriting`. A choice made
+	 * with E is kept while the document's option of its slot is what it was at
+	 * the last load.
+	 */
+	bool Reload(FString& Error, bool* bStillWriting = nullptr);
+
+#if WITH_DEV_AUTOMATION_TESTS
+	/** Runs after a reload has read the folder, before it looks at the manifest again. */
+	TFunction<void()> AfterRead;
+#endif
 
 	const ArchViz::FLoadResult& Loaded() const { return Result; }
 
@@ -61,6 +72,12 @@ public:
 	void SetSun(double Bearing, double Elevation);
 
 private:
+	/** Shows the scene `Loading` on `Next` in place of the one there is. */
+	void Adopt(AActor& Next, ArchViz::FLoadResult&& Loading);
+
+	/** The option scene.json selected for each slot at the last load, by slot id. */
+	TMap<FString, FString> FromDocument;
+
 	/** The template's sky, once, unless `-ArchVizNoSky` (T-405b, DEC-44). */
 	void EnsureSky();
 

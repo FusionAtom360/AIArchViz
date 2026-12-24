@@ -177,7 +177,9 @@ namespace
 		return FFileHelper::SaveStringToFile(Scene, *(VariantDir() / TEXT("scene.json")),
 				   FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) &&
 			FFileHelper::SaveArrayToFile(QuadGlb(1, 2), *(VariantDir() / TEXT("assets/a.glb"))) &&
-			FFileHelper::SaveArrayToFile(QuadGlb(3, 0.5f), *(VariantDir() / TEXT("assets/b.glb")));
+			FFileHelper::SaveArrayToFile(QuadGlb(3, 0.5f), *(VariantDir() / TEXT("assets/b.glb"))) &&
+			// What R reads to know the package is finished (T-666).
+			FFileHelper::SaveStringToFile(TEXT("finished\n"), *(VariantDir() / TEXT("manifest.sha256")));
 	}
 }
 

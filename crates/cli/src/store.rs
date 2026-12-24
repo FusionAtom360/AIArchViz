@@ -19,11 +19,12 @@ use archviz_core::{
 
 use crate::{CliError, ErrorCode};
 
-/// The project's settings (T-322, T-324):
-/// `{"auto_commit": "<level>", "confirm_wait_ms": <n>}`. A project written
-/// before the settings has no such file, which reads as auto-commit off and
-/// a wait of [`DEFAULT_CONFIRM_WAIT`], as does a field that is missing or
-/// not understood. Only the app writes it.
+/// The project's settings (T-322, T-324, T-666):
+/// `{"auto_commit": "<level>", "confirm_wait_ms": <n>, "auto_package": <b>}`.
+/// A project written before the settings has no such file, which reads as
+/// auto-commit off, a wait of [`DEFAULT_CONFIRM_WAIT`] and the scene package
+/// kept up to date, as does a field that is missing or not understood. Only
+/// the app writes it.
 const SETTINGS: &str = "settings.json";
 /// How long commit_proposal waits for the user's Confirm unless the project
 /// says otherwise (T-324).
@@ -43,6 +44,7 @@ pub struct Project {
     pub history: History,
     auto_commit: AutoCommit,
     confirm_wait: Duration,
+    auto_package: bool,
 }
 
 /// The settings file of `dir`, or null when it is missing or not JSON.
@@ -67,6 +69,11 @@ fn read_confirm_wait(dir: &Path) -> Duration {
     read_settings(dir)["confirm_wait_ms"]
         .as_u64()
         .map_or(DEFAULT_CONFIRM_WAIT, Duration::from_millis)
+}
+
+/// Whether `dir`'s scene package is kept up to date; on unless switched off.
+fn read_auto_package(dir: &Path) -> bool {
+    read_settings(dir)["auto_package"].as_bool().unwrap_or(true)
 }
 
 /// The committed part of a log: everything up to and including its last
@@ -203,6 +210,7 @@ pub fn open(dir: &Path) -> Result<Project, CliError> {
         history,
         auto_commit: read_auto_commit(dir),
         confirm_wait: read_confirm_wait(dir),
+        auto_package: read_auto_package(dir),
     })
 }
 
@@ -215,7 +223,7 @@ impl Project {
     /// Stores the level in the project's settings file, whole or not at
     /// all. Called by the app from the user's choice only.
     pub fn set_auto_commit(&mut self, level: AutoCommit) -> Result<(), CliError> {
-        self.write_settings(level, self.confirm_wait)?;
+        self.write_settings(level, self.confirm_wait, self.auto_package)?;
         self.auto_commit = level;
         Ok(())
     }
@@ -228,15 +236,33 @@ impl Project {
     /// Stores the wait with the project, as the level is. Called by the app
     /// from the user's choice only.
     pub fn set_confirm_wait(&mut self, wait: Duration) -> Result<(), CliError> {
-        self.write_settings(self.auto_commit, wait)?;
+        self.write_settings(self.auto_commit, wait, self.auto_package)?;
         self.confirm_wait = wait;
         Ok(())
     }
 
+    /// Whether the app keeps this project's scene package up to date (T-666).
+    pub fn auto_package(&self) -> bool {
+        self.auto_package
+    }
+
+    /// Stores that choice with the project, as the level is. Called by the
+    /// app from the user's choice only.
+    pub fn set_auto_package(&mut self, on: bool) -> Result<(), CliError> {
+        self.write_settings(self.auto_commit, self.confirm_wait, on)?;
+        self.auto_package = on;
+        Ok(())
+    }
+
     /// The settings file, whole or not at all.
-    fn write_settings(&self, level: AutoCommit, wait: Duration) -> Result<(), CliError> {
+    fn write_settings(
+        &self,
+        level: AutoCommit,
+        wait: Duration,
+        package: bool,
+    ) -> Result<(), CliError> {
         let text = format!(
-            "{{\"auto_commit\":\"{}\",\"confirm_wait_ms\":{}}}\n",
+            "{{\"auto_commit\":\"{}\",\"confirm_wait_ms\":{},\"auto_package\":{package}}}\n",
             level.name(),
             wait.as_millis()
         );

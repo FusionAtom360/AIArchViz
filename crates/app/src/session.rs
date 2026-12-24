@@ -117,15 +117,18 @@ impl Step {
 mod materials;
 
 mod assets;
+pub(crate) mod package;
 mod recent_use;
 pub(crate) mod sources;
 mod steps;
 use steps::step_extents;
 
 /// An open project. Fields drop in order: the server stops (removing
-/// host.json) before the project closes and releases its lock.
+/// host.json), then the scene package of the last commit is written, then the
+/// project closes and releases its lock.
 pub struct Session {
     _server: Server,
+    exporter: package::Exporter,
     shared: Arc<Mutex<Shared>>,
     dir: PathBuf,
 }
@@ -134,11 +137,22 @@ impl Session {
     /// Opens the project in `dir` and starts hosting it. `notify` is called
     /// after a client commits through the pipe.
     pub fn open(dir: &Path, notify: Notify) -> Result<Session, CliError> {
+        Session::open_with(dir, notify, package::writer())
+    }
+
+    /// `open`, writing the scene package with `write`.
+    pub(crate) fn open_with(
+        dir: &Path,
+        notify: Notify,
+        write: package::Writer,
+    ) -> Result<Session, CliError> {
         let project = store::open(dir)?;
         let shared = Arc::new(Mutex::new(Shared::new(project, Box::new(System))));
         let server = serve(&shared, dir, notify)?;
+        let exporter = package::Exporter::start(shared.clone(), dir.to_path_buf(), write);
         Ok(Session {
             _server: server,
+            exporter,
             shared,
             dir: dir.to_path_buf(),
         })
@@ -423,6 +437,8 @@ pub(crate) mod dimension_tests;
 mod draw_tests;
 #[cfg(test)]
 mod kind_tests;
+#[cfg(test)]
+mod package_tests;
 #[cfg(test)]
 mod plan_tests;
 #[cfg(test)]

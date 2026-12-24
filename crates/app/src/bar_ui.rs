@@ -28,7 +28,35 @@ impl App {
             row.min,
             egui::pos2((slot_left - status::GAP).max(row.min.x), row.max.y),
         );
-        for (rect, shown) in [(rest, text), (slot, coordinates)] {
+        // The scene package's state is at the right end of the coordinate
+        // slot (T-666), so the instruction keeps its width.
+        let mut coordinates_slot = slot;
+        let mut package = None;
+        if let Some((short, full)) = self.package_text() {
+            // The package is written on a thread of its own, which wakes
+            // nothing: look again until it is done.
+            if short != status::PACKAGE_CURRENT {
+                ui.ctx()
+                    .request_repaint_after(std::time::Duration::from_millis(200));
+            }
+            let font = egui::TextStyle::Body.resolve(ui.style());
+            let width = ui
+                .painter()
+                .layout_no_wrap(short.clone(), font, egui::Color32::WHITE)
+                .size()
+                .x
+                .ceil()
+                .min(status::PACKAGE_SLOT);
+            let left = (row.max.x - width).max(slot.min.x);
+            coordinates_slot.max.x = (left - status::GAP).max(slot.min.x);
+            let rect = egui::Rect::from_min_max(egui::pos2(left, row.min.y), row.max);
+            package = Some((rect, short, full));
+        }
+        let parts = [
+            (rest, text.clone(), text),
+            (coordinates_slot, coordinates.clone(), coordinates),
+        ];
+        for (rect, shown, hover) in parts.into_iter().chain(package) {
             ui.scope_builder(
                 egui::UiBuilder::new()
                     .max_rect(rect)
@@ -40,7 +68,7 @@ impl App {
                             .truncate()
                             .sense(egui::Sense::hover()),
                     )
-                    .on_hover_text(shown);
+                    .on_hover_text(hover);
                 },
             );
         }

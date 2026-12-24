@@ -1,4 +1,5 @@
 use crate::info_ui::wall_label;
+use crate::session::package::PackageState;
 use crate::{App, names, opening, status};
 use archviz_core::{Length, format_length};
 
@@ -89,8 +90,38 @@ impl App {
         s
     }
 
+    /// How the project's scene package stands, while it is kept up to date
+    /// (T-666): the words of the status row, and those shown on hover.
+    pub(crate) fn package_text(&self) -> Option<(String, String)> {
+        let folder = |s: &str| (s.to_string(), format!("Scene package: {s}"));
+        match self.session.as_ref()?.package_state() {
+            PackageState::Off => None,
+            PackageState::Updating => Some(folder("Package updating…")),
+            PackageState::Current(_) => Some(folder(status::PACKAGE_CURRENT)),
+            PackageState::Failed(why) => Some((
+                "Package out of date".to_string(),
+                format!("Scene package out of date: {why}"),
+            )),
+        }
+    }
+
     /// The last message, and why the plan cannot be drawn if it cannot.
     fn last_message(&self) -> String {
+        let message = self.plan_message();
+        // A package that cannot be written says why (T-666).
+        let failed = self.session.as_ref().map(|s| s.package_state());
+        match failed {
+            Some(PackageState::Failed(why)) if message.is_empty() => {
+                format!("Scene package out of date: {why}")
+            }
+            Some(PackageState::Failed(why)) => {
+                format!("{message}; scene package out of date: {why}")
+            }
+            _ => message,
+        }
+    }
+
+    fn plan_message(&self) -> String {
         match (&self.scene, &self.session) {
             (Some((_, Err(e))), Some(_)) if self.message.is_empty() => {
                 format!("The plan cannot be drawn: {e}")

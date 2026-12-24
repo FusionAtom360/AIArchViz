@@ -219,6 +219,24 @@ or delete the old file or folder (an old scene folder also holds the choices you
 viewer, so move it rather than delete it if you want them). If the line at the bottom says the model is *provisional*,
 some values are still Proposed; confirm them before sending it to anyone.
 
+### The walk-through keeps itself up to date: change, then `R`
+
+You do not need to export to look at your work in the walk-through viewer. While a project is
+open, ArchViz keeps a scene folder named `scene-package` inside the project folder, and
+rewrites what changed after every change you, the assistant or another program make,
+undo and redo included. Proposals you have not confirmed are not in it.
+
+1. Open the viewer on that folder once. *Export…*, then *Copy scene package path*, gives you
+   the path (section 12 says how to start the viewer).
+2. Change something in ArchViz.
+3. Go to the viewer and press `R`.
+
+At the bottom right ArchViz says *Package updating…* and then *Package up to date*. If it
+says *Package out of date*, the line at the bottom says why; it tries again by itself.
+Closing a project waits for the update to finish. To stop the updates for a project, untick
+*Export…*, *Keep the scene package up to date*. *Save copy…* leaves the folder out; the copy
+makes its own when it is opened.
+
 ## 11. When something looks wrong
 
 - **A message in the proposal bar or the line at the bottom:** read it before you confirm.
@@ -247,8 +265,13 @@ computer to make you a shortcut that does it.)
 | `1` to `9` | Jump to a saved viewpoint, if the scene has any. |
 | Hold `T`, move the mouse | Move the sun. The wheel raises or lowers it, `Backspace` puts it back. |
 | `P` | Take a picture (saved in the viewer's `Saved` folder). |
-| `R` | Load the scene folder again after you export it afresh. |
+| `R` | Load the scene folder again, after a change in ArchViz. |
 | `Alt`+`F4` | Close. |
+
+`R` keeps a choice you made with `E`, unless ArchViz has since chosen something else for the
+same thing; then you see ArchViz's. If the folder is still being written when you press `R`,
+the viewer keeps what is on screen, tries again for a few seconds and then says so; press
+`R` again.
 
 A list headed *Proposed* at the top left names the values that were assumed. Choices you make
 with `E` are recorded in the scene folder; ask your designer if you want them brought back

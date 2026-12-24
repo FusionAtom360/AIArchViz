@@ -1269,3 +1269,11 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Status: approved by the owner 2026-12-23 ("DEC-266: approved").
 - Decision: the mount face a barn leaf slides along is the host's face together with the faces of other walls that lie on the same line and meet it end to end, on the same storey. A demolished wall does not count, nor one that starts above the sill or ends below the head. `free` is measured along that whole run, and `barn_slide` also reports an opening of a continuing wall where the slid leaf goes. A wall standing out from the mount face, a step in the face and a gap still end the run.
 - Rationale: walls are split at every junction, so a T junction on the other face cut the free wall short on a face that is unbroken. In `test-projects/shop`, W-011 has 20 in beside the jamb and W-010 carries the same face 66 in further; the 64 in leaf was reported as not fitting.
+
+## DEC-276: How the kept-up scene package shows and retries
+- Date: 2026-12-23
+- Task or spike: T-666
+- Spec section: 11.3, 12.5. docs/SPEC.md is not edited.
+- Status: Proposed (owner away: recommended taken)
+- Decision: the app looks at the committed version every 50 ms on a thread of its own, so every source of a commit is covered without each one saying so. A package that could not be written is tried again every 2 s and at each commit, and once more when the project closes. The status row says "Package updating…", "Package up to date" or "Package out of date" at the right end of the coordinate slot, so no mode's instruction is cut at 1280 px; a failure's reason is also in the status line's message. In the UE host R waits up to 5 s, trying every 0.25 s, for a manifest that is missing or changing (its text or time). The first load at launch does not ask for a manifest, as there is no scene to keep.
+- Consequence: a long coordinate text (a drag's, or the 3D camera's) may be cut with "…", the whole text on hover.
