@@ -25,7 +25,7 @@ use interprocess::local_socket::{GenericNamespaced, ListenerOptions, Stream, pre
 use serde::{Deserialize, Serialize};
 
 use crate::access::Need;
-use crate::acquire::{self, Acquisitions, Transport, UreqTransport};
+use crate::acquire::{self, Acquisitions, Record, Transport, UreqTransport};
 use crate::exports::Exports;
 use crate::gate::Approvals;
 use crate::sources::Web;
@@ -108,7 +108,11 @@ impl Shared {
     pub fn new(project: store::Project, host: Box<dyn Host + Send>) -> Self {
         let mut edit = EditSession::new();
         edit.set_auto_commit(project.auto_commit());
-        let (approvals, acquisitions) = acquire::load(project.dir());
+        let id = project.history.document().project.id;
+        let record = host
+            .approvals_dir()
+            .and_then(|records| Record::of(&records, id, project.dir()));
+        let (approvals, acquisitions) = acquire::load(project.dir(), record);
         Shared {
             project,
             host,

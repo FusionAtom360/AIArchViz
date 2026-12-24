@@ -183,6 +183,11 @@ type a word and press *Search*. A download waits under *Waiting for you* at the 
 window until you review it. The *Rules* tab holds the spending cap and what the assistant
 may do. ArchViz never buys anything by itself.
 
+What you approve (sources, domains, your own folders, what the assistant may do, the
+spending cap and purchases) is kept for you on this computer, not in the project folder,
+so a folder someone sends you approves nothing. A project you move or copy asks again. If
+a folder lists approvals of its own, ArchViz shows them once and you tick the ones to grant.
+
 ## 9. The assistant
 
 The box at the bottom right, *Ask for a change*, takes plain language, such as "add a window

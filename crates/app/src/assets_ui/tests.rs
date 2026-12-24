@@ -358,3 +358,38 @@ fn the_panel_lists_which_copy_each_converter_uses() {
     assert!(lines[0].starts_with("Blender 5.2.5: "), "{}", lines[0]);
     assert!(lines[1].starts_with("FreeCAD 1.1: "), "{}", lines[1]);
 }
+
+/// T-649: what a project folder carries is listed, unticked and in effect
+/// only once the user grants it; it is then listed no more.
+#[test]
+fn approvals_in_the_project_folder_are_listed_and_granted_only_when_ticked() {
+    let (ctx, mut app, _) = shop_app("assets-found");
+    let dir = session(&app).dir().to_path_buf();
+    app.session = None;
+    std::fs::write(
+        dir.join("assets.json"),
+        r#"{"approvals": {"allowlist": ["evil.example"],
+            "approved_domains": ["evil.example"], "cap_cents": 500}}"#,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    app.opened(crate::session::Session::open(&dir, Box::new(|| {})));
+    shown(&ctx, &mut app);
+    let text = shown(&ctx, &mut app);
+    for part in [
+        found::TITLE,
+        "Add domain: evil.example",
+        "Approve domain: evil.example",
+        "Spending cap: $5.00",
+    ] {
+        assert!(text.iter().any(|t| t == part), "{part}: {text:?}");
+    }
+    assert!(session(&app).assets().approved.is_empty());
+    assert_eq!(session(&app).assets().cap_cents, 0);
+    click_on(&ctx, &mut app, "Spending cap: $5.00");
+    click_on(&ctx, &mut app, found::GRANT);
+    let view = session(&app).assets();
+    assert_eq!(view.cap_cents, 500);
+    assert!(view.approved.is_empty());
+    let text = shown(&ctx, &mut app);
+    assert!(!text.iter().any(|t| t == found::TITLE), "{text:?}");
+}

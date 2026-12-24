@@ -26,6 +26,21 @@ impl Host for Fixed {
     }
 }
 
+/// A host that keeps the user's approvals in `records` (T-649).
+struct Kept(Fixed, PathBuf);
+
+impl Host for Kept {
+    fn now_ms(&mut self) -> i64 {
+        self.0.now_ms()
+    }
+    fn new_uuid(&mut self) -> Uuid {
+        self.0.new_uuid()
+    }
+    fn approvals_dir(&self) -> Option<PathBuf> {
+        Some(self.1.clone())
+    }
+}
+
 const STEP: &[u8] = b"ISO-10303-21;\nHEADER;\nENDSEC;\nDATA;\nENDSEC;\nEND-ISO-10303-21;\n";
 
 /// Answers by URL and records every URL asked for.
@@ -105,7 +120,12 @@ fn fresh(name: &str) -> (PathBuf, PathBuf, Shared, Script) {
 
 fn open(dir: &Path) -> Shared {
     let project = store::open(dir).unwrap_or_else(|e| panic!("{e:?}"));
-    Shared::new(project, Box::new(Fixed(0)))
+    Shared::new(project, Box::new(Kept(Fixed(0), records(dir))))
+}
+
+/// The test's own record folder, beside its project folders.
+fn records(dir: &Path) -> PathBuf {
+    dir.with_file_name("records")
 }
 
 fn approved(shared: &mut Shared) {
@@ -170,4 +190,5 @@ fn strings(v: &Value, plain: &mut Vec<String>, marked: &mut Vec<String>) {
 
 mod fetching;
 use fetching::{FILE_URL, fetch};
+mod approvals;
 mod review;

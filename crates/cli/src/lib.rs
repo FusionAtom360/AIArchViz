@@ -215,6 +215,11 @@ pub struct RequiredParametersResult {
 
 /// What the host gives `run`: the clock and a source of fresh ids (Q-49).
 pub trait Host {
+    /// Where the user's approvals are kept (T-649). `None`, the default,
+    /// keeps them only while the project is open.
+    fn approvals_dir(&self) -> Option<std::path::PathBuf> {
+        None
+    }
     fn now_ms(&mut self) -> i64;
     fn new_uuid(&mut self) -> Uuid;
 }

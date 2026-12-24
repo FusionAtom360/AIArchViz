@@ -1695,6 +1695,7 @@ Order: T-633, T-634 and T-632 first, and no installer goes to anyone before them
 **T-632 Uninstall removes only what the product wrote.** Spec 3.1; REVIEW-4 H-1, H-7; T-407. Depends on T-634, which decides where the viewer writes.
 
 - Build: the uninstaller removes the files it installed and the run-time files the app and viewer are known to write, named one by one; `[UninstallDelete]` no longer names `{app}`. Find those files by running both programs, not from memory. Screenshots and any file the product did not write stay, with their folder. Installing into a folder that already holds other files is refused or put in a subfolder. The recent list in `%APPDATA%\ArchViz` goes with the last installed version, not while another version is still there. `snapshot` in `xtask/src/package.rs` also looks at the app data folders, and `--verify` starts the app and the viewer before it uninstalls.
+- Also (T-649, DEC-271): the app writes the user's approvals to `%LOCALAPPDATA%\ArchViz\approvals\<hash>.json` (with `.bad` and `.json.tmp` beside them). This goes with the last installed version, like the recent list.
 - Done when: `--verify` passes with both programs having run; a file put in the install folder by hand and a screenshot both survive an uninstall; with two versions installed, removing one keeps the recent list and removing the other removes it; the test that asserts today's deletion of `{app}` is replaced.
 
 **T-633 The installer holds only the product, built from one commit.** REVIEW-4 H-2, M-3; T-407.

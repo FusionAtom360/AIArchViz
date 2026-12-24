@@ -2325,3 +2325,8 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Context: the installer's "ArchViz viewer" Start-menu entry passes no argument (xtask/src/package.rs, `[Icons]`), and the host loads a scene only from `-ArchVizPackage=<folder>` (ArchVizHostGameMode.cpp). A client who opens it sees no scene. T-508 is documentation and changes no code here.
   - (a) The user guide gives the command line now; a later task lets the viewer (or an app button) pick the scene folder. (b) Add that to T-508.
 - Recommendation: (a). Taken: the guide's section 12 gives the line to run. The line was written from the installer script and was not tried on an installed copy.
+
+## Q-331: The auto-commit level still comes with the project folder (T-649) (status: open, for the owner)
+- Context: `settings.json` in the project folder holds the auto-commit level (DEC-42). A folder received from someone else can set `all_but_blocked`, so the assistant's proposals commit without Confirm. PLAN.md's T-649 list, and the owner's approval of it, do not include it.
+  - (a) Keep the level in the DEC-271 record too, so a moved or received project starts at off; (b) keep it in the folder and have the app say the level when it opens a project with no record; (c) leave it.
+- Recommendation: (a), as its own task. Not done here.

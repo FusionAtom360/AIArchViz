@@ -1,4 +1,5 @@
 use super::*;
+use archviz_cli::acquire::FoundApproval;
 
 impl Session {
     /// Exports the committed document through the command API's `export`
@@ -62,6 +63,17 @@ impl Session {
 
     pub fn set_agent_tier(&self, tier: archviz_cli::tools::Tier) -> Result<(), String> {
         self.lock().set_agent_tier(tier).map_err(|e| e.message)
+    }
+
+    /// Approvals the project folder carries, none in effect (T-649).
+    pub fn found_approvals(&self) -> Vec<FoundApproval> {
+        self.lock().found_approvals().to_vec()
+    }
+
+    /// The user's answer to them: grants `chosen`, and they are not listed
+    /// again.
+    pub fn answer_found(&self, chosen: &[FoundApproval]) -> Result<(), String> {
+        self.lock().answer_found(chosen).map_err(|e| e.message)
     }
 
     /// What the assistant found only the user can switch on or approve,

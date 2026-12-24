@@ -16,7 +16,7 @@ use serde_json::{Value, json};
 use zip::write::SimpleFileOptions;
 use zip::{CompressionMethod, ZipWriter};
 
-use crate::acquire_materials::support::{Script, Time, fresh};
+use crate::acquire_materials::support::{Kept, Script, Time, fresh};
 
 mod fetch;
 
@@ -317,23 +317,14 @@ fn a_source_is_added_and_turned_on_only_by_the_users_calls() {
     assert!(shared.add_site(ACG, SourceKind::PaidLibrary).is_err());
     assert!(shared.add_folder(std::path::Path::new("relative")).is_err());
 
-    // The choice is the project's: it is there when it is opened again.
+    // The choice is kept: it is there when the project is opened again.
     shared
         .add_site("maker.example", SourceKind::PaidLibrary)
         .unwrap_or_else(|e| panic!("{}", e.message));
     let kept = rows(&shared);
     drop(shared);
     let project = archviz_cli::store::open(&dir).unwrap_or_else(|e| panic!("{e:?}"));
-    struct Still;
-    impl archviz_cli::Host for Still {
-        fn now_ms(&mut self) -> i64 {
-            0
-        }
-        fn new_uuid(&mut self) -> Uuid {
-            Uuid::from_bytes([3; 16])
-        }
-    }
-    let mut shared = Shared::new(project, Box::new(Still));
+    let mut shared = Shared::new(project, Box::new(Kept(root.join("records"))));
     assert_eq!(rows(&shared), kept);
     shared
         .turn_off("ambientcg")

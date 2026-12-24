@@ -119,6 +119,21 @@ impl Clock for Time {
     }
 }
 
+/// A host that keeps the user's approvals in this folder (T-649).
+pub struct Kept(pub PathBuf);
+
+impl archviz_cli::Host for Kept {
+    fn now_ms(&mut self) -> i64 {
+        5000
+    }
+    fn new_uuid(&mut self) -> Uuid {
+        Uuid::from_bytes([3; 16])
+    }
+    fn approvals_dir(&self) -> Option<PathBuf> {
+        Some(self.0.clone())
+    }
+}
+
 pub fn fresh(name: &str) -> (PathBuf, PathBuf, Shared, Script) {
     let root = std::env::temp_dir().join(format!(
         "archviz-acquire-material-{name}-{}",
@@ -136,7 +151,7 @@ pub fn fresh(name: &str) -> (PathBuf, PathBuf, Shared, Script) {
     archviz_cli::new_project(&dir, new, &mut Fixed(100)).unwrap_or_else(|e| panic!("{e:?}"));
     let script = Script::default();
     let project = store::open(&dir).unwrap_or_else(|e| panic!("{e:?}"));
-    let mut shared = Shared::new(project, Box::new(Fixed(0)));
+    let mut shared = Shared::new(project, Box::new(Kept(root.join("records"))));
     shared.transport = Box::new(script.clone());
     shared.web = Web::with_clock(Arc::new(Time::default()));
     (root, dir, shared, script)

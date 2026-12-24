@@ -34,6 +34,10 @@ use crate::review::Confirmed;
 pub struct System;
 
 impl Host for System {
+    fn approvals_dir(&self) -> Option<PathBuf> {
+        approvals_dir()
+    }
+
     fn now_ms(&mut self) -> i64 {
         SystemTime::now()
             .duration_since(UNIX_EPOCH)
@@ -44,6 +48,16 @@ impl Host for System {
     fn new_uuid(&mut self) -> Uuid {
         Uuid::from_bytes(*uuid::Uuid::new_v4().as_bytes())
     }
+}
+
+/// This user's approval records on this machine (T-649). Tests keep theirs
+/// apart from the user's.
+fn approvals_dir() -> Option<PathBuf> {
+    if cfg!(test) {
+        let name = format!("archviz-app-test-approvals-{}", std::process::id());
+        return Some(std::env::temp_dir().join(name));
+    }
+    archviz_cli::acquire::user_approvals_dir()
 }
 
 /// What the app shows of the open project.

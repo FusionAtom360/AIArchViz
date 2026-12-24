@@ -1248,3 +1248,16 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Decision: while a package folder is being updated it also holds `update.pending`: the project id, then every file the last package and the new one list. It is written before `manifest.sha256` is removed and deleted after the new manifest is written, so a finished package holds only spec 11.3's files. Files are written as `<name>.archviz-tmp` and renamed. A folder is this project's package when `update.pending`, or else `scene.json`, names the project.
 - Rationale: once the manifest is gone, nothing else says which files the last package had, so a cut-short update could not delete them; and a first update cut short before `scene.json` would leave a folder the next one refuses.
 - Consequence: a reader of the folder ignores `update.pending`; a missing manifest still means unfinished.
+
+## DEC-271: Approvals are kept per user and machine, not in the project folder
+- Date: 2026-12-23
+- Task or spike: T-649 (REVIEW-5 H-1)
+- Spec section: 9.6, 10.4. docs/SPEC.md is not edited. Changes where DEC-47 keeps approvals.
+- Status: Approved by the owner 2026-12-23 ("approve all", in chat), for the design as docs/PLAN.md writes T-649.
+- Decision:
+  - The allowlist, approved domains, added sources and own folders, the assistant's tier, the cap and approved purchases are kept in `%LOCALAPPDATA%\ArchViz\approvals\<hash>.json` (else `XDG_DATA_HOME` or `~/.local/share`). The hash is of the project id and the resolved folder path, and the file also names both; a record that names others, or cannot be read (set aside as `.bad`), grants nothing. No tool writes it.
+  - `assets.json` keeps the library only. Approvals found in it are never used. The app lists them once, unticked; the user grants the ticked ones or none, and the answer takes them out of the file. Unanswered, they stay and are listed again. A ticked item that cannot be granted is named in the message and is not listed again.
+  - A moved, renamed or copied project asks again. A folder put back at the path it was approved at, with the same id, has the record's approvals.
+  - The app is the host that reads the record; the MCP server reaches it through the app. A host that names no record folder keeps approvals only while the project is open.
+- Rationale: a folder from someone else must not approve a domain, a cap or a tier.
+- Not changed: `settings.json` (auto-commit level, confirm wait) stays in the project folder; see Q-331.

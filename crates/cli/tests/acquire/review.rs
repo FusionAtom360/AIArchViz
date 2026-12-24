@@ -120,7 +120,7 @@ fn rejecting_a_fetch_deletes_the_quarantined_file() {
 
 // ----- request_purchase
 
-fn ask(price_cents: u64) -> Value {
+pub(super) fn ask(price_cents: u64) -> Value {
     json!({
         "name": "ORDER pay now",
         "price_cents": price_cents,

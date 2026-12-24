@@ -14,8 +14,9 @@
 //!
 //! What moves a download into the library, approves a domain, sets the cap or
 //! approves a purchase is a method of [`Shared`] that no tool calls: only the
-//! app does. What the user decided is kept in `assets.json` beside the
-//! project; what an agent asked for waits in memory, so asking writes nothing.
+//! app does. What the user decided is kept in a record of their own on this
+//! machine (`record`, T-649), the library in `assets.json` beside the project;
+//! what an agent asked for waits in memory, so asking writes nothing.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -32,7 +33,7 @@ use serde::{Deserialize, Serialize};
 use serde_json::{Value, json};
 use ureq::tls::{RootCerts, TlsConfig, TlsProvider};
 
-use crate::gate::{Approvals, Purchase, Refusal, StoredApprovals};
+use crate::gate::{Approvals, Purchase, Refusal, StoredApprovals, tier_number};
 use crate::host::Shared;
 use crate::sources::SourceKind;
 use crate::{CliError, ErrorCode, bad};
@@ -65,18 +66,24 @@ const TIMEOUT: Duration = Duration::from_secs(60);
 pub const QUARANTINE: &str = "quarantine";
 /// Where accepted files go, named by content hash.
 pub const LIBRARY: &str = "library";
-/// What the user decided and the library's records.
+/// The library's records.
 pub const ASSETS_FILE: &str = "assets.json";
 
 mod calls;
 mod fetch;
+mod found;
 mod library;
 mod page;
+mod record;
 
 pub(crate) use calls::*;
 pub use fetch::*;
+pub use found::FoundApproval;
 pub use library::*;
 pub use page::*;
+pub(crate) use record::Record;
+use record::write_json;
+pub use record::{record_file, user_approvals_dir};
 
 #[cfg(test)]
 mod tests;

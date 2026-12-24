@@ -13,17 +13,17 @@ pub struct LibraryEntry {
     pub declared: [Length; 3],
 }
 
+/// `assets.json`: the library. The other fields are approvals a folder still
+/// carries (T-649): never used, kept only until the user has answered them.
 #[derive(Debug, Default, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
 struct StoredFile {
-    #[serde(default)]
-    approvals: StoredApprovals,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    approvals: Option<StoredApprovals>,
     #[serde(default)]
     pub(super) library: BTreeMap<String, LibraryEntry>,
-    /// The kind the user gave each domain added as a source (T-574).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]
     sites: BTreeMap<String, SourceKind>,
-    /// The user's folders added as sources (T-574).
     #[serde(default, skip_serializing_if = "BTreeSet::is_empty")]
     folders: BTreeSet<String>,
 }
@@ -49,6 +49,11 @@ pub(crate) struct Acquisitions {
     pub(super) next_model: u32,
     pub(crate) sites: BTreeMap<String, SourceKind>,
     pub(crate) folders: BTreeSet<String>,
+    /// Where the user's grants are kept. `None` keeps them until the
+    /// project closes.
+    pub(super) record: Option<Record>,
+    /// Approvals found in the project folder, not yet answered.
+    pub(super) found: Vec<FoundApproval>,
 }
 
 /// What the user decides about a download (10.2, 10.4). The agent supplies
@@ -69,10 +74,10 @@ pub(super) fn io(e: &std::io::Error) -> CliError {
     CliError::new(ErrorCode::Io, e.to_string())
 }
 
-/// The approvals and library a project folder keeps. A missing file is an
-/// empty record. An unreadable one is set aside as `assets.json.bad` and
-/// read as empty, which approves nothing.
-pub(crate) fn load(dir: &Path) -> (Approvals, Acquisitions) {
+/// The library the project folder `dir` keeps, and what `record` grants.
+/// Nothing in the folder grants anything. A missing `assets.json` is an empty
+/// library; an unreadable one is set aside as `assets.json.bad`.
+pub(crate) fn load(dir: &Path, record: Option<Record>) -> (Approvals, Acquisitions) {
     let path = dir.join(ASSETS_FILE);
     let stored = match fs::read(&path) {
         Err(_) => StoredFile::default(),
@@ -81,37 +86,51 @@ pub(crate) fn load(dir: &Path) -> (Approvals, Acquisitions) {
             StoredFile::default()
         }),
     };
+    let granted = record.as_ref().map(Record::load).unwrap_or_default();
+    let carried = stored.approvals.unwrap_or_default();
     let acquisitions = Acquisitions {
         library: stored.library,
-        sites: stored.sites,
-        folders: stored.folders,
+        sites: granted.sites,
+        folders: granted.folders,
+        record,
+        found: found::list(&carried, &stored.sites, &stored.folders),
         ..Acquisitions::default()
     };
-    (Approvals::from_stored(stored.approvals), acquisitions)
+    (granted.approvals, acquisitions)
 }
 
-fn write_file(
+/// Writes `assets.json`: the library, and `found` while it is unanswered.
+pub(super) fn write_assets(
     dir: &Path,
-    approvals: &Approvals,
     library: &BTreeMap<String, LibraryEntry>,
-    sites: &BTreeMap<String, SourceKind>,
-    folders: &BTreeSet<String>,
+    found: &[FoundApproval],
 ) -> Result<(), CliError> {
-    let stored = StoredFile {
-        approvals: approvals.to_stored(),
+    let mut stored = StoredFile {
         library: library.clone(),
-        sites: sites.clone(),
-        folders: folders.clone(),
+        ..StoredFile::default()
     };
-    let mut text = serde_json::to_string_pretty(&stored)
-        .map_err(|e| CliError::new(ErrorCode::Io, e.to_string()))?;
-    text.push('\n');
-    let temp = dir.join(format!("{ASSETS_FILE}.tmp"));
-    let mut file = File::create(&temp).map_err(|e| io(&e))?;
-    file.write_all(text.as_bytes()).map_err(|e| io(&e))?;
-    file.sync_data().map_err(|e| io(&e))?;
-    drop(file);
-    fs::rename(&temp, dir.join(ASSETS_FILE)).map_err(|e| io(&e))
+    for item in found {
+        let a = stored.approvals.get_or_insert_default();
+        match item {
+            FoundApproval::Site(domain, kind) => {
+                a.allowlist.insert(domain.clone());
+                stored.sites.insert(domain.clone(), *kind);
+            }
+            FoundApproval::AllowedDomain(domain) => {
+                a.allowlist.insert(domain.clone());
+            }
+            FoundApproval::ApprovedDomain(domain) => {
+                a.approved_domains.insert(domain.clone());
+            }
+            FoundApproval::Folder(folder) => {
+                stored.folders.insert(folder.clone());
+            }
+            FoundApproval::AgentTier(tier) => a.agent_tier = tier_number(*tier),
+            FoundApproval::CapCents(cap) => a.cap_cents = *cap,
+            FoundApproval::Purchase(purchase) => a.purchases.push(purchase.clone()),
+        }
+    }
+    write_json(&dir.join(ASSETS_FILE), &stored)
 }
 
 pub(crate) fn valid_domain(d: &str) -> bool {
@@ -151,7 +170,9 @@ impl Shared {
     /// Keeps `next` as the approvals, after storing them.
     pub(crate) fn keep(&mut self, next: Approvals) -> Result<(), CliError> {
         let a = &self.acquisitions;
-        write_file(self.project.dir(), &next, &a.library, &a.sites, &a.folders)?;
+        if let Some(record) = &a.record {
+            record.save(&next, &a.sites, &a.folders)?;
+        }
         self.approvals = next;
         Ok(())
     }
@@ -162,14 +183,9 @@ impl Shared {
         sites: BTreeMap<String, SourceKind>,
         folders: BTreeSet<String>,
     ) -> Result<(), CliError> {
-        let library = &self.acquisitions.library;
-        write_file(
-            self.project.dir(),
-            &self.approvals,
-            library,
-            &sites,
-            &folders,
-        )?;
+        if let Some(record) = &self.acquisitions.record {
+            record.save(&self.approvals, &sites, &folders)?;
+        }
         self.acquisitions.sites = sites;
         self.acquisitions.folders = folders;
         Ok(())
@@ -331,14 +347,7 @@ impl Shared {
         };
         let mut library = self.acquisitions.library.clone();
         library.insert(fetch.sha256.clone(), entry);
-        let a = &self.acquisitions;
-        let written = write_file(
-            self.project.dir(),
-            &self.approvals,
-            &library,
-            &a.sites,
-            &a.folders,
-        );
+        let written = write_assets(self.project.dir(), &library, &self.acquisitions.found);
         if let Err(e) = written {
             let _ = fs::rename(&destination, &path);
             return Err(e);

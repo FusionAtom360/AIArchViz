@@ -4,7 +4,8 @@
 //! approved by the user; a purchase is only ever a request until the user
 //! approves it, and the cap (integer cents, 0 until the user sets it) limits
 //! what may be asked for. Approving is not a tool: only the user's side calls
-//! it. The host keeps what the user decided with the project (`acquire`).
+//! it. The host keeps what the user decided outside the project folder
+//! (`acquire`, T-649).
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -81,7 +82,7 @@ impl Default for Approvals {
     }
 }
 
-fn tier_number(tier: Tier) -> u8 {
+pub(crate) fn tier_number(tier: Tier) -> u8 {
     match tier {
         Tier::T0 => 0,
         Tier::T1 => 1,
@@ -95,7 +96,7 @@ fn default_agent_tier() -> u8 {
     2
 }
 
-/// What of the approvals is kept with the project: the user's decisions only.
+/// What of the approvals is kept: the user's decisions only.
 /// A request waits in memory, so an agent's asking never writes a file.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -267,7 +268,7 @@ impl Approvals {
         }
     }
 
-    /// The decisions to keep with the project.
+    /// The decisions to keep.
     pub fn to_stored(&self) -> StoredApprovals {
         StoredApprovals {
             allowlist: self.allowlist.clone(),
@@ -299,7 +300,7 @@ impl Approvals {
         ok
     }
 
-    /// The approvals a project's kept decisions give. A stored approval of a
+    /// The approvals kept decisions give. A stored approval of a
     /// domain that is not on the list is dropped, and so is a purchase that
     /// no longer fits the cap, so a hand-edited file cannot approve more
     /// than the user could.

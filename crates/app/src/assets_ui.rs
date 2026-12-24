@@ -31,6 +31,7 @@ use crate::import_ui::{Field, FieldError, Item, choice_row, row, section, text_r
 use crate::session::Session;
 use crate::statechart::{ImportAction, ImportEvent, ImportState};
 
+mod found;
 #[path = "assets_materials.rs"]
 pub(crate) mod materials;
 mod models;
@@ -110,6 +111,8 @@ pub(crate) struct AssetsUi {
     pub(crate) models: models::ModelReviews,
     /// Which copy of each converter tool the app uses (T-519), read once.
     pub(crate) tools: Vec<String>,
+    /// What is ticked among the approvals a folder carries (T-649).
+    found_ticked: Vec<archviz_cli::acquire::FoundApproval>,
 }
 
 impl Default for AssetsUi {
@@ -125,6 +128,7 @@ impl Default for AssetsUi {
             materials: Default::default(),
             models: Default::default(),
             tools: archviz_converters::tool_status(),
+            found_ticked: Vec::new(),
         }
     }
 }
@@ -138,6 +142,7 @@ impl AssetsUi {
     /// The project closed: a conversion in progress is not waited for.
     pub(crate) fn drop_conversions(&mut self) {
         self.busy.clear();
+        self.found_ticked.clear();
         self.materials.drop_job();
     }
 
@@ -304,6 +309,7 @@ impl App {
         }
         self.poll_material(ctx);
         self.poll_online(ctx);
+        self.found_window(ctx);
     }
 
     /// How many downloads, purchases, domains and materials wait for the
