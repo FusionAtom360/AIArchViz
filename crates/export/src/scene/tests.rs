@@ -11,6 +11,7 @@ mod catalog_fixtures;
 mod color_temperature;
 mod fixtures;
 mod lighting;
+mod mount;
 mod proxies;
 mod textures;
 

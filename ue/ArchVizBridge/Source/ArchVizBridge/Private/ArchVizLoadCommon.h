@@ -37,6 +37,9 @@ namespace ArchViz
 	/** A new instance of the glass master material showing `Material`; null when it is missing. */
 	UMaterialInstanceDynamic* MakeGlassInstance(UObject& Outer, const FMaterial& Material);
 
+	/** Turns each tilted element's mesh, collision and light about its pivot. */
+	void ApplyTilts(const FScene& Scene, FLoadResult& Out);
+
 	/** Places `Component` under the owner's root at a world position. */
 	void Attach(AActor& Owner, USceneComponent& Component, const FVector& At);
 

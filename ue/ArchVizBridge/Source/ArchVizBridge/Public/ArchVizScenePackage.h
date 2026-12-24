@@ -22,6 +22,14 @@ namespace ArchViz
 		double ZMax = 0;
 	};
 
+	/** The turn that lays a fixture and its light onto a sloped roof (DEC-296). */
+	struct FTilt
+	{
+		FQuat Turn = FQuat::Identity;
+		/** The point it turns about, in UE world centimeters. */
+		FVector About = FVector::ZeroVector;
+	};
+
 	/** An element of scene.json. */
 	struct FElement
 	{
@@ -41,6 +49,8 @@ namespace ArchViz
 		FVector Translation = FVector::ZeroVector;
 		/** Quarter turns counterclockwise, only for a model file; -1 for the other GLBs. */
 		int32 Rotation = -1;
+		/** Only for a fixture on a sloped roof; the rest is as if level. */
+		TOptional<FTilt> Tilt;
 		/** Material id per slot name. */
 		TMap<FString, FString> MaterialSlots;
 		/** Solids to build collision from, in UE world centimeters. */

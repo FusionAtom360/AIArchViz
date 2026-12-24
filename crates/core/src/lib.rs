@@ -50,6 +50,7 @@ mod mesh_import;
 mod model_mesh;
 mod model_slot;
 mod model_template;
+mod mount;
 mod opening_model;
 mod opening_size;
 mod opening_style;
@@ -164,6 +165,7 @@ pub use model_mesh::{
 };
 pub use model_slot::variant_refusal;
 pub use model_template::{quarter_turns, template_model};
+pub use mount::{Mount, Slope, ceiling_mount};
 pub use opening_model::{
     ModelFace, ModelPoint, ModelSolid, OPENING_GENERATORS, OpeningGenerator, OpeningInput,
     OpeningModel, OpeningModelError, OpeningSlot, barn_without_rail, cuboid, opening_model,

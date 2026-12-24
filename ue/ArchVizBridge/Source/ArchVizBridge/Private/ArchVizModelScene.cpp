@@ -19,6 +19,36 @@ namespace ArchViz
 			return false;
 		}
 
+		/** An element's `tilt`: its slope direction, rise over run and pivot. */
+		bool ParseTilt(const FJsonObject& Object, FTilt& Out)
+		{
+			FString Toward;
+			double Rise = 0, Run = 0, X = 0, Y = 0, Z = 0;
+			const TArray<TSharedPtr<FJsonValue>>* About = nullptr;
+			if (!Object.TryGetStringField(TEXT("toward"), Toward) || !Object.TryGetNumberField(TEXT("rise"), Rise) ||
+				!Object.TryGetNumberField(TEXT("run"), Run) || !Object.TryGetArrayField(TEXT("about"), About) ||
+				About->Num() != 3 || !(*About)[0]->TryGetNumber(X) || !(*About)[1]->TryGetNumber(Y) ||
+				!(*About)[2]->TryGetNumber(Z) || !(Run > 0) || !(Rise > 0))
+			{
+				return false;
+			}
+			const FVector2D Down = Toward == TEXT("pos_x") ? FVector2D(1, 0)
+				: Toward == TEXT("neg_x")                  ? FVector2D(-1, 0)
+				: Toward == TEXT("pos_y")                  ? FVector2D(0, 1)
+				: Toward == TEXT("neg_y")                  ? FVector2D(0, -1)
+														   : FVector2D::ZeroVector;
+			if (Down.IsZero())
+			{
+				return false;
+			}
+			// Both directions go through the package's axes, so no hand is assumed.
+			const FVector Level = WorldNmToUe(Down.X * Run, Down.Y * Run, 0).GetSafeNormal();
+			const FVector Sloped = WorldNmToUe(Down.X * Run, Down.Y * Run, -Rise).GetSafeNormal();
+			Out.Turn = FQuat::FindBetweenNormals(Level, Sloped);
+			Out.About = WorldNmToUe(X, Y, Z);
+			return true;
+		}
+
 		/** Whether a path names a file inside the package folder. */
 		bool Inside(const FString& Path)
 		{
@@ -42,6 +72,17 @@ namespace ArchViz
 			{
 				const TSharedPtr<FJsonObject>* Element = nullptr;
 				double Turns = 0;
+				const TSharedPtr<FJsonObject>* Tilt = nullptr;
+				if ((*Elements)[I]->TryGetObject(Element) && (*Element)->TryGetObjectField(TEXT("tilt"), Tilt))
+				{
+					FTilt Parsed;
+					if (!ParseTilt(**Tilt, Parsed))
+					{
+						return Fail(Error, FString::Printf(
+							TEXT("scene.json: the tilt of '%s' is malformed"), *Scene.Elements[I].Id));
+					}
+					Scene.Elements[I].Tilt = Parsed;
+				}
 				// null for every GLB that is not a model file.
 				if ((*Elements)[I]->TryGetObject(Element) && (*Element)->TryGetNumberField(TEXT("rotation"), Turns))
 				{

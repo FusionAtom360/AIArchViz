@@ -2343,3 +2343,8 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Owner, 2026-12-23: "If you're adding a create ceiling button, add a create floor button too." Done (DEC-281).
 - For the owner: (a) keep the flat ceiling under the low side of the roof; (b) a sloped ceiling that follows the roof, as its own task.
 - Recommendation: (a). Taken.
+
+## Q-356: What holds a ceiling light where there is no ceiling, or the ceiling is not at the storey height? (T-608) (status: Proposed (owner away: recommended taken))
+- Context: a ceiling-mounted item's top was always the storey's default ceiling height (Q-31). Under a lower roof that is above the roof. A ceiling made under that roof (T-607) sits lower than the storey height too.
+  - (a) Hang from the lowest ceiling or roof underside over the item's center, and tilt surface fixtures with a sloped roof; (b) only where there is no ceiling, leaving items at the storey height above a low ceiling; (c) as (a), but level fixtures with a gap on the uphill side, and no change to scene.json.
+- Recommendation: (a). Taken (DEC-296).

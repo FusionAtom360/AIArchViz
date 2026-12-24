@@ -9,8 +9,7 @@
 //! the full size. A wall-mounted item has its back against the named face
 //! of its wall and its front facing away, so its rotation follows the wall.
 //! Elevation is the item's bottom above the storey elevation; a
-//! ceiling-mounted item hangs with its top at the storey's default ceiling
-//! height.
+//! ceiling-mounted item hangs with its top at what is over it (`mount`).
 
 use crate::document::{
     Authority, DeclaredDimensions, Direction, Document, ElementType, Fidelity, ItemSide, Placement,
@@ -19,6 +18,7 @@ use crate::document::{
 use crate::geometry::GeometryError;
 use crate::identity::Uuid;
 use crate::length::Length;
+use crate::mount::ceiling_mount;
 
 /// An axis-aligned rectangle in plan, `min` to `max`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -202,7 +202,7 @@ pub fn height_range(document: &Document, id: Uuid) -> Result<(Length, Length), G
             level + i128::from(elevation.value.nanometers())
         }
         Placement::CeilingMounted { .. } => {
-            level + i128::from(storey.default_ceiling_height.value.nanometers()) - height
+            i128::from(ceiling_mount(document, id)?.top.nanometers()) - height
         }
     };
     Ok((to_length(bottom)?, to_length(bottom + height)?))

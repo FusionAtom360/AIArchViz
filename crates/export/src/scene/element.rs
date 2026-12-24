@@ -1,7 +1,7 @@
 //! One scene element from an export element, and its collision and slots.
 
 use super::*;
-use archviz_core::{Fixture, surface_material};
+use archviz_core::{Fixture, Placement, ceiling_mount, surface_material};
 
 pub(super) fn length(v: i128) -> Result<Length, SceneError> {
     i64::try_from(v)
@@ -31,6 +31,23 @@ pub(super) fn asset_ref(doc: &Document, id: Uuid) -> Result<AssetRef, SceneError
         asset: id,
         content_hash: a.content_hash.clone(),
     })
+}
+
+/// How a ceiling-mounted fixture is turned onto a sloped roof (DEC-296).
+fn tilt(doc: &Document, id: Uuid) -> Result<Option<SceneTilt>, SceneError> {
+    let Some(o) = doc.occurrences.get(&id) else {
+        return Ok(None);
+    };
+    if !matches!(o.placement, Placement::CeilingMounted { .. }) {
+        return Ok(None);
+    }
+    let mount = ceiling_mount(doc, id).map_err(GltfError::Geometry)?;
+    Ok(mount.slope.map(|s| SceneTilt {
+        toward: s.toward,
+        rise: s.rise,
+        run: s.run,
+        about: [o.center.x, o.center.y, mount.top],
+    }))
 }
 
 pub(super) fn mesh_path(id: Uuid) -> String {
@@ -184,6 +201,7 @@ pub(super) fn element(
         rotation,
         collision: e.prisms.iter().map(prism).collect::<Result<_, _>>()?,
         material_slots: slots,
+        tilt: tilt(doc, e.id)?,
         casts_shadow: occurrence
             .as_ref()
             .and_then(|o| doc.element_types.get(&o.element_type))

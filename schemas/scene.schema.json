@@ -83,6 +83,16 @@
       ],
       "type": "object"
     },
+    "Direction": {
+      "description": "A compass direction along a plan axis.",
+      "enum": [
+        "pos_x",
+        "neg_x",
+        "pos_y",
+        "neg_y"
+      ],
+      "type": "string"
+    },
     "ElementKind": {
       "enum": [
         "wall",
@@ -407,6 +417,17 @@
         "storey": {
           "$ref": "#/$defs/Uuid"
         },
+        "tilt": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SceneTilt"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Only for a fixture on a sloped roof (T-608). The element, and its\nlight, are placed as written above and then turned onto the slope."
+        },
         "translation": {
           "description": "Where the mesh's local origin sits in the world: its lowest corner,\nor for a model file the footprint center on its bottom.",
           "items": {
@@ -711,6 +732,37 @@
       "required": [
         "width",
         "height"
+      ],
+      "type": "object"
+    },
+    "SceneTilt": {
+      "additionalProperties": false,
+      "description": "A turn about the horizontal line through `about` that lies across the\nslope: what pointed level toward `toward` then falls `rise` over `run`.",
+      "properties": {
+        "about": {
+          "description": "The fixture's top center, on the roof's underside.",
+          "items": {
+            "$ref": "#/$defs/Length"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "rise": {
+          "$ref": "#/$defs/Length"
+        },
+        "run": {
+          "$ref": "#/$defs/Length"
+        },
+        "toward": {
+          "$ref": "#/$defs/Direction"
+        }
+      },
+      "required": [
+        "toward",
+        "rise",
+        "run",
+        "about"
       ],
       "type": "object"
     },

@@ -1312,3 +1312,17 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - Every word typed must be in the folder names below the added folder together with one file name, without regard to case. A nested result shows where it is, as `name (folder/folder)`.
   - Links and junctions are not followed. At most 2000 folders and 20000 files are looked at, shallow ones first; what is past that is left out without a message.
   - "Nothing was found" also says that materials and models are searched apart, since Materials is the choice at first.
+
+## DEC-296: A ceiling-mounted item hangs from what is over it
+- Date: 2026-12-23
+- Task or spike: T-608
+- Spec section: 6.3 (CeilingMounted: x, y), 11.3 (scene.json). docs/SPEC.md is not edited. It replaces the rule of Q-31 by which a ceiling-mounted item's top is the storey's default ceiling height.
+- Status: Proposed (owner away: recommended taken, Q-356)
+- Decision:
+  - The top of a ceiling-mounted item is at the lowest surface over its center: a ceiling of its storey, or the underside of a roof of its storey, overhangs included. With neither it is at the storey's default ceiling height, as before.
+  - Under a sloped roof a can light or a surface strip lies on the slope: its top center is on the underside and it tilts about that point. Anything else stays level, its top no higher than the lowest underside over its footprint. A hung strip is level too, and its stem reaches the underside at its center as far as its drop allows.
+  - scene.json's elements gain `tilt` {toward, rise, run, about}, only for a tilted fixture; `schema_version` stays 1. Translation and the light's position are written as if level, and the viewer turns the fixture, its collision and its light about `about` until what pointed level `toward` falls `rise` over `run`. The light is turned too, so a can on a slope aims square to the roof, not straight down.
+  - A ceiling set lower or higher than the storey's height (T-607, or a stated elevation) now takes its items with it.
+  - The app's 3D view, the plain glTF and the IFC draw the item level at the same top, without the tilt.
+- Rationale: in `test-projects/shop` the Extension's roof falls from 9' to 8' and its seven strips stayed at 9', above the roof. Without the ceiling rule, "Create ceiling" there (T-607) would hide them above the new ceiling.
+- Consequence: a viewer built before this ignores `tilt` and draws the fixture level at the roof. Clearance and overlap checks use the level box at the new height, so a stored project can report one it did not before. Changing the roof or a ceiling moves the items under it.

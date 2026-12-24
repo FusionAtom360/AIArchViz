@@ -2,6 +2,8 @@
 
 #include "ArchVizLoadCommon.h"
 
+#include "Components/LightComponent.h"
+#include "Components/PrimitiveComponent.h"
 #include "Components/SceneComponent.h"
 #include "GameFramework/Actor.h"
 #include "Misc/FileHelper.h"
@@ -45,6 +47,29 @@ namespace ArchViz
 		Component.RegisterComponent();
 		Component.SetWorldLocation(At);
 		Owner.AddInstanceComponent(&Component);
+	}
+
+	void ApplyTilts(const FScene& Scene, FLoadResult& Out)
+	{
+		for (const FElement& Element : Scene.Elements)
+		{
+			if (!Element.Tilt.IsSet())
+			{
+				continue;
+			}
+			const FTilt& Tilt = Element.Tilt.GetValue();
+			USceneComponent* const Parts[] = { Out.Elements.FindRef(Element.Id), Out.Solids.FindRef(Element.Id),
+				Out.Lights.FindRef(Element.Id) };
+			for (USceneComponent* Part : Parts)
+			{
+				if (Part)
+				{
+					Part->SetWorldLocationAndRotation(
+						Tilt.About + Tilt.Turn.RotateVector(Part->GetComponentLocation() - Tilt.About),
+						Tilt.Turn * Part->GetComponentQuat());
+				}
+			}
+		}
 	}
 
 	AActor* SpawnElementActor(AActor& Owner, const FElement& Element)

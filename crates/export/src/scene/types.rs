@@ -132,6 +132,22 @@ pub struct SceneElement {
     /// else.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub casts_shadow: Option<bool>,
+    /// Only for a fixture on a sloped roof (T-608). The element, and its
+    /// light, are placed as written above and then turned onto the slope.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub tilt: Option<SceneTilt>,
+}
+
+/// A turn about the horizontal line through `about` that lies across the
+/// slope: what pointed level toward `toward` then falls `rise` over `run`.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneTilt {
+    pub toward: Direction,
+    pub rise: Length,
+    pub run: Length,
+    /// The fixture's top center, on the roof's underside.
+    pub about: [Length; 3],
 }
 
 /// The physical size of one texture repeat, in nanometers (10.2).

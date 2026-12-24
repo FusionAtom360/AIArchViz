@@ -15,6 +15,8 @@ use archviz_core::{
 
 use super::glass::{IN, bookmark, l_room, run_rendered, said, scratch, with_window, write};
 
+pub(super) mod roofed;
+
 /// One fixture: its catalog form, where its center is in inches, and its
 /// quarter turns.
 struct Placed {

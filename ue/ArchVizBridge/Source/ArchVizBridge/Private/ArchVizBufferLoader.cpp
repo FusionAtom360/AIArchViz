@@ -175,6 +175,7 @@ namespace ArchViz
 				AddCollision(Owner, Scene, Out.Solids, Out.Actors);
 				AddLights(Owner, Scene, Out.Lights, Out.Actors);
 				StopFixtureShadows(Scene, Out.Elements);
+				ApplyTilts(Scene, Out);
 				if (!MakeGlows(Scene, *Out.Models, Out.Elements, Out.Glows))
 				{
 					Error = TEXT("the emissive material is missing from this build");
