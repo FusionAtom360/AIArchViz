@@ -95,7 +95,7 @@ fn an_ambientcg_material_needs_both_hosts_and_takes_only_the_maps() {
         .map(|e| e.file_name().to_string_lossy().into_owned())
         .collect();
     left.sort();
-    assert_eq!(left, ["ambientcg-Bricks001"]);
+    assert_eq!(left, ["ambientcg-Bricks001", "waiting.json"]);
     let waiting = shared.pending_materials()[0].clone();
     // 280 cm, ranked as measured (D-11).
     let tile = waiting.published.unwrap_or_else(|| panic!("no size"));
@@ -181,7 +181,7 @@ fn the_same_maps_from_a_second_source_are_merged_on_entry_to_the_library() {
 }
 
 /// A library model's answers: a glTF naming `include`.
-fn ph_model(script: &Script, include: &str) {
+pub(super) fn ph_model(script: &Script, include: &str) {
     script.json(
         &format!("https://{PH}/info/chair"),
         &json!({"type": 2, "name": NAME, "dimensions": [848.4, 765.7, 1065.0]}),

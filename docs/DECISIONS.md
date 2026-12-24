@@ -1419,3 +1419,15 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - A barn door with no room to slide is as before: `barn_slide`, the leaf without its rail, `drawn_without_rail`. An opening in a demolished wall is not drawn and not reported.
 - Rationale: such an opening committed cleanly and then stopped every GLB and Scene Package export. A test made that refusal deliberate; it is replaced.
 - Consequence: the document schema, the CLI schemas and scene.schema.json gain the two new values. A project that accepted an `opening_style` violation cannot be read by an earlier build.
+
+## DEC-336: The waiting list is a file in quarantine, and what it says is not taken as fact
+- Date: 2026-12-24
+- Task or spike: T-658 (REVIEW-5 M-8, M-9)
+- Spec section: 10.3. docs/SPEC.md is not edited.
+- Status: Proposed (owner away: recommended taken).
+- Decision: waiting downloads are listed in `quarantine/waiting.json` in the project folder. The file is removed when nothing waits.
+- Read back: a material or model entry is kept only for Poly Haven or ambientCG. Its source's name, credit and page address are made by the app, not read from the file; a published size ranks as measured; no path may leave the quarantine; an unreadable list is set aside as `waiting.json.bad`.
+- Hashes: a STEP file is named by its hash. For a material or model the list keeps each file's hash from arrival, and a changed, missing or added file is refused.
+- Limit: whoever can write the project folder can write both a file and its entry, and the review would then show it as a CC0 download from that library. The same person can already put a file straight into the library in `assets.json`, so nothing new is opened.
+- Not listed means kept: a download folder left by a crash, or one in the way of a new download (renamed `.old`), stays until the user deletes it in the Library window.
+- Rationale: the list must travel with the project it belongs to (PLAN T-658), and a project folder approves nothing (DEC-271).

@@ -1,3 +1,6 @@
+use archviz_converters::put_file;
+use archviz_export::sha256_hex;
+
 use super::*;
 
 // ----- the project's record: what the user decided, and the library
@@ -47,6 +50,9 @@ pub(crate) struct Acquisitions {
     pub(super) library: BTreeMap<String, LibraryEntry>,
     pub(super) models: BTreeMap<u32, PendingModel>,
     pub(super) next_model: u32,
+    /// The hashes of each waiting material's and model's files (T-658).
+    pub(super) material_files: BTreeMap<u32, waiting::Files>,
+    pub(super) model_files: BTreeMap<u32, waiting::Files>,
     pub(crate) sites: BTreeMap<String, SourceKind>,
     pub(crate) folders: BTreeSet<String>,
     /// Where the user's grants are kept. `None` keeps them until the
@@ -94,7 +100,7 @@ pub(crate) fn load(
     };
     let granted = record.as_ref().map(Record::load).unwrap_or_default();
     let approvals = stored.approvals.unwrap_or_default();
-    let acquisitions = Acquisitions {
+    let mut acquisitions = Acquisitions {
         library: stored.library,
         sites: granted.sites,
         folders: granted.folders,
@@ -102,6 +108,7 @@ pub(crate) fn load(
         found: found::list(&approvals, &stored.sites, &stored.folders, carried),
         ..Acquisitions::default()
     };
+    waiting::restore(dir, &mut acquisitions);
     (granted.approvals, granted.auto_commit, acquisitions)
 }
 
@@ -271,6 +278,8 @@ impl Shared {
             .remove(&id)
             .ok_or_else(|| not_found("download"))?;
         let _ = fs::remove_file(self.quarantined(&fetch.sha256));
+        // The file is gone, so a list not written drops it on the next open.
+        let _ = self.keep_waiting();
         Ok(())
     }
 
@@ -296,6 +305,16 @@ impl Shared {
         self.finish_accept(id, review, convert(&path))
     }
 
+    /// The quarantined file of a download, if it is still the one that
+    /// arrived (T-658).
+    fn arrived(&self, hash: &str) -> Result<Vec<u8>, CliError> {
+        let bytes = fs::read(self.quarantined(hash)).map_err(|e| io(&e))?;
+        if sha256_hex(&bytes) != hash {
+            return Err(waiting::changed());
+        }
+        Ok(bytes)
+    }
+
     /// The first half of [`accept_fetch`](Self::accept_fetch): gives the
     /// quarantined file's path, so the app can run the converter without
     /// holding the host.
@@ -305,6 +324,7 @@ impl Shared {
             .fetches
             .get(&id)
             .ok_or_else(|| not_found("download"))?;
+        self.arrived(&fetch.sha256)?;
         Ok(self.quarantined(&fetch.sha256))
     }
 
@@ -355,10 +375,10 @@ impl Shared {
         if let Some(line) = scale.log_entry() {
             asset.converter_log.push(line);
         }
-        let library_dir = self.project.dir().join(LIBRARY);
-        fs::create_dir_all(&library_dir).map_err(|e| io(&e))?;
-        let destination = library_dir.join(format!("{}.step", fetch.sha256));
-        fs::rename(&path, &destination).map_err(|e| io(&e))?;
+        // The library gets the bytes checked here, not whatever lies in
+        // quarantine a moment later.
+        let bytes = self.arrived(&fetch.sha256)?;
+        put_file(&self.project.dir().join(LIBRARY), "step", &bytes).map_err(|e| io(&e))?;
         let entry = LibraryEntry {
             name: review.name.clone(),
             asset,
@@ -366,13 +386,11 @@ impl Shared {
         };
         let mut library = self.acquisitions.library.clone();
         library.insert(fetch.sha256.clone(), entry);
-        let written = write_assets(self.project.dir(), &library, &self.acquisitions.found);
-        if let Err(e) = written {
-            let _ = fs::rename(&destination, &path);
-            return Err(e);
-        }
+        write_assets(self.project.dir(), &library, &self.acquisitions.found)?;
         self.acquisitions.library = library;
         self.acquisitions.fetches.remove(&id);
+        let _ = fs::remove_file(path);
+        let _ = self.keep_waiting();
         Ok(fetch.sha256)
     }
 }

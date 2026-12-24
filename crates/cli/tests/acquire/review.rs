@@ -2,11 +2,11 @@ use super::*;
 
 // ----- the user's review
 
-fn box_mm(w: i64, d: i64, h: i64) -> [Length; 3] {
+pub(super) fn box_mm(w: i64, d: i64, h: i64) -> [Length; 3] {
     [w, d, h].map(|v| Length::from_millimeters(v).unwrap_or_else(|e| panic!("{e:?}")))
 }
 
-fn review(declared: [Length; 3]) -> Review {
+pub(super) fn review(declared: [Length; 3]) -> Review {
     Review {
         name: "1100M".to_string(),
         fidelity: Fidelity::Exact,

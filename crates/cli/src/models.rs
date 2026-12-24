@@ -3,17 +3,15 @@
 //! `<project>/library/` and commits the element type; export reads the files
 //! back (`materials::library_file`).
 
-use std::fs;
 use std::path::Path;
 
 use archviz_converters::{
-    ModelConfig, ModelImport, ModelImportError, import_gltf_model, import_step_model,
+    ModelConfig, ModelImport, ModelImportError, import_gltf_model, import_step_model, put_file,
 };
 use archviz_core::{
     Action, Asset, AssetKind, AssetProvenance, Command, ContentHash, DeclaredDimensions, Fidelity,
     ImportModel, LicenseClass, ProposedAction, Uuid, propose,
 };
-use archviz_export::sha256_hex;
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
@@ -155,18 +153,14 @@ pub fn prepare_model(
 }
 
 /// Writes the model and its textures into `<project>/library/`, each under
-/// its own SHA-256, and returns the model's hash. A file that is already
-/// there is left as it is.
+/// its own SHA-256, and returns the model's hash. A file already there is
+/// kept only if it is whole (T-658).
 fn store(project: &Path, model: &ModelImport) -> Result<ContentHash, String> {
     let dir = project.join(LIBRARY);
-    fs::create_dir_all(&dir).map_err(|e| format!("{}: {e}", dir.display()))?;
     let put = |bytes: &[u8], extension: &str| -> Result<String, String> {
-        let hex = sha256_hex(bytes);
-        let path = dir.join(format!("{hex}.{extension}"));
-        if !path.exists() {
-            fs::write(&path, bytes).map_err(|e| format!("{}: {e}", path.display()))?;
-        }
-        Ok(hex)
+        put_file(&dir, extension, bytes)
+            .map(|(hex, _)| hex)
+            .map_err(|e| format!("{}: {e}", dir.display()))
     };
     for texture in &model.textures {
         put(texture, "png")?;
@@ -217,4 +211,43 @@ pub(crate) fn import_model(
         commit,
         notes,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use std::fs;
+
+    use archviz_converters::Isolation;
+
+    use super::*;
+
+    #[test]
+    fn a_short_library_file_is_repaired_by_importing_again() {
+        let dir = std::env::temp_dir().join(format!("archviz-repair-{}", std::process::id()));
+        let _ = fs::remove_dir_all(&dir);
+        let model = ModelImport {
+            glb: b"a whole model".to_vec(),
+            textures: vec![b"a whole texture".to_vec()],
+            log: Vec::new(),
+            isolation: Isolation::JobOnly,
+        };
+        let hash = store(&dir, &model).unwrap_or_else(|e| panic!("{e}"));
+        let hex = hash.as_str().trim_start_matches("sha256:").to_string();
+        let library = dir.join(LIBRARY);
+        let glb = library.join(format!("{hex}.glb"));
+        let png = fs::read_dir(&library)
+            .into_iter()
+            .flatten()
+            .filter_map(|e| e.ok().map(|e| e.path()))
+            .find(|p| p.extension().is_some_and(|x| x == "png"))
+            .unwrap_or_else(|| panic!("no texture"));
+        // What a crash during a write in place left.
+        for file in [&glb, &png] {
+            fs::write(file, b"a wh").unwrap_or_else(|e| panic!("{e}"));
+        }
+        assert_eq!(store(&dir, &model), Ok(hash));
+        assert_eq!(fs::read(&glb).ok(), Some(model.glb.clone()));
+        assert_eq!(fs::read(&png).ok(), Some(model.textures[0].clone()));
+        let _ = fs::remove_dir_all(&dir);
+    }
 }

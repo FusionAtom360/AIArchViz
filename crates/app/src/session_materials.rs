@@ -18,6 +18,15 @@ impl Session {
         self.lock().reject_fetch(id).map_err(|e| e.message)
     }
 
+    /// Files in quarantine that no waiting download names (T-658).
+    pub fn unlisted_quarantine(&self) -> Vec<String> {
+        self.lock().unlisted_quarantine()
+    }
+
+    pub fn delete_unlisted(&self, name: &str) -> Result<(), String> {
+        self.lock().delete_unlisted(name).map_err(|e| e.message)
+    }
+
     /// Downloaded materials waiting for the user's review.
     pub fn pending_materials(&self) -> Vec<PendingMaterial> {
         self.lock().pending_materials()

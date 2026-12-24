@@ -262,21 +262,9 @@ pub fn import_texture_folder(
         }
     }
 
-    std::fs::create_dir_all(store).map_err(|e| io(store, e))?;
     let mut stored = Vec::new();
     for map in converted.values() {
-        let hex = map
-            .map
-            .content_hash
-            .as_str()
-            .strip_prefix("sha256:")
-            .unwrap_or_else(|| map.map.content_hash.as_str());
-        let path = store.join(format!("{hex}.png"));
-        if !path.exists() {
-            let partial = store.join(format!("{hex}.partial"));
-            std::fs::write(&partial, &map.png).map_err(|e| io(&partial, e))?;
-            std::fs::rename(&partial, &path).map_err(|e| io(&path, e))?;
-        }
+        let (_, path) = crate::put_file(store, "png", &map.png).map_err(|e| io(store, e))?;
         stored.push(path);
     }
 

@@ -9,6 +9,7 @@ use archviz_core::{Authority, ContentHash, LicenseClass, TileSize, Uuid, format_
 
 use crate::acquire::not_found;
 use crate::acquire::register::quarantine;
+use crate::acquire::waiting::{changed, files_of};
 use crate::host::Shared;
 use crate::materials::{NormalMap, Prepared, TextureFolder, prepare_material};
 use crate::{CliError, bad};
@@ -66,7 +67,19 @@ impl Shared {
         let folder = quarantine(self.project.dir(), &m.source, &m.slug);
         let _ = fs::remove_dir_all(folder);
         self.acquisitions.materials.remove(&id);
+        self.acquisitions.material_files.remove(&id);
+        let _ = self.keep_waiting();
         Ok(())
+    }
+
+    /// Refuses a material whose files are not the ones that arrived (T-658).
+    fn check_material(&self, id: u32) -> Result<(), CliError> {
+        let m = self.pending_material(id)?;
+        let folder = quarantine(self.project.dir(), &m.source, &m.slug);
+        match (files_of(&folder), self.acquisitions.material_files.get(&id)) {
+            (Ok(now), Some(arrived)) if &now == arrived => Ok(()),
+            _ => Err(changed()),
+        }
     }
 
     /// The project's material made of the files with `hash`, if it has one:
@@ -133,6 +146,7 @@ impl Shared {
             normal_map: NormalMap::Opengl,
             category: None,
         };
+        self.check_material(id)?;
         Ok((quarantine(self.project.dir(), &m.source, &m.slug), given))
     }
 
@@ -145,6 +159,7 @@ impl Shared {
     ) -> Result<Prepared, CliError> {
         let url = self.pending_material(id)?.source_url.clone();
         let mut prepared = prepared?;
+        self.check_material(id)?;
         prepared.command.asset.source_url = Some(url.clone());
         prepared.command.asset.provenance.source_urls = vec![url];
         self.reject_material(id)?;

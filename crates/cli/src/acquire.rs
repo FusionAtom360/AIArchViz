@@ -15,8 +15,9 @@
 //! What moves a download into the library, approves a domain, sets the cap or
 //! approves a purchase is a method of [`Shared`] that no tool calls: only the
 //! app does. What the user decided is kept in a record of their own on this
-//! machine (`record`, T-649), the library in `assets.json` beside the project;
-//! what an agent asked for waits in memory, so asking writes nothing.
+//! machine (`record`, T-649), the library in `assets.json` beside the project
+//! and the waiting downloads in `quarantine/waiting.json` (`waiting`, T-658).
+//! A purchase an agent asked for waits in memory.
 
 use std::collections::{BTreeMap, BTreeSet};
 use std::fmt;
@@ -77,6 +78,7 @@ mod found;
 mod library;
 mod page;
 mod record;
+mod waiting;
 
 pub(crate) use calls::*;
 pub use fetch::*;

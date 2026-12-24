@@ -427,3 +427,32 @@ fn a_level_in_the_project_folder_is_listed_and_shown_only_once_granted() {
     assert_eq!(session(&app).auto_commit(), AutoCommit::AllButBlocked);
     assert_eq!(app.settings.auto_commit, AutoCommit::AllButBlocked);
 }
+
+/// T-658: a file in quarantine that no download names is listed, and only the
+/// user's click deletes it.
+#[test]
+fn a_file_nobody_lists_is_offered_for_deletion() {
+    let (ctx, mut app, _) = shop_app("assets-unlisted");
+    app.panel.tab = crate::statechart::Tab::Project;
+    let quarantine = session(&app).dir().join("quarantine");
+    std::fs::create_dir_all(&quarantine).unwrap_or_else(|e| panic!("{e}"));
+    let left = quarantine.join("left.step");
+    std::fs::write(&left, b"x").unwrap_or_else(|e| panic!("{e}"));
+    shown(&ctx, &mut app);
+    click_on(&ctx, &mut app, "Assets and spending");
+    // The section opens over a few frames.
+    for _ in 0..10 {
+        shown(&ctx, &mut app);
+    }
+    click_on(&ctx, &mut app, "Open library…");
+    let text = shown(&ctx, &mut app);
+    assert!(
+        text.iter()
+            .any(|t| t.contains("no download names it: left.step")),
+        "{text:?}"
+    );
+    assert!(left.exists(), "nothing is deleted on its own");
+    click_on(&ctx, &mut app, "Delete left.step");
+    assert!(!left.exists());
+    assert!(session(&app).unlisted_quarantine().is_empty());
+}

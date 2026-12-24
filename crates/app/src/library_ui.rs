@@ -30,6 +30,7 @@ impl App {
         let view = session.assets();
         let materials = session.pending_materials();
         let models = session.pending_models();
+        let unlisted = session.unlisted_quarantine();
         let rows = session.source_rows();
         let waiting = view.requested.len()
             + view.fetches.len()
@@ -56,7 +57,7 @@ impl App {
             .show(ctx, |ui| {
                 ui.set_width(width);
                 ui.strong(format!("Waiting for you ({waiting})"));
-                if waiting == 0 {
+                if waiting == 0 && unlisted.is_empty() {
                     ui.label("Nothing waits for your decision.");
                 }
                 // Scrolls when much waits, so the tabs stay on screen.
@@ -108,6 +109,14 @@ impl App {
                                 }
                                 if ui.button("Reject").clicked() {
                                     acts.push(Act::Reject(item));
+                                }
+                            });
+                        }
+                        for name in &unlisted {
+                            ui.horizontal(|ui| {
+                                ui.label(format!("In quarantine, no download names it: {name}"));
+                                if ui.button(format!("Delete {name}")).clicked() {
+                                    acts.push(Act::DeleteUnlisted(name.clone()));
                                 }
                             });
                         }

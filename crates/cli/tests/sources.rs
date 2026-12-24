@@ -19,6 +19,7 @@ use zip::{CompressionMethod, ZipWriter};
 use crate::acquire_materials::support::{Kept, Script, Time, fresh};
 
 mod fetch;
+mod waiting;
 
 const PH: &str = "api.polyhaven.com";
 const PH_FILES: &str = "dl.polyhaven.org";

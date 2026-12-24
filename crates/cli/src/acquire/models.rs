@@ -13,6 +13,7 @@ use archviz_core::{
 use serde_json::{Value, json};
 
 use super::register::quarantine;
+use super::waiting::{changed, files_of};
 use super::{Plan, not_found, untrusted};
 use crate::access;
 use crate::host::Shared;
@@ -152,6 +153,8 @@ impl Shared {
         let folder = quarantine(self.project.dir(), &m.source, &m.slug);
         let _ = fs::remove_dir_all(folder);
         self.acquisitions.models.remove(&id);
+        self.acquisitions.model_files.remove(&id);
+        let _ = self.keep_waiting();
         Ok(())
     }
 
@@ -163,6 +166,16 @@ impl Shared {
             let asset = t.model.and_then(|a| doc.assets.get(&a))?;
             (&asset.content_hash == hash).then(|| (*id, t.name.clone()))
         })
+    }
+
+    /// Refuses a model whose files are not the ones that arrived (T-658).
+    fn check_model(&self, id: u32) -> Result<(), CliError> {
+        let m = self.pending_model(id)?;
+        let folder = quarantine(self.project.dir(), &m.source, &m.slug);
+        match (files_of(&folder), self.acquisitions.model_files.get(&id)) {
+            (Ok(now), Some(arrived)) if &now == arrived => Ok(()),
+            _ => Err(changed()),
+        }
     }
 
     /// The file to convert and what to import it as. A size nobody published
@@ -217,6 +230,7 @@ impl Shared {
             may_package: Some(true),
             source_note: format!("{}, {}", m.source_label, m.source_url),
         };
+        self.check_model(id)?;
         let folder = quarantine(self.project.dir(), &m.source, &m.slug);
         Ok((folder.join(&m.file), given))
     }
@@ -229,6 +243,7 @@ impl Shared {
     ) -> Result<PreparedModel, CliError> {
         let url = self.pending_model(id)?.source_url.clone();
         let mut prepared = prepared?;
+        self.check_model(id)?;
         prepared.command.asset.source_url = Some(url.clone());
         prepared.command.asset.provenance.source_urls = vec![url];
         self.reject_model(id)?;

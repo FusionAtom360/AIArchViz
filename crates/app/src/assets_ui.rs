@@ -245,6 +245,8 @@ pub(crate) enum Act {
     Buy(u32),
     Decline(u32),
     Reject(Item),
+    /// Deletes a file in quarantine that no download names.
+    DeleteUnlisted(String),
 }
 
 pub(crate) const CLASSES: [(LicenseClass, &str); 5] = [
@@ -368,6 +370,12 @@ impl App {
                 Act::Reject(item) => {
                     self.reject_item(item);
                     continue;
+                }
+                Act::DeleteUnlisted(name) => {
+                    self.message = match session.delete_unlisted(&name) {
+                        Ok(()) => format!("{name} deleted."),
+                        Err(e) => format!("Not deleted: {e}"),
+                    }
                 }
                 Act::SetTier(tier) => {
                     self.message = match session.set_agent_tier(tier) {

@@ -3,16 +3,20 @@
 //! only then put where it waits for review, so a failed one leaves nothing.
 
 use std::fs;
+use std::io;
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 
+use archviz_converters::put_file;
 use archviz_export::sha256_hex;
 
 use serde_json::Value;
 
+use super::io as io_error;
 use super::materials::MAX_WAITING;
 use super::models::PendingModel;
-use super::{MAX_PENDING, PendingFetch, PendingMaterial, Plan, QUARANTINE, io};
+use super::waiting::files_of;
+use super::{LIBRARY, MAX_PENDING, PendingFetch, PendingMaterial, Plan, QUARANTINE, waiting};
 use crate::host::Shared;
 use crate::sources::{Downloaded, Media, Net, Role, SourceAdapter, SourceError};
 use crate::{CliError, ErrorCode, bad};
@@ -56,14 +60,7 @@ pub fn download(
     id: &str,
     project: &Path,
 ) -> Result<Part, SourceError> {
-    static NEXT: AtomicU64 = AtomicU64::new(0);
-    let folder = project.join(QUARANTINE).join(format!(
-        ".part-{}-{}",
-        std::process::id(),
-        NEXT.fetch_add(1, Ordering::Relaxed)
-    ));
-    let _ = fs::remove_dir_all(&folder);
-    fs::create_dir_all(&folder)
+    let folder = part_folder(&project.join(QUARANTINE))
         .map_err(|e| SourceError::Bad(format!("no quarantine folder: {e}")))?;
     let fetched = adapter.fetch(net, media, id, &folder);
     let downloaded = fetched.inspect_err(|_| {
@@ -78,6 +75,25 @@ pub fn download(
         hosts: file_hosts(adapter),
         folder,
     })
+}
+
+/// A new folder for a download in `quarantine`. One left by a crash is kept:
+/// only the user deletes it (T-658).
+fn part_folder(quarantine: &Path) -> io::Result<PathBuf> {
+    static NEXT: AtomicU64 = AtomicU64::new(0);
+    fs::create_dir_all(quarantine)?;
+    loop {
+        let folder = quarantine.join(format!(
+            ".part-{}-{}",
+            std::process::id(),
+            NEXT.fetch_add(1, Ordering::Relaxed)
+        ));
+        match fs::create_dir(&folder) {
+            Ok(()) => return Ok(folder),
+            Err(e) if e.kind() == io::ErrorKind::AlreadyExists => {}
+            Err(e) => return Err(e),
+        }
+    }
 }
 
 /// The hosts a download from `adapter` needs approved.
@@ -198,8 +214,9 @@ impl Shared {
                     return Ok(id);
                 }
                 self.room_for(Media::Material)?;
-                self.place(&part)?;
+                let files = self.place(&part)?;
                 let id = self.acquisitions.next_material;
+                self.acquisitions.material_files.insert(id, files);
                 self.acquisitions.next_material = id.saturating_add(1);
                 self.acquisitions.materials.insert(
                     id,
@@ -218,6 +235,10 @@ impl Shared {
                         proposed: d.proposed,
                     },
                 );
+                if let Err(e) = self.keep_waiting() {
+                    let _ = self.reject_material(id);
+                    return Err(e);
+                }
                 Ok(id)
             }
             Downloaded::Model(d) => {
@@ -225,8 +246,9 @@ impl Shared {
                     return Ok(id);
                 }
                 self.room_for(Media::Model)?;
-                self.place(&part)?;
+                let files = self.place(&part)?;
                 let id = self.acquisitions.next_model;
+                self.acquisitions.model_files.insert(id, files);
                 self.acquisitions.next_model = id.saturating_add(1);
                 self.acquisitions.models.insert(
                     id,
@@ -243,39 +265,58 @@ impl Shared {
                         published: d.published,
                     },
                 );
+                if let Err(e) = self.keep_waiting() {
+                    let _ = self.reject_model(id);
+                    return Err(e);
+                }
                 Ok(id)
             }
             Downloaded::Step { url, bytes } => self.register_step(url, bytes),
         }
     }
 
-    /// Moves a download's folder to where it waits.
-    fn place(&self, part: &Part) -> Result<(), CliError> {
+    /// Moves a download's folder to where it waits and gives its files'
+    /// hashes. A folder already there that no entry names is moved aside,
+    /// where the user sees it (T-658).
+    fn place(&self, part: &Part) -> Result<waiting::Files, CliError> {
         let to = quarantine(self.project.dir(), &part.source, &part.id);
-        let _ = fs::remove_dir_all(&to);
-        fs::rename(&part.folder, &to).map_err(|e| io(&e))
+        if fs::symlink_metadata(&to).is_ok() {
+            let mut n = 1u32;
+            let mut aside = to.with_extension("old");
+            while fs::symlink_metadata(&aside).is_ok() {
+                n += 1;
+                aside = to.with_extension(format!("old{n}"));
+            }
+            fs::rename(&to, aside).map_err(|e| io_error(&e))?;
+        }
+        fs::rename(&part.folder, &to).map_err(|e| io_error(&e))?;
+        files_of(&to).map_err(|e| io_error(&e))
     }
 
     /// A STEP file, named by its hash (T-504).
     pub(crate) fn register_step(&mut self, url: &str, bytes: &[u8]) -> Result<u32, CliError> {
         let sha256 = sha256_hex(bytes);
+        // A file under the hash name that is short or wrong is repaired by
+        // downloading it again (T-658).
         if self.acquisitions.library.contains_key(&sha256) {
+            let library = self.project.dir().join(LIBRARY);
+            put_file(&library, "step", bytes).map_err(|e| io_error(&e))?;
             return Err(bad("that file is in the library already".to_string()));
         }
-        if let Some(waiting) = self
+        let waiting = self
             .acquisitions
             .fetches
             .values()
             .find(|f| f.sha256 == sha256)
-        {
-            return Ok(waiting.id);
-        }
-        if self.acquisitions.fetches.len() >= MAX_PENDING {
+            .map(|f| f.id);
+        if waiting.is_none() && self.acquisitions.fetches.len() >= MAX_PENDING {
             return Err(too_many("downloads"));
         }
         let folder = self.project.dir().join(QUARANTINE);
-        fs::create_dir_all(&folder).map_err(|e| io(&e))?;
-        fs::write(folder.join(format!("{sha256}.step")), bytes).map_err(|e| io(&e))?;
+        put_file(&folder, "step", bytes).map_err(|e| io_error(&e))?;
+        if let Some(id) = waiting {
+            return Ok(id);
+        }
         let id = self.acquisitions.next_fetch;
         self.acquisitions.next_fetch = id.saturating_add(1);
         self.acquisitions.fetches.insert(
@@ -287,6 +328,10 @@ impl Shared {
                 bytes: bytes.len(),
             },
         );
+        if let Err(e) = self.keep_waiting() {
+            let _ = self.reject_fetch(id);
+            return Err(e);
+        }
         Ok(id)
     }
 }
