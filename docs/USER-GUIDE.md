@@ -165,7 +165,8 @@ switched in the walk-through viewer.
   read from the file; check it, say where it came from and whether its license lets you
   include it in what you deliver.
 - *Import texture folder…* (on *Materials* and *Textures*) makes a material from a set of
-  pictures. You give the real size of one repeat.
+  pictures. You give the real size of one repeat. The pictures may be in subfolders; of
+  two for the same map, the one nearer the top of the folder is taken.
 - A light fixture (recessed can or fluorescent strip) is picked in the equipment *Type*
   list. On its *Inspect* tab, *Offer color temperatures* lets the viewer switch the color of
   the light.

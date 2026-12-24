@@ -94,10 +94,64 @@ pub(super) fn classify_name(stem: &str) -> Option<(MapKind, Option<NormalConvent
     })
 }
 
-/// Import a folder of PNG and JPEG maps you already own: convert each map in
-/// the sandbox, check the set against its tile, store the PNGs by content
+/// A file whose name stands for a map.
+struct FoundMap {
+    /// How many folders below the imported one it is.
+    depth: usize,
+    path: PathBuf,
+    convention: Option<NormalConvention>,
+}
+
+/// What is in a folder and the folders under it.
+#[derive(Default)]
+struct Below {
+    /// Each file's depth and its path from the folder with `/` separators,
+    /// nearest the top first and then by path.
+    files: Vec<(usize, String)>,
+    /// A line for each subfolder that cannot be read.
+    unread: Vec<String>,
+}
+
+/// Every file in `folder` and the folders under it. Links are not followed,
+/// so the walk ends.
+fn files_below(folder: &Path) -> std::io::Result<Below> {
+    let mut below = Below::default();
+    let mut folders = vec![(0, String::new())];
+    while let Some((depth, prefix)) = folders.pop() {
+        let entries = std::fs::read_dir(folder.join(&prefix))
+            .and_then(|entries| entries.collect::<std::io::Result<Vec<_>>>());
+        let entries = match entries {
+            Ok(entries) => entries,
+            Err(e) if depth == 0 => return Err(e),
+            Err(e) => {
+                below
+                    .unread
+                    .push(format!("{prefix}: cannot be read ({e}), so not imported"));
+                continue;
+            }
+        };
+        for entry in entries {
+            let kind = entry.file_type()?;
+            let name = format!("{prefix}{}", entry.file_name().to_string_lossy());
+            if kind.is_dir() {
+                folders.push((depth + 1, format!("{name}/")));
+            } else if kind.is_file() {
+                below.files.push((depth, name));
+            }
+        }
+    }
+    below.files.sort();
+    below.unread.sort();
+    Ok(below)
+}
+
+/// Import a folder of PNG and JPEG maps you already own, subfolders included:
+/// convert each map in the sandbox, check the set against its tile, store the PNGs by content
 /// hash under `store`, and build the texture-set asset with the license class
 /// and the source note recorded (10.3, 10.4).
+///
+/// Of two files for one map, the one nearer the top is taken; two at the same
+/// depth are an error (Q-361).
 ///
 /// Nothing is stored unless every map converts and the set fits its tile.
 pub fn import_texture_folder(
@@ -108,26 +162,31 @@ pub fn import_texture_folder(
 ) -> Result<FolderOutcome, TextureImportError> {
     let io =
         |what: &Path, e: std::io::Error| TextureImportError::Io(format!("{}: {e}", what.display()));
-    let mut names = Vec::new();
-    for entry in std::fs::read_dir(folder).map_err(|e| io(folder, e))? {
-        let entry = entry.map_err(|e| io(folder, e))?;
-        if entry.file_type().map_err(|e| io(folder, e))?.is_file() {
-            names.push(entry.file_name().to_string_lossy().into_owned());
-        }
-    }
-    names.sort();
+    let below = files_below(folder).map_err(|e| io(folder, e))?;
 
-    let mut picks: BTreeMap<MapKind, Vec<(PathBuf, Option<NormalConvention>)>> = BTreeMap::new();
-    let mut skipped = Vec::new();
-    for name in names {
-        let path = folder.join(&name);
-        let (stem, ext) = name
-            .rsplit_once('.')
-            .map_or((name.as_str(), ""), |(s, e)| (s, e));
+    let mut skipped = below.unread;
+    // `files` runs from the top of the folder downwards, so the first file
+    // found for a map is the nearest, and only its own depth can rival it.
+    let mut picks: BTreeMap<MapKind, Vec<FoundMap>> = BTreeMap::new();
+    for (depth, name) in below.files {
+        let file = name.rsplit_once('/').map_or(name.as_str(), |(_, f)| f);
+        let (stem, ext) = file.rsplit_once('.').unwrap_or((file, ""));
         let image = matches!(ext.to_ascii_lowercase().as_str(), "png" | "jpg" | "jpeg");
         match classify_name(stem) {
             Some((kind, convention)) if image => {
-                picks.entry(kind).or_default().push((path, convention));
+                let same = picks.entry(kind).or_default();
+                if same.first().is_some_and(|first| first.depth < depth) {
+                    skipped.push(format!(
+                        "{name}: not imported, a {} map is nearer the top",
+                        kind.name()
+                    ));
+                } else {
+                    same.push(FoundMap {
+                        depth,
+                        path: folder.join(&name),
+                        convention,
+                    });
+                }
             }
             Some(_) => skipped.push(format!("{name}: not a PNG or JPEG, so not imported")),
             None => skipped.push(format!("{name}: not a texture map, so not imported")),
@@ -143,9 +202,9 @@ pub fn import_texture_folder(
     let mut converted: BTreeMap<MapKind, ConvertedMap> = BTreeMap::new();
     let mut isolation = Isolation::AppContainer;
     for (kind, files) in &picks {
-        let (path, named) = &files[0];
-        let convention = named.unwrap_or(request.normal_default);
-        let map = convert_map(config, *kind, path, convention)?;
+        let found = &files[0];
+        let convention = found.convention.unwrap_or(request.normal_default);
+        let map = convert_map(config, *kind, &found.path, convention)?;
         if let Some(base) = converted.get(&MapKind::BaseColor)
             && base.report.source != map.report.source
         {

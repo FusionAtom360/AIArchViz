@@ -2348,3 +2348,8 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Context: a ceiling-mounted item's top was always the storey's default ceiling height (Q-31). Under a lower roof that is above the roof. A ceiling made under that roof (T-607) sits lower than the storey height too.
   - (a) Hang from the lowest ceiling or roof underside over the item's center, and tilt surface fixtures with a sloped roof; (b) only where there is no ceiling, leaving items at the storey height above a low ceiling; (c) as (a), but level fixtures with a gap on the uphill side, and no change to scene.json.
 - Recommendation: (a). Taken (DEC-296).
+
+## Q-361: Which map wins when a nested texture folder holds two of a kind? (T-610) (status: Proposed (owner away: recommended taken))
+- Context: the task asks for subfolders to be read. A folder can then hold previews or a second set below the set itself; before, subfolders were ignored.
+  - (a) The file nearer the top is taken and the deeper one is listed as not imported; two at the same depth (as in `1K/` and `2K/`) stop the import as before. (b) Any two files for one map stop the import, which breaks folders that import today.
+- Recommendation: (a). Taken. Links to folders are not followed. An own-folder source (T-609) lists each folder with pictures directly in it, so a set split over subfolders is not listed as one material; not changed here.

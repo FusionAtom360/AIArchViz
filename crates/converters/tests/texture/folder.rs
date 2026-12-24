@@ -121,6 +121,71 @@ fn a_folder_with_a_bad_map_set_is_a_failed_import() {
 }
 
 #[test]
+fn a_texture_set_with_its_maps_in_subfolders_imports() {
+    let dir = scratch("nested");
+    std::fs::create_dir_all(dir.join("Color")).unwrap();
+    std::fs::create_dir_all(dir.join("Data/Surface")).unwrap();
+    save_rgb(&dir.join("Color/Wood_BaseColor.png"), 64, 64, |_, _| {
+        [150, 100, 60]
+    });
+    save_rgb(&dir.join("Data/Wood_Normal.png"), 64, 64, |_, _| {
+        [128, 128, 255]
+    });
+    save_gray(&dir.join("Data/Surface/Wood_Roughness.jpg"), 64, 64, 90);
+    std::fs::write(dir.join("Data/Surface/readme.txt"), b"notes").unwrap();
+    let store = scratch("nested-store");
+    let out = import_texture_folder(&config(), &dir, &request(tile(1000, 1000)), &store).unwrap();
+    let FolderOutcome::Imported(set) = out else {
+        panic!("{out:?}")
+    };
+    assert_eq!(
+        set.asset.maps.keys().copied().collect::<Vec<_>>(),
+        [MapKind::BaseColor, MapKind::Normal, MapKind::Roughness]
+    );
+    assert_eq!(
+        set.skipped,
+        ["Data/Surface/readme.txt: not a texture map, so not imported"]
+    );
+}
+
+#[test]
+fn a_map_nearer_the_top_wins_over_one_deeper_down() {
+    let dir = library_folder("nearer", 64);
+    std::fs::create_dir_all(dir.join("previews")).unwrap();
+    save_rgb(&dir.join("previews/Thumb_Color.png"), 32, 32, |_, _| {
+        [1, 2, 3]
+    });
+    let store = scratch("nearer-store");
+    let out = import_texture_folder(&config(), &dir, &request(tile(1000, 1000)), &store).unwrap();
+    let FolderOutcome::Imported(set) = out else {
+        panic!("{out:?}")
+    };
+    assert_eq!(set.asset.maps.len(), 5);
+    assert!(set.skipped.contains(
+        &"previews/Thumb_Color.png: not imported, a base_color map is nearer the top".to_string()
+    ));
+}
+
+#[test]
+fn two_maps_of_one_kind_at_the_same_depth_are_ambiguous() {
+    let dir = scratch("twosets");
+    for size in ["1K", "2K"] {
+        std::fs::create_dir_all(dir.join(size)).unwrap();
+        save_rgb(
+            &dir.join(size).join("Wood_BaseColor.png"),
+            16,
+            16,
+            |_, _| [1, 2, 3],
+        );
+    }
+    let store = scratch("twosets-store");
+    assert_eq!(
+        import_texture_folder(&config(), &dir, &request(tile(1000, 1000)), &store),
+        Err(TextureImportError::AmbiguousMap(MapKind::BaseColor))
+    );
+}
+
+#[test]
 fn a_directx_named_normal_map_is_converted_without_being_told() {
     let dir = scratch("dxname");
     save_rgb(&dir.join("Brick_BaseColor.png"), 16, 16, |_, _| [9, 9, 9]);
