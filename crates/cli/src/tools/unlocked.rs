@@ -9,6 +9,7 @@ use serde_json::Value;
 use super::{Client, call_from, commit_waiting, spec};
 use crate::access;
 use crate::acquire::{self, Plan, Stoppable};
+use crate::fit::measured;
 use crate::gate::Refusal;
 use crate::host::Shared;
 use crate::{CliError, ErrorCode, bad};
@@ -85,6 +86,15 @@ fn unwanted(project: &Weak<Mutex<Shared>>, hosts: &[String]) -> Option<&'static 
 /// Runs one tool for a client of the project `project`, which is held
 /// weakly: a call still running does not keep a closed project's lock.
 pub fn call_shared(
+    project: &Weak<Mutex<Shared>>,
+    client: Client,
+    name: &str,
+    args: Value,
+) -> Result<Value, CliError> {
+    measured(name, run_shared(project, client, name, args))
+}
+
+fn run_shared(
     project: &Weak<Mutex<Shared>>,
     client: Client,
     name: &str,

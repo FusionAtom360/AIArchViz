@@ -16,6 +16,7 @@ use super::register::quarantine;
 use super::waiting::{changed, files_of};
 use super::{Plan, not_found, untrusted};
 use crate::access;
+use crate::fit::fit;
 use crate::host::Shared;
 use crate::models::{ModelGiven, PreparedModel, prepare_model};
 use crate::sources::{
@@ -82,7 +83,7 @@ pub(crate) fn search_models(query: &str) -> Result<Plan, CliError> {
 
 fn models_json(found: Result<Found, SourceError>) -> Value {
     let note = "Nothing is downloaded until fetch_asset, and nothing enters the library until the user reviews it in the app.";
-    match found {
+    let mut out = match found {
         Ok(found) => json!({
             "candidates": found.hits.iter().map(|h| json!({
                 "url": untrusted(&model_url(&h.id)),
@@ -102,7 +103,13 @@ fn models_json(found: Result<Found, SourceError>) -> Value {
             "unavailable": [{"source": PolyHaven.label(), "why": e.to_string()}],
             "note": note,
         }),
-    }
+    };
+    fit(
+        &mut out,
+        &["/candidates"],
+        "Search with more specific words to see the rest.",
+    );
+    out
 }
 
 /// `fetch_asset` on the library's domain: into quarantine only.

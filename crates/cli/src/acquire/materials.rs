@@ -23,6 +23,7 @@ use serde_json::{Value, json};
 
 use super::{Plan, parse, untrusted};
 use crate::access;
+use crate::fit::fit;
 use crate::host::Shared;
 use crate::sources::{
     AmbientCg, Hit, Media, Net, PaidSite, PolyHaven, Published, SourceAdapter, SourceKind,
@@ -202,6 +203,13 @@ pub(crate) fn search_materials(shared: &mut Shared, args: Value) -> Result<Plan,
             // (T-593).
             let needs = access::source_needs(shared, Some(&domain));
             access::report(shared, &mut out, &needs);
+            // Own folders have no limit but this one (T-654).
+            fit(
+                &mut out,
+                &["/results", "/unavailable"],
+                "Paid links come last and go first. Search with more specific words; the Online \
+                 tab in the app pages through every result.",
+            );
             Ok(out)
         })
     }))

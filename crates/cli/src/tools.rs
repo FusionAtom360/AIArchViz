@@ -30,6 +30,7 @@ use crate::access;
 use crate::acquire;
 use crate::export::{ExportFormat, ExportRequest, ExportResult, check_free, export};
 use crate::exports::Job;
+use crate::fit::{fit_proposal, measured};
 use crate::host::{AutoCommitRecord, Shared};
 use crate::{CliError, ErrorCode, bad, commit_error, propose_error, value};
 
@@ -254,7 +255,9 @@ pub fn call_from(
     name: &str,
     args: Value,
 ) -> Result<Value, CliError> {
-    keeping_needs(shared, client, |s| dispatch(s, client, name, args))
+    let result = keeping_needs(shared, client, |s| dispatch(s, client, name, args));
+    // No tool's result passes the bound of 9.8 unnoticed (T-654).
+    measured(name, result)
 }
 
 fn dispatch(
@@ -420,6 +423,7 @@ fn dispatch(
                     map.insert("hint".to_string(), json!(ROW_HINT));
                 }
             }
+            fit_proposal(&mut out);
             Ok(out)
         }
         "undo" => {

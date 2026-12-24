@@ -12,6 +12,7 @@ pub mod acquire;
 mod dispatch;
 pub mod export;
 mod exports;
+mod fit;
 pub mod gate;
 pub mod host;
 pub mod materials;

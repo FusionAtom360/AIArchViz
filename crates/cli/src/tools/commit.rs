@@ -97,7 +97,16 @@ pub(super) fn commit_proposal(
             });
         }
     }
-    value(&result)
+    let mut out = value(&result)?;
+    // What a commit made on its own decided grows with the commit (DEC-42);
+    // the app's record above keeps all of it.
+    crate::fit::fit(
+        &mut out,
+        &["/auto/proposed", "/auto/consequences", "/auto/entities"],
+        "The app lists everything this commit decided. get_entity and find_entities show the \
+         values now.",
+    );
+    Ok(out)
 }
 
 /// What an agent is told about an export the user has not confirmed. The

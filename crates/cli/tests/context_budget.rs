@@ -16,49 +16,18 @@ const BOUND: usize = 8 * 1024;
 const ITEMS: u32 = 500;
 const IN: i64 = 25_400_000;
 
+#[path = "context_budget/hostile.rs"]
+mod hostile;
 #[path = "context_budget/materials.rs"]
 mod materials;
+#[path = "context_budget/results.rs"]
+mod results;
 
-/// A page that tries to overflow a result, and a file that is a model.
-struct Hostile;
+use hostile::Hostile;
 
-impl archviz_cli::acquire::Transport for Hostile {
-    fn get(
-        &mut self,
-        url: &str,
-        _max: usize,
-    ) -> Result<archviz_cli::acquire::Hop, archviz_cli::acquire::FetchError> {
-        if let Some(hop) = materials::reply(url) {
-            return Ok(hop);
-        }
-        let (content_type, body) = if url.ends_with(".step") {
-            (
-                "application/step",
-                "ISO-10303-21;\nEND-ISO-10303-21;\n".to_string(),
-            )
-        } else {
-            let mut html = format!("<title>{}</title>", "t".repeat(5000));
-            for n in 0..300 {
-                html.push_str(&format!(
-                    "<a href=\"/{}{n}.step\">x</a><p>{} 12 in. {}</p>",
-                    "p".repeat(250),
-                    "w".repeat(400),
-                    "z".repeat(400)
-                ));
-            }
-            ("text/html", html)
-        };
-        Ok(archviz_cli::acquire::Hop {
-            status: 200,
-            location: None,
-            content_type: content_type.to_string(),
-            body: body.into_bytes(),
-        })
-    }
-
-    fn fork(&self) -> Box<dyn archviz_cli::acquire::Transport> {
-        Box::new(Hostile)
-    }
+/// The longest name a command may give, four bytes to a character (T-654).
+fn long_name() -> String {
+    "𝔅".repeat(200)
 }
 
 struct Fixed(u128);
@@ -164,7 +133,7 @@ fn big_project(name: &str) -> (PathBuf, Shared) {
             "set_storey",
             json!({
                 "storey": null,
-                "name": "Ground",
+                "name": long_name(),
                 "elevation": user(0),
                 "floor_to_floor": user(120 * IN),
                 "default_ceiling_height": user(108 * IN),
@@ -178,7 +147,7 @@ fn big_project(name: &str) -> (PathBuf, Shared) {
             2,
             "create_element_type",
             json!({
-                "name": "Bench",
+                "name": long_name(),
                 "declared_dimensions": {
                     "width": 24 * IN,
                     "depth": 24 * IN,
@@ -308,8 +277,9 @@ fn an_export_of_500_occurrences_is_reported_without_its_file_list() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// 9.8: every tool of the table that has a backend, on 500 elements. A tool
-/// added without a case here fails the test.
+/// 9.8: every tool of the table that has a backend, on 500 elements, with
+/// multi-byte text and many entries (T-654). A tool added without a case here
+/// fails the test.
 #[test]
 fn every_backed_tool_stays_within_the_bound_on_500_elements() {
     let (dir, mut shared) = big_project("tools");
@@ -359,7 +329,8 @@ fn every_backed_tool_stays_within_the_bound_on_500_elements() {
                 bounded(&mut shared, name, json!({"term": "right"}));
             }
             "asset_access" => {
-                // More sources than a result lists, each a long domain.
+                // More sources than a result lists, each a long name.
+                results::folders(&mut shared, "every", 12, &"漢".repeat(80), "a.jpg");
                 for n in 0..20 {
                     let domain = format!("{}.{}.example", "a".repeat(60), n);
                     shared
@@ -445,15 +416,24 @@ fn every_backed_tool_stays_within_the_bound_on_500_elements() {
                 let out = bounded(
                     &mut shared,
                     name,
-                    json!({"domain": "tormach.com", "query": "q".repeat(200)}),
+                    json!({"domain": "tormach.com", "query": "𝔮".repeat(100)}),
                 );
-                assert_eq!(out["candidates"].as_array().map(Vec::len), Some(10));
+                assert!(out["left_out"].is_object(), "{out}");
+                // The library's models, with the longest names it gives.
+                shared
+                    .allow_domain("api.polyhaven.com")
+                    .and_then(|()| shared.approve_domain("api.polyhaven.com"))
+                    .unwrap_or_else(|e| panic!("{e:?}"));
+                let args = json!({"domain": "api.polyhaven.com", "query": "p".repeat(100)});
+                let out = bounded(&mut shared, name, args);
+                assert!(out["candidates"].as_array().is_some_and(|c| !c.is_empty()));
             }
             "fetch_asset" => {
+                let url = format!("https://tormach.com/{}.step", "a".repeat(1900));
                 let out = bounded(
                     &mut shared,
                     name,
-                    json!({"domain": "tormach.com", "url": "https://tormach.com/a.step"}),
+                    json!({"domain": "tormach.com", "url": url}),
                 );
                 assert_eq!(out["status"], "pending_confirmation");
             }
@@ -463,7 +443,7 @@ fn every_backed_tool_stays_within_the_bound_on_500_elements() {
                 shared
                     .set_cap_cents(u64::MAX)
                     .unwrap_or_else(|e| panic!("{e:?}"));
-                let long = "x".repeat(200);
+                let long = "𝔵".repeat(200);
                 let out = bounded(
                     &mut shared,
                     name,
@@ -480,7 +460,7 @@ fn every_backed_tool_stays_within_the_bound_on_500_elements() {
     let error = call(
         &mut shared,
         "get_entity",
-        json!({"label": "n".repeat(100_000)}),
+        json!({"label": "𝔫".repeat(100_000)}),
     );
     match error {
         Err(e) => {

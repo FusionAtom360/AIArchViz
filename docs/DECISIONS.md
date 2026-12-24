@@ -1487,3 +1487,16 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - What this does not do: a thin shaded line stays where the baffle steps up. The ceiling around a can gets no direct light from it, at any of the lamp heights tried; no darker halo was seen there.
 - Effect on projects: the model is made at export, so every project gets the new look when its package is next written. A packaged scene already exported keeps the old one.
 - Pictures for the owner (not committed), main checkout, `target/T-612/`: `before-after-can-detail.png`, `before-after-close-can.png`, `before-after-wall-contrast-x2.5.png`, `before-after-wall.png`, `before-after-along.png`, `before-after-corridor.png`, `before-after-models.png`.
+
+## DEC-341: A tool result is fitted to 8 KB, and the dispatcher keeps back one that is not
+- Date: 2026-12-24
+- Task or spike: T-654
+- Spec section: 9.8 (no text changed; docs/SPEC.md is not edited).
+- Status: Proposed (owner away: recommended taken)
+- Decision:
+  - The size is that of the result's JSON as sent, in bytes, against 8,192.
+  - `search_assets`, `search_materials`, `propose_edit` and `commit_proposal` fit their own results. Whole entries go first: from whichever list takes the most bytes, last entry first. `left_out` counts them by list and `see_more` says how to see more. Text is cut, on a character boundary, only when no entry can go. In `search_materials` the paid links are last, so they go first.
+  - `propose_edit` was also over the bound (the core fills `details` to 8 KB and `created` was added after). The last details go first and `next` points at them; then entries of `created`, counted in `created_more`.
+  - `commit_proposal` under an auto-commit level lists its Proposed values and consequences in the result; these are cut too. The app's record keeps all of them.
+  - The dispatcher measures every tool's result. One over the bound is not sent: the call returns an error that names the tool and the size and says that the call may have been carried out. It does not cut a result it does not know, which could break a cursor or an id. An error message over the bound is cut.
+- Consequence: a new tool, or a new field, that passes the bound fails on the first large project instead of filling the agent's context. A tool that changes something must fit its own result.

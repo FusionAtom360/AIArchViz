@@ -1,4 +1,5 @@
 use super::*;
+use crate::fit::fit;
 use crate::sources::{Maker, Media, Net, Reply};
 // ----- the tools
 
@@ -79,7 +80,7 @@ fn page_result(reply: Reply, domain: &str, page_url: &str) -> Result<Value, CliE
     }
     let html = String::from_utf8_lossy(&reply.body);
     let page = read_page(&html, page_url, domain);
-    Ok(json!({
+    let mut out = json!({
         "page_url": page_url,
         "title": page.title.as_deref().map(untrusted),
         "candidates": page.candidates.iter().map(|u| json!({
@@ -89,7 +90,14 @@ fn page_result(reply: Reply, domain: &str, page_url: &str) -> Result<Value, CliE
         "quotes": page.quotes.iter().map(|q| untrusted(q)).collect::<Vec<_>>(),
         "dropped": page.dropped,
         "note": "Candidates are the page's own links. Nothing is downloaded until fetch_asset, and nothing enters the library until the user reviews it in the app.",
-    }))
+    });
+    fit(
+        &mut out,
+        &["/candidates", "/quotes"],
+        "Only the first of the page's links and lines are listed. Name a page_url about one \
+         item to see the rest.",
+    );
+    Ok(out)
 }
 
 pub(crate) fn looks_like_step(body: &[u8]) -> bool {

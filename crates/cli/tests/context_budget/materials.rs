@@ -10,9 +10,9 @@ use super::bounded;
 /// The library's replies and the maps: long names, many results, tiny images.
 pub fn reply(url: &str) -> Option<Hop> {
     let slug = |n: usize| format!("{}{n}", "s".repeat(78));
-    let long = "\"n\" ".repeat(5000);
+    let long = "\"𝔫\" ".repeat(5000);
     let body = if url.contains("polyhaven.com/assets?") {
-        let text = "\"p\" ".repeat(500);
+        let text = "\"p\" 𝔭".repeat(500);
         let info = json!({"name": text, "description": text, "tags": ["p".repeat(100)],
                           "dimensions": [999_999, 999_999]});
         let catalog: serde_json::Map<String, Value> =
