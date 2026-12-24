@@ -2353,3 +2353,10 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Context: the task asks for subfolders to be read. A folder can then hold previews or a second set below the set itself; before, subfolders were ignored.
   - (a) The file nearer the top is taken and the deeper one is listed as not imported; two at the same depth (as in `1K/` and `2K/`) stop the import as before. (b) Any two files for one map stop the import, which breaks folders that import today.
 - Recommendation: (a). Taken. Links to folders are not followed. An own-folder source (T-609) lists each folder with pictures directly in it, so a set split over subfolders is not listed as one material; not changed here.
+
+## Q-376: How to end the ray tracing memory warning? (T-611) (status: Proposed (owner away: recommended taken))
+- Context: the warning fires when pinned ray tracing geometry passes 20% of the 400 MiB pool. Models have one detail level, so all of every model is pinned (130 MiB).
+  - (a) Pin nothing (`r.RayTracing.NumAlwaysResidentLODs=0`): one line, no memory or load cost; saves no memory.
+  - (b) Make a coarse level at load that is only ever the pinned fallback: pins little, adds memory and code.
+  - (c) Raise the pool to 768 MiB: a larger package warns again.
+- Recommendation: (a). Taken (DEC-316). None of the three lowers the memory in use.

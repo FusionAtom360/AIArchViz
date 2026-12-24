@@ -1338,3 +1338,45 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - "Stop download" is in the Assistant tab, for whichever download runs, and beside "Downloading…" on the Online tab. The request in flight is given up at once; it ends by itself on its own thread and its reply is dropped. Nothing is kept.
   - A download whose approval is taken back, or whose project is closed, is given up the same way. The Online tab's download is checked for approval when it is put up for review.
 - Consequence: a request given up may still reach the server, and can run for up to the 60 s timeout unheard. Quitting the app during a download can leave a `.part-` folder in `quarantine`, as before.
+
+## DEC-316: A model's shadow is one draw, and no ray tracing geometry is pinned (T-611)
+- Date: 2026-12-24
+- Task or spike: T-611
+- Spec section: 12.3 (read; no text changed, docs/SPEC.md is not edited).
+- Status: Proposed (owner away: recommended taken, Q-376)
+- Decision: two lines in the host's `DefaultEngine.ini`.
+  - `r.SupportDepthOnlyIndexBuffers=1`. A model has one section per material, and each section was drawn into the shadow maps by itself. With depth-only index buffers the engine draws a whole mesh's shadow as one batch, when every section casts and is opaque and one-sided. A model with a glass slot, and anything with two-sided or masked materials, is drawn per section as before. It costs a second index buffer per mesh.
+  - `r.RayTracing.NumAlwaysResidentLODs=0`. The engine pins each mesh's coarsest detail level in ray tracing memory. Models have one level, so all of every model was pinned. Now nothing is pinned; what is referenced is loaded into the same 400 MiB pool.
+- What this does not do: it saves no ray tracing memory. The same 130 MiB is resident, only no longer pinned. Past the pool's size the engine may now drop geometry that is out of view, and it still warns "requested memory over budget".
+- For the owner to weigh: the task says "Do not only hide the messages". The shadow warning is ended by doing less work. The memory warning is ended without lowering memory use: what it measured (pinned memory) is now zero, but the memory itself is the same.
+- Package: that of DEC-260, the G-22 room with library models: 32 placements of 17 files, 3.9 million triangles (7.8 million drawn), 607 model sections over the placements.
+- Method: DEC-103's (packaged Development build, 1920x1080, `t.MaxFPS 0`, `r.VSync 0`, `ArchViz.FrameSweep` over 7 views, mains power, each run under `heavy.ps1 -Exclusive`, no cargo or compiler process seen). Three runs before, two after. The two memory figures are from the engine's counters in a run each of the new build, "before" with the level pinned again from the console; DEC-260 read the same 130.228 MiB on screen.
+
+| | Before (three runs) | After (two runs) |
+| --- | --- | --- |
+| "Non-Nanite Marking Job Queue overflow" in the log | yes, yes, yes | no, no |
+| Ray tracing always-resident memory (CSV), MiB | 130.23 | 0.0 |
+| Ray tracing resident memory, MiB | 130.26 | 130.23 |
+| Frame ms, mean | 23.8, 22.3, 21.4 | 18.9, 20.5 |
+| Frame ms, median | 18.5, 17.4, 17.0 | 16.6, 16.9 |
+| Frame ms, 95th percentile | 54.1, 51.7, 44.9 | 33.6, 40.8 |
+| Frames over 33 ms | 19.6, 17.9, 15.1% | 5.4, 11.2% |
+| GPU ms, median standing still | 19.1, 18.2, 18.5 | 18.5, 18.4 |
+| GPU ms, 99th percentile turning | 35.9, 35.2, 35.3 | 26.7, 27.1 |
+| Peak GPU memory, whole card, MB | 4520, 4513, 4099 | 4129, 4128 |
+
+- Frame times vary a lot from run to run (p95 45 to 54 ms with nothing changed), so read the frame columns as "not worse". The 99th percentile GPU time while turning is the one figure that clearly fell.
+- Pictures: the same seven views before and after differ by no more than two runs of one build (mean under 0.8 grey levels of 255).
+- On screen: the sweep's screenshots held no engine messages before or after, so the two messages were checked by the log line and by the engine's own counter, not by eye.
+- Also tried, one run each, in the order of the plan (all with the frame times inside the spread above unless said):
+
+| Tried | Shadow queue warning | Always resident | Kept |
+| --- | --- | --- | --- |
+| Instancing: the engine already merges placements of one mesh; turning that off (`r.MeshDrawCommands.DynamicInstancing 0`) changed nothing | stays | same | nothing to add |
+| A coarse second detail level made at load, never drawn | stays | only that level | no: pins less, saves nothing |
+| Sections up to 10 cm, or 30 cm, casting no shadow | stays | same | no |
+| Pool 768 MiB | stays | same, under the higher limit | no: a larger package warns again |
+| A second, one-section mesh that only casts the shadow | gone | same | no: the models left ray traced shadows and the lighting changed |
+
+- Detail levels made at export were not built. The overflow counts a model's sections over the area it covers, which fewer triangles do not change, and the GPU is not what makes the long frames (DEC-260). A level that is drawn was not measured.
+- Nanite data in a packaged host with the engine's `NaniteBuilder`: not possible with the installed engine. Referencing the module from the game target fails at once ("Missing precompiled manifest for 'NaniteBuilder' ... can not be referenced in a monolithic precompiled build"), also for `NaniteUtilities` and `QuadricMeshReduction`. It would need an engine built from source. DEC-260's own builder remains the other way.
