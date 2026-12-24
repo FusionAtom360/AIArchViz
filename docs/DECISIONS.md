@@ -1500,3 +1500,11 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - `commit_proposal` under an auto-commit level lists its Proposed values and consequences in the result; these are cut too. The app's record keeps all of them.
   - The dispatcher measures every tool's result. One over the bound is not sent: the call returns an error that names the tool and the size and says that the call may have been carried out. It does not cut a result it does not know, which could break a cursor or an id. An error message over the bound is cut.
 - Consequence: a new tool, or a new field, that passes the bound fails on the first large project instead of filling the agent's context. A tool that changes something must fit its own result.
+
+## DEC-356: A barn door's zone reaches the top of the leaf and of the rail
+- Date: 2026-12-24
+- Task or spike: T-659 (REVIEW-5 M-10)
+- Spec section: none changed. It changes the heights of DEC-62 (5) and reads DEC-66's sizes.
+- Status: approved by the owner 2026-12-24 (Q-416, "a").
+- Decision: the leaf's area is its whole way from closed to slid (the `track` rectangle), not only the slid leaf. It is met from the sill to the top of the leaf (1 1/2 in above the head: 1/2 in floor gap and 1 in extra height), not to the head. The rail is met over the whole track, from its underside (`rail_height` above the head) to its top (1 1/2 in higher). The model and the zone take these from one function (`opening_model/barn.rs`, `barn_heights`). The depth (standoff plus leaf thickness from the mount face, 3 3/4 in by default) and the plan and DXF symbols are unchanged. The zone ends at the rail's top, as docs/PLAN.md says, though the wheels reach higher (Q-417).
+- Consequence: the violation is advisory (DEC-62), so no project is blocked; one may list a new `door_clearance`, also for an item standing close to the wall in front of a barn door.

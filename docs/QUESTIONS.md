@@ -2370,3 +2370,16 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Context: the noise of Lumen's probes (DEC-331).
   - (a) Probes twice as far apart with four times the directions: the same rays. (b) Only more directions: about 9 ms more GPU time in the room of 24 fixtures. (c) Wait for the surface cache (T-664).
 - Recommendation: (a). Taken. Fewer probes could soften contact shading on small things; none was seen in the model-heavy package.
+
+## Q-416: Is a barn leaf's path in front of the doorway part of its zone? (T-659) (status: answered, DEC-356)
+- Context: T-659 says the zone runs "to the top of the leaf for the leaf's area and to the top of the rail for the track's", and its Done-when asks for "an item just above the head in the leaf's path". Today the leaf's area is only the slid leaf (DEC-62 (5)). The leaf also passes in front of the doorway, from closed to slid. An item there, say just above the head, is hit and is not reported, at any height below the rail.
+  - (a) The leaf's area is the whole way from closed to slid, sill to the top of the leaf; the rail is its own band over the track. An item within 3 3/4 in of the wall face in front of a barn door is then reported too.
+  - (b) Keep the slid leaf as the leaf's area. Nothing new in front of the doorway except at the rail's height.
+  - (c) Sill to the top of the rail over the whole track. Also reports what is between leaf and rail, where only the two hanger straps travel.
+- Recommendation: (a).
+- Answer (owner, 2026-12-24): "a".
+
+## Q-417: Should the zone reach the top of the wheels? (T-659) (status: open)
+- Context: the plan says the top of the rail, with an item just above the rail not reported. In the model the two 3 in wheels ride on the rail and reach 1 1/2 in above its top, and the end stops 1 in.
+  - (a) The rail's top, as planned. (b) The wheels' top, 3 in above the rail's top; "just above" then means above the wheels.
+- Recommendation: (a). The branch has it, as the plan says.

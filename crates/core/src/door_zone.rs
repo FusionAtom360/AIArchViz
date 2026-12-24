@@ -12,6 +12,7 @@ use crate::geometry::{GeometryError, WallGeometry, round_div};
 use crate::identity::Uuid;
 use crate::items::Rect;
 use crate::length::Length;
+use crate::opening_model::barn_heights;
 use region::P;
 use sine::{SCALE, sine_cosine};
 
@@ -38,13 +39,17 @@ pub struct SwingZone {
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct BarnZone {
     pub closed_leaf: Rect,
-    /// The zone: the leaf when fully slid.
+    /// The leaf when fully slid.
     pub slid_leaf: Rect,
-    /// From the closed leaf's far edge to the slid leaf's far edge.
+    /// The leaf's way, which the violations check (DEC-356): from the closed
+    /// leaf's far edge to the slid leaf's far edge.
     pub track: Rect,
     /// The rail: the edge of the track on the mount face, from its lesser
     /// end to its greater.
     pub rail: (Point, Point),
+    /// The absolute elevations of the rail's underside and top, over `track`.
+    pub rail_bottom: Length,
+    pub rail_top: Length,
     /// Wall beyond the slide-side jamb, along the mount face, counting the
     /// walls that carry it on (DEC-266).
     pub free: Length,
@@ -67,7 +72,9 @@ pub struct DoorZone {
     pub opening: Uuid,
     pub storey: Uuid,
     /// The absolute elevations the zone occupies: sill to head for a swing
-    /// or barn leaf, head to head plus the track allowance for a garage door.
+    /// leaf, sill to the top of the leaf for a barn door (whose rail has its
+    /// own, in [`BarnZone`]), head to head plus the track allowance for a
+    /// garage door.
     pub bottom: Length,
     pub top: Length,
     pub shape: ZoneShape,
@@ -178,8 +185,8 @@ fn zone_of(
             mount_face,
             overlap,
             standoff,
+            rail_height,
             leaf_thickness: stored,
-            ..
         } => {
             let face = face(mount_face.value)?;
             let over = nm(overlap.value);
@@ -193,6 +200,8 @@ fn zone_of(
                 HostEnd::NodeB => (s1, 1, run.high - s1),
             };
             let closed = (s0 - over, s1 + over);
+            let [leaf_top, rail_bottom, rail_top] =
+                barn_heights(o.height.value, rail_height.value).map(|v| sill + nm(v));
             let far = jamb + sign * leaf;
             let slid = (jamb.min(far), jamb.max(far));
             let barn = BarnZone {
@@ -202,8 +211,10 @@ fn zone_of(
                 rail: face.line((closed.0.min(slid.0), closed.1.max(slid.1)))?,
                 free: length(free)?,
                 needed: length(leaf)?,
+                rail_bottom: length(rail_bottom)?,
+                rail_top: length(rail_top)?,
             };
-            (sill, head, ZoneShape::Barn(barn))
+            (sill, leaf_top, ZoneShape::Barn(barn))
         }
         OpeningStyle::Garage { open_to, .. } => {
             let strip = face(open_to.value)?.rect((s0, s1), height)?;

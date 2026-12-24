@@ -20,6 +20,20 @@ pub(super) const GENERATOR: OpeningGenerator = OpeningGenerator {
     build: with_rail,
 };
 
+/// The top of the leaf, and the underside and top of the rail, above the sill
+/// of an opening `height` high. The model and the T-551 zone both use these.
+pub(crate) fn barn_heights(height: Length, rail_height: Length) -> [Length; 3] {
+    let n = Length::from_nanometers;
+    let (height, above) = (height.nanometers(), rail_height.nanometers());
+    let gap = BARN_FLOOR_GAP.nanometers();
+    let rail = height.saturating_add(above);
+    [
+        n(height.saturating_add(gap + BARN_LEAF_EXTRA_HEIGHT.nanometers())),
+        n(rail),
+        n(rail.saturating_add(BARN_RAIL_SECTION.nanometers())),
+    ]
+}
+
 /// The barn door as it is drawn when [`opening_model`] refuses it with
 /// [`OpeningModelError::NoRoomForRail`]: the leaf alone.
 pub fn barn_without_rail(input: &OpeningInput) -> Result<OpeningModel, OpeningModelError> {
@@ -116,11 +130,11 @@ impl Leaf {
         // Every size is within the coordinate limit, so no sum of a few
         // overflows.
         let width = input.width.nanometers();
-        let height = input.height.nanometers();
         let depth = input.wall_thickness.nanometers();
         let over = overlap.value.nanometers();
         let gap = BARN_FLOOR_GAP.nanometers();
-        let top = gap + height + BARN_LEAF_EXTRA_HEIGHT.nanometers();
+        let [top, rail_z, _] =
+            barn_heights(input.height, rail_height.value).map(Length::nanometers);
         let wall = depth - depth / 2;
         let back = wall + standoff.value.nanometers();
         let leaf = Leaf {
@@ -130,7 +144,7 @@ impl Leaf {
             back,
             front: back + thick - brace,
             outer: back + thick,
-            rail_z: height + rail_height.value.nanometers(),
+            rail_z,
             mirror: [
                 (slide_toward.value == HostEnd::NodeA).then_some(width % 2),
                 (mount_face.value == WallSide::Right).then_some(depth % 2),

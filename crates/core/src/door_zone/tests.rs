@@ -201,6 +201,8 @@ fn a_barn_leaf_slides_past_its_jamb_on_the_mount_face() {
             rail: (pt(58, 2), pt(136, 2)),
             free: len(144 * IN),
             needed: len(40 * IN),
+            rail_bottom: len(96 * IN),
+            rail_top: len(96 * IN + 3 * IN / 2),
         }
     );
     let e = door(&mut doc, 2, 60, barn(HostEnd::NodeA, WallSide::Right));

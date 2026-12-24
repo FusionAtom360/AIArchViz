@@ -51,13 +51,35 @@ fn sector(s: &SwingZone) -> Result<Region, GeometryError> {
     })
 }
 
-/// What a zone covers in plan.
-fn region(zone: &DoorZone) -> Result<Region, GeometryError> {
-    match &zone.shape {
-        ZoneShape::Swing(s) => sector(s),
-        ZoneShape::Barn(b) => Ok(rect_region(&b.slid_leaf)),
-        ZoneShape::Garage(r) => Ok(rect_region(r)),
+/// A plan region and the elevations it is occupied between.
+type Volume = (Region, (Length, Length));
+
+/// What a zone occupies: one volume, or for a barn door the leaf's way from
+/// closed to slid and the rail over it.
+fn volumes(zone: &DoorZone) -> Result<Vec<Volume>, GeometryError> {
+    let span = (zone.bottom, zone.top);
+    Ok(match &zone.shape {
+        ZoneShape::Swing(s) => vec![(sector(s)?, span)],
+        ZoneShape::Barn(b) => vec![
+            (rect_region(&b.track), span),
+            (rect_region(&b.track), (b.rail_bottom, b.rail_top)),
+        ],
+        ZoneShape::Garage(r) => vec![(rect_region(r), span)],
+    })
+}
+
+/// Whether one of `volumes` shares space with `region` between `heights`.
+fn meets(
+    volumes: &[Volume],
+    region: &Region,
+    heights: (Length, Length),
+) -> Result<bool, GeometryError> {
+    for (area, span) in volumes {
+        if heights_overlap(*span, heights) && overlaps(area, region)? {
+            return Ok(true);
+        }
     }
+    Ok(false)
 }
 
 fn heights_overlap(a: (Length, Length), b: (Length, Length)) -> bool {
@@ -79,7 +101,7 @@ pub(crate) fn check_doors(
     let mut zones = Vec::new();
     for id in document.openings.keys() {
         if let Some((zone, carried)) = zone_of(document, walls, *id)? {
-            zones.push((zone, region(&zone)?, carried));
+            zones.push((zone, volumes(&zone)?, carried));
         }
     }
     if zones.is_empty() {
@@ -92,8 +114,7 @@ pub(crate) fn check_doors(
             Detail::Blocked,
         )
     };
-    for (n, (zone, area, carried)) in zones.iter().enumerate() {
-        let span = (zone.bottom, zone.top);
+    for (n, (zone, volumes, carried)) in zones.iter().enumerate() {
         let garage = matches!(zone.shape, ZoneShape::Garage(_));
         for (id, o) in &document.occurrences {
             if o.storey != zone.storey || o.overlap_allowed {
@@ -105,8 +126,14 @@ pub(crate) fn check_doors(
             let hung = garage
                 && matches!(o.placement, Placement::CeilingMounted { .. })
                 && heights.0 < zone.top;
-            let level = (!garage || o.fixed) && heights_overlap(span, heights);
-            if (hung || level) && overlaps(area, &rect_region(&footprint(document, *id)?))? {
+            let area = rect_region(&footprint(document, *id)?);
+            let met = if hung {
+                // However far down it hangs.
+                meets(volumes, &area, (heights.0, zone.top))?
+            } else {
+                (!garage || o.fixed) && meets(volumes, &area, heights)?
+            };
+            if met {
                 found.push(blocked(zone.opening, *id));
             }
         }
@@ -127,17 +154,19 @@ pub(crate) fn check_doors(
                 poly: g.footprint.iter().copied().map(xy).collect(),
                 disc: None,
             };
-            if heights_overlap(span, (p.base, p.top)) && overlaps(area, &wall)? {
+            if meets(volumes, &wall, (p.base, p.top))? {
                 found.push(blocked(zone.opening, *id));
             }
         }
-        for (other, other_area, _) in zones.iter().skip(n + 1) {
-            if other.storey == zone.storey
-                && !matches!(other.shape, ZoneShape::Garage(_))
-                && heights_overlap(span, (other.bottom, other.top))
-                && overlaps(area, other_area)?
-            {
-                found.push(blocked(zone.opening, other.opening));
+        for (other, others, _) in zones.iter().skip(n + 1) {
+            if other.storey != zone.storey || matches!(other.shape, ZoneShape::Garage(_)) {
+                continue;
+            }
+            for (area, span) in others {
+                if meets(volumes, area, *span)? {
+                    found.push(blocked(zone.opening, other.opening));
+                    break;
+                }
             }
         }
         if let ZoneShape::Barn(barn) = &zone.shape {

@@ -261,6 +261,70 @@ fn a_slid_barn_leaf_reports_a_footprint_it_meets() {
     assert_eq!(found(&doc), vec![clearance(d, b)]);
 }
 
+/// The bench cut to 2 in high, so that it fits between the leaf and the rail,
+/// with its underside `up` nm above the floor, against the mount face of
+/// [`barn_door`], from x = `x` in.
+fn shelf(doc: &mut Document, x: i64, up: i64) -> Uuid {
+    let id = bench(doc, 1, x * IN, 2 * IN);
+    small_box(doc, id);
+    if let Some(t) = doc.element_types.get_mut(&uid(13, 1)) {
+        t.declared_dimensions.height = len(2 * IN);
+    }
+    if let Some(Placement::Floor { elevation, .. }) =
+        doc.occurrences.get_mut(&id).map(|o| &mut o.placement)
+    {
+        *elevation = sourced(up);
+    }
+    id
+}
+
+/// T-659: the door's head is 80 in up, the leaf's top 81 1/2 in and the rail
+/// from 84 in to 85 1/2 in. The closed leaf is from x = 58 to 98 in, the slid
+/// leaf from 96 to 136 in, and the leaf's way and the rail from 58 to 136 in.
+#[test]
+fn a_barn_zone_reaches_the_top_of_the_leaf_and_of_the_rail() {
+    // Each case: where the item starts along the wall, its underside, and
+    // whether it is met.
+    let leaf_top = 81 * IN + IN / 2;
+    let rail_top = 85 * IN + IN / 2;
+    let cases = [
+        // Just above the head, in the leaf's path.
+        (100, 80 * IN, true),
+        (100, leaf_top - 1, true),
+        (100, leaf_top, false),
+        // The same in front of the doorway, which the leaf passes (Q-416).
+        (46, 0, true),
+        (46, 80 * IN, true),
+        (46, leaf_top - 1, true),
+        (46, leaf_top, false),
+        // At the rail: over the slid leaf, and over the doorway only.
+        (100, 84 * IN, true),
+        (40, 84 * IN, true),
+        (40, rail_top - 1, true),
+        // Just above the rail.
+        (100, rail_top, false),
+        (40, rail_top, false),
+    ];
+    for (x, up, met) in cases {
+        let (mut doc, d) = barn_door(60);
+        let b = shelf(&mut doc, x, up);
+        let want = if met { vec![clearance(d, b)] } else { vec![] };
+        assert_eq!(found(&doc), want, "from x = {x} in, {up} nm up");
+    }
+}
+
+/// The leaf's way reaches its standoff and thickness from the mount face in
+/// front of the doorway too: touching there is not meeting.
+#[test]
+fn an_item_before_a_barn_doorway_is_met_within_the_leafs_depth() {
+    let (mut doc, d) = barn_door(60);
+    let face = 2 * IN + 2 * IN + 7 * IN / 4;
+    let b = bench(&mut doc, 1, 46 * IN, face);
+    assert_eq!(found(&doc), vec![]);
+    set_center(&mut doc, b, 70 * IN, face + 12 * IN - 1);
+    assert_eq!(found(&doc), vec![clearance(d, b)]);
+}
+
 #[test]
 fn a_garage_strip_reports_ceiling_items_and_fixed_items_its_panels_reach() {
     let base_doc = || {

@@ -27,6 +27,7 @@ mod garage;
 mod hinged;
 mod slider;
 
+pub(crate) use barn::barn_heights;
 pub use barn::barn_without_rail;
 pub(crate) use fit::check_styles;
 pub use fit::{OpeningFit, opening_fit};
