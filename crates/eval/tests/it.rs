@@ -2,5 +2,6 @@
 //! a file beside this one: add a new file here or it does not run.
 
 mod harness;
+mod light_limit;
 mod scene;
 mod usability;

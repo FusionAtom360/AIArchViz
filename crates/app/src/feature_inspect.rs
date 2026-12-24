@@ -139,6 +139,9 @@ impl App {
                     "Read-only",
                 );
             });
+        if let Some(warning) = archviz_core::light_grid_warning(doc, id) {
+            ui.colored_label(ui.visuals().warn_fg_color, warning);
+        }
         if let (Some((name, text)), Some(schema)) = (asked, schema) {
             self.propose_feature_edit(doc, id, &schema, &name, &text);
         }

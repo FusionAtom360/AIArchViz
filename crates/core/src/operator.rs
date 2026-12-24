@@ -37,13 +37,16 @@ use crate::fixture_model::Fixture;
 use crate::geometry::{WallGeometry, WallProfile, wall_geometry, wall_profiles};
 use crate::identity::Uuid;
 use crate::length::Length;
-use crate::units::GRID_NM;
+use crate::units::{GRID_NM, format_length};
 
 mod check;
+mod limit;
 mod plan;
 mod regen;
 
 use check::{exists, is_target, resolve};
+pub use limit::{GridTooLarge, MAX_GRID_LIGHTS, light_grid_warning};
+pub(crate) use limit::{check_grown, check_new_grid};
 pub(crate) use regen::regenerate;
 use regen::{Geometry, regenerate_one};
 

@@ -47,6 +47,15 @@ impl App {
         match result {
             Ok(session) => {
                 self.message = format!("Opened {}", session.dir().display());
+                // A grid stored before the limit loads and says so (T-650).
+                let doc = session.document();
+                if let Some(warning) = doc
+                    .features
+                    .keys()
+                    .find_map(|id| archviz_core::light_grid_warning(&doc, *id))
+                {
+                    self.message = format!("{}. {warning}", self.message);
+                }
                 self.remember(session.dir());
                 // The level is the user's own for this project: one they
                 // never set here reads as off.

@@ -176,7 +176,8 @@ pub use opening_style::{
     slide_side,
 };
 pub use operator::{
-    ApplyOperator, OperatorSchema, ParameterSchema, RemoveOperator, operator_schemas,
+    ApplyOperator, GridTooLarge, MAX_GRID_LIGHTS, OperatorSchema, ParameterSchema, RemoveOperator,
+    light_grid_warning, operator_schemas,
 };
 pub use out_of_square::{
     OutOfSquare, Report as OutOfSquareReport, TieIn, check as check_out_of_square,

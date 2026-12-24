@@ -150,6 +150,10 @@ pub(super) fn rest(f: &mut Fields<'_>, kind: EntityKind, id: Uuid) -> Result<(),
             let x = doc.features.get(&id).ok_or(gone)?;
             f.text("operator", &x.operator)?;
             f.plain("version", &x.version)?;
+            // Before the children, so that it is on the first page (T-650).
+            if let Some(warning) = crate::operator::light_grid_warning(doc, id) {
+                f.plain("warning", &warning)?;
+            }
             for (key, value) in &x.parameters {
                 f.property("parameter", key, value)?;
             }

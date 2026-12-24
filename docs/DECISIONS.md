@@ -1380,3 +1380,17 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 
 - Detail levels made at export were not built. The overflow counts a model's sections over the area it covers, which fewer triangles do not change, and the GPU is not what makes the long frames (DEC-260). A level that is drawn was not measured.
 - Nanite data in a packaged host with the engine's `NaniteBuilder`: not possible with the installed engine. Referencing the module from the game target fails at once ("Missing precompiled manifest for 'NaniteBuilder' ... can not be referenced in a monolithic precompiled build"), also for `NaniteUtilities` and `QuadricMeshReduction`. It would need an engine built from source. DEC-260's own builder remains the other way.
+
+## DEC-306: A light grid has at most 1,000 lights
+- Date: 2026-12-23
+- Task or spike: T-650 (REVIEW-5 H-5)
+- Spec section: 8.5, 9.8. docs/SPEC.md is not edited.
+- Status: approved by the owner 2026-12-23 ("approve all", answering the recommendation of 1,000 lights per grid, confirmed by timing that size). The points from "Counting" down are Proposed (owner away: recommended taken).
+- Decision: a ceiling light grid may have at most 1,000 lights, over all its rooms. `propose` refuses a grid that is made or edited over it, and a change that grows a room until its grid goes over, naming the count, the limit and the smallest spacing that fits. The count is made before any light is.
+- Counting: the grid points of each room's bounding rectangle, so a room that is not a rectangle may be refused while it would have had somewhat fewer than 1,000 lights.
+- Spacing named: the smallest that fits when the same along X and Y, on the 1/16 in grid.
+- Stored projects: the limit is on what is proposed, not on what is stored, so a log written before it still replays. Such a grid is named in the app when the project opens and on its Inspect tab, and in `get_entity` of the feature. It is not a violation, which would change the published schemas. Its room may shrink and may not grow. Editing one of its parameters applies it again, so the result must be within the limit.
+- Timing: shop main room, release build, 988 lights at 7 15/16 in: propose 129 ms, commit 189 ms, no violations. The refusal at 1/16 in (16,400,384 lights) took under 1 ms. The app's drawing and Unreal with that many lights were not timed.
+- Other operators: none has a count that a parameter drives without limit. A baseboard has one run per stretch between openings and a wall finish one covering per face, both bounded by what is drawn; a floor finish has one per slab. kelvin, lumens, heights and thicknesses make nothing more.
+- Not covered: replaying a hand-made log with a very fine grid still makes every light.
+- Rationale: at 1/16 in the shop's main room asks for 16 million lights, and grids refused for other reasons took over 10 s first.

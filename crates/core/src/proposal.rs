@@ -34,6 +34,7 @@ use crate::identity::{PROJECT_NAMESPACE, Uuid};
 use crate::length::Length;
 use crate::limit::check_command_limit;
 use crate::log::{Event, History, LogEntry, LogError, Staged};
+use crate::operator::GridTooLarge;
 use crate::solver::{
     Conflict, ConstraintReport, FreeClass, LayerA, Member, Outcome, Solution, SolveError, Solver,
     spread_equals,

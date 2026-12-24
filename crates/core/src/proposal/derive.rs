@@ -7,6 +7,8 @@ use super::*;
 pub enum DeriveError {
     Solve(SolveError),
     Geometry(GeometryError),
+    /// A light grid's room grew past what the grid may have (T-650).
+    LightGrid(GridTooLarge),
 }
 
 impl fmt::Display for DeriveError {
@@ -14,6 +16,7 @@ impl fmt::Display for DeriveError {
         match self {
             DeriveError::Solve(e) => write!(f, "cannot solve: {e}"),
             DeriveError::Geometry(e) => write!(f, "cannot check geometry: {e}"),
+            DeriveError::LightGrid(e) => write!(f, "{e}"),
         }
     }
 }
@@ -35,21 +38,30 @@ pub fn derive(document: Document) -> Result<Derived, DeriveError> {
     let solution = LayerA::default()
         .solve(&document)
         .map_err(DeriveError::Solve)?;
-    derive_from(document, solution)
+    derive_from(document, solution, None)
 }
 
 /// [`derive`] for a document being proposed, in which the commands add or
-/// retype the constraints `added` (Q-106).
-pub(super) fn derive_proposed(document: Document, added: &[Uuid]) -> Result<Derived, DeriveError> {
+/// retype the constraints `added` (Q-106). Refuses a light grid that grows
+/// past its limit from what it is in `base` (T-650).
+pub(super) fn derive_proposed(
+    base: &Document,
+    document: Document,
+    added: &[Uuid],
+) -> Result<Derived, DeriveError> {
     let mut added = added.to_vec();
     spread_equals(&document, &mut added);
     let solution = LayerA::default()
         .solve_after(&document, &added)
         .map_err(DeriveError::Solve)?;
-    derive_from(document, solution)
+    derive_from(document, solution, Some(base))
 }
 
-fn derive_from(document: Document, solution: Solution) -> Result<Derived, DeriveError> {
+fn derive_from(
+    document: Document,
+    solution: Solution,
+    base: Option<&Document>,
+) -> Result<Derived, DeriveError> {
     let mut doc = document;
     let mut solution = solution;
     solution.apply_to(&mut doc);
@@ -74,6 +86,10 @@ fn derive_from(document: Document, solution: Solution) -> Result<Derived, Derive
         }
     }
     crate::roof::derive_roofs(&mut doc);
+    // Counted before any light is made (T-650). Replay passes no base.
+    if let Some(base) = base {
+        crate::operator::check_grown(base, &doc).map_err(DeriveError::LightGrid)?;
+    }
     // Operators regenerate their children from what is now solved (8.5).
     crate::operator::regenerate(&mut doc);
     let violations = validate(&doc, MIN_JAMB_DISTANCE).map_err(DeriveError::Geometry)?;

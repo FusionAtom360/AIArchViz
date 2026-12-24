@@ -172,6 +172,11 @@ pub(crate) fn propose_with_context(
                     {
                         args.source = written_source(&next, args, args.source);
                     }
+                    // A light grid is counted before it is made (T-650).
+                    if let Action::ApplyOperator(args) = &r.action {
+                        crate::operator::check_new_grid(&next, args)
+                            .map_err(|error| ProposeError::Command { index, error })?;
+                    }
                     let applied =
                         apply(&next, &r).map_err(|error| ProposeError::Command { index, error })?;
                     // A deletion lists what it removes beyond its set (Q-85 (2)(a)).
@@ -208,7 +213,7 @@ pub(crate) fn propose_with_context(
                 };
                 let request = request.map_err(|error| ProposeError::Move { index, error })?;
                 // Resolve against the solved state so far (8.7).
-                let current = derive_proposed(next.clone(), &added)
+                let current = derive_proposed(base, next.clone(), &added)
                     .map_err(ProposeError::Derive)?
                     .document;
                 let mut outcome = resolve_move(&current, &request)
@@ -303,7 +308,7 @@ pub(crate) fn propose_with_context(
                 }
             }
             spread_equals(&next, &mut added);
-            let d = derive_proposed(next, &added).map_err(ProposeError::Derive)?;
+            let d = derive_proposed(base, next, &added).map_err(ProposeError::Derive)?;
             // A demoted committed measurement no longer holds what it held:
             // list what moves, so the user is asked (Q-106).
             let displaced = d
