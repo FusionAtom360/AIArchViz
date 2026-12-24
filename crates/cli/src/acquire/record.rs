@@ -2,8 +2,9 @@
 //! DEC-271). It is kept for this Windows user on this machine, one file for
 //! one project at one folder path, outside the project folder, so a folder
 //! received from someone else brings no approval with it. No tool writes it.
+//! The auto-commit level is kept here too (T-667).
 
-use archviz_core::Uuid;
+use archviz_core::{AutoCommit, Uuid};
 use archviz_export::sha256_hex;
 
 use super::*;
@@ -47,6 +48,9 @@ struct StoredRecord {
     sites: BTreeMap<String, SourceKind>,
     #[serde(default)]
     folders: BTreeSet<String>,
+    /// The auto-commit level (T-667), absent when off.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    auto_commit: Option<String>,
 }
 
 /// What a record grants.
@@ -55,6 +59,7 @@ pub(crate) struct Granted {
     pub(crate) approvals: Approvals,
     pub(crate) sites: BTreeMap<String, SourceKind>,
     pub(crate) folders: BTreeSet<String>,
+    pub(crate) auto_commit: AutoCommit,
 }
 
 impl Record {
@@ -88,6 +93,11 @@ impl Record {
             approvals: Approvals::from_stored(stored.approvals),
             sites: stored.sites,
             folders: stored.folders,
+            auto_commit: stored
+                .auto_commit
+                .as_deref()
+                .and_then(AutoCommit::parse)
+                .unwrap_or_default(),
         }
     }
 
@@ -96,8 +106,10 @@ impl Record {
         approvals: &Approvals,
         sites: &BTreeMap<String, SourceKind>,
         folders: &BTreeSet<String>,
+        auto_commit: AutoCommit,
     ) -> Result<(), CliError> {
         let stored = StoredRecord {
+            auto_commit: (auto_commit != AutoCommit::Off).then(|| auto_commit.name().to_string()),
             project_id: self.project_id,
             folder: self.folder.clone(),
             approvals: approvals.to_stored(),

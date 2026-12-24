@@ -104,15 +104,17 @@ pub struct AutoCommitRecord {
 }
 
 impl Shared {
-    /// A host for `project`, whose stored auto-commit level it applies.
+    /// A host for `project`, which applies the auto-commit level the user's
+    /// record holds for it.
     pub fn new(project: store::Project, host: Box<dyn Host + Send>) -> Self {
         let mut edit = EditSession::new();
-        edit.set_auto_commit(project.auto_commit());
         let id = project.history.document().project.id;
         let record = host
             .approvals_dir()
             .and_then(|records| Record::of(&records, id, project.dir()));
-        let (approvals, acquisitions) = acquire::load(project.dir(), record);
+        let carried = project.carried_auto_commit();
+        let (approvals, level, acquisitions) = acquire::load(project.dir(), record, carried);
+        edit.set_auto_commit(level);
         Shared {
             project,
             host,
@@ -176,14 +178,6 @@ impl Shared {
             }
         }
         done
-    }
-
-    /// The user's choice of auto-commit level, kept with the project. Only
-    /// the app calls it: no tool does (DEC-42).
-    pub fn set_auto_commit(&mut self, level: AutoCommit) -> Result<(), CliError> {
-        self.project.set_auto_commit(level)?;
-        self.edit.set_auto_commit(level);
-        Ok(())
     }
 
     /// The user's Confirm of a pending proposal (9.4): an edit may then be

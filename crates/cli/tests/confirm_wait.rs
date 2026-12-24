@@ -9,7 +9,7 @@ use std::time::{Duration, Instant};
 use archviz_cli::host::Shared;
 use archviz_cli::tools::{Client, TOOLS, call, commit_waiting, input_schema};
 use archviz_cli::{CliError, ErrorCode, Host, store};
-use archviz_core::{AutoCommit, Uuid};
+use archviz_core::Uuid;
 use serde_json::{Value, json};
 
 struct Fixed(u128);
@@ -87,23 +87,18 @@ fn version(s: &Mutex<Shared>) -> u64 {
 }
 
 /// Done when: the wait is 60 s unless the project says otherwise, is kept
-/// with the project beside the auto-commit level, and writes nothing until
-/// it is set.
+/// with the project, and writes nothing until it is set.
 #[test]
 fn the_wait_defaults_to_sixty_seconds_and_is_kept_with_the_project() {
     let (dir, mut shared) = fresh("default");
     assert!(!dir.join("settings.json").exists());
     assert_eq!(shared.project.confirm_wait(), Duration::from_secs(60));
     shared
-        .set_auto_commit(AutoCommit::Unambiguous)
-        .unwrap_or_else(|e| panic!("{e:?}"));
-    shared
         .set_confirm_wait(Duration::from_secs(5))
         .unwrap_or_else(|e| panic!("{e:?}"));
     drop(shared);
     let again = store::open(&dir).unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(again.confirm_wait(), Duration::from_secs(5));
-    assert_eq!(again.auto_commit(), AutoCommit::Unambiguous, "both kept");
 }
 
 /// The wait is the user's: no tool, schema or description offers it, and no

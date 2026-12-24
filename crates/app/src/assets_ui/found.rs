@@ -7,6 +7,7 @@ use eframe::egui;
 
 use super::{TIER_LABELS, TIERS, dollars};
 use crate::App;
+use crate::review_ui::level_name;
 
 pub(crate) const TITLE: &str = "Approvals in this project folder";
 pub(crate) const GRANT: &str = "Grant the ticked ones";
@@ -34,6 +35,9 @@ pub(crate) fn words(item: &FoundApproval) -> String {
             p.seller,
             dollars(p.price_cents)
         ),
+        FoundApproval::AutoCommit(level) => {
+            format!("Auto-commit without Confirm: {}", level_name(*level))
+        }
     }
 }
 
@@ -89,6 +93,8 @@ impl App {
                 Ok(()) => "Granted.".to_string(),
                 Err(why) => format!("Not all granted: {why}"),
             };
+            // The selector shows the level now in effect.
+            self.settings.auto_commit = session.auto_commit();
         }
     }
 }

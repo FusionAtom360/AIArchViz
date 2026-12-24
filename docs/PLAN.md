@@ -1887,9 +1887,14 @@ Order: T-649 first, and before T-631, which would otherwise make a planted proje
 - Build: check each finding of docs/REVIEW-5.md against what was done, and run its probes again. The owner approves the `phase-5` tag.
 - Done when: every finding has a closing task or a DECISIONS.md entry, and the tag is on origin.
 
+**T-667 A project folder cannot set the auto-commit level.** Spec 9.4, 10.4; Q-331; DEC-42, DEC-271. Approved by the owner 2026-12-23 ("Q-331: approved").
+
+- Build: the auto-commit level leaves `settings.json` for the record of the user's approvals that T-649 built, by the same rules. A level found in the project folder is never used: it is listed with the folder's other approvals, and the user grants it again or not. A moved or copied project starts at off. No tool can write it. The folder keeps its other settings.
+- Done when: tests show that a project folder carrying `all_but_blocked` gets the default level and commits nothing without Confirm, that an existing project's level can be granted again, that a copied folder does not inherit it, and that the settings the folder may keep are unchanged.
+
 | REVIEW-5 finding | Task |
 | --- | --- |
-| H-1 | T-649, before T-631 |
+| H-1 | T-649, before T-631; T-667 for the auto-commit level |
 | H-2 | T-655 |
 | H-3 | T-656, T-657 |
 | H-4 | T-652 |

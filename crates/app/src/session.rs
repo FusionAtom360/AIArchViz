@@ -237,11 +237,12 @@ impl Session {
 
     /// The project's auto-commit level (DEC-42).
     pub fn auto_commit(&self) -> AutoCommit {
-        self.lock().project.auto_commit()
+        self.lock().edit.auto_commit()
     }
 
-    /// Stores the user's choice of auto-commit level with the project. The
-    /// review panel's selector is the only caller; no tool reaches it.
+    /// Stores the user's choice of auto-commit level in their record for this
+    /// project (T-667). The review panel's selector is the only caller; no
+    /// tool reaches it.
     pub fn set_auto_commit(&self, level: AutoCommit) -> Result<(), String> {
         self.lock().set_auto_commit(level).map_err(|e| e.message)
     }

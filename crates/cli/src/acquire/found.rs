@@ -1,7 +1,8 @@
-//! Approvals a project folder still carries in `assets.json`, from before
-//! T-649 or from whoever sent the folder. None is in effect. The app lists
-//! them once and the user grants each again or not; the answer takes them out
-//! of the file.
+//! Approvals a project folder still carries in `assets.json`, and the
+//! auto-commit level in `settings.json` (T-667), from before those tasks or
+//! from whoever sent the folder. None is in effect. The app lists them once
+//! and the user grants each again or not; the answer takes them out of the
+//! files.
 
 use super::*;
 use crate::gate::DEFAULT_ALLOWLIST;
@@ -20,6 +21,8 @@ pub enum FoundApproval {
     CapCents(u64),
     /// A purchase marked as approved.
     Purchase(Purchase),
+    /// The level at which the assistant commits without Confirm.
+    AutoCommit(AutoCommit),
 }
 
 /// The list, in the order they are granted: a domain before its approval,
@@ -28,6 +31,7 @@ pub(super) fn list(
     approvals: &StoredApprovals,
     sites: &BTreeMap<String, SourceKind>,
     folders: &BTreeSet<String>,
+    level: AutoCommit,
 ) -> Vec<FoundApproval> {
     let mut out: Vec<FoundApproval> = sites
         .iter()
@@ -61,6 +65,9 @@ pub(super) fn list(
             .iter()
             .map(|p| FoundApproval::Purchase(p.clone())),
     );
+    if level != AutoCommit::Off {
+        out.push(FoundApproval::AutoCommit(level));
+    }
     out
 }
 
@@ -82,8 +89,11 @@ impl Shared {
                 failed.push(e.message);
             }
         }
-        let library = &self.acquisitions.library;
-        write_assets(self.project.dir(), library, &[])?;
+        // A folder that carries only a level has no `assets.json` to rewrite.
+        if self.project.dir().join(ASSETS_FILE).exists() {
+            write_assets(self.project.dir(), &self.acquisitions.library, &[])?;
+        }
+        self.project.drop_carried_auto_commit()?;
         if failed.is_empty() {
             Ok(())
         } else {
@@ -102,6 +112,7 @@ impl Shared {
             FoundApproval::Folder(folder) => self.add_folder(Path::new(folder)),
             FoundApproval::AgentTier(tier) => self.set_agent_tier(*tier),
             FoundApproval::CapCents(cap) => self.set_cap_cents(*cap),
+            FoundApproval::AutoCommit(level) => self.set_auto_commit(*level),
             FoundApproval::Purchase(purchase) => {
                 let mut next = self.approvals.clone();
                 let id = next.request_purchase(purchase.clone()).map_err(refusal)?;

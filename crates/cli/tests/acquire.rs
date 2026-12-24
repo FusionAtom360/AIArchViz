@@ -191,4 +191,5 @@ fn strings(v: &Value, plain: &mut Vec<String>, marked: &mut Vec<String>) {
 mod fetching;
 use fetching::{FILE_URL, fetch};
 mod approvals;
+mod auto_level;
 mod review;

@@ -6,6 +6,7 @@ use std::collections::BTreeMap;
 use archviz_cli::acquire::{FoundApproval, record_file, user_approvals_dir};
 use archviz_cli::sources::{SourceKind, Status};
 use archviz_cli::tools::Tier;
+use archviz_core::AutoCommit;
 
 use super::review::ask;
 use super::*;
@@ -37,6 +38,7 @@ fn record(dir: &Path) -> PathBuf {
 }
 
 fn assert_nothing_granted(shared: &Shared) {
+    assert_eq!(shared.edit.auto_commit(), AutoCommit::Off);
     assert_eq!(shared.approvals.agent_tier(), Tier::T2);
     assert!(shared.approvals.approved_domains().is_empty());
     assert_eq!(shared.approvals.allowed_domains(), ["tormach.com"]);
@@ -56,7 +58,8 @@ fn grant_something(shared: &mut Shared, folder: &Path) {
         .and_then(|()| shared.add_site("maker.example", SourceKind::Manufacturer))
         .and_then(|()| shared.add_folder(folder))
         .and_then(|()| shared.set_agent_tier(Tier::T4))
-        .and_then(|()| shared.set_cap_cents(5_000));
+        .and_then(|()| shared.set_cap_cents(5_000))
+        .and_then(|()| shared.set_auto_commit(AutoCommit::AllButBlocked));
     done.unwrap_or_else(|e| panic!("{}", e.message));
 }
 

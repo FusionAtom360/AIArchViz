@@ -19,12 +19,15 @@ use archviz_core::{
 
 use crate::{CliError, ErrorCode};
 
-/// The project's settings (T-322, T-324, T-666):
-/// `{"auto_commit": "<level>", "confirm_wait_ms": <n>, "auto_package": <b>}`.
-/// A project written before the settings has no such file, which reads as
-/// auto-commit off, a wait of [`DEFAULT_CONFIRM_WAIT`] and the scene package
-/// kept up to date, as does a field that is missing or not understood. Only
-/// the app writes it.
+/// The project's settings (T-324, T-666):
+/// `{"confirm_wait_ms": <n>, "auto_package": <b>}`. A project written before
+/// the settings has no such file, which reads as a wait of
+/// [`DEFAULT_CONFIRM_WAIT`] and the scene package kept up to date, as does a
+/// field that is missing or not understood. Only the app writes it.
+///
+/// The auto-commit level is not kept here (T-667): the folder may come from
+/// someone else. An `auto_commit` found in the file is never used; it stays
+/// until the user has answered it ([`Project::carried_auto_commit`]).
 const SETTINGS: &str = "settings.json";
 /// How long commit_proposal waits for the user's Confirm unless the project
 /// says otherwise (T-324).
@@ -42,7 +45,8 @@ pub struct Project {
     /// Length in bytes of the committed log, up to its last newline.
     log_len: u64,
     pub history: History,
-    auto_commit: AutoCommit,
+    /// The level the folder names, not yet answered; off when none.
+    carried_level: AutoCommit,
     confirm_wait: Duration,
     auto_package: bool,
 }
@@ -57,7 +61,7 @@ fn read_settings(dir: &Path) -> serde_json::Value {
 
 /// The level `dir`'s settings file names; off when there is none or it
 /// names no level.
-fn read_auto_commit(dir: &Path) -> AutoCommit {
+fn read_carried_level(dir: &Path) -> AutoCommit {
     read_settings(dir)["auto_commit"]
         .as_str()
         .and_then(AutoCommit::parse)
@@ -208,23 +212,26 @@ pub fn open(dir: &Path) -> Result<Project, CliError> {
         _lock: lock,
         log_len,
         history,
-        auto_commit: read_auto_commit(dir),
+        carried_level: read_carried_level(dir),
         confirm_wait: read_confirm_wait(dir),
         auto_package: read_auto_package(dir),
     })
 }
 
 impl Project {
-    /// The auto-commit level of this project (T-322).
-    pub fn auto_commit(&self) -> AutoCommit {
-        self.auto_commit
+    /// The auto-commit level the folder names and the user has not yet
+    /// answered (T-667). It is in effect nowhere; off when there is none.
+    pub(crate) fn carried_auto_commit(&self) -> AutoCommit {
+        self.carried_level
     }
 
-    /// Stores the level in the project's settings file, whole or not at
-    /// all. Called by the app from the user's choice only.
-    pub fn set_auto_commit(&mut self, level: AutoCommit) -> Result<(), CliError> {
-        self.write_settings(level, self.confirm_wait, self.auto_package)?;
-        self.auto_commit = level;
+    /// Takes the carried level out of the settings file, once the user has
+    /// answered it.
+    pub(crate) fn drop_carried_auto_commit(&mut self) -> Result<(), CliError> {
+        if self.carried_level != AutoCommit::Off {
+            self.write_settings(AutoCommit::Off, self.confirm_wait, self.auto_package)?;
+            self.carried_level = AutoCommit::Off;
+        }
         Ok(())
     }
 
@@ -233,10 +240,10 @@ impl Project {
         self.confirm_wait
     }
 
-    /// Stores the wait with the project, as the level is. Called by the app
-    /// from the user's choice only.
+    /// Stores the wait with the project. Called by the app from the user's
+    /// choice only.
     pub fn set_confirm_wait(&mut self, wait: Duration) -> Result<(), CliError> {
-        self.write_settings(self.auto_commit, wait, self.auto_package)?;
+        self.write_settings(self.carried_level, wait, self.auto_package)?;
         self.confirm_wait = wait;
         Ok(())
     }
@@ -246,24 +253,29 @@ impl Project {
         self.auto_package
     }
 
-    /// Stores that choice with the project, as the level is. Called by the
+    /// Stores that choice with the project, as the wait is. Called by the
     /// app from the user's choice only.
     pub fn set_auto_package(&mut self, on: bool) -> Result<(), CliError> {
-        self.write_settings(self.auto_commit, self.confirm_wait, on)?;
+        self.write_settings(self.carried_level, self.confirm_wait, on)?;
         self.auto_package = on;
         Ok(())
     }
 
-    /// The settings file, whole or not at all.
+    /// The settings file, whole or not at all. `carried` is written only
+    /// while it waits for the user's answer.
     fn write_settings(
         &self,
-        level: AutoCommit,
+        carried: AutoCommit,
         wait: Duration,
         package: bool,
     ) -> Result<(), CliError> {
+        let level = if carried == AutoCommit::Off {
+            String::new()
+        } else {
+            format!("\"auto_commit\":\"{}\",", carried.name())
+        };
         let text = format!(
-            "{{\"auto_commit\":\"{}\",\"confirm_wait_ms\":{},\"auto_package\":{package}}}\n",
-            level.name(),
+            "{{{level}\"confirm_wait_ms\":{},\"auto_package\":{package}}}\n",
             wait.as_millis()
         );
         let temp = self.dir.join(format!("{SETTINGS}.tmp"));

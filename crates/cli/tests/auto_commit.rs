@@ -1,6 +1,7 @@
-//! Auto-commit levels in the host (T-322, spec 9.4, DEC-42): the level is a
-//! per-project setting, off for a project written before it, changed only
-//! through `Shared::set_auto_commit` (the app), never by a tool.
+//! Auto-commit levels in the host (T-322, spec 9.4, DEC-42): the level is
+//! the user's, per project, off until they set it, changed only through
+//! `Shared::set_auto_commit` (the app), never by a tool. Where it is kept is
+//! tested with the other approvals (`acquire/auto_level.rs`, T-667).
 
 use std::path::PathBuf;
 
@@ -60,46 +61,32 @@ fn ok(r: Result<Value, archviz_cli::CliError>) -> Value {
 fn a_project_with_no_setting_reads_as_off() {
     let (dir, shared) = fresh("default");
     assert!(!dir.join("settings.json").exists());
-    assert_eq!(shared.project.auto_commit(), AutoCommit::Off);
     assert_eq!(shared.edit.auto_commit(), AutoCommit::Off);
 }
 
-/// The level belongs to the project: it survives a reopen and a copy, and a
-/// file that does not name a level reads as off.
+/// The level is never written to the project folder (T-667), so a host that
+/// names no record folder keeps it only while the project is open. A file
+/// that names no known level offers none.
 #[test]
-fn the_level_is_kept_with_the_project() {
+fn the_level_is_not_kept_in_the_project_folder() {
     let (dir, mut shared) = fresh("kept");
     shared
         .set_auto_commit(AutoCommit::AllButBlocked)
         .unwrap_or_else(|e| panic!("{e:?}"));
     assert_eq!(shared.edit.auto_commit(), AutoCommit::AllButBlocked);
-    let copy = dir.with_extension("copy");
-    let _ = std::fs::remove_dir_all(&copy);
-    shared
-        .project
-        .copy_to(&copy)
-        .unwrap_or_else(|e| panic!("{e:?}"));
+    assert!(!dir.join("settings.json").exists());
     drop(shared);
-    let reopened = Shared::new(
-        store::open(&dir).unwrap_or_else(|e| panic!("{e:?}")),
-        Box::new(Fixed(0)),
-    );
-    assert_eq!(reopened.edit.auto_commit(), AutoCommit::AllButBlocked);
-    drop(reopened);
-    let copied = store::open(&copy).unwrap_or_else(|e| panic!("{e:?}"));
-    assert_eq!(copied.auto_commit(), AutoCommit::AllButBlocked);
-    drop(copied);
     std::fs::write(
         dir.join("settings.json"),
         "{\"auto_commit\":\"everything\"}",
     )
     .unwrap_or_else(|e| panic!("{e}"));
-    let odd = store::open(&dir).unwrap_or_else(|e| panic!("{e:?}"));
-    assert_eq!(
-        odd.auto_commit(),
-        AutoCommit::Off,
-        "an unknown level is off"
+    let odd = Shared::new(
+        store::open(&dir).unwrap_or_else(|e| panic!("{e:?}")),
+        Box::new(Fixed(0)),
     );
+    assert_eq!(odd.edit.auto_commit(), AutoCommit::Off);
+    assert!(odd.found_approvals().is_empty());
 }
 
 /// Done when: the setting cannot be changed through any tool. Every tool is
@@ -137,7 +124,6 @@ fn no_tool_changes_the_setting() {
         }
     }
     assert_eq!(shared.edit.auto_commit(), AutoCommit::Off);
-    assert_eq!(shared.project.auto_commit(), AutoCommit::Off);
     assert!(!dir.join("settings.json").exists());
 }
 

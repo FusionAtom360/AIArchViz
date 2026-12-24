@@ -74,10 +74,16 @@ pub(super) fn io(e: &std::io::Error) -> CliError {
     CliError::new(ErrorCode::Io, e.to_string())
 }
 
-/// The library the project folder `dir` keeps, and what `record` grants.
-/// Nothing in the folder grants anything. A missing `assets.json` is an empty
-/// library; an unreadable one is set aside as `assets.json.bad`.
-pub(crate) fn load(dir: &Path, record: Option<Record>) -> (Approvals, Acquisitions) {
+/// The library the project folder `dir` keeps, and what `record` grants: the
+/// approvals and the auto-commit level. Nothing in the folder grants anything;
+/// the `carried` level its settings name is only listed. A missing
+/// `assets.json` is an empty library; an unreadable one is set aside as
+/// `assets.json.bad`.
+pub(crate) fn load(
+    dir: &Path,
+    record: Option<Record>,
+    carried: AutoCommit,
+) -> (Approvals, AutoCommit, Acquisitions) {
     let path = dir.join(ASSETS_FILE);
     let stored = match fs::read(&path) {
         Err(_) => StoredFile::default(),
@@ -87,16 +93,16 @@ pub(crate) fn load(dir: &Path, record: Option<Record>) -> (Approvals, Acquisitio
         }),
     };
     let granted = record.as_ref().map(Record::load).unwrap_or_default();
-    let carried = stored.approvals.unwrap_or_default();
+    let approvals = stored.approvals.unwrap_or_default();
     let acquisitions = Acquisitions {
         library: stored.library,
         sites: granted.sites,
         folders: granted.folders,
         record,
-        found: found::list(&carried, &stored.sites, &stored.folders),
+        found: found::list(&approvals, &stored.sites, &stored.folders, carried),
         ..Acquisitions::default()
     };
-    (granted.approvals, acquisitions)
+    (granted.approvals, granted.auto_commit, acquisitions)
 }
 
 /// Writes `assets.json`: the library, and `found` while it is unanswered.
@@ -128,6 +134,8 @@ pub(super) fn write_assets(
             FoundApproval::AgentTier(tier) => a.agent_tier = tier_number(*tier),
             FoundApproval::CapCents(cap) => a.cap_cents = *cap,
             FoundApproval::Purchase(purchase) => a.purchases.push(purchase.clone()),
+            // Stays in `settings.json`.
+            FoundApproval::AutoCommit(_) => {}
         }
     }
     write_json(&dir.join(ASSETS_FILE), &stored)
@@ -171,7 +179,7 @@ impl Shared {
     pub(crate) fn keep(&mut self, next: Approvals) -> Result<(), CliError> {
         let a = &self.acquisitions;
         if let Some(record) = &a.record {
-            record.save(&next, &a.sites, &a.folders)?;
+            record.save(&next, &a.sites, &a.folders, self.edit.auto_commit())?;
         }
         self.approvals = next;
         Ok(())
@@ -184,10 +192,21 @@ impl Shared {
         folders: BTreeSet<String>,
     ) -> Result<(), CliError> {
         if let Some(record) = &self.acquisitions.record {
-            record.save(&self.approvals, &sites, &folders)?;
+            record.save(&self.approvals, &sites, &folders, self.edit.auto_commit())?;
         }
         self.acquisitions.sites = sites;
         self.acquisitions.folders = folders;
+        Ok(())
+    }
+
+    /// The user's choice of auto-commit level, kept in their record for this
+    /// project (T-667). Only the app calls it: no tool does (DEC-42).
+    pub fn set_auto_commit(&mut self, level: AutoCommit) -> Result<(), CliError> {
+        let a = &self.acquisitions;
+        if let Some(record) = &a.record {
+            record.save(&self.approvals, &a.sites, &a.folders, level)?;
+        }
+        self.edit.set_auto_commit(level);
         Ok(())
     }
 

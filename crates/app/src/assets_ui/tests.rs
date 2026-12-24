@@ -393,3 +393,29 @@ fn approvals_in_the_project_folder_are_listed_and_granted_only_when_ticked() {
     let text = shown(&ctx, &mut app);
     assert!(!text.iter().any(|t| t == found::TITLE), "{text:?}");
 }
+
+/// T-667: a level the folder names is listed and not used; granting it puts
+/// the selector at that level.
+#[test]
+fn a_level_in_the_project_folder_is_listed_and_shown_only_once_granted() {
+    use archviz_core::AutoCommit;
+    let (ctx, mut app, _) = shop_app("assets-found-level");
+    let dir = session(&app).dir().to_path_buf();
+    app.session = None;
+    std::fs::write(
+        dir.join("settings.json"),
+        r#"{"auto_commit": "all_but_blocked", "confirm_wait_ms": 0}"#,
+    )
+    .unwrap_or_else(|e| panic!("{e}"));
+    app.opened(crate::session::Session::open(&dir, Box::new(|| {})));
+    shown(&ctx, &mut app);
+    let text = shown(&ctx, &mut app);
+    let line = "Auto-commit without Confirm: All but blocked";
+    assert!(text.iter().any(|t| t == line), "{text:?}");
+    assert_eq!(app.settings.auto_commit, AutoCommit::Off);
+    assert_eq!(session(&app).auto_commit(), AutoCommit::Off);
+    click_on(&ctx, &mut app, line);
+    click_on(&ctx, &mut app, found::GRANT);
+    assert_eq!(session(&app).auto_commit(), AutoCommit::AllButBlocked);
+    assert_eq!(app.settings.auto_commit, AutoCommit::AllButBlocked);
+}

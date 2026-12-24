@@ -1261,6 +1261,7 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - The app is the host that reads the record; the MCP server reaches it through the app. A host that names no record folder keeps approvals only while the project is open.
 - Rationale: a folder from someone else must not approve a domain, a cap or a tier.
 - Not changed: `settings.json` (auto-commit level, confirm wait) stays in the project folder; see Q-331.
+- Changed later: T-667 moves the auto-commit level into the record (DEC-286).
 
 ## DEC-266: A barn leaf's free wall runs on where the wall carries straight on
 - Date: 2026-12-23
@@ -1290,3 +1291,11 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - A ceiling with no stated elevation, in a room under a roof whose underside comes below the storey's ceiling height, is set flat at the lowest underside over the room less its thickness, down to the 1/16 in grid, as Proposed. This holds for the Room tool too. In the shop's Extension this is 8'-0 1/4" under a roof falling from 9' to 8'.
 - Rationale: the storey's ceiling height (9') put the Extension's ceiling through the roof. A ceiling has one elevation, so it cannot follow the slope.
 - Consequence: such a ceiling no longer follows the storey's height (DEC-21) and does not follow a later change of the roof. A sloped ceiling would need a core change and is not done. The assistant's create_ceiling is unchanged. The words do not start with "Add", which the operator buttons do.
+
+## DEC-286: The auto-commit level is kept with the user's approvals
+- Date: 2026-12-23
+- Task or spike: T-667 (Q-331)
+- Spec section: 9.4, 10.4. docs/SPEC.md is not edited. Changes where DEC-42 keeps the level and extends DEC-271.
+- Status: approved by the owner 2026-12-23 ("Q-331: approved").
+- Decision: the level is kept in the DEC-271 record, by its rules; off is not written. `settings.json` keeps the confirm wait and T-666's scene package switch. An `auto_commit` found there is never used: it is listed with the folder's other approvals, and the answer (grant or none) takes it out of the file. Until answered it stays through other changes of the settings. Every project that had a level before this task therefore starts at off and lists it once.
+- Rationale: a folder from someone else must not make the assistant commit without Confirm.
