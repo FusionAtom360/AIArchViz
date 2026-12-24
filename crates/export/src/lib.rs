@@ -9,7 +9,7 @@ mod type_model;
 
 pub use dxf::{DxfError, inches, parse_inches, write_dxf};
 pub use gltf::{
-    Face, GltfError, Solid, covering_solids, solids, unrailed_doors, wall_face, write_glb,
+    Face, GltfError, Solid, covering_solids, opening_items, solids, wall_face, write_glb,
 };
 pub use ifc::{IfcError, write_ifc};
 pub use model_glb::{MeshPrimitive, ModelFile, read_model_glb, read_model_mesh, write_model_glb};

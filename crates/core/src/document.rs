@@ -82,15 +82,19 @@ pub enum ViolationKind {
     /// A barn leaf has too little free wall, or another opening, on its
     /// slide side (DEC-62).
     BarnSlide,
+    /// A door or window that cannot be built in its style at its size, and
+    /// so is drawn plain (T-651).
+    OpeningStyle,
 }
 
 impl ViolationKind {
     /// Whether an unacknowledged violation of this kind blocks commit (7.7);
-    /// the door kinds are advisory (DEC-62).
+    /// the door kinds are advisory (DEC-62), and so is a style that cannot
+    /// be built (T-651).
     pub fn blocks_commit(self) -> bool {
         !matches!(
             self,
-            ViolationKind::DoorClearance | ViolationKind::BarnSlide
+            ViolationKind::DoorClearance | ViolationKind::BarnSlide | ViolationKind::OpeningStyle
         )
     }
 }

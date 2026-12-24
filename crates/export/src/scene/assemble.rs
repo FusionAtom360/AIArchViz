@@ -159,7 +159,7 @@ pub(super) fn scene_and_assets(
         lights: lights(doc)?,
         proposed_items: {
             let mut items = package_proposed_items(doc)?;
-            items.extend(gltf::rail_items(&all));
+            items.extend(gltf::opening_notes(&all));
             items
         },
         camera_bookmarks,

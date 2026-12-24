@@ -24,6 +24,9 @@
 //! 6. every styled door's clearance zone is clear (`door_zone`; DEC-62);
 //!    these violations are advisory.
 //!
+//! 7. every styled door and window can be built in its style at its size
+//!    (`opening_model`; T-651); advisory too, and it is then drawn plain.
+//!
 //! Each violation has a key (kind and sorted entity ids). A violation whose
 //! key is in the document's `acknowledged` set does not block commit (Q-28).
 
@@ -71,6 +74,8 @@ pub enum Detail {
     },
     /// Less free wall beside a barn door than its leaf needs (DEC-62).
     SlideTooShort { free: Length, needed: Length },
+    /// Why a door or window cannot be built in its style; it is drawn plain.
+    StyleDoesNotFit { why: String },
 }
 
 /// What is wrong with a wall that follows a roof (DEC-6).
@@ -243,6 +248,9 @@ pub fn validate(document: &Document, min_jamb: Length) -> Result<Vec<Violation>,
     // 6. Door clearance zones, which never block (DEC-62). Two barn doors
     // may each report the other, under one key.
     crate::door_zone::check_doors(&sound, &geometry, &mut found)?;
+
+    // 7. Styles that cannot be built, which never block.
+    crate::opening_model::check_styles(&sound, &geometry, &mut found);
 
     found.sort_by(|a, b| a.0.cmp(&b.0));
     found.dedup_by(|a, b| a.0 == b.0);

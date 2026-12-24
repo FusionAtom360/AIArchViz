@@ -188,6 +188,94 @@ fn a_door_drawn_without_its_rail_is_counted() {
     let _ = std::fs::remove_dir_all(out.parent().unwrap_or(&out));
 }
 
+/// REVIEW-5 H-6 (T-651): each of its four openings is listed when proposed
+/// and by `validate`, and every format still exports.
+#[test]
+fn an_opening_that_does_not_fit_its_style_is_listed_and_exported() {
+    const IN: i64 = 25_400_000;
+    let dir = shop("plain-style");
+    let out = dir.with_file_name("out");
+    std::fs::create_dir_all(&out).unwrap_or_else(|e| panic!("{e}"));
+    let doc = document(&dir);
+    let of = |kind| {
+        doc.openings
+            .iter()
+            .filter(move |(_, o)| o.kind == kind)
+            .map(|(id, _)| *id)
+    };
+    let mut doors = of(OpeningKind::Door);
+    let mut next_door = || doors.next().unwrap_or_else(|| panic!("a door"));
+    let window = of(OpeningKind::Window)
+        .next()
+        .unwrap_or_else(|| panic!("a window"));
+    let narrow = next_door();
+    let low = next_door();
+    let hinged = json!({"kind": "hinged"});
+    let cases = [
+        (narrow, hinged.clone(), 12 * IN, 80 * IN),
+        (low, hinged, 32 * IN, 30 * IN),
+        (window, json!({"kind": "slider_2"}), 4 * IN, 4 * IN),
+    ];
+    let count_before = proposed_items(&document(&dir)).map_or(0, |p| p.len());
+    let mut commands = Vec::new();
+    for (i, (opening, style, width, height)) in cases.iter().enumerate() {
+        for (j, (kind, args)) in [
+            (
+                "set_opening_size",
+                json!({"opening": opening, "width": width, "height": height}),
+            ),
+            (
+                "set_opening_style",
+                json!({"opening": opening, "style": style}),
+            ),
+        ]
+        .into_iter()
+        .enumerate()
+        {
+            let n = i * 2 + j;
+            commands.push(json!({
+                "kind": kind,
+                "id": format!("00000000-0000-4000-8000-00000065100{n}"),
+                "idempotency_key": format!("00000000-0000-4000-8000-00000065200{n}"),
+                "args": args,
+            }));
+        }
+    }
+    let request = json!({"action": {"kind": "commands", "commands": commands},
+        "actor": "test", "timestamp_ms": 1000});
+    let styled = |result: &Value| {
+        result
+            .as_array()
+            .into_iter()
+            .flatten()
+            .filter(|v| v["key"]["kind"] == "opening_style")
+            .count()
+    };
+    let proposed = json!({"action": request["action"]});
+    let (r, status) = archviz("propose", &dir, &proposed.to_string());
+    assert_eq!(status, 0, "{r}");
+    assert_eq!(styled(&r["result"]["violations"]), 3, "{r}");
+    let (r, status) = archviz("apply", &dir, &request.to_string());
+    assert_eq!(status, 0, "{r}");
+    let (r, status) = archviz("validate", &dir, "");
+    assert_eq!(status, 0, "{r}");
+    assert_eq!(styled(&r["result"]["violations"]), 3, "{r}");
+    assert_eq!(r["result"]["blocks_commit"], false, "{r}");
+
+    let count = proposed_items(&document(&dir)).map_or(0, |p| p.len());
+    assert!(count >= count_before);
+    for (format, name, extra) in [
+        ("dxf", "a.dxf", 0),
+        ("glb", "a.glb", 3),
+        ("scene_package", "s", 3),
+    ] {
+        let (r, status) = archviz("export", &dir, &self::request(format, &out.join(name)));
+        assert_eq!(status, 0, "{r}");
+        assert_eq!(r["result"]["proposed_items"], count + extra, "{format}");
+    }
+    let _ = std::fs::remove_dir_all(out.parent().unwrap_or(&out));
+}
+
 #[test]
 fn a_model_with_nothing_proposed_is_not_provisional() {
     let dir = temp("plain").join("project");

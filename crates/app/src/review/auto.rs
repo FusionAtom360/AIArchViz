@@ -61,7 +61,15 @@ impl Review {
             "violation not accepted",
             "violations not accepted",
         );
-        count(advisory.len(), "door warning", "door warnings");
+        let (plain, door): (Vec<&Mark>, Vec<&Mark>) = advisory
+            .into_iter()
+            .partition(|m| m.key.kind == ViolationKind::OpeningStyle);
+        count(door.len(), "door warning", "door warnings");
+        count(
+            plain.len(),
+            "door or window drawn plain",
+            "doors or windows drawn plain",
+        );
         out
     }
 

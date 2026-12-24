@@ -22,11 +22,14 @@ use crate::model_mesh::{MODEL_UNIT, ModelMaterial, StoredModel, StoredPrimitive,
 use crate::units::format_length;
 
 mod barn;
+mod fit;
 mod garage;
 mod hinged;
 mod slider;
 
 pub use barn::barn_without_rail;
+pub(crate) use fit::check_styles;
+pub use fit::{OpeningFit, opening_fit};
 
 /// A point of an opening model, in its local frame.
 pub type ModelPoint = [Length; 3];

@@ -78,6 +78,11 @@
           "const": "drawn_without_rail",
           "description": "A barn door with no wall to slide along, so its model has no rail.",
           "type": "string"
+        },
+        {
+          "const": "drawn_plain",
+          "description": "A door or window whose style cannot be built at its size, so it is a\nflat leaf or a single pane.",
+          "type": "string"
         }
       ]
     },

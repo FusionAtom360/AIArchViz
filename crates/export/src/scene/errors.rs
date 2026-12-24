@@ -60,6 +60,7 @@ pub(super) fn packaging_why(reason: Reason) -> Option<&'static str> {
         Reason::ProposedDefault
         | Reason::Missing
         | Reason::Underconstrained
-        | Reason::DrawnWithoutRail => None,
+        | Reason::DrawnWithoutRail
+        | Reason::DrawnPlain => None,
     }
 }

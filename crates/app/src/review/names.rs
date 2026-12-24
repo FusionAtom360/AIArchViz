@@ -175,7 +175,11 @@ impl<'a> Names<'a> {
                 .iter()
                 .map(|(k, v)| {
                     let inner = self.detail(Some(k), v);
-                    let k = k.replace('_', " ");
+                    // "style does not fit because the door is too small".
+                    let k = match k.as_str() {
+                        "why" => "because".to_string(),
+                        k => k.replace('_', " "),
+                    };
                     if inner.is_empty() {
                         k
                     } else {

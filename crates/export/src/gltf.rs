@@ -34,13 +34,14 @@
 //! The GLB of a provisional model lists its Proposed items (spec 7.4) in the
 //! root `extras.proposed_items`, serialized as in scene.json; the per-element
 //! GLBs of the Scene Package do not, since scene.json carries the list. Both
-//! also list each barn door drawn without its rail (T-556).
+//! also list each barn door drawn without its rail (T-556) and each door or
+//! window drawn plain because its style cannot be built (T-651).
 
 use std::fmt;
 
 use archviz_core::{
     Axis, CanonicalError, DatumGeometry, Direction, Document, Function, GeometryError, Length,
-    LimitError, OpeningKind, OpeningModelError, Point, RoofProblem, SpaceError, Uuid, WallSide,
+    LimitError, OpeningKind, Point, RequiredParameter, RoofProblem, SpaceError, Uuid, WallSide,
     boundary_outline, check_document_limit, footprint, height_range, proposed_items, roof_geometry,
     roof_outline, wall_geometry, wall_profiles,
 };
@@ -67,8 +68,6 @@ pub enum GltfError {
     Triangulation(Uuid),
     Overflow,
     Canonical(CanonicalError),
-    /// A styled door or window has no model.
-    OpeningModel(Uuid, OpeningModelError),
 }
 
 impl fmt::Display for GltfError {
@@ -85,7 +84,6 @@ impl fmt::Display for GltfError {
             GltfError::Triangulation(id) => write!(f, "a face of {id} cannot be triangulated"),
             GltfError::Overflow => f.write_str("a coordinate is out of range"),
             GltfError::Canonical(e) => write!(f, "{e}"),
-            GltfError::OpeningModel(id, e) => write!(f, "opening {id}: {e}"),
         }
     }
 }
@@ -118,6 +116,8 @@ pub(crate) struct Element {
     pub(crate) prisms: Vec<Prism>,
     /// The procedural model of a styled door or window.
     pub(crate) opening: Option<openings::PlacedOpening>,
+    /// The Proposed item of a door or window not drawn as its style says.
+    note: Option<RequiredParameter>,
     /// The way a wall runs, which tells its faces apart (T-584).
     pub(super) runs: Option<Direction>,
 }
@@ -133,6 +133,7 @@ impl Element {
             at: [0, 0, 0],
             prisms: Vec::new(),
             opening: None,
+            note: None,
             runs: None,
         }
     }
@@ -175,8 +176,8 @@ pub(crate) use encode::elements;
 pub use encode::{Face, Solid, solids, write_glb};
 pub(crate) use encode::{element_glb, elements_with};
 use geometry::*;
-pub use openings::unrailed_doors;
-pub(crate) use openings::{PlacedOpening, rail_items};
+pub use openings::opening_items;
+pub(crate) use openings::{PlacedOpening, opening_notes};
 use others::*;
 pub use walls::wall_face;
 use walls::*;

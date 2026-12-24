@@ -14,6 +14,7 @@ use proptest::prelude::*;
 
 mod plan;
 mod run;
+mod style;
 mod violations;
 
 pub(super) const WALL: Uuid = Uuid::from_bytes([2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);

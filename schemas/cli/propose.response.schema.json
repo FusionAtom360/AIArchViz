@@ -2759,6 +2759,27 @@
             "slide_too_short"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Why a door or window cannot be built in its style; it is drawn plain.",
+          "properties": {
+            "style_does_not_fit": {
+              "properties": {
+                "why": {
+                  "type": "string"
+                }
+              },
+              "required": [
+                "why"
+              ],
+              "type": "object"
+            }
+          },
+          "required": [
+            "style_does_not_fit"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -5983,6 +6004,11 @@
         {
           "const": "barn_slide",
           "description": "A barn leaf has too little free wall, or another opening, on its\nslide side (DEC-62).",
+          "type": "string"
+        },
+        {
+          "const": "opening_style",
+          "description": "A door or window that cannot be built in its style at its size, and\nso is drawn plain (T-651).",
           "type": "string"
         }
       ]

@@ -299,8 +299,9 @@ pub(super) fn walls_and_openings(
                 along: (a, b),
                 across: (lo, hi),
                 sill: at_sill,
+                footprint: &g.footprint,
             };
-            d.opening = openings::place(doc, generators, opening, &void)?;
+            (d.opening, d.note) = openings::place(doc, generators, opening, &void);
             d.faces = match &d.opening {
                 Some(model) => model.faces(),
                 None => extrude(&panel, sill, head),

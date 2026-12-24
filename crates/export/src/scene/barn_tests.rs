@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 
 use super::*;
 use crate::gltf::tests::{IN, l_room, len};
-use crate::gltf::{solids, unrailed_doors, write_glb};
+use crate::gltf::{opening_items, solids, write_glb};
 
 const SCHEMA_FILE: &str = include_str!("../../../../schemas/scene.schema.json");
 
@@ -133,7 +133,7 @@ fn the_rail_spans_the_track_zone_on_every_wall_direction() {
                     "wall {wall} {slide:?} {face:?}"
                 );
                 assert_eq!(door_slots(&doc, &package(&doc)), ["leaf", "hardware"]);
-                assert_eq!(unrailed_doors(&doc), Ok(Vec::new()));
+                assert_eq!(opening_items(&doc), Ok(Vec::new()));
             }
         }
     }
@@ -174,6 +174,6 @@ fn a_door_with_no_room_to_slide_is_drawn_without_its_rail_and_listed() {
     let whole = write_glb(&doc).unwrap();
     let listed = &glb_json(&whole)["extras"]["proposed_items"];
     assert_eq!(unrailed(listed), one);
-    let items = serde_json::to_value(unrailed_doors(&doc).unwrap()).unwrap();
+    let items = serde_json::to_value(opening_items(&doc).unwrap()).unwrap();
     assert_eq!(items, json!([expected]));
 }

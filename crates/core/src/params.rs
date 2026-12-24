@@ -41,6 +41,9 @@ pub enum Reason {
     LicenseUnknown,
     /// A barn door with no wall to slide along, so its model has no rail.
     DrawnWithoutRail,
+    /// A door or window whose style cannot be built at its size, so it is a
+    /// flat leaf or a single pane.
+    DrawnPlain,
 }
 
 /// The unit a parameter is given in.

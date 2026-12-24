@@ -8,7 +8,7 @@ use serde_json::{Value, json};
 use super::assemble::scene_and_assets;
 use super::*;
 use crate::gltf::tests::{IN, l_room, len, uid, user};
-use crate::gltf::{GltfError, solids, write_glb};
+use crate::gltf::{solids, write_glb};
 use crate::model_glb::read_model_glb;
 
 const SCHEMA_FILE: &str = include_str!("../../../../schemas/scene.schema.json");
@@ -222,23 +222,6 @@ fn an_unstyled_window_keeps_the_placeholder_pane() {
     let e = element(&scene_json(&package(&doc)), id);
     assert_eq!(e["mesh"], format!("assets/{id}.glb"));
     assert_eq!(e.get("rotation"), None);
-}
-
-#[test]
-fn a_window_too_small_for_its_style_stops_the_export() {
-    let mut doc = doc();
-    let id = opening_of(&doc, OpeningKind::Window);
-    doc.openings.get_mut(&id).unwrap().width = user(5 * IN);
-    let error = write_scene_package(&doc).unwrap_err();
-    assert!(
-        matches!(
-            error,
-            SceneError::Gltf(GltfError::OpeningModel(at, OpeningModelError::DoesNotFit(_)))
-                if at == id
-        ),
-        "{error}"
-    );
-    assert!(error.to_string().contains(&id.to_string()));
 }
 
 /// Another style, as a later task adds one: a table entry and nothing else.

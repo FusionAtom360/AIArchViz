@@ -18,7 +18,7 @@ use std::collections::BTreeMap;
 use archviz_core::{
     AcknowledgeViolations, Action, AutoCommit, Command, Constraint, ConstraintKind,
     ConstraintStatus, DimensionTarget, Document, Length, ProposedAction, SetConstraintValue, Uuid,
-    ViolationKey, describe_constraint, format_length,
+    ViolationKey, ViolationKind, describe_constraint, format_length,
 };
 use serde_json::Value;
 

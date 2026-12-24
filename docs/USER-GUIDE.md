@@ -126,6 +126,10 @@ thickness. The plan draws the space the door needs. It turns the warning color w
 would hit a wall, another door or equipment, or when a barn door has nowhere to slide. This
 is a warning only; it does not stop you. *Door clearances* at the left hides these markings.
 
+A door or window that is too small for its style (a 4 in slider, say) is listed as an *opening
+style* violation that says why. It does not stop you either: the 3D view and the exports draw it
+as a flat leaf or a single pane, and the exports list it with the Proposed items.
+
 ### Values to confirm
 
 ![The Constraints tab listing values the program assumed](user-guide/05-required.jpg)

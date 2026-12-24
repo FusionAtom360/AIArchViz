@@ -113,7 +113,7 @@ pub(crate) fn elements_with(
 pub fn write_glb(document: &Document) -> Result<Vec<u8>, GltfError> {
     let mut proposed = proposed_items(document).map_err(GltfError::Canonical)?;
     let elements = elements(document)?;
-    proposed.extend(openings::rail_items(&elements));
+    proposed.extend(openings::opening_notes(&elements));
     let extras = if proposed.is_empty() {
         None
     } else {

@@ -217,6 +217,42 @@ fn a_door_violation_does_not_block_the_proposal_that_makes_it() {
     confirm_offscreen(&mut app);
 }
 
+/// A door too narrow for its style is said, by name and not by id, and the
+/// proposal can still be confirmed (T-651).
+#[test]
+fn a_style_that_cannot_be_built_does_not_block_the_proposal() {
+    let (ctx, mut app, id) = selected("style-plain", hinged());
+    type_and_enter(&ctx, &mut app, format!("{id}/width"), "1'");
+    let (_, review) = app
+        .pending
+        .as_ref()
+        .unwrap_or_else(|| panic!("no proposal: {}", app.message));
+    let line = review
+        .violations
+        .iter()
+        .find(|v| v.starts_with("Opening style: door in W-"))
+        .unwrap_or_else(|| panic!("{:?}", review.violations));
+    assert!(
+        line.contains("because the door is too small for six panels"),
+        "{line}"
+    );
+    assert!(line.contains("does not block"), "{line}");
+    assert!(!line.contains(&id.to_string()), "{line}");
+    assert!(
+        review
+            .asks()
+            .contains(&"1 door or window drawn plain".to_string()),
+        "{:?}",
+        review.asks()
+    );
+    assert!(review.blocked.is_empty(), "{:?}", review.blocked);
+    confirm_offscreen(&mut app);
+    assert_eq!(
+        document(&app).openings[&id].width.value.nanometers(),
+        304_800_000
+    );
+}
+
 /// Done when: the row proposes only the thickness (T-579).
 #[test]
 fn the_thickness_row_proposes_only_the_thickness() {

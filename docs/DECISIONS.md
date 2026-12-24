@@ -1406,3 +1406,16 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - The result does not say how old a kept page is, as `search_materials` does not; the Online tab does.
   - An unquoted `href` value is read once: a link written inside another unquoted link's value is no longer also read by itself.
 - Consequence: a page that changes on the server is seen by the assistant up to 24 hours late, or after the app restarts.
+
+## DEC-321: A door or window that does not fit its style is reported and drawn plain (T-651)
+- Date: 2026-12-23
+- Task or spike: T-651 (REVIEW-5 H-6)
+- Spec section: 7.7, 10.1. docs/SPEC.md is not edited. Adds an advisory violation to 7.7 beside DEC-62's two.
+- Status: approved by the owner 2026-12-23 ("approve all")
+- Decision:
+  - A new advisory violation, `opening_style`, says which door or window cannot be built in its style and why. It is listed when the change is proposed and by `validate`, and does not block. The opening is named by the words the echo uses for it.
+  - Core decides it once (`opening_fit`): `validate` and the exports ask the same function, so a size or style that commits always exports.
+  - The 3D view, GLB and Scene Package draw it as an opening without a style is drawn (a 1 3/4 in leaf or a 1/4 in pane filling the void) and list it in Proposed items with the new reason `drawn_plain`, its description and why.
+  - A barn door with no room to slide is as before: `barn_slide`, the leaf without its rail, `drawn_without_rail`. An opening in a demolished wall is not drawn and not reported.
+- Rationale: such an opening committed cleanly and then stopped every GLB and Scene Package export. A test made that refusal deliberate; it is replaced.
+- Consequence: the document schema, the CLI schemas and scene.schema.json gain the two new values. A project that accepted an `opening_style` violation cannot be read by an earlier build.

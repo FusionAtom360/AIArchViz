@@ -39,6 +39,7 @@ impl<'a> Names<'a> {
             ViolationKind::WallTop => format!("the top of {names}"),
             ViolationKind::DoorClearance => format!("blocked door clearance of {names}"),
             ViolationKind::BarnSlide => format!("blocked barn door slide of {names}"),
+            ViolationKind::OpeningStyle => format!("the unfit style of {names}"),
         }
     }
 
