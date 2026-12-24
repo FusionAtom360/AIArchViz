@@ -4,12 +4,18 @@
 
 #pragma once
 
+#include "ArchVizOverlay.h"
 #include "ArchVizSceneLoader.h"
 #include "ArchVizSun.h"
 #include "CoreMinimal.h"
 #include "GameFramework/Actor.h"
 
 #include "ArchVizViewer.generated.h"
+
+namespace ArchViz
+{
+	struct FModel;
+}
 
 UCLASS()
 class ARCHVIZBRIDGE_API AArchVizViewer : public AActor
@@ -57,8 +63,8 @@ public:
 	 */
 	bool Cycle(const FString& SlotId, FString& Status, bool bOnlyThis = false);
 
-	/** What the screen offers while a slot is looked at; empty for most. */
-	FString Prompt(const FString& SlotId) const;
+	/** What E would change in a slot, and its value now; empty for a slot with nothing to change. */
+	ArchViz::FPrompt Prompt(const FString& SlotId) const;
 
 	/** "<element> <kind> option 2 of 3". */
 	FString Describe(const FString& SlotId, const FString& ElementId) const;
@@ -101,4 +107,11 @@ private:
 
 	ArchViz::FLoadResult Result;
 	FString Dir;
+
+	/**
+	 * Boxes around each run of a model's triangles, section by section, made
+	 * when a ray first reaches the model: a look-at skips the runs it misses
+	 * (T-600).
+	 */
+	mutable TMap<const ArchViz::FModel*, TArray<TArray<FBox>>> Parts;
 };

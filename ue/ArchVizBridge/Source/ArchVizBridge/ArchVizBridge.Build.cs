@@ -9,6 +9,8 @@ public class ArchVizBridge : ModuleRules
 		PCHUsage = PCHUsageMode.UseExplicitOrSharedPCHs;
 		PublicDependencyModuleNames.AddRange(new string[] { "Core", "CoreUObject", "Engine", "InputCore" });
 		PrivateDependencyModuleNames.AddRange(new string[] { "Json", "ProceduralMeshComponent",
+			// The overlay's text: Roboto at any size, and its width.
+			"SlateCore", "Slate",
 			// PNG decoding, for the package's texture files.
 			"ImageWrapper", "ImageCore",
 			// Polygon triangulation, for the collision outlines.

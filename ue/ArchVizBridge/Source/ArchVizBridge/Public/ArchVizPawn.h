@@ -4,6 +4,7 @@
 
 #pragma once
 
+#include "ArchVizOverlay.h"
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 
@@ -61,8 +62,16 @@ public:
 	/** The line on screen for the last key; empty when there is nothing to say. */
 	const FString& GetStatus() const { return Status; }
 
-	/** The line on screen while a light with color temperatures is looked at. */
-	const FString& GetPrompt() const { return Prompt; }
+	/** What E would change in what is looked at; empty when nothing. */
+	const ArchViz::FPrompt& GetPrompt() const { return Prompt; }
+
+	ArchViz::EReticle Reticle() const;
+
+	/** The line at the bottom center: the sun's while it shows, else the last key's. */
+	ArchViz::FLine Line() const;
+
+	/** Takes the last key's line away when its 3 s are over; an error stays. */
+	void UpdateLine(float DeltaSeconds);
 
 	FVector EyeLocation() const;
 
@@ -72,6 +81,12 @@ public:
 private:
 	/** One try of a reload; `bLast` gives up if the package is still being written. */
 	void TryReload(bool bLast);
+
+	/** Shows a line for a key; an empty one only takes the last away. */
+	void Say(const FString& Text, bool bError = false);
+
+	/** The slots E can change through what is looked at. */
+	TArray<FString> LookedAt(FString& Element, FString& Face) const;
 
 	/** Picks the element looked at; false when it has no slot. */
 	bool Focus(TArray<FString>& Slots);
@@ -92,7 +107,13 @@ private:
 	FString Focused;
 	/** The face of the wall looked at; empty for anything else (T-584). */
 	FString FocusedFace;
-	FString Prompt;
+	ArchViz::FPrompt Prompt;
+	bool bStatusError = false;
+	/** Seconds the line of the last key stays, unless it is an error. */
+	float StatusFor = 0;
+	/** Whether T is held, and whether it turns a sun then. */
+	bool bSunKey = false;
+	bool bSunTurning = false;
 	int32 Picked = 0;
 	/** Seconds left to wait for a package being written; zero when not waiting. */
 	float ReloadFor = 0;

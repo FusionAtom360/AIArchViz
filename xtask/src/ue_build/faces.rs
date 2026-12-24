@@ -20,7 +20,7 @@ fn id(n: u8) -> Uuid {
 }
 
 /// A plain material of one color.
-fn paint(doc: &mut Document, n: u8, name: &str, color: [u8; 3]) -> Result<Uuid, String> {
+pub(super) fn paint(doc: &mut Document, n: u8, name: &str, color: [u8; 3]) -> Result<Uuid, String> {
     let proxy = ProxyValues::new(color, 800, 0).ok_or("values out of range")?;
     doc.materials.insert(
         id(n),
@@ -38,7 +38,7 @@ fn paint(doc: &mut Document, n: u8, name: &str, color: [u8; 3]) -> Result<Uuid, 
 }
 
 /// The wall along the given line: at `x = 0` (west) or `y = 0` (south).
-fn wall_on_axis(doc: &Document, west: bool) -> Result<(Uuid, Wall), String> {
+pub(super) fn wall_on_axis(doc: &Document, west: bool) -> Result<(Uuid, Wall), String> {
     let zero = |n: &Uuid| {
         doc.nodes
             .get(n)

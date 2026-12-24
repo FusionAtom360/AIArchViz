@@ -280,6 +280,10 @@ computer to make you a shortcut that does it.)
 | `R` | Load the scene folder again, after a change in ArchViz. |
 | `Alt`+`F4` | Close. |
 
+A small ring marks the middle of the screen. It turns blue when `E` would change what you are
+looking at, and the words under it say what that is and its value now. What a key did shows at
+the bottom for a few seconds; a problem, in red, stays until you press another of these keys.
+
 `R` keeps a choice you made with `E`, unless ArchViz has since chosen something else for the
 same thing; then you see ArchViz's. If the folder is still being written when you press `R`,
 the viewer keeps what is on screen, tries again for a few seconds and then says so; press

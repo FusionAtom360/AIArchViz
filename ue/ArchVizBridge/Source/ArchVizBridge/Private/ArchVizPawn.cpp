@@ -133,13 +133,16 @@ void AArchVizPawn::GoToStart()
 
 bool AArchVizPawn::GoToBookmark(int32 Number)
 {
+	// A number key, with a viewpoint or without, takes the last line away.
+	Say(FString());
 	if (!Viewer || !Viewer->Loaded().Scene.Bookmarks.IsValidIndex(Number - 1))
 	{
 		return false;
 	}
 	const ArchViz::FBookmark& Bookmark = Viewer->Loaded().Scene.Bookmarks[Number - 1];
 	Stand(Bookmark.Eye, Bookmark.FloorZ, Bookmark.Yaw);
-	Status = Bookmark.Name;
+	Say(Bookmark.Name);
+	UpdatePrompt();
 	return true;
 }
 
@@ -150,15 +153,13 @@ FVector AArchVizPawn::EyeLocation() const
 
 bool AArchVizPawn::Focus(TArray<FString>& Slots)
 {
-	Status.Empty();
+	Say(FString());
 	if (!Viewer)
 	{
 		return false;
 	}
-	const FVector Eye = EyeLocation();
-	FString Face;
-	const FString Element = Viewer->ElementAt(Eye, Eye + GetViewRotation().Vector() * 1e6, &Face);
-	Slots = Viewer->SlotsOf(Element, &Face);
+	FString Element, Face;
+	Slots = LookedAt(Element, Face);
 	if (Element != Focused || Face != FocusedFace)
 	{
 		Focused = Element;
@@ -176,7 +177,7 @@ bool AArchVizPawn::Focus(TArray<FString>& Slots)
 
 namespace
 {
-	FString Line(const AArchVizViewer& Viewer, const TArray<FString>& Slots, int32 Picked, const FString& Element)
+	FString SlotLine(const AArchVizViewer& Viewer, const TArray<FString>& Slots, int32 Picked, const FString& Element)
 	{
 		FString Out = Viewer.Describe(Slots[Picked], Element);
 		if (Slots.Num() > 1)
@@ -199,29 +200,8 @@ void AArchVizPawn::Interact()
 		(Player->IsInputKeyDown(EKeys::LeftShift) || Player->IsInputKeyDown(EKeys::RightShift));
 	FString Said;
 	const bool Written = Viewer->Cycle(Slots[Picked], Said, bOnlyThis);
-	Status = !Written || !Said.IsEmpty() ? Said : Line(*Viewer, Slots, Picked, Focused);
-}
-
-void AArchVizPawn::UpdatePrompt()
-{
-	Prompt.Empty();
-	// Looking through every mesh is for scenes that have something to offer.
-	if (!Viewer || !Viewer->Loaded().Scene.VariantSlots.ContainsByPredicate(
-			[](const ArchViz::FVariantSlot& S) { return S.Kind == TEXT("color_temperature"); }))
-	{
-		return;
-	}
-	const FVector Eye = EyeLocation();
-	FString Face;
-	const FString Element = Viewer->ElementAt(Eye, Eye + GetViewRotation().Vector() * 1e6, &Face);
-	const TArray<FString> Slots = Viewer->SlotsOf(Element, &Face);
-	if (!Slots.IsEmpty())
-	{
-		// The slot E would cycle: the one Q picked, on the element and face it
-		// was picked on.
-		const bool bPicked = Element == Focused && Face == FocusedFace;
-		Prompt = Viewer->Prompt(Slots[bPicked ? Picked % Slots.Num() : 0]);
-	}
+	Say(!Written || !Said.IsEmpty() ? Said : SlotLine(*Viewer, Slots, Picked, Focused), !Written);
+	UpdatePrompt();
 }
 
 void AArchVizPawn::NextSlot()
@@ -230,7 +210,8 @@ void AArchVizPawn::NextSlot()
 	if (Focus(Slots))
 	{
 		Picked = (Picked + 1) % Slots.Num();
-		Status = Line(*Viewer, Slots, Picked, Focused);
+		Say(SlotLine(*Viewer, Slots, Picked, Focused));
+		UpdatePrompt();
 	}
 }
 
@@ -250,17 +231,18 @@ void AArchVizPawn::TryReload(bool bLast)
 	bool bStillWriting = false;
 	if (Viewer->Reload(Error, &bStillWriting))
 	{
-		Status = TEXT("reloaded");
+		Say(TEXT("reloaded"));
+		UpdatePrompt();
 	}
 	else if (bStillWriting && !bLast)
 	{
 		ReloadIn = ReloadEvery;
-		Status = TEXT("the package is being written, trying again");
+		Say(TEXT("the package is being written, trying again"));
 		return;
 	}
 	else
 	{
-		Status = FString::Printf(TEXT("not reloaded: %s"), *Error);
+		Say(FString::Printf(TEXT("not reloaded: %s"), *Error), true);
 	}
 	ReloadFor = 0;
 }
@@ -282,7 +264,7 @@ void AArchVizPawn::UpdateReload(float DeltaSeconds)
 void AArchVizPawn::TakeScreenshot()
 {
 	FScreenshotRequest::RequestScreenshot(false);
-	Status.Empty();
+	Say(FString());
 }
 
 void AArchVizPawn::Turn(float Value)
@@ -352,6 +334,7 @@ void AArchVizPawn::Tick(float DeltaSeconds)
 		return;
 	}
 	UpdateSunLine(SunHeld(), DeltaSeconds);
+	UpdateLine(DeltaSeconds);
 	PromptIn -= DeltaSeconds;
 	if (PromptIn <= 0)
 	{

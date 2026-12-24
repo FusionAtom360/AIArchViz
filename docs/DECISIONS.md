@@ -1508,3 +1508,38 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Status: approved by the owner 2026-12-24 (Q-416, "a").
 - Decision: the leaf's area is its whole way from closed to slid (the `track` rectangle), not only the slid leaf. It is met from the sill to the top of the leaf (1 1/2 in above the head: 1/2 in floor gap and 1 in extra height), not to the head. The rail is met over the whole track, from its underside (`rail_height` above the head) to its top (1 1/2 in higher). The model and the zone take these from one function (`opening_model/barn.rs`, `barn_heights`). The depth (standoff plus leaf thickness from the mount face, 3 3/4 in by default) and the plan and DXF symbols are unchanged. The zone ends at the rail's top, as docs/PLAN.md says, though the wheels reach higher (Q-417).
 - Consequence: the violation is advisory (DEC-62), so no project is blocked; one may list a new `door_clearance`, also for an item standing close to the wall in front of a barn door.
+
+## DEC-351: The reticle, prompt and line, where the mockups and the plan say nothing
+- Date: 2026-12-24
+- Task or spike: T-600
+- Spec section: none changed. It reads 12.3.
+- Status: Proposed. Waits for the owner.
+- Decision: (1) "An error until the next key" counts the keys that make a line (E, Shift+E, Q, R, P, 1 to 9) and T; walking and looking leave the error. A number without a viewpoint counts. (2) A slot with one option is nothing to change: the ring stays open over it, and Q and "1 of 2" do not count it. (3) The sun's line holds the bottom place while T is held; a key pressed in the 2 s after takes it over. "the package is being written, trying again" is not drawn as an error. (4) The prompt is read every 0.1 s, as before, and at once after E, Q, R and a number. (5) The path in "cannot write ..." is written as Windows writes it, as mockup 22 shows it.
+
+## DEC-352: What the look-at costs, and how it was reduced
+- Date: 2026-12-24
+- Task or spike: T-600
+- Spec section: none changed.
+- Status: Proposed.
+- Cause: the look-at ran only in scenes with color temperatures; the reticle runs it ten times a second in every scene with a slot. With 50 models of 100,000 triangles it cost up to 21 ms.
+- Decision: the ray is taken into a model's own space once; a model keeps a box around each run of 128 triangles, made when a ray first reaches it, and a run the ray misses is skipped; a mesh whose box is farther than the nearest hit is skipped.
+- Measured (one machine: Core Ultra 7 155H, RTX 4050 Laptop; editor Development build; `ue_look_at_cost`, ms a look-at, mean / p95 / max):
+
+| Workload | Before | After |
+|---|---|---|
+| 500 elements (720 rays) | 0.022 / 0.050 / 0.069 | 0.021 / 0.046 / 1.067 |
+| 50 models of 100,000 triangles (720 rays) | 0.665 / 8.684 / 20.875 | 0.013 / 0.080 / 1.897 |
+| g20-24, 24 fixtures (1800 rays) | not measured | 0.013 / 0.039 / 0.107 |
+
+- The max after is a single ray; it includes making a model's boxes on the first ray that reaches it. The rays met the same numbers of elements before and after (412 and 43).
+- Frame times, packaged build, `ArchViz.FrameSweep`, 1920x1080, no vsync or cap, mains power, two runs each (ms; "worst view" is the highest median of any bookmark):
+
+| Room | When | Median | p95 | Max | Over 100 ms | Worst view |
+|---|---|---|---|---|---|---|
+| g20 | before | 19.1, 19.2 | 23.3, 30.6 | 660, 146 | 2, 2 | 19.5, 19.9 |
+| g20 | after | 16.2, 15.8 | 31.9, 28.4 | 127, 51 | 3, 0 | 17.3, 16.0 |
+| g20-24 | before | 28.4, 23.9 | 33.9, 51.4 | 50, 218 | 0, 4 | 30.1, 24.8 |
+| g20-24 | after | 23.2, 23.9 | 27.5, 57.8 | 49, 2393 | 0, 15 | 24.3, 27.0 |
+
+- Reading: after, the worst view is within DEC-103's proposed budget (20 ms with 6 fixtures, 30 ms with 24). The second after run of g20-24 had 15 frames over 100 ms, one of 2.4 s, all in its first two views with an ordinary GPU time; long frames of unknown cause are DEC-103's, and no claim is made about them either way. The differences in the median are not claimed as an improvement.
+- Conditions: an editor process left over from this task's first measurement (stopped by force, but it did not end) was using one processor core during every figure above but the first 500-element reading. Before and after were both measured with it.

@@ -111,7 +111,8 @@ bool FArchVizColorTemperatureTest::RunTest(const FString&)
 		return false;
 	}
 	const FString CanSlot = Can->Id, StripSlot = Strip->Id;
-	TestEqual(TEXT("the prompt on a fixture"), Viewer->Prompt(CanSlot), FString(TEXT("E: color temperature")));
+	TestEqual(TEXT("the prompt on a fixture"), Viewer->Prompt(CanSlot).Label, FString(TEXT("Color temperature")));
+	TestEqual(TEXT("with its value"), Viewer->Prompt(CanSlot).Value, FString(TEXT("3000 K")));
 	TestEqual(TEXT("the can is reached through itself"), Viewer->SlotsOf(IdOf(Loaded.Scene, 101)),
 		TArray<FString>({ CanSlot }));
 
@@ -163,7 +164,7 @@ bool FArchVizColorTemperatureTest::RunTest(const FString&)
 		return false;
 	}
 	const FString LightingSlot = Lighting->Id;
-	TestEqual(TEXT("no prompt for a lighting slot"), Viewer->Prompt(LightingSlot), FString());
+	TestEqual(TEXT("a lighting slot names its preset"), Viewer->Prompt(LightingSlot).Value, FString(TEXT("Full")));
 	TestTrue(TEXT("dims"), Viewer->Cycle(LightingSlot, Status));
 	TestEqual(TEXT("the preset's lumens"), Lumens(Loaded, 101), Full * 0.4f, 0.01f);
 	TestEqual(TEXT("the chosen color over the preset's 2700 K"), Shown(Loaded, 101), 3500);
@@ -183,13 +184,13 @@ bool FArchVizColorTemperatureTest::RunTest(const FString&)
 	const FVector Under = Light->GetComponentLocation();
 	Pawn->Stand(FVector(Under.X, Under.Y, Under.Z - 100), Under.Z - 260, 0);
 	Pawn->UpdatePrompt();
-	TestEqual(TEXT("nothing offered looking level"), Pawn->GetPrompt(), FString());
+	TestEqual(TEXT("nothing offered looking level"), Pawn->GetPrompt().Label, FString());
 	// The view's pitch is the controller's; the pawn itself only turns.
 	APlayerController* Player = Test.World->SpawnActor<APlayerController>();
 	Player->Possess(Pawn);
 	Player->SetControlRotation(FRotator(89.9, 0, 0));
 	Pawn->UpdatePrompt();
-	TestEqual(TEXT("the prompt looking up"), Pawn->GetPrompt(), FString(TEXT("E: color temperature")));
+	TestEqual(TEXT("the prompt looking up"), Pawn->GetPrompt().Label, FString(TEXT("Color temperature")));
 	Pawn->Interact();
 	TestEqual(TEXT("E"), Pawn->GetStatus(), FString(TEXT("Color temperature 5000 K, 8 lights")));
 	return true;

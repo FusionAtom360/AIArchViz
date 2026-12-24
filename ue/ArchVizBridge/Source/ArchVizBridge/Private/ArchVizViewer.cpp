@@ -121,31 +121,6 @@ namespace
 		return TPair<FString, FDateTime>(MoveTemp(Text), IFileManager::Get().GetTimeStamp(*File));
 	}
 
-	/** The distance squared to where the segment meets a model's triangles, or none. */
-	TOptional<double> ModelHit(const UStaticMeshComponent& Mesh, const ArchViz::FModel& Model,
-		const FVector& Start, const FVector& End)
-	{
-		const FTransform Place = Mesh.GetComponentTransform();
-		TOptional<double> Best;
-		for (const ArchViz::FModelSection& Section : Model.Sections)
-		{
-			for (int32 I = 0; I + 2 < Section.Indices.Num(); I += 3)
-			{
-				const auto Corner = [&](int32 K) { return Place.TransformPosition(Section.Positions[Section.Indices[I + K]]); };
-				FVector At, Normal;
-				if (FMath::SegmentTriangleIntersection(Start, End, Corner(0), Corner(1), Corner(2), At, Normal))
-				{
-					const double Distance = FVector::DistSquared(Start, At);
-					if (!Best || Distance < *Best)
-					{
-						Best = Distance;
-					}
-				}
-			}
-		}
-		return Best;
-	}
-
 	/** Every slot's selection, by slot id (Q-123). */
 	FString SelectionsJson(const ArchViz::FScene& Scene)
 	{
@@ -248,6 +223,8 @@ void AArchVizViewer::Adopt(AActor& Next, ArchViz::FLoadResult&& Loading)
 		}
 	}
 	FromDocument = MoveTemp(Documents);
+	// The look-at's boxes belong to the models that are going.
+	Parts.Empty();
 	if (SceneOwner)
 	{
 		ArchViz::DestroyScene(*SceneOwner);
@@ -312,68 +289,6 @@ void AArchVizViewer::EnsureSky()
 	}
 }
 
-FString AArchVizViewer::ElementAt(const FVector& Start, const FVector& End, FString* OutFace) const
-{
-	// Against the meshes drawn, not the collision, which doors and windows
-	// have none of.
-	FString Nearest;
-	double Best = TNumericLimits<double>::Max();
-	FString Face;
-	for (const TPair<FString, USceneComponent*>& Pair : Result.Elements)
-	{
-		// A model file's element: the file's own triangles, placed.
-		if (const UStaticMeshComponent* Model = Cast<UStaticMeshComponent>(Pair.Value))
-		{
-			const ArchViz::FModelSet::FEntry* Entry = Result.Models->FindByMesh(Model->GetStaticMesh());
-			if (Entry && FMath::LineBoxIntersection(Model->Bounds.GetBox().ExpandBy(1), Start, End, End - Start))
-			{
-				const TOptional<double> Hit = ModelHit(*Model, Entry->Model, Start, End);
-				if (Hit && (*Hit < Best || (*Hit == Best && Pair.Key < Nearest)))
-				{
-					Best = *Hit;
-					Nearest = Pair.Key;
-					Face.Reset();
-				}
-			}
-			continue;
-		}
-		UProceduralMeshComponent* Mesh = Cast<UProceduralMeshComponent>(Pair.Value);
-		if (!Mesh || !FMath::LineBoxIntersection(Mesh->Bounds.GetBox().ExpandBy(1), Start, End, End - Start))
-		{
-			continue;
-		}
-		const FVector Origin = Mesh->GetComponentLocation();
-		for (int32 S = 0; S < Mesh->GetNumSections(); ++S)
-		{
-			const FProcMeshSection* Section = Mesh->GetProcMeshSection(S);
-			for (int32 I = 0; Section && I + 2 < Section->ProcIndexBuffer.Num(); I += 3)
-			{
-				const auto Corner = [&](int32 K) {
-					return Origin + Section->ProcVertexBuffer[Section->ProcIndexBuffer[I + K]].Position;
-				};
-				FVector At, Normal;
-				if (FMath::SegmentTriangleIntersection(Start, End, Corner(0), Corner(1), Corner(2), At, Normal))
-				{
-					const double Distance = FVector::DistSquared(Start, At);
-					// A tie goes to the lower id, so the answer never depends on order.
-					if (Distance < Best || (Distance == Best && Pair.Key < Nearest))
-					{
-						Best = Distance;
-						Nearest = Pair.Key;
-						const TArray<FString>* Faces = Result.Faces.Find(Pair.Key);
-						Face = Faces && Faces->IsValidIndex(S) ? (*Faces)[S] : FString();
-					}
-				}
-			}
-		}
-	}
-	if (OutFace)
-	{
-		*OutFace = Face;
-	}
-	return Nearest;
-}
-
 TArray<FString> AArchVizViewer::SlotsOf(const FString& ElementId, const FString* Face) const
 {
 	TArray<FString> Out;
@@ -391,11 +306,31 @@ TArray<FString> AArchVizViewer::SlotsOf(const FString& ElementId, const FString*
 	return Out;
 }
 
-FString AArchVizViewer::Prompt(const FString& SlotId) const
+ArchViz::FPrompt AArchVizViewer::Prompt(const FString& SlotId) const
 {
 	const ArchViz::FVariantSlot* Slot = Result.Scene.VariantSlots.FindByPredicate(
 		[&](const ArchViz::FVariantSlot& S) { return S.Id == SlotId; });
-	return Slot && Slot->Kind == TEXT("color_temperature") ? TEXT("E: color temperature") : TEXT("");
+	ArchViz::FPrompt Out;
+	if (!Slot || Slot->Options.Num() < 2)
+	{
+		return Out;
+	}
+	if (Slot->Kind == TEXT("color_temperature"))
+	{
+		Out.Label = TEXT("Color temperature");
+		Out.Value = FString::Printf(TEXT("%d K"), Slot->Kelvins.FindRef(Slot->Selected));
+		return Out;
+	}
+	Out.Label = Slot->Kind == TEXT("lighting") ? TEXT("Lighting")
+		: Slot->Kind == TEXT("model")          ? TEXT("Model")
+											   : TEXT("Material");
+	// A lighting preset is named (Q-147).
+	const ArchViz::FLightingPreset* Preset =
+		Slot->Kind == TEXT("lighting") ? FindPreset(Result.Scene, Slot->Selected) : nullptr;
+	Out.Value = Preset ? Preset->Name
+					   : FString::Printf(TEXT("option %d of %d"), Slot->Options.Find(Slot->Selected) + 1,
+							 Slot->Options.Num());
+	return Out;
 }
 
 bool AArchVizViewer::Cycle(const FString& SlotId, FString& Status, bool bOnlyThis)
@@ -426,7 +361,9 @@ bool AArchVizViewer::Cycle(const FString& SlotId, FString& Status, bool bOnlyThi
 			FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) ||
 		!IFileManager::Get().Move(*File, *Aside))
 	{
-		Status = FString::Printf(TEXT("cannot write %s"), *File);
+		FString Named = File;
+		FPaths::MakePlatformFilename(Named);
+		Status = FString::Printf(TEXT("cannot write %s"), *Named);
 		return false;
 	}
 	return true;

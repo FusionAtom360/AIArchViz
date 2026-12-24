@@ -105,8 +105,14 @@ namespace
 				++Frame;
 				return false;
 			}
+			// The line lasts 3 s, less than the light takes to settle: read it
+			// while it is there.
 			if (Waited < ColorSettle)
 			{
+				if (!Pawn->GetStatus().IsEmpty())
+				{
+					LineSaid = Pawn->GetStatus();
+				}
 				return false;
 			}
 			if (!bAsked)
@@ -127,6 +133,7 @@ namespace
 				return true;
 			}
 			Save(Step);
+			LineSaid.Empty();
 			Frame = 0;
 			bAsked = false;
 			return ++Next == Steps.Num();
@@ -236,10 +243,10 @@ namespace
 				}
 				return;
 			}
-			Test.TestEqual(*(Step.Name + TEXT(" prompt")), Pawn.GetPrompt(), FString(TEXT("E: color temperature")));
+			Test.TestEqual(*(Step.Name + TEXT(" prompt")), Pawn.GetPrompt().Label, FString(TEXT("Color temperature")));
 			if (Step.Line)
 			{
-				Test.TestEqual(*(Step.Name + TEXT(" line")), Pawn.GetStatus(), FString(Step.Line));
+				Test.TestEqual(*(Step.Name + TEXT(" line")), LineSaid, FString(Step.Line));
 			}
 			Test.TestEqual(*(Step.Name + TEXT(" looked at")), Shown(Step.At), Step.Kelvin);
 			Test.TestEqual(*(Step.Name + TEXT(" the next in its group")),
@@ -273,6 +280,8 @@ namespace
 		TWeakObjectPtr<UWorld> World;
 		TWeakObjectPtr<AArchVizViewer> Viewer;
 		FString Shots;
+		/** The line the step's key showed. */
+		FString LineSaid;
 		TArray<FStep> Steps;
 		int32 Next = 0;
 		int32 Frame = 0;

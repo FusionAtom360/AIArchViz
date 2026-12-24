@@ -96,6 +96,13 @@ void AArchVizPawn::SunReset()
 
 void AArchVizPawn::UpdateSunLine(bool bHeld, float DeltaSeconds)
 {
+	// T is a key like the others: pressing it takes the last line away.
+	if (bHeld && !bSunKey)
+	{
+		Say(FString());
+	}
+	bSunKey = bHeld;
+	bSunTurning = bHeld && Viewer && Viewer->HasSun();
 	SunLineFor = bHeld ? SunLineStays : SunLineFor - DeltaSeconds;
 	if (!Viewer || SunLineFor <= 0)
 	{

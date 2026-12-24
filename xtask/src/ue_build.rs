@@ -147,6 +147,8 @@ mod fixtures;
 #[cfg(test)]
 mod glass;
 #[cfg(test)]
+mod overlay;
+#[cfg(test)]
 mod sun;
 #[cfg(test)]
 mod tests;
