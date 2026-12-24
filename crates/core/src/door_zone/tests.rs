@@ -13,6 +13,7 @@ use crate::items::tests::{IN, STOREY, base, len, pt, sourced, uid};
 use proptest::prelude::*;
 
 mod plan;
+mod run;
 mod violations;
 
 pub(super) const WALL: Uuid = Uuid::from_bytes([2, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 1]);

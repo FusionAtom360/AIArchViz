@@ -78,8 +78,8 @@ pub(crate) fn check_doors(
 ) -> Result<(), GeometryError> {
     let mut zones = Vec::new();
     for id in document.openings.keys() {
-        if let Some(zone) = zone_of(document, walls, *id)? {
-            zones.push((zone, region(&zone)?));
+        if let Some((zone, carried)) = zone_of(document, walls, *id)? {
+            zones.push((zone, region(&zone)?, carried));
         }
     }
     if zones.is_empty() {
@@ -92,7 +92,7 @@ pub(crate) fn check_doors(
             Detail::Blocked,
         )
     };
-    for (n, (zone, area)) in zones.iter().enumerate() {
+    for (n, (zone, area, carried)) in zones.iter().enumerate() {
         let span = (zone.bottom, zone.top);
         let garage = matches!(zone.shape, ZoneShape::Garage(_));
         for (id, o) in &document.occurrences {
@@ -131,7 +131,7 @@ pub(crate) fn check_doors(
                 found.push(blocked(zone.opening, *id));
             }
         }
-        for (other, other_area) in zones.iter().skip(n + 1) {
+        for (other, other_area, _) in zones.iter().skip(n + 1) {
             if other.storey == zone.storey
                 && !matches!(other.shape, ZoneShape::Garage(_))
                 && heights_overlap(span, (other.bottom, other.top))
@@ -141,17 +141,19 @@ pub(crate) fn check_doors(
             }
         }
         if let ZoneShape::Barn(barn) = &zone.shape {
-            slide(document, zone.opening, door.host, barn, found);
+            slide(document, zone.opening, door.host, carried, barn, found);
         }
     }
     Ok(())
 }
 
-/// Too little free wall, or another opening of the host beside the jamb.
+/// Too little free wall, or another opening beside the jamb, of the host or
+/// of a wall that carries its face on.
 fn slide(
     document: &Document,
     door: Uuid,
     host: Uuid,
+    carried: &[Uuid],
     barn: &BarnZone,
     found: &mut Vec<(ViolationKey, Detail)>,
 ) {
@@ -164,8 +166,8 @@ fn slide(
             },
         ));
     }
-    // Another opening of the host within the stretch the slid leaf covers,
-    // measured along the wall from node_a toward node_b, at any height.
+    // Another opening within the stretch the slid leaf covers, measured
+    // along the host from node_a toward node_b, at any height.
     let Some(wall) = document.walls.get(&host) else {
         return;
     };
@@ -174,11 +176,17 @@ fn slide(
     let (a, b) = (at(xy(barn.slid_leaf.min)), at(xy(barn.slid_leaf.max)));
     let (low, high) = (a.min(b), a.max(b));
     for (id, o) in &document.openings {
-        if *id == door || o.host != host {
+        if *id == door || (o.host != host && !carried.contains(&o.host)) {
             continue;
         }
-        let start = nm(o.start) * (u.0 + u.1);
-        if start < high && low < start + nm(o.width.value) {
+        let Some(own) = document.walls.get(&o.host).map(|w| unit(w.direction)) else {
+            continue;
+        };
+        // A carried wall may run the other way.
+        let way = own.0 * u.0 + own.1 * u.1;
+        let start = nm(o.start) * (own.0 + own.1);
+        let (a, b) = (way * start, way * (start + nm(o.width.value)));
+        if a.min(b) < high && low < a.max(b) {
             found.push((
                 key(ViolationKind::BarnSlide, vec![door, *id]),
                 Detail::Blocked,

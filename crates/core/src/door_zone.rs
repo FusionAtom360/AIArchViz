@@ -45,7 +45,8 @@ pub struct BarnZone {
     /// The rail: the edge of the track on the mount face, from its lesser
     /// end to its greater.
     pub rail: (Point, Point),
-    /// Wall beyond the slide-side jamb, along the mount face.
+    /// Wall beyond the slide-side jamb, along the mount face, counting the
+    /// walls that carry it on (DEC-266).
     pub free: Length,
     /// What the slid leaf needs there: its width.
     pub needed: Length,
@@ -76,7 +77,7 @@ pub struct DoorZone {
 /// demolished wall, or without a positive width and height.
 pub fn door_zone(document: &Document, opening: Uuid) -> Result<Option<DoorZone>, GeometryError> {
     let walls = crate::geometry::wall_geometry(document)?;
-    zone_of(document, &walls, opening)
+    Ok(zone_of(document, &walls, opening)?.map(|(zone, _)| zone))
 }
 
 /// Every zone of the document, in opening id order, building the wall
@@ -90,15 +91,17 @@ pub fn door_zones(document: &Document) -> Result<Vec<DoorZone>, GeometryError> {
         .openings
         .keys()
         .filter_map(|id| zone_of(document, &walls, *id).transpose())
+        .map(|found| found.map(|(zone, _)| zone))
         .collect()
 }
 
-/// [`door_zone`] with the wall geometry already built.
+/// [`door_zone`] with the wall geometry already built, and the walls besides
+/// the host that carry a barn door's mount face on.
 fn zone_of(
     document: &Document,
     walls: &std::collections::BTreeMap<Uuid, WallGeometry>,
     opening: Uuid,
-) -> Result<Option<DoorZone>, GeometryError> {
+) -> Result<Option<(DoorZone, Vec<Uuid>)>, GeometryError> {
     let o = document
         .openings
         .get(&opening)
@@ -138,6 +141,7 @@ fn zone_of(
     let sill = nm(storey.elevation.value) + nm(o.sill.value);
     let head = sill + height;
     let face = |side: WallSide| Face::of(footprint, along, side);
+    let mut carried = Vec::new();
     let (bottom, top, shape) = match style {
         OpeningStyle::Hinged {
             hinge,
@@ -181,10 +185,12 @@ fn zone_of(
             let over = nm(overlap.value);
             let leaf = width + 2 * over;
             let thick = nm(standoff.value) + nm(leaf_thickness(stored.as_ref()).value);
+            let run = run::mount_run(document, walls, o.host, &face, (sill, head))?;
+            carried = run.walls;
             // The jamb the leaf slides past, and the way it goes.
             let (jamb, sign, free) = match slide_toward.value {
-                HostEnd::NodeA => (s0, -1, s0 - face.low),
-                HostEnd::NodeB => (s1, 1, face.high - s1),
+                HostEnd::NodeA => (s0, -1, s0 - run.low),
+                HostEnd::NodeB => (s1, 1, run.high - s1),
             };
             let closed = (s0 - over, s1 + over);
             let far = jamb + sign * leaf;
@@ -206,13 +212,14 @@ fn zone_of(
         }
         OpeningStyle::Slider2 => return Ok(None),
     };
-    Ok(Some(DoorZone {
+    let zone = DoorZone {
         opening,
         storey: wall.storey,
         bottom: length(bottom)?,
         top: length(top)?,
         shape,
-    }))
+    };
+    Ok(Some((zone, carried)))
 }
 
 fn nm(l: Length) -> i128 {
@@ -247,6 +254,7 @@ fn direction(v: P) -> Direction {
 
 /// One face of a wall, in coordinates along its direction and outward.
 struct Face {
+    side: WallSide,
     along: P,
     normal: P,
     /// The face line's coordinate along `normal`.
@@ -273,6 +281,7 @@ impl Face {
             .ok_or_else(empty)?;
         let face = || footprint.iter().filter(|p| on(p, normal) == at);
         Ok(Face {
+            side,
             along,
             normal,
             at,
@@ -309,6 +318,7 @@ impl Face {
 
 mod plan;
 mod region;
+mod run;
 mod sine;
 mod violations;
 

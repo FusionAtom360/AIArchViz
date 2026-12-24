@@ -1261,3 +1261,11 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - The app is the host that reads the record; the MCP server reaches it through the app. A host that names no record folder keeps approvals only while the project is open.
 - Rationale: a folder from someone else must not approve a domain, a cap or a tier.
 - Not changed: `settings.json` (auto-commit level, confirm wait) stays in the project folder; see Q-331.
+
+## DEC-266: A barn leaf's free wall runs on where the wall carries straight on
+- Date: 2026-12-23
+- Task or spike: T-606
+- Spec section: none changed. It reads DEC-62 (5), "free wall is measured on the host's mount face only".
+- Status: approved by the owner 2026-12-23 ("DEC-266: approved").
+- Decision: the mount face a barn leaf slides along is the host's face together with the faces of other walls that lie on the same line and meet it end to end, on the same storey. A demolished wall does not count, nor one that starts above the sill or ends below the head. `free` is measured along that whole run, and `barn_slide` also reports an opening of a continuing wall where the slid leaf goes. A wall standing out from the mount face, a step in the face and a gap still end the run.
+- Rationale: walls are split at every junction, so a T junction on the other face cut the free wall short on a face that is unbroken. In `test-projects/shop`, W-011 has 20 in beside the jamb and W-010 carries the same face 66 in further; the 64 in leaf was reported as not fitting.
