@@ -20,6 +20,10 @@ impl Transport for NoNetwork {
     fn get(&mut self, url: &str, _max: usize) -> Result<Hop, FetchError> {
         panic!("the web was reached: {url}");
     }
+
+    fn fork(&self) -> Box<dyn Transport> {
+        Box::new(NoNetwork)
+    }
 }
 
 const API: &str = "api.polyhaven.com";
@@ -183,6 +187,10 @@ impl Transport for Catalog {
             content_type: String::new(),
             body: body.to_string().into_bytes(),
         })
+    }
+
+    fn fork(&self) -> Box<dyn Transport> {
+        Box::new(Catalog)
     }
 }
 

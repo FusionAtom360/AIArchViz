@@ -26,6 +26,10 @@ impl Transport for Maker {
             body: body.as_bytes().to_vec(),
         })
     }
+
+    fn fork(&self) -> Box<dyn Transport> {
+        Box::new(Maker)
+    }
 }
 
 fn call(app: &App, tool: &str, args: Value) -> Result<Value, archviz_cli::CliError> {

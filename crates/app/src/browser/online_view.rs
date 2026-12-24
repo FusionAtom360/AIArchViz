@@ -33,6 +33,7 @@ pub(crate) enum OnlineAct {
         name: String,
     },
     OpenPage(String),
+    StopDownload,
     ImportFolder(PathBuf),
     /// A model file of one of the user's folders (T-609).
     ImportModel {
@@ -104,7 +105,12 @@ pub(crate) fn show(
         ui.colored_label(ui.visuals().error_fg_color, why);
     }
     if online.downloading() {
-        ui.label("Downloading…");
+        ui.horizontal(|ui| {
+            ui.label("Downloading…");
+            if ui.button("Stop download").clicked() {
+                acts.push(OnlineAct::StopDownload);
+            }
+        });
     }
     if let Some((media, _, page)) = &online.results {
         notes(ui, *media, page);
@@ -268,9 +274,13 @@ impl App {
                 id,
                 name,
             } => {
-                self.message = format!("Downloading {name}…");
-                online.start_download(session.access(), source, media, id, ctx);
+                let access = session.access();
+                self.message = match online.start_download(access, source, media, id, ctx) {
+                    Ok(()) => format!("Downloading {name}…"),
+                    Err(why) => format!("Download: {why}"),
+                };
             }
+            OnlineAct::StopDownload => session.stop_download(),
             OnlineAct::OpenPage(url) => ctx.open_url(egui::OpenUrl::new_tab(url)),
             OnlineAct::ImportFolder(folder) => self.import_own_folder(folder),
             OnlineAct::ImportModel { file, folder } => self.import_own_model(file, &folder),

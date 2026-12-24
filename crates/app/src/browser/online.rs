@@ -9,7 +9,7 @@ use std::sync::Arc;
 use std::sync::mpsc::{Receiver, TryRecvError, channel};
 use std::time::Duration;
 
-use archviz_cli::acquire::{Part, Transport, UreqTransport, download};
+use archviz_cli::acquire::{Part, Stoppable, Transport, UreqTransport, download};
 use archviz_cli::sources::{Media, Net, SearchPage};
 use archviz_cli::thumbs::{MAX_PREVIEW_BYTES, Subject, Thumbnail, ThumbnailRequest, Thumbnails};
 use archviz_converters::TextureConfig;
@@ -153,7 +153,8 @@ impl Online {
         });
     }
 
-    /// Downloads one result. Its hosts must be approved.
+    /// Downloads one result. Its hosts must be approved, and no other
+    /// download may be running.
     pub(crate) fn start_download(
         &mut self,
         access: Access,
@@ -161,24 +162,37 @@ impl Online {
         media: Media,
         id: String,
         ctx: &egui::Context,
-    ) {
+    ) -> Result<(), String> {
+        let from = access
+            .sources
+            .get(&source)
+            .map_or_else(|| source.clone(), |a| a.label());
+        let turn = access.web.start_download(&from).map_err(|e| e.message)?;
         let (send, done) = channel();
         self.download = Some((access.dir.clone(), done));
         let make = Arc::clone(&self.transport);
         let ctx = ctx.clone();
         std::thread::spawn(move || {
-            let mut transport = make();
-            let mut net = Net::new(&mut *transport, &access.approvals, &access.web);
+            let mut transport = Stoppable::new(make(), &turn);
+            let mut net = Net::new(&mut transport, &access.approvals, &access.web);
             let part = match access.sources.get(&source) {
                 Some(adapter) => {
                     download(&mut net, adapter, media, &id, &access.dir).map_err(|e| e.to_string())
                 }
                 None => Err("that source is no longer listed".to_string()),
             };
+            // A stopped download is not kept, however far it got.
+            let part = if turn.stopped() {
+                Err("you stopped it; nothing was kept".to_string())
+            } else {
+                part
+            };
+            drop(turn);
             // The app may have closed; then there is no one to tell.
             let _ = send.send(part);
             ctx.request_repaint();
         });
+        Ok(())
     }
 
     /// Takes what the search thread sent.

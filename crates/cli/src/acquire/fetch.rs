@@ -12,6 +12,8 @@ pub enum FetchError {
     TooManyRedirects,
     /// The reply is not the kind of thing asked for.
     WrongType(String),
+    /// Given up before the reply came: stopped, or no longer wanted.
+    Abandoned(&'static str),
 }
 
 impl fmt::Display for FetchError {
@@ -23,6 +25,7 @@ impl fmt::Display for FetchError {
             FetchError::Status(s) => write!(f, "the server answered {s}"),
             FetchError::TooManyRedirects => f.write_str("too many redirects"),
             FetchError::WrongType(what) => f.write_str(what),
+            FetchError::Abandoned(why) => f.write_str(why),
         }
     }
 }
@@ -50,6 +53,9 @@ pub struct Hop {
 /// redirect followed: [`fetch_confined`] decides where to go next.
 pub trait Transport: Send {
     fn get(&mut self, url: &str, max_bytes: usize) -> Result<Hop, FetchError>;
+    /// A client like this one, for a fetch made while the project is not
+    /// locked (T-652).
+    fn fork(&self) -> Box<dyn Transport>;
 }
 
 /// The HTTPS client. TLS and root certificates are Windows' own, a redirect
@@ -91,6 +97,13 @@ impl UreqTransport {
 }
 
 impl Transport for UreqTransport {
+    fn fork(&self) -> Box<dyn Transport> {
+        Box::new(UreqTransport {
+            http: self.http.clone(),
+            https_only: self.https_only,
+        })
+    }
+
     fn get(&mut self, url: &str, max_bytes: usize) -> Result<Hop, FetchError> {
         if self.https_only && !url.starts_with("https://") {
             return Err(FetchError::NotAllowed("only https is fetched".to_string()));

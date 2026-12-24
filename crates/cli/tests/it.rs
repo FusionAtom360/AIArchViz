@@ -23,3 +23,4 @@ mod sources;
 mod thumbnails;
 mod tools;
 mod transcripts;
+mod unlocked;

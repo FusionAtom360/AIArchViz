@@ -62,6 +62,10 @@ impl Transport for Fake {
             body,
         })
     }
+
+    fn fork(&self) -> Box<dyn Transport> {
+        Box::new(self.clone())
+    }
 }
 
 /// A clock that never waits.

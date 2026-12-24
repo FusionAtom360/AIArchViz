@@ -85,6 +85,10 @@ impl Transport for Script {
         }
         Ok(hop)
     }
+
+    fn fork(&self) -> Box<dyn Transport> {
+        Box::new(self.clone())
+    }
 }
 
 /// A clock that only moves when slept on or told to, so the rate limit and

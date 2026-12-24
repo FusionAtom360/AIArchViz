@@ -7,7 +7,9 @@
 //! stops. A request is one JSON line `{"token", "args", "stdin"}` and the
 //! answer one JSON line `{"stdout", "status"}`, where `stdout` and `status`
 //! are exactly what `archviz` would print and exit with. Requests are run one
-//! at a time under the project's mutex, so clients never interleave a commit.
+//! at a time under the project's mutex, so clients never interleave a commit;
+//! a tool waiting for the user or for a server leaves it unlocked meanwhile
+//! (T-324, T-652).
 
 use std::collections::BTreeSet;
 use std::io::{BufRead, BufReader, Read, Write};

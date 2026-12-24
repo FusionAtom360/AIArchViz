@@ -30,7 +30,6 @@ use crate::access;
 use crate::acquire;
 use crate::export::{ExportFormat, ExportRequest, ExportResult, check_free, export};
 use crate::exports::Job;
-use crate::gate::Refusal;
 use crate::host::{AutoCommitRecord, Shared};
 use crate::{CliError, ErrorCode, bad, commit_error, propose_error, value};
 
@@ -38,6 +37,7 @@ mod commit;
 mod confine;
 mod schema;
 mod specs;
+mod unlocked;
 
 use commit::{commit_proposal, export_tool};
 use confine::confine;
@@ -47,6 +47,8 @@ pub(crate) use commit::write_export;
 pub(crate) use schema::schema_of;
 pub use schema::{input_schema, listed_schema};
 pub use specs::*;
+pub use unlocked::call_shared;
+use unlocked::{gate_check, keeping_needs};
 
 #[derive(Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -252,12 +254,7 @@ pub fn call_from(
     name: &str,
     args: Value,
 ) -> Result<Value, CliError> {
-    let kept = (client != Client::Agent).then(|| shared.needs.clone());
-    let result = dispatch(shared, client, name, args);
-    if let Some(kept) = kept {
-        shared.needs = kept;
-    }
-    result
+    keeping_needs(shared, client, |s| dispatch(s, client, name, args))
 }
 
 fn dispatch(
@@ -266,24 +263,9 @@ fn dispatch(
     name: &str,
     args: Value,
 ) -> Result<Value, CliError> {
-    let row = spec(name).ok_or_else(|| bad("unknown tool".to_string()))?;
-    // A fetch or a purchase needs the user's approval first (9.6), whether
-    // or not the tool is built yet.
-    if let Err(refusal) = shared.approvals.gate(row.tier, name, &args) {
-        let error = CliError::new(ErrorCode::Blocked, refusal.to_string());
-        let domain = match refusal {
-            Refusal::DomainNotAllowed | Refusal::DomainNotApproved => args.get("domain"),
-            _ => None,
-        };
-        // What the user would have to approve is offered to them.
-        return Err(access::blocked(
-            shared,
-            domain.and_then(Value::as_str),
-            error,
-        ));
-    }
-    if !row.backed {
-        return Err(bad("this tool is not available yet".to_string()));
+    gate_check(shared, name, &args)?;
+    if let Some(plan) = unlocked::plan(shared, name, &args) {
+        return plan?.run(shared);
     }
     match name {
         "get_scene_summary" => {
@@ -492,9 +474,7 @@ fn dispatch(
         "export_dxf" => export_tool(shared, args, ExportFormat::Dxf),
         "export_scene_package" => export_tool(shared, args, ExportFormat::ScenePackage),
         "asset_access" => access::asset_access(shared, client, args),
-        "search_assets" => acquire::search_assets(shared, args),
-        "fetch_asset" => acquire::fetch_asset(shared, args),
         "request_purchase" => acquire::request_purchase(shared, args),
-        _ => acquire::material_call(shared, name, args),
+        _ => Err(bad("unknown tool".to_string())),
     }
 }

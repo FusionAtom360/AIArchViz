@@ -21,7 +21,7 @@ use schemars::JsonSchema;
 use serde::Deserialize;
 use serde_json::{Value, json};
 
-use super::{parse, untrusted};
+use super::{Plan, parse, untrusted};
 use crate::access;
 use crate::host::Shared;
 use crate::sources::{
@@ -71,12 +71,12 @@ pub(crate) fn material_schema(name: &str) -> Option<Value> {
     .into()
 }
 
-/// Runs a material tool; any other name is unknown.
-pub(crate) fn material_call(
+/// Plans a material tool; any other name is unknown.
+pub(crate) fn material_plan(
     shared: &mut Shared,
     name: &str,
     args: Value,
-) -> Result<Value, CliError> {
+) -> Result<Plan, CliError> {
     match name {
         "search_materials" => search_materials(shared, args),
         "fetch_material" => fetch_material(shared, args),
@@ -142,63 +142,69 @@ fn result_json(hit: &Hit, domain: Option<&str>) -> Value {
 }
 
 /// `search_materials` (T3).
-pub(crate) fn search_materials(shared: &mut Shared, args: Value) -> Result<Value, CliError> {
+pub(crate) fn search_materials(shared: &mut Shared, args: Value) -> Result<Plan, CliError> {
     let a: SearchArgs = parse(args)?;
     let query = query_of(&a.query)?;
     let sources = shared.source_set();
-    let mut adapters: Vec<&dyn SourceAdapter> = sources
-        .all()
-        .filter(|s| {
-            matches!(s.kind(), SourceKind::Cc0Library | SourceKind::OwnFolder)
-                && s.media().contains(&Media::Material)
-        })
-        .collect();
-    let paid = PaidSite {
-        domain: a.domain.clone(),
-    };
-    if !is_built_in(&a.domain) {
-        adapters.push(&paid);
-    }
-    let allowed = shared.approvals.allowed_domains();
-    let mut net = Net::new(&mut *shared.transport, &shared.approvals, &shared.web);
-    let (mut results, mut unavailable, mut credits) = (Vec::new(), Vec::new(), Vec::new());
-    for adapter in adapters {
-        let search_host = adapter.hosts().into_iter().next().map(|(h, _)| h);
-        if let Some(host) = &search_host
-            && (!allowed.contains(&host.as_str()) || net.check(&[host]).is_err())
-        {
-            continue;
+    let domain = a.domain;
+    Ok(Plan::search(move |transport, approvals, web| {
+        let mut adapters: Vec<&dyn SourceAdapter> = sources
+            .all()
+            .filter(|s| {
+                matches!(s.kind(), SourceKind::Cc0Library | SourceKind::OwnFolder)
+                    && s.media().contains(&Media::Material)
+            })
+            .collect();
+        let paid = PaidSite {
+            domain: domain.clone(),
+        };
+        if !is_built_in(&domain) {
+            adapters.push(&paid);
         }
-        match adapter.search(&mut net, Media::Material, &query, 0, MAX_RESULTS) {
-            Ok(found) => {
-                if !found.hits.is_empty() {
-                    credits.extend(adapter.credit());
-                }
-                let domain = search_host.as_deref();
-                results.extend(found.hits.iter().map(|h| result_json(h, domain)));
+        let allowed = approvals.allowed_domains();
+        let mut net = Net::new(transport, approvals, web);
+        let (mut results, mut unavailable, mut credits) = (Vec::new(), Vec::new(), Vec::new());
+        for adapter in adapters {
+            let search_host = adapter.hosts().into_iter().next().map(|(h, _)| h);
+            if let Some(host) = &search_host
+                && (!allowed.contains(&host.as_str()) || net.check(&[host]).is_err())
+            {
+                continue;
             }
-            Err(e) => unavailable.push(json!({
-                "source": adapter.label(),
-                "why": e.to_string(),
-            })),
+            match adapter.search(&mut net, Media::Material, &query, 0, MAX_RESULTS) {
+                Ok(found) => {
+                    if !found.hits.is_empty() {
+                        credits.extend(adapter.credit());
+                    }
+                    let domain = search_host.as_deref();
+                    results.extend(found.hits.iter().map(|h| result_json(h, domain)));
+                }
+                Err(e) => unavailable.push(json!({
+                    "source": adapter.label(),
+                    "why": e.to_string(),
+                })),
+            }
         }
-    }
-    let wanted = std::mem::take(&mut net.wanted);
-    shared.note_wanted(wanted.iter().map(String::as_str));
-    let mut out = json!({
-        "results": results,
-        "note": "Free CC0 results come first. fetch_material takes a free one by domain and id. An own folder is imported by the user. A paid one is bought by the user (request_purchase asks) and imported from its folder.",
-    });
-    if !credits.is_empty() {
-        out["credit"] = json!(credits.join(", "));
-    }
-    if !unavailable.is_empty() {
-        out["unavailable"] = json!(unavailable);
-    }
-    // A library left out above is named, with what the user would do (T-593).
-    let needs = access::source_needs(shared, Some(&a.domain));
-    access::report(shared, &mut out, &needs);
-    Ok(out)
+        let wanted = std::mem::take(&mut net.wanted);
+        let mut out = json!({
+            "results": results,
+            "note": "Free CC0 results come first. fetch_material takes a free one by domain and id. An own folder is imported by the user. A paid one is bought by the user (request_purchase asks) and imported from its folder.",
+        });
+        if !credits.is_empty() {
+            out["credit"] = json!(credits.join(", "));
+        }
+        if !unavailable.is_empty() {
+            out["unavailable"] = json!(unavailable);
+        }
+        Box::new(move |shared| {
+            shared.note_wanted(wanted.iter().map(String::as_str));
+            // A library left out above is named, with what the user would do
+            // (T-593).
+            let needs = access::source_needs(shared, Some(&domain));
+            access::report(shared, &mut out, &needs);
+            Ok(out)
+        })
+    }))
 }
 
 fn pending_json(m: &PendingMaterial) -> Value {
@@ -220,11 +226,21 @@ fn pending_json(m: &PendingMaterial) -> Value {
 }
 
 /// `fetch_material` (T3): into quarantine only.
-pub(crate) fn fetch_material(shared: &mut Shared, args: Value) -> Result<Value, CliError> {
+pub(crate) fn fetch_material(shared: &mut Shared, args: Value) -> Result<Plan, CliError> {
     let a: FetchArgs = parse(args)?;
-    let adapter: &dyn SourceAdapter = [&PolyHaven as &dyn SourceAdapter, &AmbientCg]
+    // The wording of a refusal names the library asked, so there is one for
+    // each.
+    let libraries: [(Box<dyn SourceAdapter>, super::register::Refusal); 2] = [
+        (Box::new(PolyHaven), |shared, e| {
+            access::blocked(shared, Some(LIBRARY_API), e)
+        }),
+        (Box::new(AmbientCg), |shared, e| {
+            access::blocked(shared, Some("ambientcg.com"), e)
+        }),
+    ];
+    let (adapter, refusal) = libraries
         .into_iter()
-        .find(|s| {
+        .find(|(s, _)| {
             s.hosts()
                 .first()
                 .is_some_and(|(h, _)| h.eq_ignore_ascii_case(&a.domain))
@@ -232,13 +248,12 @@ pub(crate) fn fetch_material(shared: &mut Shared, args: Value) -> Result<Value, 
         .ok_or_else(|| {
             bad("only the CC0 libraries at api.polyhaven.com and ambientcg.com are fetched; the user buys a paid material and imports its folder".to_string())
         })?;
-    let id = shared
-        .fetch_from(adapter, Media::Material, &a.id)
-        .map_err(|e| access::blocked(shared, Some(&a.domain), e))?;
-    let waiting = shared
-        .pending_materials()
-        .into_iter()
-        .find(|m| m.id == id)
-        .ok_or_else(|| CliError::new(ErrorCode::Io, "the download is gone".to_string()))?;
-    Ok(pending_json(&waiting))
+    shared.plan_download(adapter, Media::Material, a.id, refusal, |shared, id| {
+        let waiting = shared
+            .pending_materials()
+            .into_iter()
+            .find(|m| m.id == id)
+            .ok_or_else(|| CliError::new(ErrorCode::Io, "the download is gone".to_string()))?;
+        Ok(pending_json(&waiting))
+    })
 }

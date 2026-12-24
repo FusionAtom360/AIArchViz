@@ -8,6 +8,7 @@ use std::sync::{Arc, Mutex, PoisonError};
 use std::time::{Duration, Instant};
 
 use super::SourceError;
+use super::downloads::Downloads;
 use crate::acquire::{FetchError, Hop, Transport, resolve, target};
 use crate::gate::Approvals;
 
@@ -50,6 +51,7 @@ struct Kept {
 pub struct Web {
     clock: Arc<dyn Clock>,
     state: Arc<Mutex<State>>,
+    pub(super) downloads: Arc<Downloads>,
 }
 
 #[derive(Default)]
@@ -70,6 +72,7 @@ impl Web {
         Web {
             clock,
             state: Arc::default(),
+            downloads: Arc::default(),
         }
     }
 

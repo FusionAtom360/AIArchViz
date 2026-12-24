@@ -1,5 +1,5 @@
 use super::*;
-use crate::sources::{Maker, Media, Net};
+use crate::sources::{Maker, Media};
 // ----- the tools
 
 #[derive(Deserialize, JsonSchema)]
@@ -45,13 +45,13 @@ pub(super) fn untrusted(s: &str) -> Value {
 }
 
 /// `search_assets` (T3).
-pub(crate) fn search_assets(shared: &mut Shared, args: Value) -> Result<Value, CliError> {
+pub(crate) fn search_assets(args: Value) -> Result<Plan, CliError> {
     let a: SearchArgs = parse(args)?;
     if a.domain.eq_ignore_ascii_case(super::LIBRARY_API) {
         let query = a.query.as_deref().ok_or_else(|| {
             bad("give a query: the library is searched, not read by page".to_string())
         })?;
-        return super::models::search_models(shared, query);
+        return super::models::search_models(query);
     }
     let url = match (&a.page_url, &a.query) {
         (Some(url), _) => url.clone(),
@@ -62,12 +62,18 @@ pub(crate) fn search_assets(shared: &mut Shared, args: Value) -> Result<Value, C
         _ => return Err(bad("give a page_url or a query".to_string())),
     };
     let page_url = target(&url, &a.domain)?;
-    let fetched = fetch_confined(&mut *shared.transport, &a.domain, &page_url, MAX_PAGE_BYTES)?;
+    Ok(Plan::search(move |transport, _, _| {
+        let fetched = fetch_confined(transport, &a.domain, &page_url, MAX_PAGE_BYTES);
+        Box::new(move |_| page_result(fetched?, &a.domain, &page_url))
+    }))
+}
+
+fn page_result(fetched: Fetched, domain: &str, page_url: &str) -> Result<Value, CliError> {
     if !is_text(&fetched.content_type) {
         return Err(FetchError::WrongType("the page is not text".to_string()).into());
     }
     let html = String::from_utf8_lossy(&fetched.body);
-    let page = read_page(&html, &page_url, &a.domain);
+    let page = read_page(&html, page_url, domain);
     Ok(json!({
         "page_url": page_url,
         "title": page.title.as_deref().map(untrusted),
@@ -103,7 +109,7 @@ fn pending_fetch_json(f: &PendingFetch) -> Value {
 }
 
 /// `fetch_asset` (T3): into quarantine only.
-pub(crate) fn fetch_asset(shared: &mut Shared, args: Value) -> Result<Value, CliError> {
+pub(crate) fn fetch_asset(shared: &mut Shared, args: Value) -> Result<Plan, CliError> {
     let a: FetchArgs = parse(args)?;
     if a.domain.eq_ignore_ascii_case(super::LIBRARY_API) {
         return super::models::fetch_model(shared, &a.url);
@@ -118,19 +124,21 @@ pub(crate) fn fetch_asset(shared: &mut Shared, args: Value) -> Result<Value, Cli
             "too many downloads are waiting for review".to_string(),
         ));
     }
-    let maker = Maker {
-        domain: a.domain.clone(),
-    };
-    let project = shared.project.dir().to_path_buf();
-    let mut net = Net::new(&mut *shared.transport, &shared.approvals, &shared.web);
-    let part = download(&mut net, &maker, Media::Model, &url, &project)?;
-    let id = shared.register(part)?;
-    shared
-        .pending_fetches()
-        .into_iter()
-        .find(|f| f.id == id)
-        .map(|f| pending_fetch_json(&f))
-        .ok_or_else(|| not_found("download"))
+    let maker = Box::new(Maker { domain: a.domain });
+    shared.plan_download(
+        maker,
+        Media::Model,
+        url,
+        |_, e| e,
+        |shared, id| {
+            shared
+                .pending_fetches()
+                .into_iter()
+                .find(|f| f.id == id)
+                .map(|f| pending_fetch_json(&f))
+                .ok_or_else(|| not_found("download"))
+        },
+    )
 }
 
 fn plain_line(s: &str, what: &str) -> Result<(), CliError> {

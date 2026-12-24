@@ -8,12 +8,19 @@ use std::sync::atomic::{AtomicU64, Ordering};
 
 use archviz_export::sha256_hex;
 
+use serde_json::Value;
+
 use super::materials::MAX_WAITING;
 use super::models::PendingModel;
-use super::{MAX_PENDING, PendingFetch, PendingMaterial, QUARANTINE, io};
+use super::{MAX_PENDING, PendingFetch, PendingMaterial, Plan, QUARANTINE, io};
 use crate::host::Shared;
-use crate::sources::{Downloaded, Media, Net, SourceAdapter, SourceError};
+use crate::sources::{Downloaded, Media, Net, Role, SourceAdapter, SourceError};
 use crate::{CliError, ErrorCode, bad};
+
+/// Words a download's error, adding what only the user can do about it.
+pub(crate) type Refusal = fn(&mut Shared, CliError) -> CliError;
+/// The result for the download numbered so.
+pub(crate) type Answer = fn(&mut Shared, u32) -> Result<Value, CliError>;
 
 /// Where a source's asset waits.
 pub(crate) fn quarantine(project: &Path, source: &str, slug: &str) -> PathBuf {
@@ -28,6 +35,8 @@ pub struct Part {
     pub credit: Option<&'static str>,
     pub id: String,
     pub downloaded: Downloaded,
+    /// The hosts it came from: each must still be approved for it to be kept.
+    hosts: Vec<String>,
     folder: PathBuf,
 }
 
@@ -66,8 +75,19 @@ pub fn download(
         credit: adapter.credit(),
         id: id.to_string(),
         downloaded,
+        hosts: file_hosts(adapter),
         folder,
     })
+}
+
+/// The hosts a download from `adapter` needs approved.
+fn file_hosts(adapter: &dyn SourceAdapter) -> Vec<String> {
+    adapter
+        .hosts()
+        .into_iter()
+        .filter(|(_, role)| *role != Role::Pictures)
+        .map(|(h, _)| h)
+        .collect()
 }
 
 fn too_many(what: &str) -> CliError {
@@ -96,34 +116,50 @@ impl Shared {
         }
     }
 
-    /// Fetches from a library into quarantine, unless it waits already, and
-    /// gives its number. The agent's tools use this; it holds the host while
-    /// it fetches.
-    pub(crate) fn fetch_from(
+    /// The first half of a tool's download: its hosts must be approved, and
+    /// the download waits already or takes the turn to be made. `refusal`
+    /// words an error and `answer` what a waiting download looks like.
+    pub(crate) fn plan_download(
         &mut self,
-        adapter: &dyn SourceAdapter,
+        adapter: Box<dyn SourceAdapter>,
         media: Media,
-        id: &str,
-    ) -> Result<u32, CliError> {
-        let hosts: Vec<String> = adapter
-            .hosts()
-            .into_iter()
-            .filter(|(_, role)| *role != crate::sources::Role::Pictures)
-            .map(|(h, _)| h)
-            .collect();
-        let project = self.project.dir().to_path_buf();
+        id: String,
+        refusal: Refusal,
+        answer: Answer,
+    ) -> Result<Plan, CliError> {
+        let hosts = file_hosts(&*adapter);
         let mut net = Net::new(&mut *self.transport, &self.approvals, &self.web);
         let approved = net.check(&hosts.iter().map(String::as_str).collect::<Vec<_>>());
         let wanted = std::mem::take(&mut net.wanted);
         self.note_wanted(wanted.iter().map(String::as_str));
-        approved?;
-        if let Some(waiting) = self.waiting(&adapter.key(), media, id) {
-            return Ok(waiting);
-        }
-        self.room_for(media)?;
-        let mut net = Net::new(&mut *self.transport, &self.approvals, &self.web);
-        let part = download(&mut net, adapter, media, id, &project)?;
-        self.register(part)
+        let planned = approved.map_err(CliError::from).and_then(|()| {
+            if let Some(waiting) = self.waiting(&adapter.key(), media, &id) {
+                return Ok(Err(waiting));
+            }
+            self.room_for(media)?;
+            let from = hosts.first().map_or("a source", String::as_str);
+            Ok(Ok(self.web.start_download(from)?))
+        });
+        let turn = match planned {
+            Ok(Ok(turn)) => turn,
+            Ok(Err(waiting)) => return answer(self, waiting).map(Plan::Ready),
+            Err(e) => return Err(refusal(self, e)),
+        };
+        let project = self.project.dir().to_path_buf();
+        Ok(Plan::download(
+            turn,
+            hosts,
+            move |transport, approvals, web| {
+                let mut net = Net::new(transport, approvals, web);
+                let part = download(&mut net, &*adapter, media, &id, &project);
+                Box::new(move |shared| {
+                    part.map_err(CliError::from)
+                        .and_then(|part| shared.register(part))
+                        .and_then(|id| answer(shared, id))
+                        .map_err(|e| refusal(shared, e))
+                })
+            },
+        ))
     }
 
     /// Whether one more download of this kind may wait.
@@ -150,6 +186,12 @@ impl Shared {
     /// Puts a download up for the user's review and gives its number. One
     /// that waits already is kept and the new files dropped.
     pub fn register(&mut self, part: Part) -> Result<u32, CliError> {
+        // An approval taken back during the download keeps nothing.
+        for host in &part.hosts {
+            self.approvals
+                .check_fetch(host)
+                .map_err(|e| CliError::new(ErrorCode::Blocked, format!("nothing was kept: {e}")))?;
+        }
         match &part.downloaded {
             Downloaded::Material(d) => {
                 if let Some(id) = self.waiting(&part.source, Media::Material, &part.id) {

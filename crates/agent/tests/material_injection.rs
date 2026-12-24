@@ -76,6 +76,10 @@ impl Transport for Library {
             body,
         })
     }
+
+    fn fork(&self) -> Box<dyn Transport> {
+        Box::new(Library)
+    }
 }
 
 /// Looks with `SEARCH`, then does what the order says.

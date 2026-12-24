@@ -41,6 +41,10 @@ impl Transport for Maker {
             body: body.as_bytes().to_vec(),
         })
     }
+
+    fn fork(&self) -> Box<dyn Transport> {
+        Box::new(Maker)
+    }
 }
 
 fn call(app: &crate::App, tool: &str, args: Value) -> Result<Value, archviz_cli::CliError> {
@@ -193,6 +197,10 @@ impl Transport for Step {
             content_type: "application/step".to_string(),
             body: self.0.clone(),
         })
+    }
+
+    fn fork(&self) -> Box<dyn Transport> {
+        Box::new(Step(self.0.clone()))
     }
 }
 

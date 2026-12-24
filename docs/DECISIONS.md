@@ -1140,7 +1140,7 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - A source that cannot be reached or answers nonsense is listed as unavailable beside the others' results.
   - ZIP: only the five maps are read, by the end of a plain file name; at most 64 entries, 64 MiB a file, 192 MiB in all; written under our names.
   - Merged on entry: a download or own-folder import whose converted content the project already has proposes nothing and names what holds it; the second source's address is not recorded.
-  - The assistant's fetch holds the project while it downloads and waits for the rate limit; the Online tab does not.
+  - Neither the assistant's searches and downloads nor the Online tab holds the project while the web answers or the rate limit waits (T-652, DEC-311; until then the assistant's fetch did).
 - Consequence: an ambientCG download at 4K is often above the 64 MiB limit, and 2K is then taken. Adding a further library means one adapter file and its injection test.
 
 
@@ -1326,3 +1326,15 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - The app's 3D view, the plain glTF and the IFC draw the item level at the same top, without the tilt.
 - Rationale: in `test-projects/shop` the Extension's roof falls from 9' to 8' and its seven strips stayed at 9', above the roof. Without the ceiling rule, "Create ceiling" there (T-607) would hide them above the new ceiling.
 - Consequence: a viewer built before this ignores `tilt` and draws the fixture level at the roof. Clearance and overlap checks use the level box at the new height, so a stored project can report one it did not before. Changing the roof or a ceiling moves the items under it.
+
+## DEC-311: The assistant's searches and downloads leave the project unlocked
+- Date: 2026-12-24
+- Task or spike: T-652
+- Spec section: 9.1, 9.6 (no text changed; docs/SPEC.md is not edited). Changes DEC-180.
+- Status: Proposed (owner away: recommended taken)
+- Decision:
+  - `search_assets`, `search_materials`, `fetch_asset` and `fetch_material` check the gate and copy what they need, release the project, use the network, then lock it, check the gate and that the project is open, and record. An edit made meanwhile stays. This holds for the app's assistant and for an MCP client.
+  - A second download is refused, not queued, whether the assistant or the Online tab asks. Searches are not limited.
+  - "Stop download" is in the Assistant tab, for whichever download runs, and beside "Downloading…" on the Online tab. The request in flight is given up at once; it ends by itself on its own thread and its reply is dropped. Nothing is kept.
+  - A download whose approval is taken back, or whose project is closed, is given up the same way. The Online tab's download is checked for approval when it is put up for review.
+- Consequence: a request given up may still reach the server, and can run for up to the 60 s timeout unheard. Quitting the app during a download can leave a `.part-` folder in `quarantine`, as before.

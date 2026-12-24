@@ -13,11 +13,13 @@ use archviz_core::{
 use serde_json::{Value, json};
 
 use super::register::quarantine;
-use super::{not_found, untrusted};
+use super::{Plan, not_found, untrusted};
 use crate::access;
 use crate::host::Shared;
 use crate::models::{ModelGiven, PreparedModel, prepare_model};
-use crate::sources::{Media, Net, PolyHaven, Published, SourceAdapter, query_of};
+use crate::sources::{
+    Found, Media, Net, PolyHaven, Published, SourceAdapter, SourceError, query_of,
+};
 use crate::{CliError, bad};
 
 const LICENSE: &str = "CC0 1.0";
@@ -68,12 +70,18 @@ fn model_url(slug: &str) -> String {
 }
 
 /// `search_assets` on the library's domain.
-pub(crate) fn search_models(shared: &mut Shared, query: &str) -> Result<Value, CliError> {
+pub(crate) fn search_models(query: &str) -> Result<Plan, CliError> {
     let query = query_of(query)?;
-    let mut net = Net::new(&mut *shared.transport, &shared.approvals, &shared.web);
-    let found = PolyHaven.search(&mut net, Media::Model, &query, 0, MAX_CANDIDATES);
+    Ok(Plan::search(move |transport, approvals, web| {
+        let mut net = Net::new(transport, approvals, web);
+        let found = PolyHaven.search(&mut net, Media::Model, &query, 0, MAX_CANDIDATES);
+        Box::new(move |_| Ok(models_json(found)))
+    }))
+}
+
+fn models_json(found: Result<Found, SourceError>) -> Value {
     let note = "Nothing is downloaded until fetch_asset, and nothing enters the library until the user reviews it in the app.";
-    Ok(match found {
+    match found {
         Ok(found) => json!({
             "candidates": found.hits.iter().map(|h| json!({
                 "url": untrusted(&model_url(&h.id)),
@@ -93,17 +101,24 @@ pub(crate) fn search_models(shared: &mut Shared, query: &str) -> Result<Value, C
             "unavailable": [{"source": PolyHaven.label(), "why": e.to_string()}],
             "note": note,
         }),
-    })
+    }
 }
 
 /// `fetch_asset` on the library's domain: into quarantine only.
-pub(crate) fn fetch_model(shared: &mut Shared, url: &str) -> Result<Value, CliError> {
+pub(crate) fn fetch_model(shared: &mut Shared, url: &str) -> Result<Plan, CliError> {
     let slug = url
         .strip_prefix(&model_url(""))
         .ok_or_else(|| bad("give the url search_assets gave".to_string()))?;
-    let id = shared
-        .fetch_from(&PolyHaven, Media::Model, slug)
-        .map_err(|e| access::blocked(shared, Some(super::LIBRARY_API), e))?;
+    shared.plan_download(
+        Box::new(PolyHaven),
+        Media::Model,
+        slug.to_string(),
+        |shared, e| access::blocked(shared, Some(super::LIBRARY_API), e),
+        pending_json,
+    )
+}
+
+fn pending_json(shared: &mut Shared, id: u32) -> Result<Value, CliError> {
     let m = shared.pending_model(id)?;
     Ok(json!({
         "status": "pending_confirmation",

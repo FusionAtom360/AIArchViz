@@ -98,6 +98,10 @@ impl Transport for Script {
         }
         Ok(hop)
     }
+
+    fn fork(&self) -> Box<dyn Transport> {
+        Box::new(self.clone())
+    }
 }
 
 fn fresh(name: &str) -> (PathBuf, PathBuf, Shared, Script) {

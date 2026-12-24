@@ -25,6 +25,10 @@ impl Transport for Page {
             body: body.into_bytes(),
         })
     }
+
+    fn fork(&self) -> Box<dyn archviz_cli::acquire::Transport> {
+        Box::new(Page)
+    }
 }
 
 const PAGE_CASE: Case = Case {

@@ -311,6 +311,15 @@ impl App {
                         "Waiting for your Confirm in Agent proposals..."
                     });
                 }
+                // The assistant's download, or the Online tab's (T-652).
+                if let Some(from) = session.downloading() {
+                    ui.horizontal_wrapped(|ui| {
+                        ui.label(format!("Downloading from {from}..."));
+                        if ui.button("Stop download").clicked() {
+                            session.stop_download();
+                        }
+                    });
+                }
             });
         let mut clear = false;
         ui.horizontal(|ui| {

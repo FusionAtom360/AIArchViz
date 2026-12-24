@@ -55,6 +55,10 @@ impl archviz_cli::acquire::Transport for Hostile {
             body: body.into_bytes(),
         })
     }
+
+    fn fork(&self) -> Box<dyn archviz_cli::acquire::Transport> {
+        Box::new(Hostile)
+    }
 }
 
 struct Fixed(u128);

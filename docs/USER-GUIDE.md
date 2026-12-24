@@ -183,6 +183,8 @@ folder of your own, and approve its domain when asked. Then choose *Materials* o
 type a word and press *Search*. A download waits under *Waiting for you* at the top of the
 window until you review it. The *Rules* tab holds the spending cap and what the assistant
 may do. ArchViz never buys anything by itself.
+One download runs at a time, yours or the assistant's. *Stop download*, on the Online tab
+and in the Assistant tab, ends it and keeps nothing.
 
 A folder of your own is searched by the names of its files and folders, nested ones
 included: model files (GLB, glTF, STEP) under *Models*, folders of images under *Materials*.

@@ -23,6 +23,8 @@ mod detail;
 pub(crate) mod items;
 pub(crate) mod online;
 #[cfg(test)]
+mod online_stop_tests;
+#[cfg(test)]
 mod online_tests;
 pub(crate) mod online_view;
 mod query;

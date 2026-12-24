@@ -41,10 +41,13 @@ use crate::{CliError, ErrorCode, bad};
 mod materials;
 mod models;
 mod register;
+mod unlocked;
 pub use materials::{CREDIT, LIBRARY_API, LIBRARY_DOWNLOADS, MaterialReview, PendingMaterial};
-pub(crate) use materials::{FETCH_MATERIAL, SEARCH_MATERIALS, material_call, material_schema};
+pub(crate) use materials::{FETCH_MATERIAL, SEARCH_MATERIALS, material_plan, material_schema};
 pub use models::{ModelReview, PendingModel};
 pub use register::{Part, download};
+pub(crate) use unlocked::Plan;
+pub use unlocked::Stoppable;
 
 /// The largest download taken, in bytes (10.3's size limit).
 pub const MAX_DOWNLOAD_BYTES: usize = 64 * 1024 * 1024;

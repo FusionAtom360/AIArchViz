@@ -34,6 +34,17 @@ impl Session {
         }
     }
 
+    /// Where the running download is from, the assistant's or the Online
+    /// tab's.
+    pub(crate) fn downloading(&self) -> Option<String> {
+        self.lock().web.downloading()
+    }
+
+    /// The user's stop of that download.
+    pub(crate) fn stop_download(&self) {
+        self.lock().web.stop_download();
+    }
+
     /// Tests give the rate limit and cache a clock that does not wait.
     #[cfg(test)]
     pub(crate) fn set_web(&self, web: Web) {

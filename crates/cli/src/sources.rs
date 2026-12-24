@@ -14,6 +14,7 @@ use crate::acquire::FetchError;
 use crate::{CliError, ErrorCode};
 
 mod ambientcg;
+mod downloads;
 mod folder;
 mod manage;
 mod polyhaven;
@@ -23,6 +24,7 @@ mod unzip;
 mod web;
 
 pub use ambientcg::AmbientCg;
+pub use downloads::Turn;
 pub use folder::OwnFolder;
 pub use manage::{DomainRow, Role, SourceRow, Status};
 pub use polyhaven::PolyHaven;

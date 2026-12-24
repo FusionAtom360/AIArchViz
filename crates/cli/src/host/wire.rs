@@ -208,39 +208,36 @@ fn handle(
                 ErrorCode::Io,
                 "the host closed this project".to_string(),
             ))),
-            Some(shared) => match req.tool {
-                // It waits for the user's Confirm with the project unlocked
-                // (T-324); the app is told if it committed.
-                Some(t) if t.name == "commit_proposal" => {
-                    let version = |s: &Mutex<Shared>| {
-                        s.lock()
-                            .unwrap_or_else(PoisonError::into_inner)
-                            .project
-                            .history
-                            .version()
+            Some(open) => match req.tool {
+                // A tool may wait for the user's Confirm or for a server, with
+                // the project unlocked (T-324, T-652), and does not keep a
+                // project that is closed meanwhile.
+                Some(t) => {
+                    let seen = |s: &Mutex<Shared>| {
+                        let s = s.lock().unwrap_or_else(PoisonError::into_inner);
+                        (s.project.history.version(), s.pending_proposals())
                     };
-                    let before = version(&shared);
-                    let out = respond(tools::commit_waiting(
-                        &shared,
+                    let before = seen(&open);
+                    drop(open);
+                    let out = respond(tools::call_shared(
+                        shared,
                         tools::Client::Mcp,
+                        &t.name,
                         t.arguments,
                     ));
-                    if version(&shared) != before {
+                    // A new or discarded proposal changes the app's panel as a
+                    // commit changes its plan.
+                    if shared.upgrade().is_some_and(|s| seen(&s) != before) {
                         notify();
                     }
                     out
                 }
-                tool => {
-                    let mut guard = shared.lock().unwrap_or_else(PoisonError::into_inner);
+                None => {
+                    let mut guard = open.lock().unwrap_or_else(PoisonError::into_inner);
                     let state = &mut *guard;
                     let before = state.project.history.version();
                     let waiting = state.pending_proposals();
-                    let out = match tool {
-                        Some(t) => respond(tools::call(state, &t.name, t.arguments)),
-                        None => run_on(&mut state.project, &req.args, &req.stdin, &mut *state.host),
-                    };
-                    // A new or discarded proposal changes the app's panel as a
-                    // commit changes its plan.
+                    let out = run_on(&mut state.project, &req.args, &req.stdin, &mut *state.host);
                     let changed = state.project.history.version() != before
                         || state.pending_proposals() != waiting;
                     drop(guard);

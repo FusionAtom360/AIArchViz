@@ -41,6 +41,10 @@ impl Transport for Library {
             body,
         })
     }
+
+    fn fork(&self) -> Box<dyn Transport> {
+        Box::new(Library)
+    }
 }
 
 fn worker() -> TextureConfig {
