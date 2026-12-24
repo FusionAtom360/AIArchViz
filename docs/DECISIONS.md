@@ -1543,3 +1543,11 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 
 - Reading: after, the worst view is within DEC-103's proposed budget (20 ms with 6 fixtures, 30 ms with 24). The second after run of g20-24 had 15 frames over 100 ms, one of 2.4 s, all in its first two views with an ordinary GPU time; long frames of unknown cause are DEC-103's, and no claim is made about them either way. The differences in the median are not claimed as an improvement.
 - Conditions: an editor process left over from this task's first measurement (stopped by force, but it did not end) was using one processor core during every figure above but the first 500-element reading. Before and after were both measured with it.
+
+## DEC-361: The Esc menu, where the mockups and the plan say nothing
+- Date: 2026-12-24
+- Task or spike: T-601
+- Spec section: none changed. It reads 12.3, 12.4 and 12.6.
+- Status: Proposed. Waits for the owner.
+- Decision: (1) A group of the Proposed list opens on a click: under its row, one line for each value, the field at the left and the value at the right; it stays open over a tab change and a reload, not over closing the menu. (2) Sensitivity runs from 0.2 to 5 on a logarithmic slider, 1.0 in the middle as drawn; it scales walking's looking, not the sun under T. It is kept in GameUserSettings.ini, written when the handle is let go, and when the menu closes or the host quits (Q-422). (3) In the menu only Esc, R and 1 to 9 do anything; E, Q, P and T do not. A number without a viewpoint leaves the menu open. (4) What R gave ("reloaded", "not reloaded: ...") is a line above the Reload button, until the menu is closed. (5) A long folder or reason goes on in the next line. More than nine viewpoints scroll, and the tenth and on have no key. (6) A button or row under the pointer is drawn a little lighter.
+- Built: Slate widgets in C++, no asset. The viewport's own scaling of widgets is taken out, so the menu's pixels are the mockups' from 720 lines up.

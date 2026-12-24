@@ -305,7 +305,8 @@ namespace ArchViz
 				Look.Maps.Empty();
 				if (!Why.IsEmpty())
 				{
-					Out->NoteLines.Add(FString::Printf(TEXT("%s material: Proxy (%s)"), *Material.Name, *Why));
+					Out->NoteLines.Add({ Material.Name, TEXT("material"), TEXT("material"),
+						FString::Printf(TEXT("Proxy (%s)"), *Why) });
 				}
 			}
 		}

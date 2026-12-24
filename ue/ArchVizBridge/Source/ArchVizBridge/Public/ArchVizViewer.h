@@ -42,6 +42,15 @@ public:
 
 	const ArchViz::FLoadResult& Loaded() const { return Result; }
 
+	/** Whether a package has been loaded and is on screen. */
+	bool HasScene() const { return SceneOwner != nullptr; }
+	/** The package folder last asked for. */
+	const FString& Folder() const { return Dir; }
+	/** Why the last load or reload failed; empty after one that worked. */
+	const FString& LoadError() const { return Failed; }
+	/** When scene.json of the scene on screen was written, in UTC. */
+	FDateTime Written() const { return WrittenAt; }
+
 	/**
 	 * The id of the element whose mesh the segment meets first, or empty.
 	 * `OutFace` is the face of a wall it meets, "left" or "right", and empty
@@ -107,6 +116,8 @@ private:
 
 	ArchViz::FLoadResult Result;
 	FString Dir;
+	FString Failed;
+	FDateTime WrittenAt;
 
 	/**
 	 * Boxes around each run of a model's triangles, section by section, made

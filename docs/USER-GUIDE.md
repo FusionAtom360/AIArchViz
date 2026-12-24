@@ -278,6 +278,7 @@ computer to make you a shortcut that does it.)
 | Hold `T`, move the mouse | Move the sun. The wheel raises or lowers it, `Backspace` puts it back. |
 | `P` | Take a picture (saved in the viewer's `Saved` folder). |
 | `R` | Load the scene folder again, after a change in ArchViz. |
+| `Esc` | Open or close the menu. |
 | `Alt`+`F4` | Close. |
 
 A small ring marks the middle of the screen. It turns blue when `E` would change what you are
@@ -289,9 +290,17 @@ same thing; then you see ArchViz's. If the folder is still being written when yo
 the viewer keeps what is on screen, tries again for a few seconds and then says so; press
 `R` again.
 
-A list headed *Proposed* at the top left names the values that were assumed. Choices you make
-with `E` are recorded in the scene folder; ask your designer if you want them brought back
-into the project.
+`Esc` pauses and opens a menu at the right, with a mouse pointer. Press `Esc` again or click
+*Resume* to go back to walking; *Quit* closes the viewer at once. It has two tabs:
+
+- **Project:** what is loaded and when it was written, the folder, *Reload*, the saved
+  viewpoints (click one, or press its number, to go there) and the *Proposed values*, which
+  are the values that were assumed. Click a line of that list to see each value.
+- **Controls:** how fast the view turns with the mouse (*Sensitivity*, kept when you close
+  the viewer) and the keys.
+
+Choices you make with `E` are recorded in the scene folder; ask your designer if you want
+them brought back into the project.
 
 ## 13. Handy keys in ArchViz
 

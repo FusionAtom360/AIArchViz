@@ -159,6 +159,7 @@ bool AArchVizViewer::Open(const FString& PackageDir, FString& Error)
 	if (!ArchViz::MakeBufferLoader()->Load(Dir, *Next, Loading, Error))
 	{
 		ArchViz::DestroyScene(*Next);
+		Failed = Error;
 		return false;
 	}
 	Adopt(*Next, MoveTemp(Loading));
@@ -169,6 +170,7 @@ bool AArchVizViewer::Reload(FString& Error, bool* bStillWriting)
 {
 	const auto Writing = [&]() {
 		Error = TEXT("the package is still being written");
+		Failed = Error;
 		if (bStillWriting)
 		{
 			*bStillWriting = true;
@@ -200,7 +202,12 @@ bool AArchVizViewer::Reload(FString& Error, bool* bStillWriting)
 	if (!bLoaded || bChanged)
 	{
 		ArchViz::DestroyScene(*Next);
-		return bChanged ? Writing() : false;
+		if (bChanged)
+		{
+			return Writing();
+		}
+		Failed = Error;
+		return false;
 	}
 	Adopt(*Next, MoveTemp(Loading));
 	return true;
@@ -231,6 +238,8 @@ void AArchVizViewer::Adopt(AActor& Next, ArchViz::FLoadResult&& Loading)
 	}
 	SceneOwner = &Next;
 	Result = MoveTemp(Loading);
+	Failed.Empty();
+	WrittenAt = IFileManager::Get().GetTimeStamp(*(Dir / TEXT("scene.json")));
 	for (const ArchViz::FVariantSlot& Slot : Result.Scene.VariantSlots)
 	{
 		Show(Result, Slot);

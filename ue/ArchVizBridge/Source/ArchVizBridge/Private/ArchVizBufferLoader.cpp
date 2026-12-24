@@ -181,8 +181,12 @@ namespace ArchViz
 					Error = TEXT("the emissive material is missing from this build");
 					return false;
 				}
-				Out.Proposed = ProposedList(Scene);
-				Out.Proposed.Append(Out.Materials->Notes());
+				Out.ProposedLines = ProposedLines(Scene);
+				Out.ProposedLines.Append(Out.Materials->Notes());
+				for (const FProposedLine& Line : Out.ProposedLines)
+				{
+					Out.Proposed.Add(ProposedText(Line));
+				}
 				Out.Scene = MoveTemp(Scene);
 				return true;
 			}

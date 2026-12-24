@@ -2383,3 +2383,18 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Context: the plan says the top of the rail, with an item just above the rail not reported. In the model the two 3 in wheels ride on the rail and reach 1 1/2 in above its top, and the end stops 1 in.
   - (a) The rail's top, as planned. (b) The wheels' top, 3 in above the rail's top; "just above" then means above the wheels.
 - Recommendation: (a). The branch has it, as the plan says.
+
+## Q-421: The Project tab's note says "then export again" (T-601) (status: open)
+- Context: mockup 23 ends the Proposed list with "Guessed by ArchViz. Confirm them in the app, on the Constraints tab, then export again." Since T-666 the app exports after every change, so the last step is R, not an export.
+  - (a) "... on the Constraints tab, then reload (R)." (b) Keep the drawn words.
+- Recommendation: (a). Not taken: the branch has the drawn words.
+
+## Q-422: How far should the mouse sensitivity go? (T-601) (status: open)
+- Context: mockup 27 draws 1.0 in the middle of the slider and gives no ends.
+  - (a) 0.2 to 5, logarithmic. (b) 0.1 to 1.9, even steps. (c) 0.25 to 4, logarithmic.
+- Recommendation: (a). The branch has it (DEC-361); the ends are two constants in ArchVizSettings.cpp.
+
+## Q-423: Is the opened group of the Proposed list as wanted? (T-601) (status: open)
+- Context: mockup 23 draws the groups closed, with an arrow; no mockup draws one open. The branch shows the field at the left and its value at the right, indented under the row (target/T-601/2-project-open-1080.png).
+  - (a) As built. (b) Another layout, which needs a mockup.
+- Recommendation: (a). The branch has it (DEC-361).

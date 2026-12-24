@@ -14,7 +14,9 @@ use archviz_core::{Document, Fixture, Length, Uuid, VariantKind, VariantSlot};
 
 use super::color_temperature::{add, preset};
 use super::faces::{paint, wall_on_axis};
-use super::glass::{IN, bookmark, l_room, run_rendered, scratch, with_window, write};
+use super::glass::{
+    IN, bookmark, l_room, run_rendered, run_rendered_at, scratch, with_window, write,
+};
 
 fn id(n: u8) -> Uuid {
     Uuid::from_bytes([n; 16])
@@ -164,6 +166,48 @@ fn ue_hud_probe() -> Result<(), String> {
         &shots.join("editor.log"),
         true,
     )?;
+    std::fs::remove_dir_all(&work).map_err(|e| e.to_string())
+}
+
+/// The Esc menu in the running game at 1280x720 and 1920x1080 (T-601), worked
+/// with real key and mouse events and pictured in `target/T-601`. The second
+/// run is a restart, which finds the sensitivity the first one set.
+#[cfg(windows)]
+#[test]
+#[ignore = "needs UE 5.8 and a GPU"]
+fn ue_menu_probe() -> Result<(), String> {
+    let root = crate::workspace_root();
+    let shots = root.join("target").join("T-601");
+    std::fs::create_dir_all(&shots).map_err(|e| e.to_string())?;
+    let work = scratch("menu-probe");
+    let dir = work.join("room");
+    let mut doc = room(l_room(&root, &work)?)?;
+    bookmark(&mut doc, 2, "Facing the west window", (14, 4), 180);
+    bookmark(&mut doc, 3, "Facing the east window", (10, 4), 0);
+    bookmark(&mut doc, 4, "Outside, southwest", (-6, -6), 45);
+    write(&doc, &dir)?;
+    for (run, size) in [("first", (1280, 720)), ("second", (1920, 1080))] {
+        // The second run also pictures every part at its size.
+        let passes: &[&str] = if run == "first" {
+            &["first"]
+        } else {
+            &["second", "first", "second"]
+        };
+        for pass in passes {
+            run_rendered_at(
+                &root,
+                "MenuProbe",
+                &[
+                    ("ArchVizPackage", &dir),
+                    ("ArchVizMenuShots", &shots),
+                    ("ArchVizMenuRun", Path::new(pass)),
+                ],
+                &shots.join(format!("menu-{pass}-{}.log", size.1)),
+                true,
+                size,
+            )?;
+        }
+    }
     std::fs::remove_dir_all(&work).map_err(|e| e.to_string())
 }
 

@@ -281,6 +281,19 @@ pub(super) fn run_rendered(
     log: &Path,
     game: bool,
 ) -> Result<(), String> {
+    run_rendered_at(root, name, folders, log, game, (1280, 720))
+}
+
+/// `run_rendered` in a game window of `size` pixels.
+#[cfg(windows)]
+pub(super) fn run_rendered_at(
+    root: &Path,
+    name: &str,
+    folders: &[(&str, &Path)],
+    log: &Path,
+    game: bool,
+    size: (u32, u32),
+) -> Result<(), String> {
     use std::os::windows::process::CommandExt;
 
     let engine = engine_dir(std::env::var_os(ENGINE_ENV));
@@ -311,7 +324,9 @@ pub(super) fn run_rendered(
         editor
             .raw_arg(format!(r#"-ExecCmds="Automation RunTests ArchViz.{name}""#))
             .raw_arg(r#"-testexit="Automation Test Queue Empty""#)
-            .args(["-game", "-windowed", "-ResX=1280", "-ResY=720"]);
+            .args(["-game", "-windowed", "-ForceRes"])
+            .arg(format!("-ResX={}", size.0))
+            .arg(format!("-ResY={}", size.1));
     } else {
         editor.raw_arg(format!(
             r#"-ExecCmds="Automation RunTests ArchViz.{name};Quit""#

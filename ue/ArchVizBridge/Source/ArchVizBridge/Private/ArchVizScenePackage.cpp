@@ -170,6 +170,7 @@ namespace ArchViz
 			if (Root.TryGetObjectField(TEXT("project"), Project))
 			{
 				(*Project)->TryGetStringField(TEXT("id"), Out.ProjectId);
+				(*Project)->TryGetStringField(TEXT("name"), Out.ProjectName);
 			}
 
 			FObjects Slots, Storeys, Bookmarks;
@@ -271,6 +272,11 @@ namespace ArchViz
 					return Fail(Error, TEXT("scene.json: a storey is incomplete"));
 				}
 				Elevations.Add(Id, Elevation);
+				FString Name;
+				if (S->TryGetStringField(TEXT("name"), Name))
+				{
+					Out.Storeys.Add(Name);
+				}
 			}
 			for (const TSharedPtr<FJsonObject>& B : Bookmarks)
 			{
@@ -438,44 +444,5 @@ namespace ArchViz
 			Out.Proposed.Add(MoveTemp(Item));
 		}
 		return ParseInteraction(*Root, Out, Error);
-	}
-
-	TArray<FString> ProposedList(const FScene& Scene)
-	{
-		TArray<FString> Out;
-		for (const FProposed& Item : Scene.Proposed)
-		{
-			const FString Field = Item.Field.RightChop(1).Replace(TEXT("/"), TEXT(" ")).Replace(TEXT("_"), TEXT(" "));
-			Out.Add(FString::Printf(TEXT("%s %s: %s"), *Item.Subject, *Field,
-				Item.Display.IsEmpty() ? TEXT("not set") : *Item.Display));
-		}
-		const auto Name = [](const FElement& Element) -> const FString& {
-			return Element.Label.IsEmpty() ? Element.Id : Element.Label;
-		};
-		for (const FElement& Element : Scene.Elements)
-		{
-			if (Element.bGenerated)
-			{
-				Out.Add(FString::Printf(TEXT("%s model: Generated"), *Name(Element)));
-			}
-		}
-		for (const FMaterial& Material : Scene.Materials)
-		{
-			if (Material.Fidelity == TEXT("generated"))
-			{
-				Out.Add(FString::Printf(TEXT("%s material: Generated"), *Material.Name));
-			}
-		}
-		for (const FLight& Light : Scene.Lights)
-		{
-			if (!Light.bIes)
-			{
-				continue;
-			}
-			const FElement* Fixture = Scene.Elements.FindByPredicate(
-				[&](const FElement& Element) { return Element.Id == Light.Id; });
-			Out.Add(FString::Printf(TEXT("%s IES profile: not applied"), Fixture ? *Name(*Fixture) : *Light.Id));
-		}
-		return Out;
 	}
 }

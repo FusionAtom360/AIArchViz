@@ -26,6 +26,13 @@ namespace ArchViz
 		FString Which;
 	};
 
+	/** The Esc menu's tabs that work (T-601). */
+	enum class EMenuTab : uint8
+	{
+		Project,
+		Controls,
+	};
+
 	/** The line at the bottom center; an error is drawn red. */
 	struct FLine
 	{

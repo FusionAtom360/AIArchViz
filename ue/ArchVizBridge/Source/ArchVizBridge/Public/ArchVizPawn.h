@@ -11,6 +11,8 @@
 #include "ArchVizPawn.generated.h"
 
 class AArchVizViewer;
+class SArchVizMenu;
+class SWidget;
 class UCameraComponent;
 
 UCLASS()
@@ -75,12 +77,39 @@ public:
 
 	FVector EyeLocation() const;
 
+	/**
+	 * Esc: the menu (T-601). While it is open, walking, looking and E stop and
+	 * the mouse has a pointer; the world goes on.
+	 */
+	void SetMenuOpen(bool bOpen);
+	bool MenuOpen() const { return bMenuOpen; }
+	void OpenMenu() { SetMenuOpen(true); }
+	/** The menu's widget; null while it is closed. */
+	TSharedPtr<SWidget> GetMenu() const;
+
+	/** The tab the menu opens on: the last used. */
+	ArchViz::EMenuTab MenuTab() const { return Tab; }
+	void SetMenuTab(ArchViz::EMenuTab InTab) { Tab = InTab; }
+
+	/** What the last R in this opening of the menu gave; empty without one. */
+	const ArchViz::FLine& ReloadResult() const { return Reloaded; }
+
+	/** Closes the host, with no question. */
+	void Quit();
+	/** Takes the place of closing the host, for the tests. */
+	TFunction<void()> OnQuit;
+
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
 	virtual void SetupPlayerInputComponent(UInputComponent* Input) override;
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
 	/** One try of a reload; `bLast` gives up if the package is still being written. */
 	void TryReload(bool bLast);
+
+	/** Puts the menu on the screen or takes it off, and the mouse with it. */
+	void ShowMenu(bool bShow);
 
 	/** Shows a line for a key; an empty one only takes the last away. */
 	void Say(const FString& Text, bool bError = false);
@@ -124,4 +153,10 @@ private:
 	FString SunLine;
 	/** Seconds the sun's line stays after T is let go. */
 	float SunLineFor = 0;
+	bool bMenuOpen = false;
+	ArchViz::EMenuTab Tab = ArchViz::EMenuTab::Project;
+	ArchViz::FLine Reloaded;
+	TSharedPtr<SArchVizMenu> Menu;
+	/** What holds the menu on the viewport. */
+	TSharedPtr<SWidget> OnScreen;
 };

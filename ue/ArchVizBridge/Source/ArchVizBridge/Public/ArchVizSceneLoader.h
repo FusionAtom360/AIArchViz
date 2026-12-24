@@ -52,7 +52,8 @@ namespace ArchViz
 		TMap<FString, ULightComponent*> Lights;
 		/** One entry per catalog fixture with a light, by fixture id. */
 		TMap<FString, FGlow> Glows;
-		/** The lines of the on-screen Proposed list (spec 12.4). */
+		/** The lines of the Proposed list (spec 12.4), and each as text. */
+		TArray<FProposedLine> ProposedLines;
 		TArray<FString> Proposed;
 		/** The scene.json the load read. */
 		FScene Scene;

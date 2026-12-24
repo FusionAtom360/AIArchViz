@@ -105,8 +105,8 @@ namespace ArchViz
 		/** Whether the scene's material `MaterialId` is glass. */
 		bool IsGlass(const FString& MaterialId) const;
 
-		/** Lines for the on-screen Proposed list (spec 12.4). */
-		const TArray<FString>& Notes() const { return NoteLines; }
+		/** Lines for the Proposed list (spec 12.4). */
+		const TArray<FProposedLine>& Notes() const { return NoteLines; }
 
 	private:
 		struct FLook
@@ -122,6 +122,6 @@ namespace ArchViz
 		static UMaterialInstanceDynamic* MakeInstance(UObject& Outer, const FLook& Look);
 
 		TMap<FString, FLook> Looks;
-		TArray<FString> NoteLines;
+		TArray<FProposedLine> NoteLines;
 	};
 }

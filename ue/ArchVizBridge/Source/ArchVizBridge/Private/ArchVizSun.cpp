@@ -63,7 +63,7 @@ void AArchVizViewer::StartSun()
 bool AArchVizPawn::SunHeld() const
 {
 	const APlayerController* Player = Cast<APlayerController>(GetController());
-	return Player && Player->IsInputKeyDown(EKeys::T);
+	return !bMenuOpen && Player && Player->IsInputKeyDown(EKeys::T);
 }
 
 void AArchVizPawn::SunMouse(float Right, float Up, bool bSlow)

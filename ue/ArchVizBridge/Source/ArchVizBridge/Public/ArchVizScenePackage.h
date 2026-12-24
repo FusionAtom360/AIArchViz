@@ -91,6 +91,28 @@ namespace ArchViz
 		FString Display;
 	};
 
+	/** One line of the Proposed list (spec 12.4). */
+	struct FProposedLine
+	{
+		/** Whose value it is: a label, a collection or a material's name. */
+		FString Subject;
+		/** "clearance", "light", "model": the kinds a group of lines names. */
+		FString Kind;
+		/** "clearance back". */
+		FString What;
+		/** "0'-6\"", "not set", "Generated". */
+		FString Value;
+	};
+
+	/** The lines of one subject, in the list's order. */
+	struct FProposedGroup
+	{
+		FString Subject;
+		/** The kinds of its lines, each once: "clearance, light". */
+		FString Kinds;
+		TArray<FProposedLine> Lines;
+	};
+
 	/** A set of interchangeable options on an element or element type. */
 	struct FVariantSlot
 	{
@@ -170,6 +192,9 @@ namespace ArchViz
 	struct FScene
 	{
 		FString ProjectId;
+		FString ProjectName;
+		/** The storeys' names, in the file's order. */
+		TArray<FString> Storeys;
 		TArray<FMaterial> Materials;
 		TArray<FVariantSlot> VariantSlots;
 		TArray<FLightingPreset> LightingPresets;
@@ -208,10 +233,17 @@ namespace ArchViz
 	ARCHVIZBRIDGE_API bool ParseScene(const FString& Json, FScene& Out, FString& Error);
 
 	/**
-	 * The lines of the on-screen Proposed list (spec 12.4): each Proposed
-	 * item, then each Generated model, then each IES profile left out.
+	 * The lines of the Proposed list (spec 12.4): each Proposed item, then
+	 * each Generated model and material, then each IES profile left out.
 	 */
+	ARCHVIZBRIDGE_API TArray<FProposedLine> ProposedLines(const FScene& Scene);
+
+	/** The same as text: "<subject> <what>: <value>". */
 	ARCHVIZBRIDGE_API TArray<FString> ProposedList(const FScene& Scene);
+	ARCHVIZBRIDGE_API FString ProposedText(const FProposedLine& Line);
+
+	/** The lines by subject, the subjects in the order they first come. */
+	ARCHVIZBRIDGE_API TArray<FProposedGroup> ProposedGroups(const TArray<FProposedLine>& Lines);
 
 	/**
 	 * Reads the vertex and index buffers of an element GLB. glTF is

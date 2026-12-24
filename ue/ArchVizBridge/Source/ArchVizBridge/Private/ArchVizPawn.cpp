@@ -2,6 +2,8 @@
 
 #include "ArchVizPawn.h"
 
+#include "ArchVizMenu.h"
+#include "ArchVizSettings.h"
 #include "ArchVizViewer.h"
 #include "Camera/CameraComponent.h"
 #include "Components/CapsuleComponent.h"
@@ -191,7 +193,7 @@ namespace
 void AArchVizPawn::Interact()
 {
 	TArray<FString> Slots;
-	if (!Focus(Slots))
+	if (bMenuOpen || !Focus(Slots))
 	{
 		return;
 	}
@@ -207,7 +209,7 @@ void AArchVizPawn::Interact()
 void AArchVizPawn::NextSlot()
 {
 	TArray<FString> Slots;
-	if (Focus(Slots))
+	if (!bMenuOpen && Focus(Slots))
 	{
 		Picked = (Picked + 1) % Slots.Num();
 		Say(SlotLine(*Viewer, Slots, Picked, Focused));
@@ -245,6 +247,11 @@ void AArchVizPawn::TryReload(bool bLast)
 		Say(FString::Printf(TEXT("not reloaded: %s"), *Error), true);
 	}
 	ReloadFor = 0;
+	Reloaded = { Status, bStatusError };
+	if (Menu)
+	{
+		Menu->Refresh();
+	}
 }
 
 void AArchVizPawn::UpdateReload(float DeltaSeconds)
@@ -263,12 +270,20 @@ void AArchVizPawn::UpdateReload(float DeltaSeconds)
 
 void AArchVizPawn::TakeScreenshot()
 {
+	if (bMenuOpen)
+	{
+		return;
+	}
 	FScreenshotRequest::RequestScreenshot(false);
 	Say(FString());
 }
 
 void AArchVizPawn::Turn(float Value)
 {
+	if (bMenuOpen)
+	{
+		return;
+	}
 	// With a sun to move, T takes the mouse from the view (T-565).
 	if (SunHeld() && Viewer && Viewer->HasSun())
 	{
@@ -276,11 +291,15 @@ void AArchVizPawn::Turn(float Value)
 		SunMouse(Value, 0, Player->IsInputKeyDown(EKeys::LeftShift) || Player->IsInputKeyDown(EKeys::RightShift));
 		return;
 	}
-	AddControllerYawInput(Value);
+	AddControllerYawInput(Value * ArchViz::Sensitivity());
 }
 
 void AArchVizPawn::LookUp(float Value)
 {
+	if (bMenuOpen)
+	{
+		return;
+	}
 	if (SunHeld() && Viewer && Viewer->HasSun())
 	{
 		const APlayerController* Player = Cast<APlayerController>(GetController());
@@ -288,7 +307,7 @@ void AArchVizPawn::LookUp(float Value)
 		return;
 	}
 	// The player controller's pitch scale is negative.
-	AddControllerPitchInput(-Value);
+	AddControllerPitchInput(-Value * ArchViz::Sensitivity());
 }
 
 void AArchVizPawn::SetupPlayerInputComponent(UInputComponent* Input)
@@ -298,6 +317,7 @@ void AArchVizPawn::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::Q, IE_Pressed, this, &AArchVizPawn::NextSlot);
 	Input->BindKey(EKeys::R, IE_Pressed, this, &AArchVizPawn::ReloadScene);
 	Input->BindKey(EKeys::P, IE_Pressed, this, &AArchVizPawn::TakeScreenshot);
+	Input->BindKey(EKeys::Escape, IE_Pressed, this, &AArchVizPawn::OpenMenu);
 	const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six,
 		EKeys::Seven, EKeys::Eight, EKeys::Nine };
 	for (int32 I = 0; I < UE_ARRAY_COUNT(Numbers); ++I)
@@ -331,6 +351,12 @@ void AArchVizPawn::Tick(float DeltaSeconds)
 	const APlayerController* Player = Cast<APlayerController>(GetController());
 	if (!Player)
 	{
+		return;
+	}
+	if (bMenuOpen)
+	{
+		// The line of a key still runs out; nothing else listens.
+		UpdateLine(DeltaSeconds);
 		return;
 	}
 	UpdateSunLine(SunHeld(), DeltaSeconds);

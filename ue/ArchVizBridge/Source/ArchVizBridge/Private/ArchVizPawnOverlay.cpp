@@ -25,6 +25,10 @@ TArray<FString> AArchVizPawn::LookedAt(FString& Element, FString& Face) const
 void AArchVizPawn::UpdatePrompt()
 {
 	Prompt = ArchViz::FPrompt();
+	if (bMenuOpen)
+	{
+		return;
+	}
 	// Looking through every mesh is for scenes that have something to offer.
 	if (!Viewer || Viewer->Loaded().Scene.VariantSlots.IsEmpty())
 	{
@@ -49,7 +53,7 @@ void AArchVizPawn::UpdatePrompt()
 
 ArchViz::EReticle AArchVizPawn::Reticle() const
 {
-	if (bSunTurning)
+	if (bSunTurning || bMenuOpen)
 	{
 		return ArchViz::EReticle::Hidden;
 	}
