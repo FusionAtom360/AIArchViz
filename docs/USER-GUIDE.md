@@ -291,11 +291,17 @@ the viewer keeps what is on screen, tries again for a few seconds and then says 
 `R` again.
 
 `Esc` pauses and opens a menu at the right, with a mouse pointer. Press `Esc` again or click
-*Resume* to go back to walking; *Quit* closes the viewer at once. It has two tabs:
+*Resume* to go back to walking; *Quit* closes the viewer at once. It has four tabs:
 
 - **Project:** what is loaded and when it was written, the folder, *Reload*, the saved
   viewpoints (click one, or press its number, to go there) and the *Proposed values*, which
   are the values that were assumed. Click a line of that list to see each value.
+- **Light:** the sun's *Bearing* (clockwise from the top of the plan) and *Elevation*, the
+  same sun that `T` moves, and *Default sun*; under *Lamps*, the lighting choices of each
+  room, which do what `E` does. The sun is not kept when you close the viewer.
+- **Display:** *Quality*, *Render scale* (lower is faster and less sharp), *Field of view*,
+  the *Frame time* now, *Full screen* or *Window*, *V-Sync* and *Default display*. These are
+  kept when you close the viewer.
 - **Controls:** how fast the view turns with the mouse (*Sensitivity*, kept when you close
   the viewer) and the keys.
 

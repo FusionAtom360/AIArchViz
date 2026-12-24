@@ -3,10 +3,9 @@
 
 #include "ArchVizMenu.h"
 
+#include "ArchVizMenuSlider.h"
 #include "ArchVizMenuStyle.h"
 #include "ArchVizSettings.h"
-#include "Widgets/Input/SSlider.h"
-#include "Widgets/SOverlay.h"
 
 using namespace ArchViz::MenuStyle;
 
@@ -16,52 +15,6 @@ namespace
 	{
 		return FString::Printf(TEXT("%.1f"), Sensitivity);
 	}
-
-	/** A slider as drawn: a 3 px line, lighter up to the round white handle. */
-	const FSliderStyle& Handle()
-	{
-		static const FSliderStyle Style = []() {
-			FSliderStyle Out;
-			const FSlateRoundedBoxBrush Thumb(FLinearColor::White, 6.0f, FVector2D(12, 12));
-			const FSlateRoundedBoxBrush None(FLinearColor::Transparent, 0.0f, FVector2D(1, 3));
-			Out.SetNormalBarImage(None).SetHoveredBarImage(None).SetDisabledBarImage(None);
-			Out.SetNormalThumbImage(Thumb).SetHoveredThumbImage(Thumb).SetDisabledThumbImage(Thumb);
-			Out.SetBarThickness(3);
-			return Out;
-		}();
-		return Style;
-	}
-
-	/** The line under the handle: `Value` of it, from the left, is lighter. */
-	class SFill : public SLeafWidget
-	{
-	public:
-		SLATE_BEGIN_ARGS(SFill) {}
-			SLATE_ATTRIBUTE(float, Value)
-		SLATE_END_ARGS()
-
-		void Construct(const FArguments& Args) { Value = Args._Value; }
-
-		virtual FVector2D ComputeDesiredSize(float) const override { return FVector2D(150, 12); }
-
-		virtual int32 OnPaint(const FPaintArgs&, const FGeometry& Geometry, const FSlateRect&,
-			FSlateWindowElementList& Elements, int32 Layer, const FWidgetStyle&, bool) const override
-		{
-			const FVector2D Size = Geometry.GetLocalSize();
-			const auto Bar = [&](double Width, uint32 Rgb) {
-				FSlateDrawElement::MakeBox(Elements, ++Layer,
-					Geometry.ToPaintGeometry(FVector2f(Width, 3), FSlateLayoutTransform(FVector2f(0, (Size.Y - 3) / 2))),
-					White(), ESlateDrawEffect::None, Color(Rgb));
-			};
-			Bar(Size.X, 0x4a4a4a);
-			// The handle travels the width less itself.
-			Bar(6 + Value.Get() * (Size.X - 12), Plain);
-			return Layer;
-		}
-
-	private:
-		TAttribute<float> Value;
-	};
 
 	/** A row of keys and what they do, 112 from the left. */
 	TSharedRef<SWidget> Keys(std::initializer_list<const TCHAR*> Names, const TCHAR* Does)
@@ -105,28 +58,12 @@ TSharedRef<SWidget> SArchVizMenu::ControlsTab()
 				]
 				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
 				[
-					SNew(SBox)
-					.WidthOverride(150)
-					.HeightOverride(12)
-					[
-						SNew(SOverlay)
-						+ SOverlay::Slot()[ SNew(SFill).Value_Lambda(Place) ]
-						+ SOverlay::Slot()
-						[
-							SNew(SSlider)
-							.Tag(TEXT("Sensitivity"))
-							.Style(&Handle())
-							.IsFocusable(false)
-							.IndentHandle(false)
-							.StepSize(0.05f)
-							.Value_Lambda(Place)
-							.OnValueChanged_Lambda([Value](float At) {
-								ArchViz::SetSensitivity(ArchViz::SensitivityAt(At));
-								Value->SetText(FText::FromString(Shown(ArchViz::Sensitivity())));
-							})
-							.OnMouseCaptureEnd_Lambda([]() { ArchViz::SaveSensitivity(); })
-						]
-					]
+					Slider(TEXT("Sensitivity"), Place,
+						[Value](float At) {
+							ArchViz::SetSensitivity(ArchViz::SensitivityAt(At));
+							Value->SetText(FText::FromString(Shown(ArchViz::Sensitivity())));
+						},
+						[]() { ArchViz::SaveSensitivity(); })
 				]
 				+ SHorizontalBox::Slot().FillWidth(1).HAlign(HAlign_Right).VAlign(VAlign_Center)[ Value ]
 			]

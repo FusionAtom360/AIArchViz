@@ -362,7 +362,24 @@ bool AArchVizViewer::Cycle(const FString& SlotId, FString& Status, bool bOnlyThi
 	{
 		Show(Result, *Slot);
 	}
+	return WriteSelections(Status);
+}
 
+bool AArchVizViewer::Select(const FString& SlotId, const FString& Option, FString& Status)
+{
+	ArchViz::FVariantSlot* Slot = Result.Scene.VariantSlots.FindByPredicate(
+		[&](const ArchViz::FVariantSlot& S) { return S.Id == SlotId; });
+	if (!Slot || Slot->Kind != TEXT("lighting") || !Slot->Options.Contains(Option))
+	{
+		return false;
+	}
+	Slot->Selected = Option;
+	Show(Result, *Slot);
+	return WriteSelections(Status);
+}
+
+bool AArchVizViewer::WriteSelections(FString& Status) const
+{
 	// Written aside and moved over, so a reader never finds half a file.
 	const FString File = Dir / TEXT("selections.json");
 	const FString Aside = File + TEXT(".tmp");

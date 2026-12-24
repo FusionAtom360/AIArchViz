@@ -823,6 +823,13 @@
         "owner": {
           "$ref": "#/$defs/Uuid"
         },
+        "owner_name": {
+          "description": "The owner space's name, for a lighting slot: it tells the rows of\nthe host's menu apart (T-602).",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "reach": {
           "description": "The slabs and ceilings of the owner space, for a lighting slot: the\nelements the player looks at to cycle it (12.3, Q-147). Sorted.",
           "items": {

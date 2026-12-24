@@ -205,6 +205,10 @@ pub struct SceneVariantSlot {
     /// elements the player looks at to cycle it (12.3, Q-147). Sorted.
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub reach: Vec<Uuid>,
+    /// The owner space's name, for a lighting slot: it tells the rows of
+    /// the host's menu apart (T-602).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub owner_name: Option<String>,
     /// The color temperature in kelvin of each option, for a color
     /// temperature slot (DEC-85).
     #[serde(default, skip_serializing_if = "BTreeMap::is_empty")]

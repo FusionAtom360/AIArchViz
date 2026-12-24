@@ -22,6 +22,9 @@ public:
 
 	void Construct(const FArguments& Args);
 
+	/** A slider on Light or Display is held: the blur and dimming go (mockup 25). */
+	void SetAdjusting(bool bHeld);
+
 	/** Makes the title, tabs and tab's content again from what the pawn holds. */
 	void Refresh();
 
@@ -39,6 +42,12 @@ private:
 	TSharedRef<SWidget> Proposed();
 	TSharedRef<SWidget> ProposedRows();
 	TSharedRef<SWidget> ControlsTab();
+	TSharedRef<SWidget> LightTab();
+	TSharedRef<SWidget> SunSection();
+	TSharedRef<SWidget> Lamps();
+	TSharedRef<SWidget> DisplayTab();
+	TSharedRef<SWidget> Picture();
+	TSharedRef<SWidget> WindowSection();
 
 	/** How large a pixel of the mockups is drawn. */
 	float Scale() const;
@@ -53,4 +62,10 @@ private:
 	/** The list on screen, and how far it was scrolled: kept over a rebuild. */
 	TSharedPtr<SScrollBox> List;
 	float Scrolled = 0;
+	/** The same for the Light tab's lamps. */
+	TSharedPtr<SScrollBox> LampList;
+	float LampScrolled = 0;
+	/** The blur and the dimming behind the panel. */
+	TSharedPtr<SWidget> Blur;
+	TSharedPtr<SWidget> Dim;
 };

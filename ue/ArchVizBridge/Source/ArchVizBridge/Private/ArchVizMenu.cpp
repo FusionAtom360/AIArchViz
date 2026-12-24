@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
-// The menu's frame and keys; its tabs are in ArchVizMenuProject.cpp and
-// ArchVizMenuControls.cpp.
+// The menu's frame and keys; its tabs are in ArchVizMenuProject.cpp,
+// ArchVizMenuLight.cpp, ArchVizMenuDisplay.cpp and ArchVizMenuControls.cpp.
 
 #include "ArchVizMenu.h"
 
@@ -36,7 +36,9 @@ void SArchVizMenu::Construct(const FArguments& Args)
 			SNew(SOverlay)
 			+ SOverlay::Slot()
 			[
-				SNew(SBackgroundBlur)
+				SAssignNew(Blur, SBackgroundBlur)
+				.Tag(TEXT("Blur"))
+				.Visibility(EVisibility::HitTestInvisible)
 				.BlurStrength_Lambda([this]() { return 9 * Scale() * GetTickSpaceGeometry().Scale; })
 				[
 					SNullWidget::NullWidget
@@ -44,7 +46,11 @@ void SArchVizMenu::Construct(const FArguments& Args)
 			]
 			+ SOverlay::Slot()
 			[
-				SNew(SImage).Image(White()).ColorAndOpacity(FSlateColor(FLinearColor(0, 0, 0, 0.28f)))
+				SAssignNew(Dim, SImage)
+				.Tag(TEXT("Dim"))
+				.Visibility(EVisibility::HitTestInvisible)
+				.Image(White())
+				.ColorAndOpacity(FSlateColor(FLinearColor(0, 0, 0, 0.28f)))
 			]
 			+ SOverlay::Slot()
 			.HAlign(HAlign_Right)
@@ -76,7 +82,26 @@ void SArchVizMenu::Refresh()
 	{
 		return;
 	}
-	const bool bProject = Pawn->MenuTab() == ArchViz::EMenuTab::Project;
+	// A slider rebuilt while held never says it was let go.
+	SetAdjusting(false);
+	if (LampList)
+	{
+		LampScrolled = LampList->GetScrollOffset();
+		LampList.Reset();
+	}
+	const auto Content = [this]() {
+		switch (Pawn->MenuTab())
+		{
+		case ArchViz::EMenuTab::Light:
+			return LightTab();
+		case ArchViz::EMenuTab::Display:
+			return DisplayTab();
+		case ArchViz::EMenuTab::Controls:
+			return ControlsTab();
+		default:
+			return ProjectTab();
+		}
+	};
 	if (List)
 	{
 		Scrolled = List->GetScrollOffset();
@@ -91,9 +116,19 @@ void SArchVizMenu::Refresh()
 			SNew(SVerticalBox)
 			+ SVerticalBox::Slot().AutoHeight().Padding(20, 0)[ Header() ]
 			+ SVerticalBox::Slot().AutoHeight().Padding(20, 0)[ Tabs() ]
-			+ SVerticalBox::Slot().FillHeight(1).Padding(20, 0)[ bProject ? ProjectTab() : ControlsTab() ]
+			+ SVerticalBox::Slot().FillHeight(1).Padding(20, 0)[ Content() ]
 			+ SVerticalBox::Slot().AutoHeight()[ Docked() ]
 		]);
+}
+
+void SArchVizMenu::SetAdjusting(bool bHeld)
+{
+	const EVisibility Behind = bHeld ? EVisibility::Collapsed : EVisibility::HitTestInvisible;
+	if (Blur && Dim)
+	{
+		Blur->SetVisibility(Behind);
+		Dim->SetVisibility(Behind);
+	}
 }
 
 TSharedRef<SWidget> SArchVizMenu::Header()
@@ -125,6 +160,8 @@ TSharedRef<SWidget> SArchVizMenu::Tabs()
 	const TSharedRef<SHorizontalBox> Row = SNew(SHorizontalBox);
 	const TPair<const TCHAR*, ArchViz::EMenuTab> Working[] = {
 		{ TEXT("Project"), ArchViz::EMenuTab::Project },
+		{ TEXT("Light"), ArchViz::EMenuTab::Light },
+		{ TEXT("Display"), ArchViz::EMenuTab::Display },
 		{ TEXT("Controls"), ArchViz::EMenuTab::Controls },
 	};
 	for (const auto& Tab : Working)

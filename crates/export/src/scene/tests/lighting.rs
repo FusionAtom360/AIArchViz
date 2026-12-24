@@ -72,6 +72,7 @@ fn a_lighting_slot_lists_the_slab_and_ceiling_of_its_room_as_its_reach() {
             "options": [uid(20, 0).to_string(), uid(20, 1).to_string()],
             "selected": uid(20, 1).to_string(),
             "reach": [uid(12, 0).to_string(), uid(15, 0).to_string()],
+            "owner_name": lit_doc().spaces[&uid(11, 0)].name,
         }])
     );
     // The scene still holds the fixture's own light, which a preset
@@ -111,6 +112,7 @@ fn a_document_without_presets_has_no_lighting_keys() {
     let scene = scene_json(&package(&scene_doc()));
     assert!(scene.get("lighting_presets").is_none());
     assert!(scene["variant_slots"][0].get("reach").is_none());
+    assert!(scene["variant_slots"][0].get("owner_name").is_none());
 }
 
 #[test]

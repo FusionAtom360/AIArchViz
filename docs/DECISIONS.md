@@ -1551,3 +1551,56 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Status: Proposed. Waits for the owner.
 - Decision: (1) A group of the Proposed list opens on a click: under its row, one line for each value, the field at the left and the value at the right; it stays open over a tab change and a reload, not over closing the menu. (2) Sensitivity runs from 0.2 to 5 on a logarithmic slider, 1.0 in the middle as drawn; it scales walking's looking, not the sun under T. It is kept in GameUserSettings.ini, written when the handle is let go, and when the menu closes or the host quits (Q-422). (3) In the menu only Esc, R and 1 to 9 do anything; E, Q, P and T do not. A number without a viewpoint leaves the menu open. (4) What R gave ("reloaded", "not reloaded: ...") is a line above the Reload button, until the menu is closed. (5) A long folder or reason goes on in the next line. More than nine viewpoints scroll, and the tenth and on have no key. (6) A button or row under the pointer is drawn a little lighter.
 - Built: Slate widgets in C++, no asset. The viewport's own scaling of widgets is taken out, so the menu's pixels are the mockups' from 720 lines up.
+
+## DEC-366: The Light and Display tabs, where the mockups and the plan say nothing
+- Date: 2026-12-24
+- Task or spike: T-602
+- Spec section: none changed. It reads 12.3 and 12.4.
+- Status: Proposed. Waits for the owner.
+- Decision: (1) The sun's sliders go in whole degrees, bearing 0 to 359 and elevation -18 to 90; a sun set with T keeps its fraction until a slider is moved. Without a sky the section reads "Off, no sky (-ArchVizNoSky)", as mockup 22. (2) Lamps: the lighting slots in the order of their ids, a room's presets two to a line; the rows carry the room's name only when there is more than one ("Room 2" when a package names none). A write that fails is said in red in the tab and in the bottom line. Without a scene the Light tab is empty. (3) Render scale goes from 50% to 100% and field of view from 60 to 120 degrees. (4) "Full screen" is the borderless window at the desktop's size; "Window" opens one of 1280x720. (5) Each change is written to GameUserSettings.ini on the engine's own keys, and the field of view under [ArchViz]; written when the slider is let go, on a click, and again when the menu closes or the viewer quits. (6) "Date and time" is left out until T-603, so the Light tab has no Date and time / Direction switch.
+
+## DEC-367: A lighting slot of the Scene Package carries its owner's name
+- Date: 2026-12-24
+- Task or spike: T-602
+- Spec section: none changed. It adds to the Scene Package.
+- Status: Proposed. Waits for the owner.
+- Context: the approved flow draws one row of lamps for each lighting slot, "named by its owner", and the package held only the owner's id.
+- Decision: a variant slot of kind lighting has an optional `owner_name`, the name of the space that owns it. Other slots and documents without presets write what they wrote before. A package without it still loads.
+
+## DEC-368: "Default display" is the host as it was, not the values mockup 26 shows
+- Date: 2026-12-24
+- Task or spike: T-602
+- Spec section: none changed. DEC-103's frame budget was measured at these settings.
+- Status: Proposed. Waits for the owner. See Q-426.
+- Decision: a viewer that has changed nothing, and "Default display", give Epic, the render scale left to the engine (73% to 75% at 1920x1080), a field of view of 90, full screen and V-Sync off. The render scale slider shows the figure the engine comes to. Nothing about how the host draws changes until the viewer changes it.
+
+## DEC-369: Medium, High, Epic and Cinematic are all offered
+- Date: 2026-12-24
+- Task or spike: T-602
+- Spec section: none changed. It reads DEC-95, DEC-100 and DEC-121.
+- Status: Proposed. Waits for the owner.
+- Decision: all four are offered, since `ue_indirect_probe` (T-580) and `ue_exposure_probe` (T-581) passed at each (`ARCHVIZ_UE_QUALITY=1` to `4`, one run each). A quality sets the engine's scalability groups and leaves the render scale as the viewer has it. The project's own two settings of `r.Lumen.ScreenProbeGather` (DEC-331) hold at every quality.
+- What differs: Medium's bounced light is darker than Epic's in the indirect probe's room (shaded wall 122 against 144 of 255, window wall 72 against 94); High and Cinematic are within 13 of Epic. The probes' limits allow it.
+
+## DEC-370: The frame time at each quality (T-602)
+- Date: 2026-12-24
+- Task or spike: T-602
+- Spec section: none changed.
+- Status: Proposed. A measurement; it moves no budget.
+- Method: the packaged Development build, a 1920x1080 window (`-windowed -ForceRes`), `t.MaxFPS 0`, `r.VSync 0`, `ArchViz.FrameSweep` over 5 views, mains power, one run each under `heavy.ps1 -Exclusive`, on one machine (Core Ultra 7 155H, RTX 4050 Laptop). Quality set by the scalability groups of GameUserSettings.ini. A stuck UnrealEditor-Cmd of T-600 was spinning one core through every run.
+- Result (ms; "worst view" is the highest median of any view):
+
+| Room | Quality | Render scale | Median | p95 | Max | Over 100 ms | Worst view | GPU median |
+|---|---|---|---|---|---|---|---|---|
+| g20, 6 fixtures | Medium | engine's | 9.2 | 20.2 | 43 | 0 | 9.5 | 7.4 |
+| g20 | High | engine's | 12.0 | 26.4 | 50 | 0 | 12.2 | 9.8 |
+| g20 | Epic | engine's | 16.4 | 31.0 | 59 | 0 | 16.8 | 14.8 |
+| g20 | Cinematic | engine's | 16.9 | 39.1 | 247 | 4 | 19.1 | 15.7 |
+| g20 | Epic | 100% | 23.2 | 26.3 | 44 | 0 | 23.7 | 22.8 |
+| g20-24, 24 fixtures | Medium | engine's | 13.4 | 29.8 | 55 | 0 | 13.6 | 11.5 |
+| g20-24 | High | engine's | 16.4 | 32.3 | 78 | 0 | 16.8 | 15.0 |
+| g20-24 | Epic | engine's | 26.0 | 52.3 | 645 | 10 | 27.0 | 23.3 |
+| g20-24 | Cinematic | engine's | 25.0 | 33.0 | 55 | 0 | 26.4 | 24.1 |
+| g20-24 | Epic | 100% | 35.4 | 41.1 | 53 | 0 | 38.1 | 34.9 |
+
+- Reading: at the engine's scale every quality's worst view is within DEC-103's proposed budget (20 ms with 6 fixtures, 30 ms with 24). At 100% Epic is over it in both rooms. One run each: the long frames of two runs are not explained, as in DEC-103, and differences of a millisecond or two mean nothing.

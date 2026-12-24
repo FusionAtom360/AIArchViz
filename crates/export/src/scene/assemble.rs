@@ -113,6 +113,9 @@ pub(super) fn scene_and_assets(
                 selected: v.selected,
                 models: models.options(v.kind, &v.options)?,
                 reach: reach(doc, v),
+                owner_name: (v.kind == VariantKind::Lighting)
+                    .then(|| doc.spaces.get(&v.owner).map(|s| s.name.clone()))
+                    .flatten(),
                 kelvins: kelvins(v),
                 group: group(doc, v),
             })

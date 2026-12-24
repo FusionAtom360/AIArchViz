@@ -94,6 +94,22 @@ public:
 	/** What the last R in this opening of the menu gave; empty without one. */
 	const ArchViz::FLine& ReloadResult() const { return Reloaded; }
 
+	/** Turns the sun as T does, from the menu's sliders. */
+	void SetSun(double Bearing, double Elevation);
+
+	/** Picks a lighting preset from the menu; what E would write. */
+	void PickLamps(const FString& SlotId, const FString& Preset);
+	/** Why the last pick in this opening of the menu was not written; empty without one. */
+	const FString& LampError() const { return LampsFailed; }
+
+	/** The camera takes the field of view that is set. */
+	void ApplyFieldOfView();
+
+	/** "25 ms, 40 frames a second", of the last frames. */
+	FString FrameText() const;
+
+	virtual void BeginPlay() override;
+
 	/** Closes the host, with no question. */
 	void Quit();
 	/** Takes the place of closing the host, for the tests. */
@@ -156,6 +172,9 @@ private:
 	bool bMenuOpen = false;
 	ArchViz::EMenuTab Tab = ArchViz::EMenuTab::Project;
 	ArchViz::FLine Reloaded;
+	FString LampsFailed;
+	/** The time of a frame, smoothed. */
+	double FrameSeconds = 1.0 / 60;
 	TSharedPtr<SArchVizMenu> Menu;
 	/** What holds the menu on the viewport. */
 	TSharedPtr<SWidget> OnScreen;

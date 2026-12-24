@@ -72,6 +72,12 @@ public:
 	 */
 	bool Cycle(const FString& SlotId, FString& Status, bool bOnlyThis = false);
 
+	/**
+	 * Selects a lighting slot's option, shows it and writes selections.json, as
+	 * E would on its way to it (T-602). `Status` says why it failed.
+	 */
+	bool Select(const FString& SlotId, const FString& Option, FString& Status);
+
 	/** What E would change in a slot, and its value now; empty for a slot with nothing to change. */
 	ArchViz::FPrompt Prompt(const FString& SlotId) const;
 
@@ -87,6 +93,9 @@ public:
 	void SetSun(double Bearing, double Elevation);
 
 private:
+	/** Writes every slot's selection to selections.json; `Status` says why it cannot. */
+	bool WriteSelections(FString& Status) const;
+
 	/** Shows the scene `Loading` on `Next` in place of the one there is. */
 	void Adopt(AActor& Next, ArchViz::FLoadResult&& Loading);
 

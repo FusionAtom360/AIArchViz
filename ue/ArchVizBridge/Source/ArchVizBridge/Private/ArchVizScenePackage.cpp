@@ -213,6 +213,7 @@ namespace ArchViz
 						Slot.Reach.Add(MoveTemp(Element));
 					}
 				}
+				S->TryGetStringField(TEXT("owner_name"), Slot.OwnerName);
 				const bool bColor = Slot.Kind == TEXT("color_temperature");
 				if ((!bColor && Slot.Kind != TEXT("material") && Slot.Kind != TEXT("model") &&
 						Slot.Kind != TEXT("lighting")) ||

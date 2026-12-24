@@ -10,6 +10,7 @@
 #include "Components/InputComponent.h"
 #include "GameFramework/CharacterMovementComponent.h"
 #include "GameFramework/PlayerController.h"
+#include "Misc/App.h"
 #include "UnrealClient.h"
 
 namespace
@@ -347,6 +348,7 @@ void AArchVizPawn::SetupPlayerInputComponent(UInputComponent* Input)
 void AArchVizPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	FrameSeconds = FMath::Lerp(FrameSeconds, static_cast<double>(FApp::GetDeltaTime()), 0.05);
 	UpdateReload(DeltaSeconds);
 	const APlayerController* Player = Cast<APlayerController>(GetController());
 	if (!Player)

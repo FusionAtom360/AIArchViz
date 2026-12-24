@@ -332,6 +332,11 @@ pub(super) fn run_rendered_at(
             r#"-ExecCmds="Automation RunTests ArchViz.{name};Quit""#
         ));
     }
+    // The menu's quality to probe at, 1 (Medium) to 4 (T-602).
+    if let Some(level) = std::env::var_os("ARCHVIZ_UE_QUALITY") {
+        let level = level.to_string_lossy();
+        editor.raw_arg(format!("-ArchVizQuality={level}"));
+    }
     for (key, dir) in folders {
         editor.raw_arg(format!(r#"-{key}="{}""#, dir.display()));
     }

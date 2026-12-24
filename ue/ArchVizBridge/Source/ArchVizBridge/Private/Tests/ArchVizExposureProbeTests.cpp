@@ -13,6 +13,8 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "ArchVizViewer.h"
+#include "ArchVizProbeQuality.h"
+#include "ArchVizProbeQuality.h"
 #include "AssetCompilingManager.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -169,6 +171,7 @@ namespace
 					Pixels = Colors;
 				});
 			Look(Player, Viewer);
+			AtQuality.Start();
 			FAssetCompilingManager::Get().FinishAllCompilation();
 			Since = FPlatformTime::Seconds() + ExposureSettle;
 		}
@@ -301,6 +304,8 @@ namespace
 			}
 		}
 
+		/** `-ArchVizQuality=<n>`, for as long as the probe runs (T-602). */
+		ArchViz::Tests::FProbeQuality AtQuality;
 		FAutomationTestBase& Test;
 		TWeakObjectPtr<UWorld> World;
 		TWeakObjectPtr<ACameraActor> Camera;

@@ -30,6 +30,8 @@ namespace ArchViz
 	enum class EMenuTab : uint8
 	{
 		Project,
+		Light,
+		Display,
 		Controls,
 	};
 

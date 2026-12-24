@@ -11,6 +11,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "ArchVizProbeQuality.h"
 #include "AssetCompilingManager.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -148,6 +149,7 @@ namespace
 			Look(*World->GetFirstPlayerController());
 			// The editor compiles a shader when it is first drawn: let that end,
 			// and give the first view as long again.
+			AtQuality.Start();
 			FAssetCompilingManager::Get().FinishAllCompilation();
 			Since = FPlatformTime::Seconds() + Settle;
 			return true;
@@ -216,6 +218,8 @@ namespace
 		FString Shots;
 		TArray<FSpot> Spots;
 		int32 Next = 0;
+		/** `-ArchVizQuality=<n>`, for as long as the probe runs (T-602). */
+		ArchViz::Tests::FProbeQuality AtQuality;
 		double Since = 0;
 		FDelegateHandle Captured;
 		TArray<FColor> Pixels;

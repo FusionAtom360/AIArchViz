@@ -6,13 +6,16 @@
 // `cargo test -p archviz-xtask -- --ignored ue_menu_probe` as
 // `-ArchVizPackage=<dir>`, `-ArchVizMenuShots=<dir>` and
 // `-ArchVizMenuRun=first` or `second`, the second a restart of the first.
-// Otherwise it does nothing.
+// `tabs` and `kept` do the same for the Light and Display tabs (T-602), as
+// `ue_menu_tabs_probe` runs them. Otherwise it does nothing.
 
 #include "ArchVizMenuHelpers.h"
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "ArchVizDisplay.h"
 #include "ArchVizSettings.h"
+#include "ArchVizSun.h"
 #include "AssetCompilingManager.h"
 #include "Engine/GameViewportClient.h"
 #include "Framework/Application/SlateApplication.h"
@@ -37,8 +40,8 @@ namespace
 	{
 	public:
 		FPictureMenu(FAutomationTestBase& InTest, UWorld& InWorld, const FString& InShots, const FString& InPackage,
-			bool bInSecond)
-			: Test(InTest), World(&InWorld), Shots(InShots), Package(InPackage), bSecond(bInSecond)
+			const FString& InRun)
+			: Test(InTest), World(&InWorld), Shots(InShots), Package(InPackage), Run(InRun)
 		{
 		}
 
@@ -89,7 +92,10 @@ namespace
 			{
 				return false;
 			}
-			const bool bDone = bSecond ? Second(*Player, *Pawn) : First(*Player, *Pawn);
+			const bool bDone = Run == TEXT("tabs") ? Tabs(*Player, *Pawn)
+				: Run == TEXT("kept")              ? Kept(*Player, *Pawn)
+				: Run == TEXT("second")            ? Second(*Player, *Pawn)
+												   : First(*Player, *Pawn);
 			Since = Now;
 			Wait = MenuPause;
 			++Step;
@@ -211,6 +217,176 @@ namespace
 			return false;
 		}
 
+		/** The Light and Display tabs, a slider held and let go; it leaves settings behind. */
+		bool Tabs(APlayerController& Player, AArchVizPawn& Pawn)
+		{
+			switch (Step)
+			{
+			case 0:
+				ArchViz::DefaultDisplay();
+				Pawn.ApplyFieldOfView();
+				Walking(Player, EKeys::Escape);
+				break;
+			case 1:
+				Press(Pawn, TEXT("TabLight"));
+				break;
+			case 2:
+				Test.TestTrue(TEXT("Light"), Shows(Pawn, TEXT("Default sun")));
+				Picture(TEXT("1-light"));
+				break;
+			case 3:
+				Grab(Pawn, TEXT("Elevation"), 0.6f);
+				break;
+			case 4:
+				Test.TestEqual(TEXT("the held slider set the sun"), Pawn.GetViewer()->Sun().Elevation, 47.0, 1.0);
+				Wait = 0;
+				Picture(TEXT("2-light-held"));
+				break;
+			case 5:
+				Let();
+				break;
+			case 6:
+				Picture(TEXT("3-light-released"));
+				break;
+			case 7:
+				Press(Pawn, TEXT("Lamp0_1"));
+				break;
+			case 8:
+				Test.TestTrue(TEXT("the lamps are picked and written"), Written(Package).Contains(TEXT("selected")));
+				Picture(TEXT("4-lamps-off"));
+				break;
+			case 9:
+				Press(Pawn, TEXT("Lamp0_0"));
+				break;
+			case 10:
+				Press(Pawn, TEXT("DefaultSun"));
+				break;
+			case 11:
+				Press(Pawn, TEXT("TabDisplay"));
+				break;
+			case 12:
+				Picture(TEXT("5-display"));
+				break;
+			case 13:
+				Grab(Pawn, TEXT("FieldOfView"), 0.75f);
+				break;
+			case 14:
+				Test.TestEqual(TEXT("the held slider set the view"), ArchViz::FieldOfView(), 105.0f, 1.5f);
+				Picture(TEXT("6-display-held"));
+				break;
+			case 15:
+				Let();
+				break;
+			case 16:
+				Grab(Pawn, TEXT("RenderScale"), 0.6f);
+				break;
+			case 17:
+				Let();
+				break;
+			case 18:
+				Press(Pawn, TEXT("Quality1"));
+				break;
+			case 19:
+				Press(Pawn, TEXT("VSyncOn"));
+				break;
+			case 20:
+				Press(Pawn, TEXT("Window"));
+				break;
+			case 21:
+				Test.TestEqual(TEXT("Medium"), ArchViz::Quality(), 1);
+				Test.TestTrue(TEXT("a window"), !ArchViz::FullScreen());
+				Picture(TEXT("7-display-changed"));
+				break;
+			case 22:
+				// The sun is moved and left: a restart must not keep it.
+				Press(Pawn, TEXT("TabLight"));
+				break;
+			case 23:
+				Grab(Pawn, TEXT("Bearing"), 0.25f);
+				break;
+			case 24:
+				Let();
+				break;
+			case 25:
+				Test.TestEqual(TEXT("the sun moved"), Pawn.GetViewer()->Sun().Bearing, 90.0, 2.0);
+				Typed(EKeys::Escape);
+				break;
+			default:
+				return true;
+			}
+			return false;
+		}
+
+		/** After a restart: the display settings are still there, the sun is not; then the default display. */
+		bool Kept(APlayerController& Player, AArchVizPawn& Pawn)
+		{
+			switch (Step)
+			{
+			case 0:
+				Test.TestEqual(TEXT("quality kept"), ArchViz::Quality(), 1);
+				Test.TestEqual(TEXT("field of view kept"), ArchViz::FieldOfView(), 105.0f, 1.5f);
+				Test.TestEqual(TEXT("render scale kept"), ArchViz::RenderScale(), 80.0f, 1.5f);
+				Test.TestTrue(TEXT("V-Sync kept"), ArchViz::VSync());
+				Test.TestEqual(TEXT("the sun is not"), Pawn.GetViewer()->Sun().Bearing, ArchViz::FSun().Bearing, 0.001);
+				Walking(Player, EKeys::Escape);
+				break;
+			case 1:
+				Press(Pawn, TEXT("TabDisplay"));
+				break;
+			case 2:
+				Picture(TEXT("8-display-after-restart"));
+				break;
+			case 3:
+				Press(Pawn, TEXT("TabLight"));
+				break;
+			case 4:
+				Picture(TEXT("9-light-after-restart"));
+				break;
+			case 5:
+				Press(Pawn, TEXT("TabDisplay"));
+				break;
+			case 6:
+				Press(Pawn, TEXT("DefaultDisplay"));
+				break;
+			case 7:
+				Test.TestEqual(TEXT("Epic again"), ArchViz::Quality(), 3);
+				Test.TestFalse(TEXT("no V-Sync again"), ArchViz::VSync());
+				Typed(EKeys::Escape);
+				break;
+			default:
+				return true;
+			}
+			return false;
+		}
+
+		static FString Written(const FString& Package)
+		{
+			FString Out;
+			FFileHelper::LoadFileToString(Out, *(Package / TEXT("selections.json")));
+			return Out;
+		}
+
+		/** Presses the slider `At` of its way along and keeps the button down. */
+		void Grab(const AArchVizPawn& Pawn, const TCHAR* Tag, float At)
+		{
+			const TSharedPtr<SWidget> Slider = Tagged(Pawn, Tag);
+			if (!Slider)
+			{
+				Test.AddError(FString::Printf(TEXT("no slider %s"), Tag));
+				return;
+			}
+			const FGeometry& Geometry = Slider->GetTickSpaceGeometry();
+			const double Width = Geometry.GetLocalSize().X;
+			Held = Geometry.LocalToAbsolute(FVector2D(6 + At * (Width - 12), Geometry.GetLocalSize().Y / 2));
+			Mouse(Held, false);
+		}
+
+		void Let() const
+		{
+			FSlateApplication::Get().ProcessMouseButtonUpEvent(
+				FPointerEvent(0, Held, Held, TSet<FKey>(), EKeys::LeftMouseButton, 0, FModifierKeysState()));
+		}
+
 		/** A key of the walking view, through the player's input. */
 		static void Walking(APlayerController& Player, const FKey& Key)
 		{
@@ -231,7 +407,7 @@ namespace
 		}
 
 		/** A click at a point of the screen, on whatever is under it there. */
-		void Mouse(const FVector2D& At) const
+		void Mouse(const FVector2D& At, bool bRelease = true) const
 		{
 			FSlateApplication& Slate = FSlateApplication::Get();
 			const FWidgetPath Under = Slate.LocateWindowUnderMouse(At, Slate.GetInteractiveTopLevelWindows());
@@ -245,8 +421,11 @@ namespace
 			const TSet<FKey> Down = { EKeys::LeftMouseButton };
 			Slate.RoutePointerDownEvent(Under,
 				FPointerEvent(0, At, At, Down, EKeys::LeftMouseButton, 0, FModifierKeysState()));
-			Slate.RoutePointerUpEvent(Under,
-				FPointerEvent(0, At, At, TSet<FKey>(), EKeys::LeftMouseButton, 0, FModifierKeysState()));
+			if (bRelease)
+			{
+				Slate.RoutePointerUpEvent(Under,
+					FPointerEvent(0, At, At, TSet<FKey>(), EKeys::LeftMouseButton, 0, FModifierKeysState()));
+			}
 		}
 
 		/** A click in the middle of the button tagged `Tag`. */
@@ -286,7 +465,8 @@ namespace
 		TWeakObjectPtr<UWorld> World;
 		FString Shots;
 		FString Package;
-		bool bSecond = false;
+		FString Run;
+		FVector2D Held = FVector2D::ZeroVector;
 		int32 Step = 0;
 		double Since = 0;
 		double Wait = 0;
@@ -312,7 +492,7 @@ bool FArchVizMenuProbeTest::RunTest(const FString&)
 		AddInfo(TEXT("skipped: not a game showing the room (see ue_menu_probe)"));
 		return true;
 	}
-	ADD_LATENT_AUTOMATION_COMMAND(FPictureMenu(*this, *World, Shots, Package, Run == TEXT("second")));
+	ADD_LATENT_AUTOMATION_COMMAND(FPictureMenu(*this, *World, Shots, Package, Run));
 	return true;
 }
 

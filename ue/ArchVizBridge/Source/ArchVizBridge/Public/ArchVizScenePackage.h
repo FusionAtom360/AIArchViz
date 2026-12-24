@@ -129,6 +129,8 @@ namespace ArchViz
 		TMap<FString, FString> Models;
 		/** The elements a lighting slot is reached through (Q-147); empty for the others. */
 		TArray<FString> Reach;
+		/** The room's name of a lighting slot (T-602); empty in an older package. */
+		FString OwnerName;
 		/** What each option of a color temperature slot shows, in kelvin (DEC-85). */
 		TMap<FString, int32> Kelvins;
 		/** The fixtures E changes with a color temperature slot's owner, the owner among them. */

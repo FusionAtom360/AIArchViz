@@ -2398,3 +2398,8 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Context: mockup 23 draws the groups closed, with an arrow; no mockup draws one open. The branch shows the field at the left and its value at the right, indented under the row (target/T-601/2-project-open-1080.png).
   - (a) As built. (b) Another layout, which needs a mockup.
 - Recommendation: (a). The branch has it (DEC-361).
+
+## Q-426: Should the viewer start at 100% render scale with V-Sync on? (T-602) (status: open)
+- Context: mockup 26 shows Epic, render scale 100%, field of view 90, full screen, V-Sync On. The host as built draws at the engine's own scale (73% to 75% at 1920x1080) with V-Sync off, and DEC-103's proposed budget (20 ms with 6 fixtures, 30 ms with 24) was measured so. The mockup may only show a state.
+  - (a) Keep the host as built (DEC-368). (b) Start at 100% and V-Sync on, as drawn; at 100% Epic's worst view goes from 16.8 to 23.7 ms with 6 fixtures and from 27.0 to 38.1 ms with 24, over that budget (DEC-370). (c) Start as built but with V-Sync on.
+- Recommendation: (a). The branch has it: nothing of the picture changes by itself.

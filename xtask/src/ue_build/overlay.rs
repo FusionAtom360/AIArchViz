@@ -211,6 +211,38 @@ fn ue_menu_probe() -> Result<(), String> {
     std::fs::remove_dir_all(&work).map_err(|e| e.to_string())
 }
 
+/// The menu's Light and Display tabs in the running game at 1280x720 and
+/// 1920x1080 (T-602), a slider held and let go, pictured in `target/T-602`.
+/// The second run of a size is a restart, which finds the display settings.
+#[cfg(windows)]
+#[test]
+#[ignore = "needs UE 5.8 and a GPU"]
+fn ue_menu_tabs_probe() -> Result<(), String> {
+    let root = crate::workspace_root();
+    let shots = root.join("target").join("T-602");
+    std::fs::create_dir_all(&shots).map_err(|e| e.to_string())?;
+    let work = scratch("menu-tabs-probe");
+    let dir = work.join("room");
+    package(&root, &work, &dir)?;
+    for size in [(1280, 720), (1920, 1080)] {
+        for pass in ["tabs", "kept"] {
+            run_rendered_at(
+                &root,
+                "MenuProbe",
+                &[
+                    ("ArchVizPackage", &dir),
+                    ("ArchVizMenuShots", &shots),
+                    ("ArchVizMenuRun", Path::new(pass)),
+                ],
+                &shots.join(format!("menu-{pass}-{}.log", size.1)),
+                true,
+                size,
+            )?;
+        }
+    }
+    std::fs::remove_dir_all(&work).map_err(|e| e.to_string())
+}
+
 /// What a look-at costs with 500 elements, with 50 models of 100,000 triangles
 /// and in the rooms of the T-582 budget.
 #[cfg(windows)]

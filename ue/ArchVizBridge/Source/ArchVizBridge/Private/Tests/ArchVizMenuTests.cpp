@@ -66,9 +66,9 @@ bool FArchVizMenuEventsTest::RunTest(const FString&)
 	}
 	TestTrue(TEXT("Project first"), Shows(*Pawn, TEXT("Loaded")));
 	TestTrue(TEXT("no ring"), Pawn->Reticle() == ArchViz::EReticle::Hidden);
-	TestTrue(TEXT("only the tabs that work"),
+	TestTrue(TEXT("the four tabs"),
 		Tagged(*Pawn, TEXT("TabProject")) && Tagged(*Pawn, TEXT("TabControls")) &&
-			!Tagged(*Pawn, TEXT("TabLight")) && !Tagged(*Pawn, TEXT("TabDisplay")));
+			Tagged(*Pawn, TEXT("TabLight")) && Tagged(*Pawn, TEXT("TabDisplay")));
 
 	// Walking, looking and E stop.
 	Pawn->Interact();
