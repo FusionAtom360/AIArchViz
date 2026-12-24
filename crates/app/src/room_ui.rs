@@ -8,6 +8,7 @@ use crate::draw;
 use crate::info_ui::entity_id;
 use crate::inspect_rows::derived_tag;
 use crate::room;
+use crate::room_parts;
 use crate::scene::Entity;
 use crate::scene::inside;
 use crate::snap::to_grid;
@@ -184,7 +185,7 @@ impl App {
         }
         let mut spaces: Vec<_> = doc.spaces.iter().collect();
         spaces.sort_by(|a, b| (&a.1.name, a.0).cmp(&(&b.1.name, b.0)));
-        let mut edit = None;
+        let (mut edit, mut part) = (None, None);
         let rows = spaces
             .iter()
             .map(|(id, _)| Entity::Space(**id))
@@ -194,6 +195,16 @@ impl App {
             if let Some(found) = room_edit_row(ui, &doc, entity, &mut self.room.edits) {
                 edit = Some(found);
             }
+            // A room's row offers what it lacks (T-607).
+            if matches!(entity, Entity::Space(_)) {
+                let offers = room_parts::offers(&doc, entity);
+                ui.horizontal_wrapped(|ui| {
+                    part = room_parts::buttons(ui, &offers).or(part);
+                });
+            }
+        }
+        if let Some((part, space)) = part {
+            self.create_part(&doc, part, space);
         }
         if let Some((what, id, action)) = edit
             && !self.refused_by_pending(&what)

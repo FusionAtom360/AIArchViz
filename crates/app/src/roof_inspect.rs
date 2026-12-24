@@ -11,6 +11,8 @@ use crate::inspect_rows::read_only_row;
 use crate::inspect_rows::tag_cell;
 use crate::inspect_rows::text_field;
 use crate::roof;
+use crate::room_parts;
+use crate::scene::Entity;
 use crate::widgets::direction_label;
 use archviz_core::Document;
 use archviz_core::Length;
@@ -125,11 +127,20 @@ impl App {
         self.material_boxes(ui);
         self.operators_row(ui, &doc, id);
         ui.add_space(8.0);
-        let delete = ui
-            .button("Delete")
-            .on_hover_text("Propose removing this roof; walls that follow it get the storey height")
-            .clicked();
-        if delete {
+        let offers = room_parts::offers(&doc, Entity::Roof(id));
+        let (mut part, mut delete) = (None, false);
+        ui.horizontal_wrapped(|ui| {
+            part = room_parts::buttons(ui, &offers);
+            delete = ui
+                .button("Delete")
+                .on_hover_text(
+                    "Propose removing this roof; walls that follow it get the storey height",
+                )
+                .clicked();
+        });
+        if let Some((part, space)) = part {
+            self.create_part(&doc, part, space);
+        } else if delete {
             self.delete(id);
         }
     }

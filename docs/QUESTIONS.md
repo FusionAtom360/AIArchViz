@@ -2335,3 +2335,11 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Context: R keeps a choice made with E only while the document's option is unchanged. When the document's option changed, the screen shows the document's, but selections.json still holds the old choice until E is next pressed.
   - (a) Leave the file: R writes nothing, and T-637 reports such a slot as a conflict when the file holds what the slot held at export. (b) R rewrites selections.json to what is on screen.
 - Recommendation: (a). Taken: R writes nothing.
+
+## Q-341: How was the ceiling tried? (T-607) (status: answered)
+- Context: the task is one line with no steps.
+- Owner, 2026-12-23: "not as you describe. Check the extension on the shop project. It has a roof but no ceiling, and there was no way apparent to create a ceiling."
+- Found on a copy of `target/test-projects/shop`: a click on the Extension takes its floor, the next its room, the third its roof; the 3D view from above takes the roof. None of the three, nor the Room tool's list, offered a ceiling; only the Room tool clicked inside the room did. A ceiling made there took the storey's 9' and stood above the roof. All are covered by DEC-281.
+- Owner, 2026-12-23: "If you're adding a create ceiling button, add a create floor button too." Done (DEC-281).
+- For the owner: (a) keep the flat ceiling under the low side of the roof; (b) a sloped ceiling that follows the roof, as its own task.
+- Recommendation: (a). Taken.

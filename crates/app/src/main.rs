@@ -158,6 +158,7 @@ mod roof_inspect;
 mod roof_ui;
 mod room;
 mod room_inspect;
+mod room_parts;
 mod room_ui;
 mod scene;
 mod selection_dims;

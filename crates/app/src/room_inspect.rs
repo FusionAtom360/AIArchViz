@@ -2,7 +2,8 @@
 //! is (T-333r, DEC-60 (4)): a header, Geometry as rows of label, field and
 //! tag (each proposes SetSpace, SetSlab or SetCeiling on Enter, the other
 //! fields left alone), the materials, the Operators row, and the buttons:
-//! Shed roof and Select roof for a space, and Delete.
+//! Create floor and Create ceiling where one is lacking (T-607), Shed roof
+//! and Select roof for a space, and Delete.
 
 use crate::App;
 use crate::info_ui::entity_id;
@@ -15,6 +16,7 @@ use crate::inspect_rows::tag_cell;
 use crate::inspect_rows::text_field;
 use crate::roof;
 use crate::room;
+use crate::room_parts;
 use crate::scene::Entity;
 use archviz_core::Document;
 use archviz_core::Length;
@@ -226,8 +228,9 @@ impl App {
         }
     }
 
-    /// What Delete removes with a space, Shed roof and Select roof for a
-    /// space, and Delete.
+    /// What Delete removes with a space, Create floor and Create ceiling
+    /// where one is lacking, Shed roof and Select roof for a space, and
+    /// Delete.
     fn room_buttons(&mut self, ui: &mut egui::Ui, doc: &Document, entity: Entity) {
         let id = entity_id(entity);
         ui.add_space(8.0);
@@ -243,8 +246,11 @@ impl App {
             Entity::Space(space) => self.roof_over(doc, space),
             _ => None,
         };
+        let offers = room_parts::offers(doc, entity);
+        let mut part = None;
         let (mut shed, mut select, mut delete) = (false, false, false);
         ui.horizontal_wrapped(|ui| {
+            part = room_parts::buttons(ui, &offers);
             if matches!(entity, Entity::Space(_)) && self.roof.is_none() {
                 shed = ui
                     .button("Shed roof")
@@ -262,7 +268,9 @@ impl App {
                 .on_hover_text("Propose removing this and what depends on it")
                 .clicked();
         });
-        if delete {
+        if let Some((part, space)) = part {
+            self.create_part(doc, part, space);
+        } else if delete {
             self.delete(id);
         } else if shed && let Entity::Space(space) = entity {
             self.roof = Some(roof::Draft::new(space));

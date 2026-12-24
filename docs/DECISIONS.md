@@ -1277,3 +1277,16 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Status: Proposed (owner away: recommended taken)
 - Decision: the app looks at the committed version every 50 ms on a thread of its own, so every source of a commit is covered without each one saying so. A package that could not be written is tried again every 2 s and at each commit, and once more when the project closes. The status row says "Package updating…", "Package up to date" or "Package out of date" at the right end of the coordinate slot, so no mode's instruction is cut at 1280 px; a failure's reason is also in the status line's message. In the UE host R waits up to 5 s, trying every 0.25 s, for a manifest that is missing or changing (its text or time). The first load at launch does not ask for a manifest, as there is no scene to keep.
 - Consequence: a long coordinate text (a drag's, or the 3D camera's) may be cut with "…", the whole text on hover.
+
+## DEC-281: "Create floor" and "Create ceiling" where a room lacks one, and a ceiling stays under a low roof
+- Date: 2026-12-23
+- Task or spike: T-607
+- Spec section: 6 (spaces, slabs, ceilings), 6.5 (the shed roof), as DEC-60 (4) lays out the Inspect tab. docs/SPEC.md is not edited.
+- Status: Proposed (owner away: recommended taken). The buttons themselves are the owner's words; the elevation rule is the recommendation.
+- Owner, 2026-12-23, on Q-341: "not as you describe. Check the extension on the shop project. It has a roof but no ceiling, and there was no way apparent to create a ceiling." And: "If you're adding a create ceiling button, add a create floor button too."
+- Decision:
+  - A selected room (space) offers "Create floor" and "Create ceiling" for what it lacks; a selected floor offers its rooms' ceilings; a selected ceiling its rooms' floors; a selected roof the ceilings of the rooms under it. Each room's row in the Room tool's list offers the same as the selected room. A button names the room ("Create ceiling over <name>", "Create floor under <name>") when what is selected is not that room's alone.
+  - Each proposes what the Room tool proposes for that part, so a floor joins an adjacent slab (DEC-24).
+  - A ceiling with no stated elevation, in a room under a roof whose underside comes below the storey's ceiling height, is set flat at the lowest underside over the room less its thickness, down to the 1/16 in grid, as Proposed. This holds for the Room tool too. In the shop's Extension this is 8'-0 1/4" under a roof falling from 9' to 8'.
+- Rationale: the storey's ceiling height (9') put the Extension's ceiling through the roof. A ceiling has one elevation, so it cannot follow the slope.
+- Consequence: such a ceiling no longer follows the storey's height (DEC-21) and does not follow a later change of the roof. A sloped ceiling would need a core change and is not done. The assistant's create_ceiling is unchanged. The words do not start with "Add", which the operator buttons do.

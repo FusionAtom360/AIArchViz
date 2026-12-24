@@ -10,19 +10,22 @@
 //! catalog (6.4), applied with source Proposed; a typed one is UserStated.
 //! The tool computes no geometry: whether the walls enclose the click is
 //! core's answer (`space_boundary`), and the slab and ceiling outlines are
-//! derived by core from the solved walls (Q-24).
+//! derived by core from the solved walls (Q-24). A ceiling with a blank
+//! elevation under a roof lower than the storey's ceiling height is set flat
+//! under the roof's lowest underside over the room (DEC-281).
 
 use std::borrow::Cow;
 use std::collections::{BTreeMap, BTreeSet};
 
 use archviz_core::{
-    Action, Boundary, Command, CreateCeiling, CreateSlab, CreateSpace, Document, Length, Point,
-    ProjectUnit, SetCeiling, SetSlab, SetSpace, Source, Sourced, Uuid, apply, bounding_walls,
-    space_boundary,
+    Action, Axis, Boundary, CEILING_THICKNESS, Command, CreateCeiling, CreateSlab, CreateSpace,
+    Document, GRID_NM, Length, Point, ProjectUnit, SetCeiling, SetSlab, SetSpace, Source, Sourced,
+    Uuid, apply, bounding_walls, roof_geometry, roof_outline, space_boundary,
 };
 
 use crate::dimension::{parse_signed, parse_value};
 use crate::scene::Entity;
+use crate::scene::inside;
 use crate::viewport::World;
 
 /// A room being proposed: the click, the name and the floor and ceiling.
@@ -173,6 +176,8 @@ impl Draft {
             });
         }
         if let Some((thickness, elevation)) = ceiling {
+            let thick = thickness.as_ref().map_or(CEILING_THICKNESS, |t| t.value);
+            let elevation = elevation.or_else(|| under_roof(&with_space, space, thick));
             actions.push(Action::CreateCeiling(CreateCeiling {
                 storey,
                 boundary: Boundary::FromSpace { space },
@@ -205,6 +210,57 @@ pub fn missing(doc: &Document, space: Uuid) -> (bool, bool) {
         !doc.slabs.values().any(|s| names(&s.boundary)),
         !doc.ceilings.values().any(|c| names(&c.boundary)),
     )
+}
+
+/// The roofs of the storey of `space` whose outline holds its seed.
+pub(crate) fn roofs_over(doc: &Document, space: Uuid) -> Vec<Uuid> {
+    let Some(found) = doc.spaces.get(&space) else {
+        return Vec::new();
+    };
+    let seed = (found.seed.x.nanometers(), found.seed.y.nanometers());
+    doc.roofs
+        .iter()
+        .filter(|(id, roof)| {
+            let outline: Vec<World> = roof_outline(doc, **id)
+                .unwrap_or_default()
+                .iter()
+                .map(|p| (p.x.nanometers(), p.y.nanometers()))
+                .collect();
+            roof.storey == found.storey && inside(&outline, seed)
+        })
+        .map(|(id, _)| *id)
+        .collect()
+}
+
+/// The elevation that puts a ceiling `thick` over `space` under its roofs,
+/// down to the 1/16 in grid: the lowest underside over the room's outline
+/// less the thickness. None, for the storey's ceiling height, when that
+/// height already fits.
+fn under_roof(doc: &Document, space: Uuid, thick: Length) -> Option<Sourced<Length>> {
+    let found = doc.spaces.get(&space)?;
+    let height = doc.storeys.get(&found.storey)?.default_ceiling_height.value;
+    // A space just made has no outline yet in the copy it was tried on.
+    let outline = space_boundary(doc, space).ok()?;
+    let lowest = roofs_over(doc, space)
+        .into_iter()
+        .filter_map(|id| roof_geometry(doc, id).ok())
+        .flat_map(|g| {
+            outline.iter().filter_map(move |p| {
+                let along = match g.axis() {
+                    Axis::X => p.x,
+                    Axis::Y => p.y,
+                };
+                g.underside(along).ok()
+            })
+        })
+        .map(Length::nanometers)
+        .min()?;
+    let under = lowest.checked_sub(thick.nanometers())?;
+    let on_grid = under.div_euclid(GRID_NM) * GRID_NM;
+    (on_grid > 0 && on_grid < height.nanometers()).then_some(Sourced {
+        value: Length::from_nanometers(on_grid),
+        source: Source::Proposed,
+    })
 }
 
 /// A command tried on a copy of the document, never proposed.
