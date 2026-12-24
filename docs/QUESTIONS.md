@@ -2360,3 +2360,13 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - (b) Make a coarse level at load that is only ever the pinned fallback: pins little, adds memory and code.
   - (c) Raise the pool to 768 MiB: a larger package warns again.
 - Recommendation: (a). Taken (DEC-316). None of the three lowers the memory in use.
+
+## Q-391: How should a can light look without dark rings? (T-612) (status: Proposed (owner away: recommended taken))
+- Context: the rings are the can's own black baffle and the upright edge of its trim (DEC-332).
+  - (a) White baffle and a sloped trim edge. (b) Keep the black baffle, which real cans also come with, and only slope the edge. (c) Keep the model and call the rings correct.
+- Recommendation: (a). Taken. Choosing the baffle's color per project would be a new option and was not built.
+
+## Q-392: How should the splotches be taken off? (T-612) (status: Proposed (owner away: recommended taken))
+- Context: the noise of Lumen's probes (DEC-331).
+  - (a) Probes twice as far apart with four times the directions: the same rays. (b) Only more directions: about 9 ms more GPU time in the room of 24 fixtures. (c) Wait for the surface cache (T-664).
+- Recommendation: (a). Taken. Fewer probes could soften contact shading on small things; none was seen in the model-heavy package.

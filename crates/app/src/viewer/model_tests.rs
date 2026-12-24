@@ -251,16 +251,15 @@ fn a_can_light_is_drawn_as_its_model() {
     alone(&mut v, lamp, BELOW);
     let seen = Picture::of(&mut v, &rs);
     let x = 100 * IN;
-    // Seen from below: a lens, a dark baffle, a light trim, and nothing in
-    // the corner its box would fill.
+    // Seen from below: a lens, a baffle as light as the trim (T-612), a trim,
+    // and nothing in the corner its box would fill.
     let lens = seen.at([x, 0, 3 * IN / 16]);
     let baffle = seen.at([x + 23 * IN / 8, 0, IN / 16]);
     let trim = seen.at([x + 53 * IN / 16, 0, 0]);
     for p in [lens, baffle, trim] {
         assert_ne!(p, seen.clear());
     }
-    assert!(light(baffle) * 3 < light(lens) * 2, "{baffle:?} {lens:?}");
-    assert!(light(baffle) * 3 < light(trim) * 2, "{baffle:?} {trim:?}");
+    assert!(light(baffle) * 3 > light(trim) * 2, "{baffle:?} {trim:?}");
     assert_eq!(seen.at([x + 16 * IN / 5, 16 * IN / 5, 0]), seen.clear());
 }
 

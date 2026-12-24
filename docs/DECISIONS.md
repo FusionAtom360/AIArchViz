@@ -1431,3 +1431,59 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Limit: whoever can write the project folder can write both a file and its entry, and the review would then show it as a CC0 download from that library. The same person can already put a file straight into the library in `assets.json`, so nothing new is opened.
 - Not listed means kept: a download folder left by a crash, or one in the way of a new download (renamed `.old`), stays until the user deletes it in the Library window.
 - Rationale: the list must travel with the project it belongs to (PLAN T-658), and a project folder approves nothing (DEC-271).
+
+## DEC-331: Lumen's screen probes: a quarter as many, four times the directions
+- Date: 2026-12-24
+- Task or spike: T-612
+- Spec section: 12.3 (read; no text changed, docs/SPEC.md is not edited).
+- Status: Proposed (owner away: recommended taken, Q-392)
+- Cause of the splotches: the noise of Lumen's screen probe gather, which lights whatever a lamp or the sun does not light directly. With the engine's settings each probe traces 64 directions, and the error shows as soft blotches some 20 to 60 pixels across on a plain wall. It is the same from run to run, so it does not average out.
+- Decision: the host sets `r.Lumen.ScreenProbeGather.TracingOctahedronResolution=16` (was 8) and `r.Lumen.ScreenProbeGather.DownsampleFactor=32` (was 16) in `DefaultEngine.ini`. A quarter of the probes with four times the directions traces as many rays. The project setting overrides the engine's scalability level, which the log says at start.
+- Method: the packaged Development build, 1920x1080, `t.MaxFPS 0`, `r.VSync 0`, `ArchViz.FrameSweep`, the G-20 room of 24 fixtures, RTX 4050 Laptop, each run under `heavy.ps1 -Exclusive`. One setting changed at a time. "Blotch" is the standard deviation, in grey levels of 255, of a plain wall between the picture blurred by 4 and by 32 pixels; "GPU" is the median standing still over this study's four views.
+
+| Changed | Blotch | GPU ms | Effect on the rings |
+| --- | --- | --- | --- |
+| nothing (two runs) | 0.62, 0.62 | 22.9, 22.8 | |
+| local exposure off | 0.65 | 23.3 | none; the whole picture changes |
+| bloom off | 0.62 | 23.1 | the baffle reads black instead of brown |
+| global illumination off (to find the floor) | 0.33 | 14.7 | |
+| short range AO off | 0.61 | 23.1 | none |
+| reflections off | 0.61 | 21.8 | none |
+| virtual shadow map rays 16 | 0.60 | 23.3 | none |
+| temporal accumulation 64 frames | 0.61 | 22.9 | none |
+| world radiance cache off | 0.66 | 19.7 | none |
+| spatial filter 6 passes | 0.48 | 22.9 | none |
+| probe spacing 8 (more probes) | 0.92, finer and worse | 32.3 | none |
+| 144 directions | 0.46 | 32.5 | none |
+| 256 directions | 0.46 | 32.3 | none |
+| spacing 24, 144 directions | 0.43 | 22.9 | none |
+| spacing 32, 256 directions (taken) | 0.42 | 20.3 | none |
+| the same with 6 filter passes | 0.40 | 21.9 | none |
+| fixture lights 1, 3 and 6 in lower | 0.61 to 0.63 | 22.2 to 22.7 | none |
+
+- Screen traces: the viewer already turns the final gather's off in a room with fixtures (DEC-75). In a copy of the room whose lenses do not glow, traces on and off read 0.60 and 0.63, so they are not a cause.
+- Noise that is not removed: fine grain of about 0.7 grey levels (under 3 pixels; 0.46 with no global illumination), and the blotch figure stays at 0.42 where 0.33 is the floor with no global illumination. Two runs of one build differ by 0.4 to 0.8 grey levels on average. Denser models and corners were compared by eye in DEC-260's package and no loss of detail was seen.
+- Frame times, both changes of T-612 together, two runs each, at the packages' own bookmarks. All are inside the budget DEC-103 proposed (30 ms with 24 fixtures, 20 ms with 6, median at every bookmark; the owner has approved none).
+
+| Room | | Frame ms median | Worst view | p95 | GPU ms standing |
+| --- | --- | --- | --- | --- | --- |
+| 24 fixtures | before | 22.9, 23.2 | 26.1, 25.6 | 27.4, 41.0 | 23.0, 22.9 |
+| 24 fixtures | after | 23.2, 24.5 | 26.3, 26.9 | 27.9, 55.1 | 22.9, 23.4 |
+| 6 fixtures | before | 15.6, 16.1 | 16.8, 17.3 | 32.7, 38.7 | 14.9, 14.8 |
+| 6 fixtures | after | 16.0, 16.4 | 17.5, 18.0 | 34.9, 39.4 | 15.1, 15.0 |
+| models (DEC-260) | before | 16.5, 16.6 | 22.7, 23.1 | 38.2, 41.1 | 18.7, 18.3 |
+| models (DEC-260) | after | 17.1, 16.8 | 23.5, 23.6 | 42.6, 42.8 | 18.4, 18.2 |
+
+- Read them as "no better and perhaps up to 1 ms worse". The single run at this study's views showed 2.6 ms less GPU time, which the gate's bookmarks do not repeat. The long frames vary more between two runs than between before and after (DEC-103).
+- The surface cache (DEC-240, T-664) works on the same noise from the other side: that spike measured a plain wall of the can light room at 0.88 before and 0.64 with cards, by its own measure and with the old probe settings. It would not change the dark rings, which are the model (DEC-332). T-664 should measure these two settings again.
+
+## DEC-332: A can light has a white baffle and a sloped trim edge
+- Date: 2026-12-24
+- Task or spike: T-612
+- Spec section: 10.1, 12.4 (read; no text changed). Changes the model T-560 built.
+- Status: Proposed (owner away: recommended taken, Q-391)
+- Cause of the dark rings, both in the fixture's own model (`core/src/fixture_model.rs`), not in the renderer: (1) the inner ring is the baffle, which was modeled black (5% reflectance); bloom veiled it to brown. (2) The outer arc is the trim's upright 1/4 in edge: the lamp points down, so no direct light reaches it, and it sees less of the lit room than the trim's face does. No renderer setting tried in DEC-331 removes either.
+- Decision: the baffle takes the trim's white (80%), and the trim's outer edge slopes at 45 degrees (1/4 in in, over the 1/4 in depth), so it faces down and is lit like the face. A can whose trim is too narrow for that slopes by a quarter of the width it has beyond the aperture. Declared dimensions, the light, the lens and the slot names are unchanged.
+- What this does not do: a thin shaded line stays where the baffle steps up. The ceiling around a can gets no direct light from it, at any of the lamp heights tried; no darker halo was seen there.
+- Effect on projects: the model is made at export, so every project gets the new look when its package is next written. A packaged scene already exported keeps the old one.
+- Pictures for the owner (not committed), main checkout, `target/T-612/`: `before-after-can-detail.png`, `before-after-close-can.png`, `before-after-wall-contrast-x2.5.png`, `before-after-wall.png`, `before-after-along.png`, `before-after-corridor.png`, `before-after-models.png`.

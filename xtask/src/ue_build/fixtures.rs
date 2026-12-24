@@ -242,6 +242,27 @@ fn the_host_shadows_a_room_of_many_fixtures() -> Result<(), String> {
     Ok(())
 }
 
+/// Splotches on a lamp-lit wall are the noise of Lumen's screen probes. Four
+/// times the directions from a quarter of the probes takes them off for the
+/// same number of rays (T-612). The engine's scalability sets both, and the
+/// project's setting overrides it.
+#[test]
+fn the_host_traces_enough_directions_from_a_probe() -> Result<(), String> {
+    let config = crate::workspace_root()
+        .join("ue")
+        .join("ArchVizHost")
+        .join("Config")
+        .join("DefaultEngine.ini");
+    let text = std::fs::read_to_string(&config).map_err(|e| e.to_string())?;
+    for line in [
+        "r.Lumen.ScreenProbeGather.TracingOctahedronResolution=16",
+        "r.Lumen.ScreenProbeGather.DownsampleFactor=32",
+    ] {
+        assert!(text.lines().any(|l| l.trim() == line), "no {line}");
+    }
+    Ok(())
+}
+
 /// The emissive material is an asset of the plugin, which the package cooks.
 #[test]
 fn the_emissive_material_is_in_the_plugin() {

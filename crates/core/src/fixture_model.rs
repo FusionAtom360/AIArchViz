@@ -14,8 +14,11 @@ use crate::document::{
 use crate::length::Length;
 use crate::limit::COORDINATE_LIMIT;
 use crate::model_mesh::ModelMaterial;
-use crate::opening_model::{ModelPoint, ModelSolid, OpeningModel, OpeningSlot, cuboid};
+use crate::opening_model::{ModelSolid, OpeningModel, OpeningSlot};
 use crate::template::TemplateError;
+use solids::{block, circle, direction, prism, reach, ring, upright};
+
+mod solids;
 
 /// The source of a fixture's element type, before its kind.
 const SOURCE_PREFIX: &str = "parametric fixture: ";
@@ -286,91 +289,8 @@ fn slot(
     }
 }
 
-fn block(x: [i64; 2], y: [i64; 2], z: [i64; 2]) -> ModelSolid {
-    cuboid(
-        [len(x[0]), len(y[0]), len(z[0])],
-        [len(x[1]), len(y[1]), len(z[1])],
-    )
-}
-
-/// The cosine of 0, 15, ... 90 degrees, in millionths.
-const COSINES: [i64; 7] = [1_000_000, 965_926, 866_025, 707_107, 500_000, 258_819, 0];
-
-/// The cosine and sine of `step` fifteenths of a degree, in millionths.
-fn direction(step: usize) -> (i64, i64) {
-    let c = |i: usize| COSINES.get(i).copied().unwrap_or(0);
-    let (quarter, i) = (step / 6 % 4, step % 6);
-    let (cos, sin) = (c(i), c(6 - i));
-    match quarter {
-        0 => (cos, sin),
-        1 => (-sin, cos),
-        2 => (-cos, -sin),
-        _ => (sin, -cos),
-    }
-}
-
-/// `millionths` of a radius that is `low` on the negative side and `high` on
-/// the positive one, so an odd diameter is still exact.
-fn reach(millionths: i64, low: i64, high: i64) -> i64 {
-    let radius = if millionths < 0 { low } else { high };
-    let v = (i128::from(radius) * i128::from(millionths.unsigned_abs()) + 500_000) / 1_000_000;
-    let v = i64::try_from(v).unwrap_or(i64::MAX);
-    if millionths < 0 { -v } else { v }
-}
-
-/// A 24-sided circle about the origin, counterclockwise from +x, of diameters
-/// `x` and `y`.
-fn circle(x: i64, y: i64) -> Vec<[i64; 2]> {
-    (0..24)
-        .map(|step| {
-            let (cos, sin) = direction(step);
-            [reach(cos, x / 2, x - x / 2), reach(sin, y / 2, y - y / 2)]
-        })
-        .collect()
-}
-
-/// A convex prism: `base` counterclockwise in a plane, swept from `from` to
-/// `to`, with `point` placing (plane, sweep) into the model. `point` must keep
-/// handedness, so that the faces wind outward.
-fn prism(
-    base: &[[i64; 2]],
-    [from, to]: [i64; 2],
-    point: impl Fn([i64; 2], i64) -> ModelPoint,
-) -> ModelSolid {
-    let mut faces: ModelSolid = vec![
-        base.iter().rev().map(|p| point(*p, from)).collect(),
-        base.iter().map(|p| point(*p, to)).collect(),
-    ];
-    for (a, b) in base.iter().zip(base.iter().cycle().skip(1)) {
-        faces.push(vec![
-            point(*a, from),
-            point(*b, from),
-            point(*b, to),
-            point(*a, to),
-        ]);
-    }
-    faces
-}
-
-fn upright(p: [i64; 2], z: i64) -> ModelPoint {
-    [len(p[0]), len(p[1]), len(z)]
-}
-
-/// The ring between two circles, as one convex solid per side.
-fn ring(outer: &[[i64; 2]], inner: &[[i64; 2]], z: [i64; 2]) -> Vec<ModelSolid> {
-    let next = |c: &'_ [[i64; 2]], i: usize| c.get((i + 1) % c.len().max(1)).copied();
-    (0..outer.len().min(inner.len()))
-        .filter_map(|i| {
-            let quad = [
-                *inner.get(i)?,
-                *outer.get(i)?,
-                next(outer, i)?,
-                next(inner, i)?,
-            ];
-            Some(prism(&quad, z, upright))
-        })
-        .collect()
-}
+/// The color of a can light's trim and baffle, millionths.
+const TRIM_WHITE: u32 = 800_000;
 
 fn can_light(
     width: i64,
@@ -393,20 +313,26 @@ fn can_light(
     }
     let mouth = circle(aperture, aperture);
     let lens = circle(inner, inner);
+    // The outer edge slopes at 45 degrees, as far as half the trim's width
+    // allows: an upright one reads as a dark ring (T-612).
+    let slope = height.min((width.min(depth) - aperture) / 4);
+    let face = circle(width - 2 * slope, depth - 2 * slope);
+    let top = circle(width, depth);
     Ok(vec![
         slot(
             "trim",
-            [800_000; 3],
+            [TRIM_WHITE; 3],
             0,
             400_000,
-            ring(&circle(width, depth), &mouth, [0, height]),
+            ring([&face, &top], &mouth, [0, height]),
         ),
         slot(
             "baffle",
-            [50_000; 3],
+            // White as the trim: a black one is a dark ring round the lens.
+            [TRIM_WHITE; 3],
             0,
             700_000,
-            ring(&mouth, &lens, [baffle_at, height]),
+            ring([&mouth, &mouth], &lens, [baffle_at, height]),
         ),
         slot(
             "lens",

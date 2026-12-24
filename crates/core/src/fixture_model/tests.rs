@@ -115,6 +115,32 @@ fn the_lens_and_the_tubes_are_their_own_slots() {
     assert_eq!(hung.slots[0].solids.len(), strip.slots[0].solids.len() + 1);
 }
 
+/// What drew dark rings round a can (T-612): a black baffle, and a trim whose
+/// upright edge no light and little bounce reaches.
+#[test]
+fn a_can_light_has_no_dark_rings() {
+    for aperture in [4, 5, 6] {
+        let can = ok(ok(Fixture::can_light(l(aperture * IN))).model());
+        let [trim, baffle, _] = &can.slots[..] else {
+            panic!("three slots");
+        };
+        assert_eq!(baffle.material.base_color, trim.material.base_color);
+        // The outer edge slopes: at the face it is narrower than at the
+        // ceiling by as much as it is deep.
+        let across = |z: i64| {
+            let points = trim.solids.iter().flatten().flatten();
+            points
+                .filter(|p| p[2] == l(z))
+                .map(|p| p[0].nanometers())
+                .max()
+        };
+        let height = IN / 4;
+        let face = across(0).unwrap_or_default();
+        let ceiling = across(height).unwrap_or_default();
+        assert_eq!(ceiling - face, height, "{aperture} in");
+    }
+}
+
 #[test]
 fn an_element_type_gives_its_fixture_back() {
     for fixture in every_fixture() {
