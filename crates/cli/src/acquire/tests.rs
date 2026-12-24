@@ -128,3 +128,58 @@ fn a_page_of_junk_gives_an_empty_result() {
         assert!(page.candidates.is_empty(), "{html}");
     }
 }
+
+// ----- a page cannot stall the reader (T-653; REVIEW-5 M-3)
+
+/// A page may be 2 MB. Each of these is one line, and each made some part of
+/// the reader take time with the square of the line's length.
+#[test]
+fn a_two_megabyte_line_is_read_quickly() {
+    // Measured in release; the debug limit only catches the square.
+    let limit = Duration::from_secs(if cfg!(debug_assertions) { 10 } else { 1 });
+    for part in ["1 ", "12 cmx ", "href=", "href=\"a\" "] {
+        let html = part.repeat(MAX_PAGE_BYTES / part.len());
+        let start = std::time::Instant::now();
+        let page = read_page(&html, "https://tormach.com/", "tormach.com");
+        let took = start.elapsed();
+        println!("{part:?}: {took:?}");
+        assert!(
+            page.candidates.is_empty() && page.quotes.is_empty(),
+            "{part}"
+        );
+        assert!(took < limit, "{part}: {took:?}");
+    }
+}
+
+#[test]
+fn an_unquoted_link_ends_at_a_space_or_a_bracket() {
+    let html = "<a href=a.step>x</a><a href = b.step >y</a> href=href=c.step <a href=d.step";
+    assert_eq!(hrefs(html), ["a.step", "b.step", "href=c.step"]);
+}
+
+/// The old reading of a measure, which lower-cased the rest of the line at
+/// every number.
+fn has_measure_of_the_whole_line(s: &str) -> bool {
+    let lower = s.to_ascii_lowercase();
+    let number = |c: char| c.is_ascii_digit() || matches!(c, '.' | ',');
+    lower
+        .char_indices()
+        .filter(|(_, c)| c.is_ascii_digit())
+        .any(|(i, _)| {
+            let rest = lower[i..]
+                .trim_start_matches(number)
+                .trim_start_matches(' ');
+            rest.starts_with('"')
+                || ["inches", "inch", "in", "mm", "cm", "ft"]
+                    .iter()
+                    .filter_map(|u| rest.strip_prefix(u))
+                    .any(|after| !after.starts_with(|c: char| c.is_ascii_alphabetic()))
+        })
+}
+
+proptest::proptest! {
+    #[test]
+    fn a_measure_is_read_as_before(s in "([0-9., x\"é]|in|IN|inch|es|mm|Cm|ft|s){0,30}") {
+        proptest::prop_assert_eq!(has_measure(&s), has_measure_of_the_whole_line(&s));
+    }
+}

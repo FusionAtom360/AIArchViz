@@ -1,5 +1,5 @@
 use super::*;
-use crate::sources::{Maker, Media};
+use crate::sources::{Maker, Media, Net, Reply};
 // ----- the tools
 
 #[derive(Deserialize, JsonSchema)]
@@ -62,17 +62,22 @@ pub(crate) fn search_assets(args: Value) -> Result<Plan, CliError> {
         _ => return Err(bad("give a page_url or a query".to_string())),
     };
     let page_url = target(&url, &a.domain)?;
-    Ok(Plan::search(move |transport, _, _| {
-        let fetched = fetch_confined(transport, &a.domain, &page_url, MAX_PAGE_BYTES);
-        Box::new(move |_| page_result(fetched?, &a.domain, &page_url))
+    Ok(Plan::search(move |transport, approvals, web| {
+        let mut net = Net::new(transport, approvals, web);
+        let reply = net.get(&[&a.domain], &page_url, MAX_PAGE_BYTES, true);
+        // An answer that cannot be read is not kept.
+        if reply.as_ref().is_ok_and(|r| !is_text(&r.content_type)) {
+            web.forget(&page_url);
+        }
+        Box::new(move |_| page_result(reply?, &a.domain, &page_url))
     }))
 }
 
-fn page_result(fetched: Fetched, domain: &str, page_url: &str) -> Result<Value, CliError> {
-    if !is_text(&fetched.content_type) {
+fn page_result(reply: Reply, domain: &str, page_url: &str) -> Result<Value, CliError> {
+    if !is_text(&reply.content_type) {
         return Err(FetchError::WrongType("the page is not text".to_string()).into());
     }
-    let html = String::from_utf8_lossy(&fetched.body);
+    let html = String::from_utf8_lossy(&reply.body);
     let page = read_page(&html, page_url, domain);
     Ok(json!({
         "page_url": page_url,

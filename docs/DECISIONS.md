@@ -1394,3 +1394,15 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Other operators: none has a count that a parameter drives without limit. A baseboard has one run per stretch between openings and a wall finish one covering per face, both bounded by what is drawn; a floor finish has one per slab. kelvin, lumens, heights and thicknesses make nothing more.
 - Not covered: replaying a hand-made log with a very fine grid still makes every light.
 - Rationale: at 1/16 in the shop's main room asks for 16 million lights, and grids refused for other reasons took over 10 s first.
+
+## DEC-326: A manufacturer's search keeps its page for a day
+- Date: 2026-12-24
+- Task or spike: T-653
+- Spec section: 9.6 (no text changed; docs/SPEC.md is not edited).
+- Status: Proposed (owner away: recommended taken)
+- Decision:
+  - `search_assets` reads its page through the same path as the other sources (T-574): the answer is kept 24 hours in memory, a host is asked at most once a second, and each redirect hop counts as a request. The second reading of the web, `fetch_confined`, is removed.
+  - A page that is not text is not kept, and neither is an error reply. The user's approval is checked before a kept answer is given.
+  - The result does not say how old a kept page is, as `search_materials` does not; the Online tab does.
+  - An unquoted `href` value is read once: a link written inside another unquoted link's value is no longer also read by itself.
+- Consequence: a page that changes on the server is seen by the assistant up to 24 hours late, or after the app restarts.

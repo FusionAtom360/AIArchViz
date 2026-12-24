@@ -115,6 +115,11 @@ pub(crate) fn hrefs(html: &str) -> Vec<String> {
         if let Some(value) = end.and_then(|e| body.get(..e)) {
             out.push(decode_entities(value.trim()));
         }
+        // An unquoted value holds no other link, so it is read once; a
+        // line of them would otherwise be read once for each.
+        if quote.is_none() {
+            at = html.len() - body.len() + end.unwrap_or(body.len());
+        }
     }
     out
 }
@@ -136,7 +141,8 @@ pub(crate) fn is_step(ext: &str) -> bool {
     matches!(ext, "step" | "stp")
 }
 
-/// Whether `s` prints a measure: a number, then a unit as a word.
+/// Whether `s` prints a measure: a number, then a unit as a word. Each byte
+/// is looked at a few times at most, however long the line is.
 pub(super) fn has_measure(s: &str) -> bool {
     let bytes = s.as_bytes();
     let mut i = 0;
@@ -156,20 +162,24 @@ pub(super) fn has_measure(s: &str) -> bool {
         while bytes.get(k) == Some(&b' ') {
             k += 1;
         }
-        let rest = s.get(k..).unwrap_or_default().to_ascii_lowercase();
-        if rest.starts_with('"') {
+        let rest = bytes.get(k..).unwrap_or_default();
+        if rest.first() == Some(&b'"')
+            || ["inches", "inch", "in", "mm", "cm", "ft"]
+                .iter()
+                .any(|unit| starts_with_word(rest, unit.as_bytes()))
+        {
             return true;
-        }
-        for unit in ["inches", "inch", "in", "mm", "cm", "ft"] {
-            if let Some(after) = rest.strip_prefix(unit)
-                && !after.starts_with(|c: char| c.is_ascii_alphabetic())
-            {
-                return true;
-            }
         }
         i = j.max(i + 1);
     }
     false
+}
+
+/// Whether `rest` starts with `word`, in either case, and no letter follows.
+fn starts_with_word(rest: &[u8], word: &[u8]) -> bool {
+    rest.get(..word.len())
+        .is_some_and(|head| head.eq_ignore_ascii_case(word))
+        && !rest.get(word.len()).is_some_and(u8::is_ascii_alphabetic)
 }
 
 /// Reads a fetched page for what a search returns. `page_url` is the

@@ -53,7 +53,6 @@ pub use unlocked::Stoppable;
 pub const MAX_DOWNLOAD_BYTES: usize = 64 * 1024 * 1024;
 /// The largest page read, in bytes.
 pub(crate) const MAX_PAGE_BYTES: usize = 2 * 1024 * 1024;
-const MAX_REDIRECTS: usize = 4;
 const MAX_URL: usize = 2000;
 /// Candidates a search returns, and the longest address kept, so a result
 /// stays well inside the 8 KB bound of 9.8.

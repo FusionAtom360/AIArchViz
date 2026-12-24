@@ -50,7 +50,7 @@ pub struct Hop {
 }
 
 /// One GET, with the body read up to `max_bytes` (more is `TooLarge`) and no
-/// redirect followed: [`fetch_confined`] decides where to go next.
+/// redirect followed: [`Net`](crate::sources::Net) decides where to go next.
 pub trait Transport: Send {
     fn get(&mut self, url: &str, max_bytes: usize) -> Result<Hop, FetchError>;
     /// A client like this one, for a fetch made while the project is not
@@ -188,39 +188,4 @@ pub(crate) fn resolve(base: &str, reference: &str) -> String {
     let path = path.split('?').next().unwrap_or_default();
     let dir = path.rfind('/').and_then(|i| path.get(..=i)).unwrap_or("/");
     format!("{origin}{dir}{reference}")
-}
-
-/// A reply the fetch accepted.
-#[derive(Debug)]
-pub struct Fetched {
-    pub content_type: String,
-    pub body: Vec<u8>,
-}
-
-/// Fetches `url`, which must be on `domain`, following at most a few
-/// redirects, each checked the same way, so no reply from elsewhere is read.
-pub fn fetch_confined(
-    transport: &mut dyn Transport,
-    domain: &str,
-    url: &str,
-    max_bytes: usize,
-) -> Result<Fetched, FetchError> {
-    let mut url = target(url, domain)?;
-    for _ in 0..=MAX_REDIRECTS {
-        let hop = transport.get(&url, max_bytes)?;
-        match hop.status {
-            200 => {
-                return Ok(Fetched {
-                    content_type: hop.content_type,
-                    body: hop.body,
-                });
-            }
-            301 | 302 | 303 | 307 | 308 => {
-                let to = hop.location.ok_or(FetchError::Status(hop.status))?;
-                url = target(&resolve(&url, &to), domain)?;
-            }
-            other => return Err(FetchError::Status(other)),
-        }
-    }
-    Err(FetchError::TooManyRedirects)
 }

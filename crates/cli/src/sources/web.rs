@@ -128,7 +128,7 @@ impl Web {
     }
 
     /// Drops a kept answer that turned out to be unreadable.
-    fn forget(&self, url: &str) {
+    pub(crate) fn forget(&self, url: &str) {
         let mut state = self.state.lock().unwrap_or_else(PoisonError::into_inner);
         state.cache.remove(url);
     }
