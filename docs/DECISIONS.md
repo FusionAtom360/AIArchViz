@@ -1299,3 +1299,16 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Status: approved by the owner 2026-12-23 ("Q-331: approved").
 - Decision: the level is kept in the DEC-271 record, by its rules; off is not written. `settings.json` keeps the confirm wait and T-666's scene package switch. An `auto_commit` found there is never used: it is listed with the folder's other approvals, and the answer (grant or none) takes it out of the file. Until answered it stays through other changes of the settings. Every project that had a level before this task therefore starts at off and lists it once.
 - Rationale: a folder from someone else must not make the assistant commit without Confirm.
+
+## DEC-291: What a search of the user's own folder finds (T-609)
+- Date: 2026-12-23
+- Task or spike: T-609
+- Spec section: 10.2, 10.3 (no text changed; docs/SPEC.md is not edited). Extends DEC-180.
+- Status: Proposed (owner away: recommended taken)
+- Cause: an own folder was asked for materials only, and only the folders directly in it that held PNG or JPEG maps were listed, by folder name. A folder of model files gave nothing under either choice.
+- Decision:
+  - Models: each `.glb`, `.gltf`, `.step` or `.stp` file, nested folders included. "Import" opens the model import with the file, its name and the source note filled in.
+  - Materials: each folder of maps, nested folders included. It is found by its folders' names or its maps' file names.
+  - Every word typed must be in the folder names below the added folder together with one file name, without regard to case. A nested result shows where it is, as `name (folder/folder)`.
+  - Links and junctions are not followed. At most 2000 folders and 20000 files are looked at, shallow ones first; what is past that is left out without a message.
+  - "Nothing was found" also says that materials and models are searched apart, since Materials is the choice at first.

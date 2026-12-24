@@ -183,6 +183,9 @@ type a word and press *Search*. A download waits under *Waiting for you* at the 
 window until you review it. The *Rules* tab holds the spending cap and what the assistant
 may do. ArchViz never buys anything by itself.
 
+A folder of your own is searched by the names of its files and folders, nested ones
+included: model files (GLB, glTF, STEP) under *Models*, folders of images under *Materials*.
+
 What you approve (sources, domains, your own folders, what the assistant may do, the
 spending cap, purchases and the auto-commit level) is kept for you on this computer, not in
 the project folder, so a folder someone sends you approves nothing. A project you move or

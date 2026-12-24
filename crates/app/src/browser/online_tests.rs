@@ -388,3 +388,41 @@ fn the_same_maps_from_a_second_source_are_not_a_second_material() {
     );
     assert_eq!(materials(&app), before + 1);
 }
+
+/// T-609: a model file in a nested folder of the user's is found by part of
+/// its name, and Import opens the model import with it filled in.
+#[test]
+fn a_model_in_a_nested_own_folder_is_found_and_offered_for_import() {
+    let (ctx, mut app, web) = online("online-own-model");
+    let project = app.session.as_ref().map(|s| s.dir());
+    let mine = project
+        .unwrap_or_else(|| panic!("open"))
+        .join("mine-models");
+    let nested = mine.join("saws");
+    std::fs::create_dir_all(&nested).unwrap_or_else(|e| panic!("{e}"));
+    let file = nested.join("Acme RT50 saw.glb");
+    std::fs::write(&file, b"x").unwrap_or_else(|e| panic!("{e}"));
+    let session = app.session.as_ref().unwrap_or_else(|| panic!("open"));
+    session.add_folder(&mine).unwrap_or_else(|e| panic!("{e}"));
+
+    // Materials are searched first; the models are said to be elsewhere.
+    app.browser.online.query = "rt50".to_string();
+    click_on(&ctx, &mut app, "Search");
+    wait(&ctx, &mut app, |a| a.browser.online.idle());
+    let text = shown(&ctx, &mut app);
+    assert!(
+        text.iter().any(|t| t.contains("try Models")),
+        "no hint: {text:?}"
+    );
+
+    click_last(&ctx, &mut app, "Models");
+    click_on(&ctx, &mut app, "Search");
+    wait(&ctx, &mut app, |a| a.browser.online.idle());
+    click_on(&ctx, &mut app, "Import Acme RT50 saw.glb (saws)…");
+    let form = app.equipment.import_model.clone();
+    let form = form.unwrap_or_else(|| panic!("no import: {}", app.message));
+    assert_eq!(form.file, file.display().to_string());
+    assert_eq!(form.name, "Acme RT50 saw");
+    assert_eq!(form.source_note, "my folder mine-models");
+    assert!(web.asked().is_empty());
+}

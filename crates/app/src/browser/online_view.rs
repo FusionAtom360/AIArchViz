@@ -34,6 +34,11 @@ pub(crate) enum OnlineAct {
     },
     OpenPage(String),
     ImportFolder(PathBuf),
+    /// A model file of one of the user's folders (T-609).
+    ImportModel {
+        file: PathBuf,
+        folder: String,
+    },
     Sources(SourceAct),
 }
 
@@ -101,8 +106,8 @@ pub(crate) fn show(
     if online.downloading() {
         ui.label("Downloading…");
     }
-    if let Some((_, _, page)) = &online.results {
-        notes(ui, page);
+    if let Some((media, _, page)) = &online.results {
+        notes(ui, *media, page);
         for hit in &page.hits {
             ui.separator();
             result(ui, online, hit, &mut acts);
@@ -122,7 +127,7 @@ pub(crate) fn show(
 }
 
 /// What is said above the results.
-fn notes(ui: &mut egui::Ui, page: &SearchPage) {
+fn notes(ui: &mut egui::Ui, media: Media, page: &SearchPage) {
     for gone in &page.unavailable {
         ui.label(format!("{} is unavailable: {}", gone.source, gone.why));
     }
@@ -142,7 +147,14 @@ fn notes(ui: &mut egui::Ui, page: &SearchPage) {
         ui.label(*credit);
     }
     if page.total == 0 {
+        let other = match media {
+            Media::Material => "Models",
+            Media::Model => "Materials",
+        };
         ui.label("Nothing was found.");
+        ui.label(format!(
+            "Materials and models are searched apart: try {other}."
+        ));
     }
 }
 
@@ -189,7 +201,14 @@ fn result(ui: &mut egui::Ui, online: &Online, hit: &Hit, acts: &mut Vec<OnlineAc
                 if hit.kind == SourceKind::OwnFolder
                     && ui.button(format!("Import {}…", hit.name)).clicked()
                 {
-                    acts.push(OnlineAct::ImportFolder(PathBuf::from(&hit.id)));
+                    let path = PathBuf::from(&hit.id);
+                    acts.push(match hit.media {
+                        Media::Material => OnlineAct::ImportFolder(path),
+                        Media::Model => OnlineAct::ImportModel {
+                            file: path,
+                            folder: hit.source_label.clone(),
+                        },
+                    });
                 }
                 if let Some(url) = &hit.page_url
                     && ui.button("Open page").clicked()
@@ -254,6 +273,7 @@ impl App {
             }
             OnlineAct::OpenPage(url) => ctx.open_url(egui::OpenUrl::new_tab(url)),
             OnlineAct::ImportFolder(folder) => self.import_own_folder(folder),
+            OnlineAct::ImportModel { file, folder } => self.import_own_model(file, &folder),
             OnlineAct::Sources(act) => self.run_source_acts(vec![act]),
         }
     }
@@ -272,6 +292,22 @@ impl App {
             f.source_note = format!("my folder {}", f.name);
             f.folder = folder.display().to_string();
             f.from_source = true;
+        }
+    }
+
+    /// The model import of a file in one of the user's own folders, named
+    /// after the file; its size is read from it (T-590).
+    fn import_own_model(&mut self, file: PathBuf, folder: &str) {
+        self.open_import(Kind::Model);
+        if let Some(f) = &mut self.equipment.import_model
+            && f.file.is_empty()
+        {
+            f.name = file
+                .file_stem()
+                .map(|n| n.to_string_lossy().into_owned())
+                .unwrap_or_default();
+            f.source_note = format!("my folder {folder}");
+            f.file = file.display().to_string();
         }
     }
 

@@ -335,3 +335,58 @@ fn a_source_is_added_and_turned_on_only_by_the_users_calls() {
     assert!(shared.approvals.approved_domains().is_empty());
     let _ = std::fs::remove_dir_all(&root);
 }
+
+/// T-609: a folder of model files and nested folders, searched by part of a
+/// file's or a folder's name, without regard to case.
+#[test]
+fn an_own_folder_is_searched_by_file_and_folder_name_nested_folders_included() {
+    let (root, _, mut shared, script) = fresh("sources-own-nested");
+    let mine = root.join("Models");
+    let saws = mine.join("Saws").join("Miter");
+    let wood = mine.join("textures").join("Oak Floor").join("4K");
+    for folder in [&saws, &wood] {
+        std::fs::create_dir_all(folder).unwrap_or_else(|e| panic!("{e}"));
+    }
+    for file in [
+        mine.join("Acme Lathe.STEP"),
+        saws.join("Acme RT50 saw.glb"),
+        saws.join("Acme RT50 manual.pdf"),
+        wood.join("planks_BaseColor.jpg"),
+    ] {
+        std::fs::write(file, b"x").unwrap_or_else(|e| panic!("{e}"));
+    }
+    shared
+        .add_folder(&mine)
+        .unwrap_or_else(|e| panic!("{}", e.message));
+    let sources = shared.source_set();
+    let find = |media: Media, query: &str| {
+        let mut transport = script.clone();
+        let mut net = Net::new(&mut transport, &shared.approvals, &shared.web);
+        let page = sources
+            .search(&mut net, &shared.approvals, media, query, 0)
+            .unwrap_or_else(|e| panic!("{e}"));
+        assert_eq!(page.total, page.hits.len());
+        page.hits
+    };
+    let names = |media: Media, query: &str| -> Vec<String> {
+        find(media, query).into_iter().map(|h| h.name).collect()
+    };
+    let saw = "Acme RT50 saw.glb (Saws/Miter)";
+    // Part of a file's name, in any case.
+    assert_eq!(names(Media::Model, "rt50"), [saw]);
+    assert_eq!(names(Media::Model, "ACME"), ["Acme Lathe.STEP", saw]);
+    // A folder's name, and words split between it and the file's.
+    assert_eq!(names(Media::Model, "miter"), [saw]);
+    assert_eq!(names(Media::Model, "saws acme"), [saw]);
+    assert!(names(Media::Model, "planks").is_empty());
+    let hit = &find(Media::Model, "rt50")[0];
+    assert_eq!(hit.id, saws.join("Acme RT50 saw.glb").display().to_string());
+    assert!(!hit.fetchable);
+    // A material is a folder of maps, however deep, found by its names.
+    let oak = "4K (textures/Oak Floor)";
+    assert_eq!(names(Media::Material, "oak"), [oak]);
+    assert_eq!(names(Media::Material, "PLANKS"), [oak]);
+    assert!(names(Media::Material, "acme").is_empty());
+    assert!(script.asked().is_empty());
+    let _ = std::fs::remove_dir_all(&root);
+}
