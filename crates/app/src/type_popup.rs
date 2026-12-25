@@ -47,9 +47,16 @@ pub(crate) fn name(doc: &Document, id: Uuid) -> Option<String> {
 impl App {
     /// Proposes `actions`, making first the type of each catalog fixture
     /// they name that the project has none for. False as `propose` is.
-    pub(crate) fn propose_with_types(&mut self, what: &str, mut actions: Vec<Action>) -> bool {
+    pub(crate) fn propose_with_types(&mut self, what: &str, actions: Vec<Action>) -> bool {
+        let commands = self.commands_with_types(actions);
+        !commands.is_empty() && self.propose(what, commands)
+    }
+
+    /// The commands of `actions` as [`Self::propose_with_types`] proposes
+    /// them; none without a project.
+    pub(crate) fn commands_with_types(&self, mut actions: Vec<Action>) -> Vec<Command> {
         let Some(session) = &self.session else {
-            return false;
+            return Vec::new();
         };
         let doc = session.document();
         let command = |action| {
@@ -79,7 +86,7 @@ impl App {
             });
         }
         commands.extend(actions.into_iter().map(command));
-        self.propose(what, commands)
+        commands
     }
 }
 

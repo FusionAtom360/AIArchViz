@@ -105,8 +105,10 @@ Select a wall to change its thickness, height or *Function* (*Existing*, *New* o
 *Demolished*). Select a room to add a *Shed roof*.
 
 On the *Inspect* tab of a wall, floor or room, *Operators* adds trim and patterns: a
-baseboard, a wall or floor finish, or a ceiling light grid. A grid holds at most 1,000
-lights. A spacing that would give more is refused, with the smallest spacing that fits.
+baseboard, a wall or floor finish, or a ceiling light grid. A grid places as many lights
+as fit at your spacing without a fixture crossing a wall, centered in the room, and the
+plan shows them before you propose it. A grid holds at most 1,000 lights. A spacing that
+would give more is refused, with the smallest spacing that fits.
 
 To trace a paper plan, open *Project*, *Underlays*, choose a PNG or JPEG picture of it and
 press *Import image*. Then follow the prompts to set its scale from a distance you know.

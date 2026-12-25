@@ -189,6 +189,13 @@ fn resize(number: u32, room: &Lit, length: i64) -> Result<Command, serde_json::E
 /// The check alone, on a room of exactly `width` by 1 in.
 fn check(width: i64, spacing: i64) -> Result<(), Box<dyn Error>> {
     let (mut doc, _, space, _, kind) = room_doc()?;
+    // A fixture 1 in across, so the count is the width in spacings.
+    let size = &mut doc
+        .element_types
+        .get_mut(&kind)
+        .ok_or("type")?
+        .declared_dimensions;
+    (size.width, size.depth) = (l(IN), l(IN));
     let room = doc.spaces.get_mut(&space).ok_or("space")?;
     room.boundary = [(0, 0), (width, 0), (width, IN), (0, IN)]
         .iter()

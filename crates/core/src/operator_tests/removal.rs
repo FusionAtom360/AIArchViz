@@ -183,7 +183,12 @@ fn the_schemas_declare_units_defaults_and_triggers() {
         ]
     );
     for s in &schemas {
-        assert_eq!(s.version, 1);
+        let version = if s.operator == "ceiling_light_grid" {
+            2
+        } else {
+            1
+        };
+        assert_eq!(s.version, version, "{}", s.operator);
         assert!(!s.triggers.is_empty(), "{}", s.operator);
         assert!(!s.parameters.is_empty(), "{}", s.operator);
     }

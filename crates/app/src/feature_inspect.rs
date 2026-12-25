@@ -186,7 +186,7 @@ impl App {
 
 /// RemoveOperator and ApplyOperator of feature `id` with its stated
 /// parameters and `text` for `name`; none when the text does not read.
-fn edit_actions(
+pub(crate) fn edit_actions(
     doc: &Document,
     id: Uuid,
     schema: &archviz_core::OperatorSchema,

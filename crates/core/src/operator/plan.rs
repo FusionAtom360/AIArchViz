@@ -283,18 +283,6 @@ fn strictly_inside(poly: &[Point], x: i128, y: i128) -> bool {
     inside
 }
 
-/// `count` positions `spacing` apart, centered in `lo..hi` and rounded to
-/// the 1/16 in grid: as many as fit, and at least one.
-fn centered_positions(lo: i128, hi: i128, spacing: i128) -> Vec<i128> {
-    let width = hi - lo;
-    let count = (width / spacing).max(1);
-    let first = lo + (width - (count - 1) * spacing) / 2;
-    let grid = i128::from(GRID_NM);
-    (0..count)
-        .map(|i| (first + i * spacing + grid / 2).div_euclid(grid) * grid)
-        .collect()
-}
-
 pub(super) fn plan_lights(doc: &Document, f: &Feature, props: &Properties) -> Vec<(Uuid, Child)> {
     let fixture = text_of(props, "fixture")
         .and_then(uuid_of)
@@ -314,6 +302,7 @@ pub(super) fn plan_lights(doc: &Document, f: &Feature, props: &Properties) -> Ve
     // A catalog fixture says what kind of light it is; any other type gets
     // the rect light the grid always placed.
     let emitter = catalog_light(doc, fixture);
+    let size = layout::fixture_size(doc, f.version, props);
     let source = |name: &str| {
         if f.proposed.iter().any(|p| p == name) {
             Source::Proposed
@@ -336,10 +325,13 @@ pub(super) fn plan_lights(doc: &Document, f: &Feature, props: &Properties) -> Ve
         ) else {
             continue;
         };
-        let cols = centered_positions(*x0, *x1, sx);
-        for (row, y) in centered_positions(*y0, *y1, sy).into_iter().enumerate() {
+        let cols = layout::positions(*x0, *x1, sx, size.map(|s| s.0));
+        let rows = layout::positions(*y0, *y1, sy, size.map(|s| s.1));
+        for (row, y) in rows.into_iter().enumerate() {
             for (col, x) in cols.iter().enumerate() {
-                if !strictly_inside(&space.boundary, *x, y) {
+                if !strictly_inside(&space.boundary, *x, y)
+                    || size.is_some_and(|s| layout::crosses_inner_wall(&space.boundary, (*x, y), s))
+                {
                     continue;
                 }
                 let (Some(px), Some(py)) = (to_len(*x), to_len(y)) else {

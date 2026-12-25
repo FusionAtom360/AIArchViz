@@ -182,7 +182,7 @@ fn grid(fixture: &Fixture, extra: &[(&str, PropertyValue)]) -> Result<Vec<Light>
 #[test]
 fn a_grid_of_cans_places_spots_with_the_catalog_values() -> Res {
     let lights = grid(&can()?, &[])?;
-    assert_eq!(lights.len(), 4);
+    assert_eq!(lights.len(), 6);
     for l in lights {
         assert_eq!(l, can()?.default_light());
     }

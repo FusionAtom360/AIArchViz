@@ -45,7 +45,11 @@ fn params(items: &[(&str, PropertyValue)]) -> Properties {
 fn apply_op(operator: &str, parameters: Properties, targets: &[Uuid]) -> Action {
     Action::ApplyOperator(ApplyOperator {
         operator: operator.into(),
-        version: 1,
+        version: if operator == "ceiling_light_grid" {
+            2
+        } else {
+            1
+        },
         parameters,
         targets: targets.to_vec(),
     })
@@ -295,6 +299,7 @@ fn a_door_interrupts_the_baseboard_and_a_window_does_not() -> Res {
 
 mod fixtures;
 mod invariants;
+mod layout;
 mod limit;
 mod params;
 mod removal;

@@ -50,6 +50,31 @@ pub(crate) struct Draft {
     pub(crate) fields: BTreeMap<String, String>,
 }
 
+impl Draft {
+    /// What Propose would send for `operator`; none while the form is for
+    /// another, is not of the selection or cannot be proposed yet.
+    pub(crate) fn action(
+        &self,
+        operator: &str,
+        selection: Option<Entity>,
+        unit: archviz_core::ProjectUnit,
+    ) -> Option<Action> {
+        if self.selection != selection {
+            return None;
+        }
+        let schema = operator_schemas()
+            .into_iter()
+            .find(|s| s.operator == operator && s.operator == self.operator)?;
+        let parameters = build(&schema, &self.fields, unit).ok()?;
+        Some(Action::ApplyOperator(ApplyOperator {
+            operator: schema.operator,
+            version: schema.version,
+            parameters,
+            targets: self.targets.clone(),
+        }))
+    }
+}
+
 /// The feature that owns `child`, a covering or a light.
 pub(crate) fn feature_of(doc: &Document, child: Uuid) -> Option<Uuid> {
     doc.features
@@ -331,6 +356,12 @@ impl App {
         let built = build(&schema, &draft.fields, unit);
         if let Err(e) = &built {
             ui.colored_label(WARN, e);
+        } else if let Some(note) = self
+            .draft_preview
+            .as_ref()
+            .and_then(crate::draft_preview::DraftPreview::note)
+        {
+            ui.colored_label(WARN, note);
         }
         let (mut propose, mut cancel) = (false, false);
         ui.horizontal(|ui| {
@@ -436,5 +467,7 @@ pub(crate) fn choose(
 
 #[cfg(test)]
 mod form_tests;
+#[cfg(test)]
+mod preview_tests;
 #[cfg(test)]
 mod tests;

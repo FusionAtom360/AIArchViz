@@ -54,7 +54,7 @@ fn shop() -> (Scene, impl Fn(i64) -> Command) {
         command(
             651,
             "apply_operator",
-            json!({"operator": "ceiling_light_grid", "version": 1, "targets": [room],
+            json!({"operator": "ceiling_light_grid", "version": 2, "targets": [room],
                 "parameters": {"fixture": {"string": puck.to_string()},
                 "spacing_x": {"length": spacing}, "spacing_y": {"length": spacing}}}),
         )

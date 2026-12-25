@@ -2484,3 +2484,23 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - A: no name of its own; renaming the material renames the row. This is what was built.
 - B: an optional name on the Asset, renamed on the Textures tab.
 - Recommendation: A. Every import makes a material with the set, so a second name would mostly repeat it.
+
+## Q-501: How many lights does a ceiling light grid have? (T-624) (status: Proposed (owner away: recommended taken))
+- Spec: 8.5. T-624: "The distance to the walls plays no part in the spacing."
+- Today (version 1): along each side of the room, as many lights as the spacing divides into the side (at least one), centered. So a light is only added while each wall keeps at least half a spacing.
+- Proposed (version 2): along each side, as many lights as fit at exactly the spacing with every fixture clear of the walls (at least one), centered. What is left over is the distance to the walls, however small; a fixture may touch a wall and never crosses one.
+- Example: 6 in can lights (7 1/4 in trim) at 4 ft.
+  - 12 ft by 14 ft room. Today: 3 by 3 = 9 lights, 2 ft from the side walls and 3 ft from the end walls. New: 3 by 4 = 12 lights, 2 ft and 1 ft.
+  - 9 ft side. Today: 2 lights, 2 ft 6 in from each wall. New: 3 lights, 6 in from each wall (the trim 2 3/8 in clear).
+- Options:
+  - (a) as proposed above;
+  - (b) count the light's center only, so a fixture may stand half inside a wall. It is then reported as overlapping the wall, which blocks the commit;
+  - (c) keep a stated smallest distance to the walls, as a new parameter. The task does not ask for one.
+- Recommendation: (a).
+
+## Q-502: What happens to the light grids a project already has? (T-624) (status: Proposed (owner away: recommended taken))
+- Context: a grid's lights are derived again from its parameters at every change and when a log replays. A new rule applied to a stored grid would add and move lights nobody asked for.
+- Options:
+  - (a) the new rule is version 2 of the operator. A stored version 1 grid keeps the old rule, also when its room changes; editing one of its parameters applies it again at version 2, which the preview and the review show. A new version 1 grid is refused;
+  - (b) every grid takes the new rule at once.
+- Recommendation: (a).

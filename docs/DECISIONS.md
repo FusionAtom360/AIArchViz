@@ -1922,3 +1922,25 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Spec section: none changed. It adds to DEC-426.
 - Status: Proposed. Waits for the owner.
 - Decision: copy, paste and duplicate give the copy the item's own name, by a `rename_entity` after the PlaceOccurrence in the same transaction. Names may repeat (DEC-431).
+
+## DEC-441: A light grid places as many lights as fit (T-624)
+- Date: 2026-12-25
+- Task or spike: T-624
+- Spec section: 8.5. docs/SPEC.md is not edited.
+- Status: Proposed. Waits for the owner (Q-501, Q-502).
+- Decision:
+  - `ceiling_light_grid` is at version 2. Along each side of a room's bounding rectangle there are as many lights as fit at the spacing with the fixture's declared width or depth inside the room, at least one, centered, on the 1/16 in grid.
+  - In a room that is not a rectangle, a light outside it, or whose fixture would cross an inner wall, is left out.
+  - A stored version 1 grid keeps its rule. `propose` accepts version 2 only, so an edit moves a grid to the new rule.
+  - The limit of DEC-306 counts by the grid's version.
+
+## DEC-442: The light grid preview (T-624)
+- Date: 2026-12-25
+- Task or spike: T-624
+- Spec section: 8.3, 8.5.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - The plan draws the grid while the "Add ceiling light grid" form is filled in, as soon as it can be proposed, and while a parameter of a selected grid is retyped, before Enter. It is drawn as the opening preview is: core's apply on a copy of the document.
+  - A grid that cannot be proposed is not drawn, and the form says why.
+  - The 3D view does not draw it, as it does not draw an opening being placed.
+  - No mockup was made: nothing new is on screen but the drawing and that one line.

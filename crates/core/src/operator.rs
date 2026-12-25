@@ -40,17 +40,19 @@ use crate::length::Length;
 use crate::units::{GRID_NM, format_length};
 
 mod check;
+mod layout;
 mod limit;
 mod plan;
 mod regen;
 
 use check::{exists, is_target, resolve};
+use layout::GRID_VERSION;
 pub use limit::{GridTooLarge, MAX_GRID_LIGHTS, light_grid_warning};
 pub(crate) use limit::{check_grown, check_new_grid};
 pub(crate) use regen::regenerate;
 use regen::{Geometry, regenerate_one};
 
-/// The version every operator is at.
+/// The version every operator but the light grid is at (module `layout`).
 pub const VERSION: u32 = 1;
 
 const IN: i64 = 25_400_000;
@@ -185,7 +187,7 @@ pub fn operator_schemas() -> Vec<OperatorSchema> {
         },
         OperatorSchema {
             operator: "ceiling_light_grid".into(),
-            version: VERSION,
+            version: GRID_VERSION,
             targets: "spaces".into(),
             parameters: vec![
                 ParameterSchema {
@@ -203,7 +205,10 @@ pub fn operator_schemas() -> Vec<OperatorSchema> {
                 length_param("spacing_x", Some(48 * IN), "Center to center along X."),
                 length_param("spacing_y", Some(48 * IN), "Center to center along Y."),
             ],
-            triggers: triggers(&["a target space's boundary changes"]),
+            triggers: triggers(&[
+                "a target space's boundary changes",
+                "the fixture's size changes",
+            ]),
         },
         OperatorSchema {
             operator: "floor_finish".into(),
@@ -318,7 +323,10 @@ pub(crate) fn apply_operator(
 ) -> Result<(), CommandError> {
     let schema = schema_of(&args.operator)
         .ok_or_else(|| invalid(format!("unknown operator {:?}", args.operator)))?;
-    if args.version != schema.version {
+    // A light grid made at version 1 replays as it was made; `propose`
+    // refuses a new one (module `limit`).
+    let old_grid = schema.operator == "ceiling_light_grid" && args.version == 1;
+    if args.version != schema.version && !old_grid {
         return Err(invalid(format!(
             "{} is at version {}; version {} was requested",
             schema.operator, schema.version, args.version
@@ -367,7 +375,7 @@ pub(crate) fn apply_operator(
         id,
         Feature {
             operator: schema.operator.clone(),
-            version: schema.version,
+            version: args.version,
             parameters,
             targets,
             children: Vec::new(),

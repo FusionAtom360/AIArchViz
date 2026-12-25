@@ -1,11 +1,12 @@
 //! The opening being edited, drawn on the plan before it is proposed
-//! (T-252, Q-101 (6), Q-104, spec 3.1, 8.3, P2).
+//! (T-252, Q-101 (6), Q-104, spec 3.1, 8.3, P2), and a ceiling light grid
+//! the same way (T-624, module `grid`).
 //!
 //! The commands the form would send are proposed through the command API,
 //! which stores nothing, and drawn as a pending proposal is (T-245): core's
 //! apply on a copy of the document. The app computes no geometry.
 
-use archviz_core::{Action, Command, Uuid, format_length};
+use archviz_core::{Action, Uuid, format_length};
 
 use crate::App;
 use crate::dimension::parse_signed;
@@ -14,10 +15,14 @@ use crate::opening_inspect::size_keys;
 use crate::preview::{self, Proposed};
 use crate::scene::Entity;
 
+mod grid;
+
 /// What the preview is made from.
 #[derive(Debug, Clone, PartialEq)]
 struct Source {
     version: u64,
+    /// What is previewed, as the note names it: an opening or a grid.
+    what: &'static str,
     /// The commands the form would send, or why it cannot send them.
     actions: Result<Vec<Action>, String>,
     /// The selected opening they edit, drawn as proposed even when its
@@ -34,11 +39,12 @@ pub(crate) struct DraftPreview {
 }
 
 impl DraftPreview {
-    /// The panel's line when the plan cannot show the opening.
+    /// The panel's line when the plan cannot show what is being edited.
     pub(crate) fn note(&self) -> Option<String> {
+        let what = self.from.what;
         self.why
             .as_ref()
-            .map(|why| format!("The plan cannot show this opening: {why}."))
+            .map(|why| format!("The plan cannot show this {what}: {why}."))
     }
 }
 
@@ -48,14 +54,17 @@ impl App {
     }
 
     /// What to preview now: the opening being placed (to the pointer between
-    /// its clicks), else the selected opening whose boxes hold a change.
-    /// Nothing while a proposal waits: the plan draws that.
+    /// its clicks), else the selected opening whose boxes hold a change, else
+    /// a light grid. Nothing while a proposal waits: the plan draws that.
     fn draft_source(&self) -> Option<Source> {
         let session = self.session.as_ref()?;
+        if self.pending.is_some() {
+            return None;
+        }
         let edits =
             self.opening.is_some() || matches!(self.plan.selected, Some(Entity::Opening(_)));
-        if self.pending.is_some() || !edits {
-            return None;
+        if !edits {
+            return self.grid_source(session);
         }
         let doc = session.document();
         let unit = doc.project.default_unit;
@@ -73,6 +82,7 @@ impl App {
             }
             return Some(Source {
                 version,
+                what: "opening",
                 actions: shown.action(unit).map(|a| vec![a]),
                 edited: None,
                 width,
@@ -102,6 +112,7 @@ impl App {
         }
         Some(Source {
             version,
+            what: "opening",
             actions,
             edited: Some(id),
             width: None,
@@ -112,19 +123,8 @@ impl App {
         let (Some(session), Some((_, Ok(before)))) = (&self.session, &self.scene) else {
             return Err("the plan is not built".to_string());
         };
-        let commands = from
-            .actions
-            .clone()?
-            .into_iter()
-            .map(|action| {
-                let (id, idempotency_key) = session.ids();
-                Command {
-                    id,
-                    idempotency_key,
-                    action,
-                }
-            })
-            .collect();
+        // A catalog fixture's type is made with the grid that first uses it.
+        let commands = self.commands_with_types(from.actions.clone()?);
         let doc = session.document();
         let readable = |e: String| crate::deletion::readable(&doc, &e);
         let pending = session.propose_commands(commands).map_err(readable)?;

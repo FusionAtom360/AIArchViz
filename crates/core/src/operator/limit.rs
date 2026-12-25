@@ -46,36 +46,42 @@ impl fmt::Display for GridTooLarge {
     }
 }
 
-/// The width and height of each target room's bounding rectangle.
-fn rooms(doc: &Document, targets: &[Uuid]) -> Vec<(i128, i128)> {
+/// The two sides of each target room's bounding rectangle, along X and Y.
+fn rooms(doc: &Document, targets: &[Uuid]) -> Vec<[(i128, i128); 2]> {
     targets
         .iter()
         .filter_map(|t| {
             let boundary = &doc.spaces.get(t)?.boundary;
-            let span = |values: Vec<i128>| Some(values.iter().max()? - values.iter().min()?);
-            Some((
-                span(boundary.iter().map(|p| nm(p.x)).collect())?,
-                span(boundary.iter().map(|p| nm(p.y)).collect())?,
-            ))
+            let side = |values: Vec<i128>| Some((*values.iter().min()?, *values.iter().max()?));
+            Some([
+                side(boundary.iter().map(|p| nm(p.x)).collect())?,
+                side(boundary.iter().map(|p| nm(p.y)).collect())?,
+            ])
         })
         .collect()
 }
 
 /// The grid points of `rooms`: as many along each side as `plan_lights`
-/// places.
-fn count(rooms: &[(i128, i128)], sx: i128, sy: i128) -> u128 {
-    let along = |width: i128, spacing: i128| (width / spacing).max(1).unsigned_abs();
-    rooms.iter().fold(0, |sum, &(w, h)| {
-        sum.saturating_add(along(w, sx).saturating_mul(along(h, sy)))
+/// places, for fixtures of `size` (module `layout`).
+fn count(rooms: &[[(i128, i128); 2]], sx: i128, sy: i128, size: Option<(i128, i128)>) -> u128 {
+    rooms.iter().fold(0, |sum, &[x, y]| {
+        sum.saturating_add(
+            layout::count(x.0, x.1, sx, size.map(|s| s.0)).saturating_mul(layout::count(
+                y.0,
+                y.1,
+                sy,
+                size.map(|s| s.1),
+            )),
+        )
     })
 }
 
-fn smallest_fit(rooms: &[(i128, i128)]) -> Option<Length> {
+fn smallest_fit(rooms: &[[(i128, i128); 2]], size: Option<(i128, i128)>) -> Option<Length> {
     let grid = i128::from(GRID_NM);
     let fits =
-        |steps: i128| count(rooms, steps * grid, steps * grid) <= u128::from(MAX_GRID_LIGHTS);
+        |steps: i128| count(rooms, steps * grid, steps * grid, size) <= u128::from(MAX_GRID_LIGHTS);
     // A spacing as long as the longest side leaves one light in each room.
-    let longest = rooms.iter().map(|&(w, h)| w.max(h)).max()?;
+    let longest = rooms.iter().flatten().map(|&(lo, hi)| hi - lo).max()?;
     let (mut low, mut high) = (1, longest / grid + 1);
     if !fits(high) {
         return None;
@@ -93,23 +99,34 @@ fn smallest_fit(rooms: &[(i128, i128)]) -> Option<Length> {
 }
 
 /// The grid points of a grid with these parameters on these rooms.
-fn lights(doc: &Document, parameters: &Properties, targets: &[Uuid]) -> u128 {
+fn lights(doc: &Document, version: u32, parameters: &Properties, targets: &[Uuid]) -> u128 {
     let spacing = |name| length_of(parameters, name).map(nm).filter(|v| *v > 0);
+    let size = layout::fixture_size(doc, version, parameters);
     match (spacing("spacing_x"), spacing("spacing_y")) {
-        (Some(sx), Some(sy)) => count(&rooms(doc, targets), sx, sy),
+        (Some(sx), Some(sy)) => count(&rooms(doc, targets), sx, sy, size),
         _ => 0,
     }
 }
 
-fn too_large(doc: &Document, lights: u128, targets: &[Uuid]) -> Option<GridTooLarge> {
+fn too_large(
+    doc: &Document,
+    lights: u128,
+    version: u32,
+    parameters: &Properties,
+    targets: &[Uuid],
+) -> Option<GridTooLarge> {
     (lights > u128::from(MAX_GRID_LIGHTS)).then(|| GridTooLarge {
         lights,
-        smallest: smallest_fit(&rooms(doc, targets)),
+        smallest: smallest_fit(
+            &rooms(doc, targets),
+            layout::fixture_size(doc, version, parameters),
+        ),
     })
 }
 
-/// Refuses an ApplyOperator whose grid would be over the limit, before any
-/// of it is made. Anything else wrong with the command is `apply`'s to say.
+/// Refuses an ApplyOperator whose grid would be at an old version, or over
+/// the limit, before any of it is made. Anything else wrong with the command
+/// is `apply`'s to say.
 pub(crate) fn check_new_grid(doc: &Document, args: &ApplyOperator) -> Result<(), CommandError> {
     if args.operator != GRID {
         return Ok(());
@@ -117,17 +134,35 @@ pub(crate) fn check_new_grid(doc: &Document, args: &ApplyOperator) -> Result<(),
     let Some(schema) = schema_of(GRID) else {
         return Ok(());
     };
+    if args.version != schema.version {
+        return Err(invalid(format!(
+            "{GRID} is at version {}; version {} was requested",
+            schema.version, args.version
+        )));
+    }
     let Ok((parameters, _)) = resolve(doc, &schema, &args.parameters) else {
         return Ok(());
     };
     let mut targets = args.targets.clone();
     targets.sort();
     targets.dedup();
-    let total = lights(doc, &parameters, &targets);
-    match too_large(doc, total, &targets) {
+    let total = lights(doc, args.version, &parameters, &targets);
+    match too_large(doc, total, args.version, &parameters, &targets) {
         Some(refused) => Err(invalid(refused.to_string())),
         None => Ok(()),
     }
+}
+
+/// The parameters of a stored grid. A hand-written file may leave one out;
+/// regeneration takes the declared default.
+fn stored_parameters(f: &Feature) -> Properties {
+    let mut parameters = f.parameters.clone();
+    for p in schema_of(GRID).map(|s| s.parameters).unwrap_or_default() {
+        if let Some(default) = p.default {
+            parameters.entry(p.name).or_insert(default);
+        }
+    }
+    parameters
 }
 
 /// The lights of the stored feature `id`, if it is a light grid.
@@ -135,15 +170,7 @@ fn stored_lights(doc: &Document, id: Uuid) -> u128 {
     let Some(f) = doc.features.get(&id).filter(|f| f.operator == GRID) else {
         return 0;
     };
-    // A hand-written file may leave a spacing out; regeneration takes the
-    // declared default.
-    let mut parameters = f.parameters.clone();
-    for p in schema_of(GRID).map(|s| s.parameters).unwrap_or_default() {
-        if let Some(default) = p.default {
-            parameters.entry(p.name).or_insert(default);
-        }
-    }
-    lights(doc, &parameters, &f.targets)
+    lights(doc, f.version, &stored_parameters(f), &f.targets)
 }
 
 /// Refuses a change from `before` to `after` that would make a grid again
@@ -153,7 +180,8 @@ pub(crate) fn check_grown(before: &Document, after: &Document) -> Result<(), Gri
     for (id, f) in &after.features {
         let total = stored_lights(after, *id);
         if total > stored_lights(before, *id)
-            && let Some(refused) = too_large(after, total, &f.targets)
+            && let Some(refused) =
+                too_large(after, total, f.version, &stored_parameters(f), &f.targets)
         {
             return Err(refused);
         }
