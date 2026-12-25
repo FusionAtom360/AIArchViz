@@ -46,3 +46,28 @@ fn ue_reload_memory() -> Result<(), String> {
     )?;
     std::fs::remove_dir_all(&work).map_err(|e| e.to_string())
 }
+
+/// Every state of a reload (T-670) at 1280x720 and 1920x1080, pictured in
+/// `target/T-670`: the steps, done, waiting and failed, and in the menu.
+#[cfg(windows)]
+#[test]
+#[ignore = "needs UE 5.8 and a GPU"]
+fn ue_reload_shots() -> Result<(), String> {
+    let root = crate::workspace_root();
+    let shots = root.join("target").join("T-670");
+    std::fs::create_dir_all(&shots).map_err(|e| e.to_string())?;
+    let work = scratch("reload-shots");
+    let dir = work.join("L-room");
+    super::fixtures::one_of_each_package(&root, &work.join("work"), &dir)?;
+    for size in [(1280, 720), (1920, 1080)] {
+        run_rendered_at(
+            &root,
+            "ReloadShots",
+            &[("ArchVizPackage", &dir), ("ArchVizReloadShots", &shots)],
+            &shots.join(format!("reload-{}.log", size.1)),
+            true,
+            size,
+        )?;
+    }
+    std::fs::remove_dir_all(&work).map_err(|e| e.to_string())
+}

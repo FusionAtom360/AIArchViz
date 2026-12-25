@@ -66,6 +66,12 @@ namespace ArchViz
 		TSharedPtr<class FAssetSet> Assets;
 	};
 
+	/**
+	 * Draws `Owner` and every element actor attached to it, with their
+	 * collision: what a reload made hidden beside the scene on screen (T-670).
+	 */
+	ARCHVIZBRIDGE_API void ShowScene(AActor& Owner);
+
 	/** Destroys `Owner` and every element actor a load attached to it. */
 	ARCHVIZBRIDGE_API void DestroyScene(AActor& Owner);
 
@@ -98,7 +104,8 @@ namespace ArchViz
 
 		/**
 		 * Loads the package folder under `Owner`, at the world origin, a step
-		 * at a time. `Owner` and `Out` must outlive the load returned. A file
+		 * at a time. What it places is hidden and has collision as `Owner`
+		 * is and has. `Owner` and `Out` must outlive the load returned. A file
 		 * whose manifest line is what it was for `Before` is not read again
 		 * (T-669).
 		 */

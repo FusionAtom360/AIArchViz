@@ -78,8 +78,30 @@ namespace ArchViz
 		AActor* Actor = Owner.GetWorld()->SpawnActor<AActor>();
 		EnsureRoot(*Actor, Element.Translation);
 		Actor->Tags.Add(FName(*Element.Id));
+		// Made hidden beside the scene on screen, a part of it stays so (T-670).
+		Actor->SetActorHiddenInGame(Owner.IsHidden());
+		Actor->SetActorEnableCollision(Owner.GetActorEnableCollision());
 		Actor->AttachToActor(&Owner, FAttachmentTransformRules::KeepWorldTransform);
 		return Actor;
+	}
+
+	void ShowScene(AActor& Owner)
+	{
+		TArray<AActor*> Actors;
+		Owner.GetAttachedActors(Actors);
+		Actors.Add(&Owner);
+		for (AActor* Actor : Actors)
+		{
+			Actor->SetActorHiddenInGame(false);
+			if (Actor->GetActorEnableCollision())
+			{
+				continue;
+			}
+			Actor->SetActorEnableCollision(true);
+			// A component registered without collision has no body yet.
+			Actor->ForEachComponent<UPrimitiveComponent>(
+				false, [](UPrimitiveComponent* Component) { Component->RecreatePhysicsState(); });
+		}
 	}
 
 	void DestroyScene(AActor& Owner)

@@ -52,10 +52,20 @@ public:
 	void UpdatePrompt();
 	/** Q: picks the next slot of the element looked at. */
 	void NextSlot();
-	/** R: loads the package again. */
+	/**
+	 * R: begins to load the package again, in steps, while the scene on screen
+	 * stays (T-670). Nothing while one is under way.
+	 */
 	void ReloadScene();
-	/** Tries again, for a short time, a reload that found the package being written. */
+	/**
+	 * A frame of a reload: its next steps, or the wait for a package that was
+	 * found being written.
+	 */
 	void UpdateReload(float DeltaSeconds);
+	/** Whether a reload's steps are under way. */
+	bool Reloading() const { return bReloading; }
+	/** The progress of the reload to draw; null when there is none to draw. */
+	const ArchViz::FScreen* GetReload() const { return bReloadShown ? &Reload : nullptr; }
 	/** P: saves a screenshot under Saved/Screenshots. */
 	void TakeScreenshot();
 
@@ -150,6 +160,9 @@ public:
 	/** How long a frame's share of the load is, in seconds; the probes make it zero, one step a frame. */
 	double StepSeconds = 0.1;
 
+	/** The same for a reload, shorter: the scene is walked in meanwhile. */
+	double ReloadStepSeconds = 0.03;
+
 	/** The longest the light is waited for, in seconds. */
 	static constexpr float SettleLimit = 10;
 
@@ -170,8 +183,14 @@ public:
 	virtual void Tick(float DeltaSeconds) override;
 
 private:
-	/** One try of a reload; `bLast` gives up if the package is still being written. */
-	void TryReload(bool bLast);
+	/** Begins one try of a reload; a `bRetry` of a wait is drawn once it gets going. */
+	void BeginReload(bool bRetry);
+	/** Does steps of the reload until a frame is due. */
+	void StepReload();
+	/** The reload is over: its line is kept for the menu. */
+	void EndReload();
+	/** The menu's Project tab draws the reload, or no longer does. */
+	void ShowReload(bool bShow);
 
 	/** Loads the folder again after a load that failed (R on the loading screen). */
 	void RetryLoad();
@@ -231,6 +250,13 @@ private:
 	float ReloadFor = 0;
 	/** Seconds until the next try. */
 	float ReloadIn = 0;
+	/** Whether a try's steps are under way, and whether they are drawn. */
+	bool bReloading = false;
+	bool bReloadShown = false;
+	/** Frames drawn before a reload's first step, so that the line shows it. */
+	int32 ReloadFrames = 0;
+	/** What a reload is at, in the loading screen's terms. */
+	ArchViz::FScreen Reload;
 	/** Seconds until the prompt is read again. */
 	float PromptIn = 0;
 	FString SunLine;

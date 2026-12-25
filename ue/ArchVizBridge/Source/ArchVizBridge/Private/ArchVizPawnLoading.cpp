@@ -25,6 +25,9 @@ using ArchViz::EScreen;
 
 void AArchVizPawn::StartScreen(const FString& Package)
 {
+	// A reload under way goes with the scene it was beside.
+	ReloadFor = 0;
+	bReloading = bReloadShown = false;
 	Screen = ArchViz::FScreen();
 	Screen.Folder = Package;
 	if (!Package.IsEmpty())

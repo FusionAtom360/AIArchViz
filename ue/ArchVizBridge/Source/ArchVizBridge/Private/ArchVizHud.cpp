@@ -2,6 +2,7 @@
 
 #include "ArchVizHud.h"
 
+#include "ArchVizLoading.h"
 #include "ArchVizPawn.h"
 #include "ArchVizReticle.h"
 #include "ArchVizViewer.h"
@@ -30,6 +31,7 @@ namespace
 	constexpr uint32 Bright = 0xffffff;
 	constexpr uint32 Plain = 0xb4b4b4;
 	constexpr uint32 ErrorText = 0xff6b6b;
+	constexpr uint32 Track = 0x3a3a3a;
 
 	/** The engine's Roboto, `Pixels` high in a window of 720 lines. */
 	FSlateFontInfo Roboto(float Pixels, float Scale)
@@ -77,6 +79,11 @@ void AArchVizHud::DrawHUD()
 	if (!Said.Text.IsEmpty())
 	{
 		DrawStatus(Said, Scale);
+	}
+	else if (const ArchViz::FScreen* Reload = Pawn->GetReload())
+	{
+		// A key's line has the place while it stays (DEC-437).
+		DrawReload(*Reload, Scale);
 	}
 }
 
@@ -168,4 +175,23 @@ void AArchVizHud::DrawStatus(const ArchViz::FLine& Line, float Scale)
 	const float Y = FMath::RoundToFloat(Canvas->SizeY - 52 * Scale);
 	DrawPill(X, Y, Width, Height, Scale);
 	Write(*Canvas, Line.Text, X + 12 * Scale, Y + Height / 2, Font, Line.bError ? ErrorText : Bright);
+}
+
+void AArchVizHud::DrawReload(const ArchViz::FScreen& Reload, float Scale)
+{
+	const FSlateFontInfo Font = Roboto(13, Scale);
+	const float Width = FMath::RoundToFloat(300 * Scale), Height = FMath::RoundToFloat(28 * Scale);
+	const float X = FMath::RoundToFloat((Canvas->SizeX - Width) / 2);
+	const float Y = FMath::RoundToFloat(Canvas->SizeY - 52 * Scale);
+	const float Middle = Y + Height / 2;
+	DrawPill(X, Y, Width, Height, Scale);
+	Write(*Canvas, TEXT("Reloading"), X + 12 * Scale, Middle, Font, Bright);
+	Write(*Canvas, ArchViz::StepText(Reload), X + 82 * Scale, Middle, Font, Plain);
+	const FString Count = ArchViz::CountText(Reload);
+	Write(*Canvas, Count, X + Width - 12 * Scale - Measure(Count, Font).X, Middle, Font, KeyOutline);
+	const float LineX = FMath::RoundToFloat(X + 2 * Scale), LineY = FMath::RoundToFloat(Y + 26 * Scale);
+	const float Long = FMath::RoundToFloat(296 * Scale);
+	const float Thick = FMath::Max(1.0f, FMath::RoundToFloat(2 * Scale));
+	DrawRect(Screen(Track), LineX, LineY, Long, Thick);
+	DrawRect(Screen(Bright), LineX, LineY, FMath::RoundToFloat(Long * ArchViz::LineFraction(Reload)), Thick);
 }

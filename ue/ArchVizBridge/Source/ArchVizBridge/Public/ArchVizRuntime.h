@@ -84,6 +84,12 @@ namespace ArchViz
 		static TSharedRef<FMaterialSet> Load(const FScene& Scene, class FAssetSet& Assets);
 
 		/**
+		 * The texture files `Load` takes, each with whether it is sRGB, so a
+		 * load in steps can read them one a step before it (T-670).
+		 */
+		static TArray<TPair<FString, bool>> Textures(const FScene& Scene);
+
+		/**
 		 * Gives every section of `Component` an instance of the master material
 		 * showing `MaterialId`. An id the scene has no row for takes its
 		 * stand-in checker. False when the master material is missing.

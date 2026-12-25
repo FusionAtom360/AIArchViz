@@ -314,6 +314,26 @@ namespace ArchViz
 		return Out;
 	}
 
+	TArray<TPair<FString, bool>> FMaterialSet::Textures(const FScene& Scene)
+	{
+		TArray<TPair<FString, bool>> Out;
+		for (const FMaterial& Material : Scene.Materials)
+		{
+			if (Material.Fidelity == TEXT("proxy"))
+			{
+				continue;
+			}
+			for (const FMapSlot& Slot : MapSlots)
+			{
+				if (const FString* Path = Material.Textures.Find(Slot.Kind))
+				{
+					Out.AddUnique({ *Path, Slot.bSrgb });
+				}
+			}
+		}
+		return Out;
+	}
+
 	bool FMaterialSet::Apply(UPrimitiveComponent& Component, const FString& MaterialId) const
 	{
 		const FLook* Look = Looks.Find(MaterialId);

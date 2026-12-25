@@ -1818,3 +1818,24 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - Opening another folder reads it all.
 - Measured on a copy of the owner's shop project (same machine and probe as DEC-406), 5 reloads of an unchanged package: each takes 0.1 to 0.2 s; video memory stays at 4173 MB with a peak of 4409 MB, against 4408 MB for the fresh load.
 - Not solved here: after a reload the frames still take about 105 ms (fresh: 40 ms) for about 12 s, then are as fresh. Video memory does not grow then, so DEC-406's second copy was not the only cause. Inferred, not proven: every component is new, and the engine works out the lighting again.
+
+## DEC-436: How a reload is done in steps (T-670)
+- Date: 2026-12-25
+- Task or spike: T-670
+- Spec section: none changed. 12.3.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - The new scene is made beside the old one, hidden and without collision, and both are swapped in one frame.
+  - A texture file of the materials is read one a step, in a first load too, under "Reading the scene". One file's decode, one model and one element are still each a step that holds its frame.
+  - A reload gets 30 ms of each frame (the first load 100 ms): the scene is walked in meanwhile.
+  - The 5 s that R waits for a package being written count the waiting only, not a try's own loading. A later try shows its progress once its first step has worked, so a missing manifest does not flash it.
+
+## DEC-437: Reload progress where mockup 32 is silent (T-670)
+- Date: 2026-12-25
+- Task or spike: T-670
+- Spec section: none changed. 12.3.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - The line of a key (E, Q, a viewpoint, the sun) takes the progress's place while it shows; the progress comes back after it.
+  - R and Reload do nothing while a reload's steps run; the button is dimmed. While R only waits for a package being written, R starts the wait over, as before.
+  - A choice made with E while the reload runs is kept, as T-666 keeps a choice over a reload.

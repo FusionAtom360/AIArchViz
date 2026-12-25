@@ -122,7 +122,7 @@ bool FArchVizReticleTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Pawn->ReloadScene();
+	Reload(*Pawn);
 	LookAt(*Pawn, 10);
 	Offers(*this, *Pawn, TEXT("no slots at all"), TEXT(""), TEXT(""));
 	return true;
@@ -204,7 +204,7 @@ bool FArchVizStatusLineTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Pawn->ReloadScene();
+	Reload(*Pawn);
 	Pawn->UpdateLine(100);
 	TestTrue(TEXT("not reloaded"), Pawn->Line().Text.StartsWith(TEXT("not reloaded: ")));
 	TestTrue(TEXT("in red"), Pawn->Line().bError);

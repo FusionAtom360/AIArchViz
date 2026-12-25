@@ -50,7 +50,7 @@ bool FArchVizReloadUnfinishedTest::RunTest(const FString&)
 	// No manifest: the scene stays, and R tries again.
 	const FString Moved = Scene(40, TEXT("m1"), true, TEXT("null"));
 	TestTrue(TEXT("rewritten"), WriteScene(Moved) && Unfinish());
-	Pawn->ReloadScene();
+	Reload(*Pawn);
 	TestEqual(TEXT("kept on screen"), WallX(*Viewer), 0.0);
 	TestEqual(TEXT("says it waits"), Pawn->GetStatus(),
 		FString(TEXT("the package is being written, trying again")));
@@ -64,7 +64,7 @@ bool FArchVizReloadUnfinishedTest::RunTest(const FString&)
 
 	// It gives up after a short time, and stops trying.
 	TestTrue(TEXT("unfinished"), Unfinish());
-	Pawn->ReloadScene();
+	Reload(*Pawn);
 	Wait(*Pawn, 8);
 	TestEqual(TEXT("gives up"), Pawn->GetStatus(), FString(Writing));
 	TestTrue(TEXT("finished late"), WriteScene(Scene(0, TEXT("m1"), true, TEXT("null"))));
@@ -80,7 +80,7 @@ bool FArchVizReloadUnfinishedTest::RunTest(const FString&)
 			WriteManifest(TEXT("another"));
 		}
 	};
-	Pawn->ReloadScene();
+	Reload(*Pawn);
 	TestEqual(TEXT("not taken"), WallX(*Viewer), 4000.0);
 	Wait(*Pawn, 1);
 	TestEqual(TEXT("taken by the next try"), WallX(*Viewer), 0.0);

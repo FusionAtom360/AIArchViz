@@ -178,6 +178,27 @@ namespace
 				return true;
 			}
 			const double Now = FPlatformTime::Seconds();
+			// R is done over frames (T-670): the wait is counted from its end.
+			if (Pressed > 0)
+			{
+				// The old scene is drawn meanwhile: how long the worst frame holds it.
+				Longest = FMath::Max(Longest, Now - Frame);
+				Frame = Now;
+				++During;
+				if (Pawn->Reloading())
+				{
+					return false;
+				}
+				const FString Took = FString::Printf(
+					TEXT("T-668 reload %d took %.1f s, %d frames, the longest %.0f ms: %s"), Done, Now - Pressed,
+					During, Longest * 1000, *Pawn->GetStatus());
+				Test.AddInfo(Took);
+				UE_LOG(LogTemp, Display, TEXT("%s"), *Took);
+				Test.TestEqual(TEXT("reloaded"), Pawn->GetStatus(), FString(TEXT("reloaded")));
+				Pressed = 0;
+				Since = Last = Now;
+				return false;
+			}
 			if (Since == 0)
 			{
 				IConsoleManager::Get().FindConsoleVariable(TEXT("r.VSync"))->Set(0, ECVF_SetByConsole);
@@ -227,12 +248,10 @@ namespace
 				return true;
 			}
 			++Done;
-			const double Before = FPlatformTime::Seconds();
+			Pressed = Frame = FPlatformTime::Seconds();
+			During = 0;
+			Longest = 0;
 			Pawn->ReloadScene();
-			Test.AddInfo(FString::Printf(TEXT("T-668 reload %d took %.1f s: %s"), Done,
-				FPlatformTime::Seconds() - Before, *Pawn->GetStatus()));
-			Test.TestEqual(TEXT("reloaded"), Pawn->GetStatus(), FString(TEXT("reloaded")));
-			Since = Last = FPlatformTime::Seconds();
 			Sum = GpuSum = 0;
 			Frames = 0;
 			return false;
@@ -298,6 +317,10 @@ namespace
 		int32 Done = 0;
 		int32 Frames = 0;
 		double Since = 0;
+		double Pressed = 0;
+		double Frame = 0;
+		double Longest = 0;
+		int32 During = 0;
 		double Last = 0;
 		double Sum = 0;
 		double GpuSum = 0;

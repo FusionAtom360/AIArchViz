@@ -175,7 +175,7 @@ bool FArchVizSunClockTest::RunTest(const FString&)
 	// With a site the clock starts at its date, 12:00.
 	Tap(*Pawn);
 	TestTrue(TEXT("with a site"), WriteScene(SiteScene()));
-	Pawn->ReloadScene();
+	Reload(*Pawn);
 	TestTrue(TEXT("site"), Viewer->HasSite());
 	const int32 June21 = DayOfYear(6, 21);
 	const auto Stands = [&](const TCHAR* What, int32 Day, double Minutes, double North = 0) {
@@ -210,7 +210,7 @@ bool FArchVizSunClockTest::RunTest(const FString&)
 	// A reload keeps the date and time and takes the new north.
 	Viewer->SetClock(DayOfYear(12, 21), 910);
 	TestTrue(TEXT("north turned"), WriteScene(SiteScene(90000000)));
-	Pawn->ReloadScene();
+	Reload(*Pawn);
 	Stands(TEXT("after R"), DayOfYear(12, 21), 910, 90);
 
 	// Going back to the direction leaves the sun; the clock starts over.
@@ -298,7 +298,7 @@ bool FArchVizMenuClockTest::RunTest(const FString&)
 
 	Pawn->SetMenuOpen(false);
 	TestTrue(TEXT("with a site"), WriteScene(SiteScene()));
-	Pawn->ReloadScene();
+	Reload(*Pawn);
 	Pawn->SetMenuOpen(true);
 	for (const TCHAR* Text : { TEXT("Date"), TEXT("Jun 21"), TEXT("Time"), TEXT("12:00 pm"), TEXT("Site"),
 			 TEXT("41.88\u00B0 N, 87.63\u00B0 W"), TEXT("bearing 145\u00B0, elevation 69\u00B0"), TEXT("Default sun") })

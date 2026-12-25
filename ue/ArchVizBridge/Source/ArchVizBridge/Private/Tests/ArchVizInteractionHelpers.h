@@ -224,6 +224,22 @@ namespace ArchViz::Tests::Interaction
 			Color.Equals(ArchViz::StandInColor(Material), 1e-3f);
 	}
 
+	/** The frames of a reload under way, to its end or to a wait (T-670). */
+	inline void Finish(AArchVizPawn& Pawn)
+	{
+		while (Pawn.Reloading())
+		{
+			Pawn.UpdateReload(0);
+		}
+	}
+
+	/** R, and the frames it takes. */
+	inline void Reload(AArchVizPawn& Pawn)
+	{
+		Pawn.ReloadScene();
+		Finish(Pawn);
+	}
+
 	/** Faces the pawn at the element `X` meters east: its face at UE y = 0. */
 	inline void Face(AArchVizPawn& Pawn, int32 X)
 	{

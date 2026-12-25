@@ -135,7 +135,7 @@ bool FArchVizReloadTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Pawn->ReloadScene();
+	Reload(*Pawn);
 	AActor* Wall = Viewer->Loaded().Actors.FindRef(TEXT("wall"));
 	if (!TestNotNull(TEXT("wall after reload"), Wall))
 	{
@@ -155,7 +155,7 @@ bool FArchVizReloadTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Pawn->ReloadScene();
+	Reload(*Pawn);
 	TestTrue(TEXT("says why"), Pawn->GetStatus().Contains(TEXT("scene.json")));
 	TestEqual(TEXT("the wall stays"), Test.Tagged(TEXT("wall")), 1);
 	TestTrue(TEXT("still cycles"), Viewer->Cycle(TEXT("s1"), Status));
@@ -189,7 +189,7 @@ bool FArchVizBookmarksTest::RunTest(const FString&)
 	{
 		return false;
 	}
-	Pawn->ReloadScene();
+	Reload(*Pawn);
 	Pawn->GoToStart();
 	TestEqual(TEXT("origin"), Pawn->EyeLocation(), FVector(0, 0, 162.56), 1e-2f);
 

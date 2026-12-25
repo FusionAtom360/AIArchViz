@@ -128,7 +128,7 @@ bool FArchVizSunTest::RunTest(const FString&)
 
 	// A reload keeps the sun, and nothing about it is written.
 	Viewer->SetSun(200, -5);
-	Pawn->ReloadScene();
+	Reload(*Pawn);
 	TestEqual(TEXT("reloaded"), Pawn->GetStatus(), FString(TEXT("reloaded")));
 	TestEqual(TEXT("bearing kept"), Viewer->Sun().Bearing, 200.0, 1e-9);
 	TestEqual(TEXT("elevation kept"), Viewer->Sun().Elevation, -5.0, 1e-9);

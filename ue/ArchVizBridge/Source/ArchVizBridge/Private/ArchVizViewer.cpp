@@ -231,6 +231,12 @@ bool AArchVizViewer::StepLoad(FString& Error, bool* bStillWriting)
 		// The new scene is made beside the old one, which stays if it fails.
 		AActor* Next = GetWorld()->SpawnActor<AActor>();
 		Load.Next = Next;
+		// Over a scene on screen the new one is made unseen (T-670).
+		if (SceneOwner)
+		{
+			Next->SetActorHiddenInGame(true);
+			Next->SetActorEnableCollision(false);
+		}
 		// A reload takes the unchanged files from the scene on screen (T-669).
 		Load.Load = ArchViz::MakeBufferLoader()->Begin(
 			Dir, *Next, Load.Loading, Load.bAsReload ? Result.Assets : nullptr);
@@ -364,6 +370,7 @@ void AArchVizViewer::Adopt(AActor& Next, ArchViz::FLoadResult&& Loading)
 	}
 	const bool bReplaced = SceneOwner != nullptr;
 	SceneOwner = &Next;
+	ArchViz::ShowScene(Next);
 	// Lets go of the old scene's materials, textures and meshes.
 	Result = MoveTemp(Loading);
 	if (bReplaced)

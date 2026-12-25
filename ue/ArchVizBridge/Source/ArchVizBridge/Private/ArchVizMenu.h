@@ -38,6 +38,8 @@ private:
 	TSharedRef<SWidget> Docked();
 	TSharedRef<SWidget> ProjectTab();
 	TSharedRef<SWidget> Loaded();
+	/** A reload's step, count and thin line (T-670). */
+	TSharedRef<SWidget> ReloadProgress();
 	TSharedRef<SWidget> GoTo();
 	TSharedRef<SWidget> Proposed();
 	TSharedRef<SWidget> ProposedRows();

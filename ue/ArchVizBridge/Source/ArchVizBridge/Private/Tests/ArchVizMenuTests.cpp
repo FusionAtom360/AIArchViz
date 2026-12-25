@@ -97,12 +97,14 @@ bool FArchVizMenuEventsTest::RunTest(const FString&)
 
 	// R and Reload stay paused, and the result shows in Loaded.
 	Press(*Pawn, EKeys::R);
+	Finish(*Pawn);
 	TestTrue(TEXT("still paused after R"), Pawn->MenuOpen());
 	TestTrue(TEXT("R: reloaded"), Shows(*Pawn, TEXT("reloaded")));
 	Press(*Pawn, EKeys::Escape);
 	EscWalking(*Pawn);
 	TestFalse(TEXT("an old result is not kept"), Shows(*Pawn, TEXT("reloaded")));
 	TestTrue(TEXT("the button"), Click(*Pawn, TEXT("Reload")));
+	Finish(*Pawn);
 	TestTrue(TEXT("Reload: reloaded"), Pawn->MenuOpen() && Shows(*Pawn, TEXT("reloaded")));
 
 	// A viewpoint by click, then by number: there, and the menu closed. By
@@ -210,6 +212,7 @@ bool FArchVizMenuProjectTest::RunTest(const FString&)
 		return false;
 	}
 	Press(*Pawn, EKeys::R);
+	Finish(*Pawn);
 	TestTrue(TEXT("why it did not reload"), Texts(*Pawn).Contains(TEXT("\nnot reloaded: ")));
 	TestTrue(TEXT("the old scene stays"), Shows(*Pawn, TEXT("2 elements, 1 light, 2 materials")));
 
@@ -220,6 +223,7 @@ bool FArchVizMenuProjectTest::RunTest(const FString&)
 		return false;
 	}
 	Press(*Pawn, EKeys::R);
+	Finish(*Pawn);
 	TestTrue(TEXT("none"), Shows(*Pawn, TEXT("None. Every value is confirmed.")));
 	TestTrue(TEXT("zero"), Shows(*Pawn, TEXT("Proposed values  0")));
 	return true;
@@ -247,6 +251,7 @@ bool FArchVizMenuFailedLoadTest::RunTest(const FString&)
 	// A package that stays unfinished says so.
 	IFileManager::Get().Delete(*(PackageDir() / TEXT("manifest.sha256")));
 	Press(*Pawn, EKeys::R);
+	Finish(*Pawn);
 	Pawn->UpdateReload(6);
 	TestTrue(TEXT("still being written"), Shows(*Pawn, TEXT("Not loaded: the package is still being written")));
 
@@ -256,6 +261,7 @@ bool FArchVizMenuFailedLoadTest::RunTest(const FString&)
 		return false;
 	}
 	Press(*Pawn, EKeys::R);
+	Finish(*Pawn);
 	TestFalse(TEXT("no more reason"), Texts(*Pawn).Contains(TEXT("Not loaded")));
 	TestTrue(TEXT("loaded"), Shows(*Pawn, TEXT("L-room")));
 	return true;

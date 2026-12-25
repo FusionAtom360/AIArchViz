@@ -4,6 +4,7 @@
 
 #include "ArchVizMenu.h"
 
+#include "ArchVizLoading.h"
 #include "ArchVizMenuStyle.h"
 #include "ArchVizPawn.h"
 #include "ArchVizSettings.h"
@@ -11,6 +12,7 @@
 #include "Misc/Paths.h"
 #include "Widgets/Layout/SScrollBox.h"
 #include "Widgets/SNullWidget.h"
+#include "Widgets/SOverlay.h"
 
 using namespace ArchViz::MenuStyle;
 
@@ -99,9 +101,15 @@ TSharedRef<SWidget> SArchVizMenu::Loaded()
 	FString Folder = Viewer->Folder();
 	FPaths::MakePlatformFilename(Folder);
 	Out->AddSlot().AutoHeight()[ Row(TEXT("Folder"), Path(Folder)) ];
-	// What R gave; a scene that never loaded says why above.
+	// A reload under way, else what R gave; a scene that never loaded says why
+	// above.
+	const bool bReloading = Pawn->GetReload() != nullptr;
+	if (bReloading)
+	{
+		Out->AddSlot().AutoHeight().Padding(0, 4, 0, 0)[ ReloadProgress() ];
+	}
 	const ArchViz::FLine& Result = Pawn->ReloadResult();
-	if (Viewer->HasScene() && !Result.Text.IsEmpty())
+	if (!bReloading && Viewer->HasScene() && !Result.Text.IsEmpty())
 	{
 		Out->AddSlot().AutoHeight().Padding(0, 4, 0, 0)[ Wrapped(Result.Text, Result.bError ? ErrorText : Bright) ];
 	}
@@ -111,6 +119,9 @@ TSharedRef<SWidget> SArchVizMenu::Loaded()
 		SNew(SBox)
 		.WidthOverride(120)
 		.HeightOverride(28)
+		// Dimmed while a reload is under way, when R does nothing (mockup 32).
+		.RenderOpacity(bReloading ? 0.4f : 1)
+		.Visibility(bReloading ? EVisibility::HitTestInvisible : EVisibility::Visible)
 		[
 			SNew(SButton)
 			.Tag(TEXT("Reload"))
@@ -134,6 +145,61 @@ TSharedRef<SWidget> SArchVizMenu::Loaded()
 		]
 	];
 	return Out;
+}
+
+TSharedRef<SWidget> SArchVizMenu::ReloadProgress()
+{
+	// The texts follow the steps; the tab is not made again for each.
+	const TWeakObjectPtr<AArchVizPawn> Player = Pawn;
+	const auto Said = [Player](FString (*Of)(const ArchViz::FScreen&)) {
+		return TAttribute<FText>::CreateLambda([Player, Of]() {
+			const ArchViz::FScreen* Reload = Player.IsValid() ? Player->GetReload() : nullptr;
+			return Reload ? FText::FromString(Of(*Reload)) : FText::GetEmpty();
+		});
+	};
+	const auto Fraction = [Player]() {
+		const ArchViz::FScreen* Reload = Player.IsValid() ? Player->GetReload() : nullptr;
+		return Reload ? ArchViz::LineFraction(*Reload) : 1.0f;
+	};
+	const auto Live = [](const TAttribute<FText>& What, uint32 Rgb) {
+		return SNew(STextBlock).Text(What).Font(Font(13)).ColorAndOpacity(FSlateColor(Color(Rgb)));
+	};
+	return SNew(SVerticalBox)
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			SNew(SHorizontalBox)
+			+ SHorizontalBox::Slot().AutoWidth()
+			[
+				SNew(SBox).WidthOverride(70)[ Text(TEXT("Reloading"), Bright) ]
+			]
+			+ SHorizontalBox::Slot().FillWidth(1)[ Live(Said(&ArchViz::StepText), Plain) ]
+			+ SHorizontalBox::Slot().AutoWidth()[ Live(Said(&ArchViz::CountText), Muted) ]
+		]
+		+ SVerticalBox::Slot().AutoHeight().Padding(0, 3, 0, 0)
+		[
+			SNew(SBox)
+			.HeightOverride(2)
+			[
+				SNew(SOverlay)
+				+ SOverlay::Slot()
+				[
+					SNew(SImage).Image(White()).ColorAndOpacity(FSlateColor(Color(Rule)))
+				]
+				+ SOverlay::Slot()
+				[
+					SNew(SHorizontalBox)
+					+ SHorizontalBox::Slot().FillWidth(TAttribute<float>::CreateLambda(Fraction))
+					[
+						SNew(SImage).Image(White()).ColorAndOpacity(FSlateColor(Color(Bright)))
+					]
+					+ SHorizontalBox::Slot().FillWidth(
+						TAttribute<float>::CreateLambda([Fraction]() { return 1 - Fraction(); }))
+					[
+						SNullWidget::NullWidget
+					]
+				]
+			]
+		];
 }
 
 TSharedRef<SWidget> SArchVizMenu::GoTo()

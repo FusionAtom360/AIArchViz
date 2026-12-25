@@ -121,4 +121,8 @@ stateDiagram-v2
     NoPackage --> [*]: Quit
 ```
 
-R while walking shows no loading screen: the old scene stays until the new one is ready, as built. A failed first load stays on this screen, so the "Not loaded" notice of 22 would no longer be reached from a start.
+R while walking shows no loading screen: the old scene stays, and can be walked in, until the new one is ready. A failed first load stays on this screen, so the "Not loaded" notice of 22 would no longer be reached from a start.
+
+## Reload progress (mockup 32)
+
+32-ue-reload.svg, approved by the owner; T-670 builds it. While R is done in steps, the line at the bottom shows the step, its count and a thin line, and the Project tab shows the same where the result goes, with Reload dimmed. No blur and no dimming: the old scene keeps rendering.

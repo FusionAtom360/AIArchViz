@@ -13,6 +13,11 @@
 
 class UTexture2D;
 
+namespace ArchViz
+{
+	struct FScreen;
+}
+
 /**
  * Draws what its pawn says, in pixels of the mockups at 720 lines and larger
  * with the window.
@@ -29,6 +34,9 @@ private:
 	void DrawReticle(ArchViz::EReticle Reticle, float Scale);
 	void DrawPrompt(const ArchViz::FPrompt& Prompt, float Scale);
 	void DrawStatus(const ArchViz::FLine& Line, float Scale);
+
+	/** A reload's step, count and thin line, where the line is (T-670, mockup 32). */
+	void DrawReload(const ArchViz::FScreen& Reload, float Scale);
 
 	/** The dark box with 2 px corners the prompt and the line lie on. */
 	void DrawPill(float X, float Y, float Width, float Height, float Scale);

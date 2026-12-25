@@ -22,9 +22,6 @@ namespace
 	/** 5'-4", the catalog eye height (12.6). */
 	constexpr double EyeHeight = 162.56;
 	constexpr float WalkSpeed = 250;
-	/** How long R waits for a package being written, and between its tries (T-666). */
-	constexpr float ReloadWait = 5;
-	constexpr float ReloadEvery = 0.25f;
 }
 
 AArchVizPawn::AArchVizPawn()
@@ -215,63 +212,6 @@ void AArchVizPawn::NextSlot()
 		Picked = (Picked + 1) % Slots.Num();
 		Say(SlotLine(*Viewer, Slots, Picked, Focused));
 		UpdatePrompt();
-	}
-}
-
-void AArchVizPawn::ReloadScene()
-{
-	if (Waiting())
-	{
-		// R on a load that failed; nothing while one is under way.
-		RetryLoad();
-		return;
-	}
-	if (!Viewer)
-	{
-		return;
-	}
-	ReloadFor = ReloadWait;
-	TryReload(false);
-}
-
-void AArchVizPawn::TryReload(bool bLast)
-{
-	FString Error;
-	bool bStillWriting = false;
-	if (Viewer->Reload(Error, &bStillWriting))
-	{
-		Say(TEXT("reloaded"));
-		UpdatePrompt();
-	}
-	else if (bStillWriting && !bLast)
-	{
-		ReloadIn = ReloadEvery;
-		Say(TEXT("the package is being written, trying again"));
-		return;
-	}
-	else
-	{
-		Say(FString::Printf(TEXT("not reloaded: %s"), *Error), true);
-	}
-	ReloadFor = 0;
-	Reloaded = { Status, bStatusError };
-	if (Menu)
-	{
-		Menu->Refresh();
-	}
-}
-
-void AArchVizPawn::UpdateReload(float DeltaSeconds)
-{
-	if (ReloadFor <= 0 || !Viewer)
-	{
-		return;
-	}
-	ReloadFor -= DeltaSeconds;
-	ReloadIn -= DeltaSeconds;
-	if (ReloadFor <= 0 || ReloadIn <= 0)
-	{
-		TryReload(ReloadFor <= 0);
 	}
 }
 

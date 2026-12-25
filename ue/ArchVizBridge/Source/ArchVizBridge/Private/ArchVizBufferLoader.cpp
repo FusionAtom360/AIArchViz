@@ -129,7 +129,7 @@ namespace ArchViz
 
 		/**
 		 * The steps of a load: scene.json; the element meshes, one a step; the
-		 * materials; the model files, one a step; the elements, one a step; and
+		 * materials' textures, one a step, and the materials; the model files, one a step; the elements, one a step; and
 		 * what takes them all.
 		 */
 		class FBufferLoad final : public ISceneLoad
@@ -150,6 +150,15 @@ namespace ArchViz
 				case EStage::Meshes:
 					return ReadMesh(Error);
 				case EStage::Materials:
+					// The slow part: the screen is drawn between the files.
+					if (TextureAt < Textures.Num())
+					{
+						// One that cannot be read is named by the materials.
+						const TPair<FString, bool>& Texture = Textures[TextureAt++];
+						FString Why;
+						Out.Assets->Texture(Texture.Key, Texture.Value, Why);
+						return true;
+					}
 					Out.Materials = FMaterialSet::Load(Scene, *Out.Assets);
 					Models = MakeShared<FModelSet>();
 					Next = Files.IsEmpty() ? EStage::Elements : EStage::Models;
@@ -211,6 +220,7 @@ namespace ArchViz
 				Count = Scene.Elements.Num();
 				Meshes.SetNum(Count);
 				Files = FModelSet::Files(Scene);
+				Textures = FMaterialSet::Textures(Scene);
 				Next = EStage::Meshes;
 				return true;
 			}
@@ -317,6 +327,8 @@ namespace ArchViz
 			TArray<TSharedPtr<const FMesh>> Meshes;
 			TArray<FString> Files;
 			TSharedPtr<FModelSet> Models;
+			TArray<TPair<FString, bool>> Textures;
+			int32 TextureAt = 0;
 			/** The element or file of the stage that comes next. */
 			int32 At = 0;
 			int32 Count = 0;
