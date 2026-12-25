@@ -58,7 +58,7 @@ fn code(r: Result<Value, archviz_cli::CliError>) -> ErrorCode {
     }
 }
 
-const NAMES: [(&str, Tier); 26] = [
+const NAMES: [(&str, Tier); 27] = [
     ("get_proposal", Tier::T0),
     ("determining_dimensions", Tier::T0),
     ("get_scene_summary", Tier::T0),
@@ -79,6 +79,7 @@ const NAMES: [(&str, Tier); 26] = [
     ("apply_operator", Tier::T1),
     ("export_dxf", Tier::T2),
     ("export_scene_package", Tier::T2),
+    ("export_ifc", Tier::T2),
     ("push_to_ue", Tier::T2),
     ("search_assets", Tier::T3),
     ("fetch_asset", Tier::T3),
@@ -99,8 +100,9 @@ fn the_table_is_the_tool_set_of_9_1() {
     }
     assert_eq!(TOOLS.len(), NAMES.len());
     let backed: Vec<&str> = TOOLS.iter().filter(|t| t.backed).map(|t| t.name).collect();
-    // The 19 of T-304, the three of T-504, the two of T-514 and T-593's one.
-    assert_eq!(backed.len(), 25);
+    // The 19 of T-304, the three of T-504, the two of T-514, T-593's one and
+    // T-655's one.
+    assert_eq!(backed.len(), 26);
     for t in TOOLS {
         let schema = input_schema(t.name);
         assert_eq!(schema.is_some(), t.backed, "{}", t.name);

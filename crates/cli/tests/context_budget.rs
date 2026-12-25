@@ -407,6 +407,9 @@ fn every_backed_tool_stays_within_the_bound_on_500_elements() {
             "export_scene_package" => {
                 exported(&mut shared, name, "out/package");
             }
+            "export_ifc" => {
+                exported(&mut shared, name, "out/model.ifc");
+            }
             "search_assets" => {
                 // A hostile page: hundreds of long links and long lines.
                 shared.transport = Box::new(Hostile);

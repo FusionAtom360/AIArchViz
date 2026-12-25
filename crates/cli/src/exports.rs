@@ -28,6 +28,7 @@ impl Job {
         let what = match self.format {
             ExportFormat::Dxf => "a DXF plan",
             ExportFormat::Glb => "a GLB model",
+            ExportFormat::Ifc => "an IFC model",
             ExportFormat::ScenePackage => "a Scene Package",
         };
         format!("Export {what} to {}", self.destination)

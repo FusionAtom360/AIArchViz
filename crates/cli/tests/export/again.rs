@@ -33,7 +33,12 @@ fn a_second_export_asks_first_then_replaces_and_keeps_the_choices() {
     let dir = shop("again");
     let out = dir.with_file_name("out");
     std::fs::create_dir_all(&out).unwrap_or_else(|e| panic!("{e}"));
-    let formats = [("dxf", "a.dxf"), ("glb", "a.glb"), ("scene_package", "pkg")];
+    let formats = [
+        ("dxf", "a.dxf"),
+        ("glb", "a.glb"),
+        ("ifc", "a.ifc"),
+        ("scene_package", "pkg"),
+    ];
     for (format, name) in formats {
         let (r, status) = archviz("export", &dir, &request(format, &out.join(name)));
         assert_eq!(status, 0, "{r}");
@@ -97,6 +102,7 @@ fn overwrite_replaces_only_an_earlier_export_of_this_kind() {
         ("scene_package", out.join("theirs")),
         ("scene_package", out.join("a.dxf")),
         ("glb", out.join("a.dxf")),
+        ("ifc", out.join("a.dxf")),
         ("dxf", out.join("folder.dxf")),
         ("dxf", dir.join("log.jsonl")),
         ("glb", dir.join("genesis.json")),

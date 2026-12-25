@@ -1,5 +1,5 @@
-//! `export`: DXF, GLB or Scene Package files for the committed document
-//! (T-284; spec 5.4, 7.4, 11.1, 11.3, 13.1, P7).
+//! `export`: DXF, GLB, IFC or Scene Package files for the committed document
+//! (T-284, T-655; spec 5.4, 7.4, 11.1 to 11.3, 13.1, P7).
 //!
 //! The files are the bytes of the pure writers in `archviz_export`, written
 //! to a destination that does not exist yet, or, when the request says to
@@ -12,7 +12,7 @@ use std::path::Path;
 
 use archviz_core::{ContentHash, Document, Uuid, proposed_items};
 use archviz_export::{
-    MANIFEST_FILE, opening_items, sha256_hex, write_dxf, write_glb, write_package_dir,
+    MANIFEST_FILE, opening_items, sha256_hex, write_dxf, write_glb, write_ifc, write_package_dir,
     write_scene_package_with,
 };
 use schemars::JsonSchema;
@@ -30,9 +30,16 @@ pub enum ExportFormat {
     Dxf,
     /// One GLB file (5.4).
     Glb,
+    /// One IFC4 file (11.2). It does not hold everything (DEC-49).
+    Ifc,
     /// A Scene Package folder (11.3).
     ScenePackage,
 }
+
+/// What an IFC file does not hold (DEC-49), said where IFC is chosen.
+pub const IFC_LEAVES_OUT: &str = "IFC leaves out slabs, ceilings, roofs, coverings, dimensions, \
+     colors and textures. Wall tops are level, doors and windows are plain panels, and \
+     equipment and lights are plain boxes.";
 
 /// `export`: writes one format to `destination`, which must not exist (a
 /// Scene Package may go into an empty folder) unless `overwrite` is true.
@@ -41,8 +48,8 @@ pub enum ExportFormat {
 pub struct ExportRequest {
     pub format: ExportFormat,
     pub destination: String,
-    /// Replace what an earlier export left at `destination`: a .dxf or .glb
-    /// file, or this project's scene package, whose other files stay.
+    /// Replace what an earlier export left at `destination`: a .dxf, .glb or
+    /// .ifc file, or this project's scene package, whose other files stay.
     #[serde(default)]
     pub overwrite: bool,
 }
@@ -161,6 +168,7 @@ fn found(project: Uuid, format: ExportFormat, destination: &Path) -> Result<Targ
     let extension = match format {
         ExportFormat::Dxf => "dxf",
         ExportFormat::Glb => "glb",
+        ExportFormat::Ifc => "ifc",
         ExportFormat::ScenePackage => {
             return match PackageUpdater::check(destination, project) {
                 Ok(()) => Ok(Target::Replace),
@@ -291,7 +299,7 @@ pub fn export(
     let mut proposed = proposed_items(document).map_err(failed)?.len();
     // The exports that draw the opening models also list the doors and
     // windows not drawn as their style says.
-    if req.format != ExportFormat::Dxf {
+    if matches!(req.format, ExportFormat::Glb | ExportFormat::ScenePackage) {
         proposed += opening_items(document).map_err(failed)?.len();
     }
     let files = match req.format {
@@ -302,6 +310,11 @@ pub fn export(
         }
         ExportFormat::Glb => {
             let bytes = write_glb(document).map_err(failed)?;
+            write(destination, &bytes)?;
+            vec![listed(file_name(destination), &bytes)]
+        }
+        ExportFormat::Ifc => {
+            let bytes = write_ifc(document).map_err(failed)?.into_bytes();
             write(destination, &bytes)?;
             vec![listed(file_name(destination), &bytes)]
         }

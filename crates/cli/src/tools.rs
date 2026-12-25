@@ -477,6 +477,7 @@ fn dispatch(
         }
         "export_dxf" => export_tool(shared, args, ExportFormat::Dxf),
         "export_scene_package" => export_tool(shared, args, ExportFormat::ScenePackage),
+        "export_ifc" => export_tool(shared, args, ExportFormat::Ifc),
         "asset_access" => access::asset_access(shared, client, args),
         "request_purchase" => acquire::request_purchase(shared, args),
         _ => Err(bad("unknown tool".to_string())),

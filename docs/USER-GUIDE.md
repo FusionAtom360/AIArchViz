@@ -223,11 +223,18 @@ tab says which. You can ignore the assistant entirely.
 ![The Export menu](user-guide/09-export.png)
 
 Press *Export…*, choose a format, then the folder to write to. Files are named after the
-project folder (`Shop.dxf`, `Shop.glb`, `Shop-scene`).
+project folder (`Shop.dxf`, `Shop.glb`, `Shop.ifc`, `Shop-scene`).
 
 - **DXF plan (.dxf)** for AutoCAD: walls, openings, door swings, equipment and your
   dimensions, in inches.
 - **3D model (.glb)** for 3D viewers and Blender.
+- **IFC model (.ifc)** (IFC4) for building software such as FreeCAD. It holds walls with their
+  layers, openings, doors, windows, rooms, and equipment and lights as plain boxes. It leaves
+  out:
+  - slabs, ceilings, roofs and coverings;
+  - your dimensions, colors and textures;
+  - the slope of a wall's top: a wall under a shed roof is level at its highest point;
+  - door and window styles: each is a plain panel.
 - **Scene Package (folder)** for the walk-through viewer. Keep the folder together.
 
 Exporting again to the same place asks first: *Replace* writes over the old files, *Cancel*

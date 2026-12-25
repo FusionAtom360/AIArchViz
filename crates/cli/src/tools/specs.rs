@@ -46,7 +46,7 @@ const fn tool(name: &'static str, tier: Tier, backed: bool, description: &'stati
 }
 
 /// Every tool of 9.1.
-pub const TOOLS: [ToolSpec; 26] = [
+pub const TOOLS: [ToolSpec; 27] = [
     tool(
         "get_scene_summary",
         Tier::T0,
@@ -166,6 +166,12 @@ pub const TOOLS: [ToolSpec; 26] = [
         Tier::T2,
         true,
         "Asks to write a Scene Package to a new folder inside the project folder. Returns pending_confirmation; the user's Confirm in the app writes it.",
+    ),
+    tool(
+        "export_ifc",
+        Tier::T2,
+        true,
+        "Asks to write an IFC4 model to a new file inside the project folder. It leaves out slabs, ceilings, roofs, coverings, dimensions, colors and textures. Returns pending_confirmation; the user's Confirm in the app writes it.",
     ),
     tool("push_to_ue", Tier::T2, false, "Not available yet."),
     tool(

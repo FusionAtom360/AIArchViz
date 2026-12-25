@@ -10,6 +10,7 @@ use archviz_export::{write_dxf, write_glb, write_scene_package};
 use serde_json::{Value, json};
 
 mod again;
+mod ifc;
 
 fn archviz(sub: &str, dir: &Path, stdin: &str) -> (Value, i32) {
     let mut child = Command::new(env!("CARGO_BIN_EXE_archviz"))
@@ -179,7 +180,12 @@ fn a_door_drawn_without_its_rail_is_counted() {
     let count = proposed_items(&document(&dir))
         .map(|p| p.len())
         .unwrap_or(0);
-    for (format, name, extra) in [("dxf", "a.dxf", 0), ("glb", "a.glb", 1)] {
+    // IFC draws every door as a plain panel, so it lists no style item.
+    for (format, name, extra) in [
+        ("dxf", "a.dxf", 0),
+        ("glb", "a.glb", 1),
+        ("ifc", "a.ifc", 0),
+    ] {
         let (r, status) = archviz("export", &dir, &request(format, &out.join(name)));
         assert_eq!(status, 0, "{r}");
         assert_eq!(r["result"]["proposed_items"], count + extra, "{format}");

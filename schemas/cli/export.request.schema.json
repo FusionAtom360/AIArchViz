@@ -14,6 +14,11 @@
           "type": "string"
         },
         {
+          "const": "ifc",
+          "description": "One IFC4 file (11.2). It does not hold everything (DEC-49).",
+          "type": "string"
+        },
+        {
           "const": "scene_package",
           "description": "A Scene Package folder (11.3).",
           "type": "string"
@@ -33,7 +38,7 @@
     },
     "overwrite": {
       "default": false,
-      "description": "Replace what an earlier export left at `destination`: a .dxf or .glb\nfile, or this project's scene package, whose other files stay.",
+      "description": "Replace what an earlier export left at `destination`: a .dxf, .glb or\n.ifc file, or this project's scene package, whose other files stay.",
       "type": "boolean"
     }
   },

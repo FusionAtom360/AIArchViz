@@ -135,7 +135,7 @@ fn the_binary_lists_and_calls_every_tool_against_a_running_host() {
         .iter()
         .filter_map(|t| t["name"].as_str().map(str::to_string))
         .collect();
-    assert_eq!(names.len(), 20, "{names:?}");
+    assert_eq!(names.len(), 21, "{names:?}");
 
     // Every listed tool, called once. `ok` says whether this call succeeds
     // on a project this empty; the others must still reach the host and be
@@ -181,6 +181,7 @@ fn the_binary_lists_and_calls_every_tool_against_a_running_host() {
         ),
         ("export_dxf", json!({"destination": "out/plan.dxf"}), true),
         ("export_scene_package", json!({"destination": "pkg"}), true),
+        ("export_ifc", json!({"destination": "out/model.ifc"}), true),
     ];
     assert_eq!(calls.len(), names.len());
     for (name, args, ok) in calls {
@@ -205,12 +206,13 @@ fn the_binary_lists_and_calls_every_tool_against_a_running_host() {
             .into_iter()
             .filter(|p| p.export && !p.stale)
             .collect();
-        assert_eq!(exports.len(), 2, "{exports:?}");
+        assert_eq!(exports.len(), 3, "{exports:?}");
         for p in exports {
             s.confirm(p.id).unwrap_or_else(|e| panic!("{e:?}"));
         }
     }
     assert!(dir.join("out").join("plan.dxf").is_file());
+    assert!(dir.join("out").join("model.ifc").is_file());
 
     // The agent cannot confirm: commit waits for the app, then goes through.
     let (_, proposed) = c.tool("propose_edit", json!({"commands": [node(2)]}));

@@ -1786,6 +1786,25 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - The old scene stays until the new one is complete, so during a reload both are in video memory (peak 6.0 to 7.4 GB on the shop). For about 15 s after it the frames take 110 to 190 ms; then they are as fresh. T-669 reuses unchanged textures and models, which removes most of the second copy.
   - After reloads, up to about 940 MB more than a fresh load stays allocated. It is not textures, did not change in 90 s, and did not grow steadily from 3 to 10 reloads; the frame time was as fresh. Inferred, not proven: heaps D3D12 keeps after holding two scenes. Its pool defragmentation settings changed nothing.
 
+## DEC-416: The assistant and MCP get `export_ifc` (T-655)
+- Date: 2026-12-25
+- Task or spike: T-655
+- Spec section: 9.1 (a tool added to the table), 11.2. docs/SPEC.md is not edited.
+- Status: Proposed. Waits for the owner (Q-476).
+- Decision:
+  - A new T2 tool, `export_ifc {destination}`, beside `export_dxf` and `export_scene_package`. Like them it only asks: the user's Confirm writes the file (DEC-30), inside the project folder, over nothing.
+  - The plan says "the MCP `export` tool offers it too, if T-583's rule allows". There is no `export` tool: there is one tool per format. T-583's rule keeps from the assistant only what the user alone may do, and a file that waits for Confirm is not that, so the format got its own tool. GLB still has none, as before.
+  - The tool's description says what the file leaves out (DEC-49).
+
+## DEC-417: Where the app says what IFC leaves out, and what its export counts (T-655)
+- Date: 2026-12-25
+- Task or spike: T-655
+- Spec section: 7.4, 11.2. docs/SPEC.md is not edited.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - The app has no export dialog of its own beside the folder picker, so the text stands under "IFC model (.ifc)" in the Export menu, which is where the format is chosen. There is no mockup of it.
+  - An IFC export's Proposed count and notice are those of the file's `ArchViz_Proposed` set. A door or window that does not fit its style is not counted, as for DXF: IFC draws every one as a plain panel.
+
 ## DEC-421: What a reload takes from the scene on screen (T-669)
 - Date: 2026-12-25
 - Task or spike: T-669

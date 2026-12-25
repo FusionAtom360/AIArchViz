@@ -1,5 +1,5 @@
-//! Export from the app (T-284; spec 11.1, 11.3, 13.1, P7): the top bar's
-//! Export menu offers DXF, GLB and Scene Package. The folder comes from the
+//! Export from the app (T-284; spec 11.1 to 11.3, 13.1, P7): the top bar's
+//! Export menu offers DXF, GLB, IFC and Scene Package. The folder comes from the
 //! folder picker; the files are written by the command API's `export`, the
 //! same one the CLI runs, so the bytes are the same. Over an earlier export
 //! it asks first (T-613).
@@ -8,15 +8,19 @@ use std::path::{Path, PathBuf};
 
 use crate::App;
 use crate::session::Session;
-use archviz_cli::{ExportFormat, Target};
+use archviz_cli::{ExportFormat, IFC_LEAVES_OUT, Target};
 use eframe::egui;
 
 /// The menu's entries, in order.
-pub(crate) const FORMATS: [(ExportFormat, &str); 3] = [
+pub(crate) const FORMATS: [(ExportFormat, &str); 4] = [
     (ExportFormat::Dxf, "DXF plan (.dxf)"),
     (ExportFormat::Glb, "3D model (.glb)"),
+    (ExportFormat::Ifc, "IFC model (.ifc)"),
     (ExportFormat::ScenePackage, "Scene Package (folder)"),
 ];
+
+/// How wide the menu's note under an entry is, in points.
+const NOTE_WIDTH: f32 = 220.0;
 
 /// Where `format` goes in `folder` for the project in `project`: named after
 /// the project folder, with `-scene` after it for a Scene Package folder.
@@ -29,6 +33,7 @@ pub(crate) fn destination(folder: &Path, project: &Path, format: ExportFormat) -
     match format {
         ExportFormat::Dxf => folder.join(format!("{stem}.dxf")),
         ExportFormat::Glb => folder.join(format!("{stem}.glb")),
+        ExportFormat::Ifc => folder.join(format!("{stem}.ifc")),
         ExportFormat::ScenePackage => folder.join(format!("{stem}-scene")),
     }
 }
@@ -157,6 +162,17 @@ impl App {
                         chosen = Some(format);
                         ui.close();
                     }
+                    if format == ExportFormat::Ifc {
+                        ui.scope(|ui| {
+                            ui.set_max_width(NOTE_WIDTH);
+                            ui.add(
+                                egui::Label::new(
+                                    egui::RichText::new(IFC_LEAVES_OUT).small().weak(),
+                                )
+                                .wrap(),
+                            );
+                        });
+                    }
                 }
                 ui.separator();
                 switched = ui
@@ -195,7 +211,8 @@ mod tests {
     use super::*;
     use crate::session::dimension_tests::bare_room;
     use crate::test_support::{click_on, texts};
-    use archviz_export::{write_dxf, write_glb, write_scene_package};
+    use archviz_cli::IFC_LEAVES_OUT;
+    use archviz_export::{write_dxf, write_glb, write_ifc, write_scene_package};
     use eframe::egui::Context;
     use std::collections::BTreeMap;
 
@@ -238,6 +255,7 @@ mod tests {
         let p = Path::new("projects").join("shed");
         assert_eq!(destination(f, &p, ExportFormat::Dxf), f.join("shed.dxf"));
         assert_eq!(destination(f, &p, ExportFormat::Glb), f.join("shed.glb"));
+        assert_eq!(destination(f, &p, ExportFormat::Ifc), f.join("shed.ifc"));
         assert_eq!(
             destination(f, &p, ExportFormat::ScenePackage),
             f.join("shed-scene")
@@ -272,6 +290,7 @@ mod tests {
         for (format, name) in [
             ("dxf", "project.dxf"),
             ("glb", "project.glb"),
+            ("ifc", "project.ifc"),
             ("scene_package", "project-scene"),
         ] {
             let body = serde_json::json!({
@@ -293,8 +312,10 @@ mod tests {
         }
         let direct_dxf = write_dxf(&doc).unwrap_or_default().into_bytes();
         let direct_glb = write_glb(&doc).unwrap_or_default();
+        let direct_ifc = write_ifc(&doc).unwrap_or_default().into_bytes();
         let package = write_scene_package(&doc).unwrap_or_default();
         assert!(!direct_dxf.is_empty() && direct_glb.starts_with(b"glTF") && !package.is_empty());
+        assert!(direct_ifc.starts_with(b"ISO-10303-21;"));
         for side in [&from_app, &from_cli] {
             assert_eq!(
                 std::fs::read(side.join("project.dxf")).unwrap_or_default(),
@@ -303,6 +324,10 @@ mod tests {
             assert_eq!(
                 std::fs::read(side.join("project.glb")).unwrap_or_default(),
                 direct_glb
+            );
+            assert_eq!(
+                std::fs::read(side.join("project.ifc")).unwrap_or_default(),
+                direct_ifc
             );
             assert_eq!(tree(&side.join("project-scene")), package);
         }
@@ -329,6 +354,7 @@ mod tests {
         let package = out.join("project-scene");
         std::fs::write(out.join("project.dxf"), b"old").unwrap_or_default();
         std::fs::write(out.join("project.glb"), b"old").unwrap_or_default();
+        std::fs::write(out.join("project.ifc"), b"old").unwrap_or_default();
         std::fs::write(package.join("scene.json"), {
             let mut old = fresh["project-scene/scene.json"].clone();
             old.push(b' ');
@@ -389,6 +415,22 @@ mod tests {
         app.session = None;
         shown(&ctx, &mut app);
         assert!(app.frame.replace.is_none());
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// T-655: where IFC is chosen, the app says what the file leaves out
+    /// (DEC-49).
+    #[test]
+    fn the_export_menu_says_what_ifc_leaves_out() {
+        let dir = bare_room("export-menu");
+        let base = dir.parent().unwrap_or(&dir).to_path_buf();
+        let ctx = Context::default();
+        let mut app = open(&dir);
+        click_on(&ctx, &mut app, "Export…");
+        let shown = shown(&ctx, &mut app);
+        for text in ["IFC model (.ifc)", IFC_LEAVES_OUT] {
+            assert!(shown.iter().any(|t| t == text), "{text}: {shown:?}");
+        }
         let _ = std::fs::remove_dir_all(&base);
     }
 

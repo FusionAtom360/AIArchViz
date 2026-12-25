@@ -39,7 +39,7 @@ pub fn input_schema(name: &str) -> Option<Value> {
         "discard_proposal" | "commit_proposal" => schema_of::<ProposalArgs>(),
         "undo" | "redo" => schema_of::<NoArgs>(),
         "apply_operator" => schema_of::<OperatorArgs>(),
-        "export_dxf" | "export_scene_package" => schema_of::<ExportArgs>(),
+        "export_dxf" | "export_scene_package" | "export_ifc" => schema_of::<ExportArgs>(),
         "search_assets" => schema_of::<acquire::SearchArgs>(),
         "fetch_asset" => schema_of::<acquire::FetchArgs>(),
         "request_purchase" => schema_of::<acquire::PurchaseArgs>(),

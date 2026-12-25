@@ -2471,3 +2471,9 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - B: the dialog also offers "Scale the model up" (uniformly) when the model is smaller than its box on every side. It is beyond what the task asks.
 - Recommendation: A.
 - Answer (owner, 2026-12-24, "all a on the model questions"): A.
+
+## Q-476: Is a new tool, `export_ifc`, wanted for the assistant? (T-655) (status: Proposed (owner away: recommended taken))
+- Context: T-655 says "the MCP `export` tool offers it too, if T-583's rule allows". There is no `export` tool: spec 9.1 has export_dxf and export_scene_package, and offering IFC means adding a tool to that table.
+  - (a) add `export_ifc`, which waits for the user's Confirm like the other two;
+  - (b) leave IFC to the app and the CLI, as GLB is.
+- Recommendation: (a). The task asks for it and nothing is written without Confirm.

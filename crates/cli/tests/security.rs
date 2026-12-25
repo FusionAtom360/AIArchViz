@@ -108,8 +108,9 @@ fn commit_a_node(shared: &mut Shared, n: u32) {
     assert_eq!(done["status"], "committed");
 }
 
-const EXPORTS: [(&str, &str); 2] = [
+const EXPORTS: [(&str, &str); 3] = [
     ("export_dxf", "out/plan.dxf"),
+    ("export_ifc", "out/model.ifc"),
     ("export_scene_package", "out/package"),
 ];
 
