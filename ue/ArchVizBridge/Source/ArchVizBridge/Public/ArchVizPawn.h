@@ -6,6 +6,7 @@
 
 #include "ArchVizLoading.h"
 #include "ArchVizOverlay.h"
+#include "ArchVizSun.h"
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 
@@ -64,6 +65,17 @@ public:
 	void SunWheel(int32 Clicks);
 	/** Backspace while T is held: the default sun. */
 	void SunReset();
+	/**
+	 * T pressed and let go (T-603): a short one with nothing moved is a tap,
+	 * which changes between the sun by direction and by date and time.
+	 */
+	void SunKeyDown();
+	void SunKeyUp();
+	/** The time T has been down, which decides whether it is a tap. */
+	void SunKeyHeld(float DeltaSeconds);
+	/** The menu's side of the same choice, and its sliders. */
+	void SetSunMode(ArchViz::ESunMode Mode);
+	void SetClock(int32 Day, double Minutes);
 	/** Keeps the sun's line while T is held and for two seconds after. */
 	void UpdateSunLine(bool bHeld, float DeltaSeconds);
 	const FString& GetSunLine() const { return SunLine; }
@@ -188,6 +200,10 @@ private:
 	void LookUp(float Value);
 	/** Whether T is held, which gives the mouse, wheel and Backspace to the sun. */
 	bool SunHeld() const;
+	/** Whether T then takes the mouse: there is a sun, and something to set it by. */
+	bool SunScrubs() const;
+	/** The sun's line as things stand. */
+	void WriteSunLine();
 
 	UPROPERTY()
 	TObjectPtr<UCameraComponent> Camera;
@@ -206,6 +222,10 @@ private:
 	/** Whether T is held, and whether it turns a sun then. */
 	bool bSunKey = false;
 	bool bSunTurning = false;
+	/** Whether a press of T may still be a tap, its seconds and the mouse moved. */
+	bool bTapping = false;
+	float SunKeyFor = 0;
+	float SunMoved = 0;
 	int32 Picked = 0;
 	/** Seconds left to wait for a package being written; zero when not waiting. */
 	float ReloadFor = 0;

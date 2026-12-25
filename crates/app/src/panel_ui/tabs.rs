@@ -160,6 +160,7 @@ impl App {
                 }
             });
         self.storey_panel(ui);
+        self.site_panel(ui);
         self.underlay_panel(ui);
         self.assets_panel(ui);
         egui::CollapsingHeader::new("Settings")

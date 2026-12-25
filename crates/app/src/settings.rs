@@ -94,6 +94,8 @@ pub fn storey_action(
 pub struct Panel {
     /// The boxes typed for each storey; blank leaves a field unchanged.
     pub storeys: std::collections::BTreeMap<Uuid, Boxes>,
+    /// The Site section's drafts (T-603).
+    pub(crate) site: crate::settings_ui::site::Form,
 }
 
 #[cfg(test)]

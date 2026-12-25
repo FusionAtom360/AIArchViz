@@ -27,7 +27,7 @@ void AArchVizPawn::SetMenuOpen(bool bOpen)
 		Reloaded = ArchViz::FLine();
 		LampsFailed.Empty();
 		// T let go of by the menu, and its line with it.
-		bSunKey = bSunTurning = false;
+		bSunKey = bSunTurning = bTapping = false;
 		SunLineFor = 0;
 		SunLine.Empty();
 		Prompt = ArchViz::FPrompt();

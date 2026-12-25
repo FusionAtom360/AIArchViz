@@ -72,6 +72,7 @@ mod rotate;
 mod section;
 mod set_material;
 mod set_type;
+mod site;
 mod solver;
 mod space;
 mod split;
@@ -201,6 +202,10 @@ pub use rotate::{RotateOccurrence, RotateRefusal, Turns};
 pub use section::{SECTION_MARGIN, SECTION_STEP, section_range};
 pub use set_material::{CATEGORY, SetMaterial, material_category};
 pub use set_type::SetOccurrenceType;
+pub use site::{
+    DEFAULT_DATE, MONTHS, SetSite, check_date, check_latitude, check_longitude, check_north,
+    check_offset, days_in_month,
+};
 pub use solver::{
     Conflict, ConstraintReport, FreeClass, LayerA, Member, Outcome, Solution, SolveError, Solver,
     reference_coordinate, reference_coordinates,

@@ -292,7 +292,7 @@ void AArchVizPawn::Turn(float Value)
 		return;
 	}
 	// With a sun to move, T takes the mouse from the view (T-565).
-	if (SunHeld() && Viewer && Viewer->HasSun())
+	if (SunHeld() && SunScrubs())
 	{
 		const APlayerController* Player = Cast<APlayerController>(GetController());
 		SunMouse(Value, 0, Player->IsInputKeyDown(EKeys::LeftShift) || Player->IsInputKeyDown(EKeys::RightShift));
@@ -307,7 +307,7 @@ void AArchVizPawn::LookUp(float Value)
 	{
 		return;
 	}
-	if (SunHeld() && Viewer && Viewer->HasSun())
+	if (SunHeld() && SunScrubs())
 	{
 		const APlayerController* Player = Cast<APlayerController>(GetController());
 		SunMouse(0, Value, Player->IsInputKeyDown(EKeys::LeftShift) || Player->IsInputKeyDown(EKeys::RightShift));
@@ -325,6 +325,8 @@ void AArchVizPawn::SetupPlayerInputComponent(UInputComponent* Input)
 	Input->BindKey(EKeys::R, IE_Pressed, this, &AArchVizPawn::ReloadScene);
 	Input->BindKey(EKeys::P, IE_Pressed, this, &AArchVizPawn::TakeScreenshot);
 	Input->BindKey(EKeys::Escape, IE_Pressed, this, &AArchVizPawn::OpenMenu);
+	Input->BindKey(EKeys::T, IE_Pressed, this, &AArchVizPawn::SunKeyDown);
+	Input->BindKey(EKeys::T, IE_Released, this, &AArchVizPawn::SunKeyUp);
 	const FKey Numbers[] = { EKeys::One, EKeys::Two, EKeys::Three, EKeys::Four, EKeys::Five, EKeys::Six,
 		EKeys::Seven, EKeys::Eight, EKeys::Nine };
 	for (int32 I = 0; I < UE_ARRAY_COUNT(Numbers); ++I)
@@ -373,6 +375,7 @@ void AArchVizPawn::Tick(float DeltaSeconds)
 		UpdateLine(DeltaSeconds);
 		return;
 	}
+	SunKeyHeld(static_cast<float>(FApp::GetDeltaTime()));
 	UpdateSunLine(SunHeld(), DeltaSeconds);
 	UpdateLine(DeltaSeconds);
 	PromptIn -= DeltaSeconds;

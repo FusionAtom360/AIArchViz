@@ -462,3 +462,52 @@ fn a_slab_from_spaces_takes_the_floor_finish_its_spaces_share() {
     }
     assert!(doc.spaces.contains_key(&other));
 }
+
+#[test]
+fn the_site_is_written_only_when_the_document_has_one() {
+    use archviz_core::{DaylightSaving, Microdegrees, MonthDay, Site, Source, Sourced, UtcOffset};
+    fn stated<T>(value: T) -> Sourced<T> {
+        Sourced {
+            value,
+            source: Source::UserStated,
+        }
+    }
+    let mut doc = Document::new(
+        archviz_core::Project {
+            id: uid(1, 0),
+            name: "Site".into(),
+            default_unit: archviz_core::ProjectUnit::Inches,
+        },
+        archviz_core::Building {
+            id: uid(2, 0),
+            name: "B".into(),
+        },
+    );
+    let text = String::from_utf8(write_scene_package(&doc).unwrap()[SCENE_FILE].clone()).unwrap();
+    assert!(!text.contains("\"site\""), "{text}");
+
+    doc.site = Some(Site {
+        latitude: stated(Microdegrees(41_880_000)),
+        longitude: stated(Microdegrees(-87_630_000)),
+        utc_offset: stated(UtcOffset(-360)),
+        daylight_saving: stated(DaylightSaving::UsCanada),
+        north_bearing: stated(Microdegrees(15_000_000)),
+        default_date: Sourced {
+            value: MonthDay { month: 6, day: 21 },
+            source: Source::Proposed,
+        },
+    });
+    let text = String::from_utf8(write_scene_package(&doc).unwrap()[SCENE_FILE].clone()).unwrap();
+    for part in [
+        "\"site\":{",
+        "\"latitude\":41880000",
+        "\"longitude\":-87630000",
+        "\"utc_offset\":-360",
+        "\"daylight_saving\":\"us_canada\"",
+        "\"north_bearing\":15000000",
+        "\"default_date\":{\"day\":21,\"month\":6}",
+        "\"proposed_display\":\"June 21\"",
+    ] {
+        assert!(text.contains(part), "{part} not in {text}");
+    }
+}

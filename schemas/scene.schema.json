@@ -83,6 +83,15 @@
       ],
       "type": "object"
     },
+    "DaylightSaving": {
+      "description": "The daylight saving rule, by which the clock changes itself.",
+      "enum": [
+        "us_canada",
+        "eu",
+        "none"
+      ],
+      "type": "string"
+    },
     "Direction": {
       "description": "A compass direction along a plan axis.",
       "enum": [
@@ -169,6 +178,34 @@
         "rect"
       ],
       "type": "string"
+    },
+    "Microdegrees": {
+      "description": "An angle in millionths of a degree: a latitude (south negative), a\nlongitude (west negative) or the north bearing.",
+      "format": "int32",
+      "type": "integer"
+    },
+    "MonthDay": {
+      "additionalProperties": false,
+      "description": "A day of a year that is not a leap year.",
+      "properties": {
+        "day": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "month": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "month",
+        "day"
+      ],
+      "type": "object"
     },
     "OccurrenceInfo": {
       "additionalProperties": false,
@@ -695,6 +732,43 @@
       ],
       "type": "object"
     },
+    "SceneSite": {
+      "additionalProperties": false,
+      "description": "The document's site, its values without their sources.",
+      "properties": {
+        "daylight_saving": {
+          "$ref": "#/$defs/DaylightSaving"
+        },
+        "default_date": {
+          "$ref": "#/$defs/MonthDay"
+        },
+        "latitude": {
+          "$ref": "#/$defs/Microdegrees",
+          "description": "Millionths of a degree, south negative."
+        },
+        "longitude": {
+          "$ref": "#/$defs/Microdegrees",
+          "description": "Millionths of a degree, west negative."
+        },
+        "north_bearing": {
+          "$ref": "#/$defs/Microdegrees",
+          "description": "Millionths of a degree clockwise from true north to plan +Y."
+        },
+        "utc_offset": {
+          "$ref": "#/$defs/UtcOffset",
+          "description": "Standard time's offset from UTC in minutes."
+        }
+      },
+      "required": [
+        "latitude",
+        "longitude",
+        "utc_offset",
+        "daylight_saving",
+        "north_bearing",
+        "default_date"
+      ],
+      "type": "object"
+    },
     "SceneStorey": {
       "additionalProperties": false,
       "properties": {
@@ -917,6 +991,11 @@
         }
       ]
     },
+    "UtcOffset": {
+      "description": "A UTC offset in minutes, east of Greenwich positive.",
+      "format": "int32",
+      "type": "integer"
+    },
     "Uuid": {
       "description": "An entity identifier. Serialized as a lowercase hyphenated string.",
       "format": "uuid",
@@ -1010,6 +1089,17 @@
       "format": "uint32",
       "minimum": 0,
       "type": "integer"
+    },
+    "site": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/SceneSite"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Where the building stands, for the sun by date and time (T-603);\nabsent while the document has no site."
     },
     "storeys": {
       "items": {

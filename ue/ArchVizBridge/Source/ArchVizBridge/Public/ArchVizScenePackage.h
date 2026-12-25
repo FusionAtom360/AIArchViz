@@ -191,8 +191,34 @@ namespace ArchViz
 		float GlassRoughness = 0;
 	};
 
+	/** The rule by which a site's clock changes itself. */
+	enum class EDaylightSaving : uint8
+	{
+		None,
+		UsCanada,
+		Eu,
+	};
+
+	/** Where the building stands (T-603): what the sun by date and time needs. */
+	struct FSite
+	{
+		/** Degrees, south and west negative. */
+		double Latitude = 0;
+		double Longitude = 0;
+		/** Standard time's offset from UTC. */
+		int32 OffsetMinutes = 0;
+		EDaylightSaving Saving = EDaylightSaving::None;
+		/** Degrees clockwise from true north to the top of the plan. */
+		double NorthBearing = 0;
+		/** The date the clock starts at. */
+		int32 Month = 6;
+		int32 Day = 21;
+	};
+
 	struct FScene
 	{
+		/** Unset while the document has no site. */
+		TOptional<FSite> Site;
 		FString ProjectId;
 		FString ProjectName;
 		/** The storeys' names, in the file's order. */

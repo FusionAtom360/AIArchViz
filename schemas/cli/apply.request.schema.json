@@ -875,6 +875,31 @@
           "additionalProperties": false,
           "properties": {
             "args": {
+              "$ref": "#/$defs/SetSite"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_site",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
               "$ref": "#/$defs/CreateDatum"
             },
             "id": {
@@ -2039,7 +2064,7 @@
         "pitch": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Sourced3"
+              "$ref": "#/$defs/Sourced7"
             },
             {
               "type": "null"
@@ -2349,6 +2374,15 @@
           "type": "object"
         }
       ]
+    },
+    "DaylightSaving": {
+      "description": "The daylight saving rule, by which the clock changes itself.",
+      "enum": [
+        "us_canada",
+        "eu",
+        "none"
+      ],
+      "type": "string"
     },
     "DeclaredDimensions": {
       "additionalProperties": false,
@@ -2813,6 +2847,34 @@
       },
       "required": [
         "walls"
+      ],
+      "type": "object"
+    },
+    "Microdegrees": {
+      "description": "An angle in millionths of a degree: a latitude (south negative), a\nlongitude (west negative) or the north bearing.",
+      "format": "int32",
+      "type": "integer"
+    },
+    "MonthDay": {
+      "additionalProperties": false,
+      "description": "A day of a year that is not a leap year.",
+      "properties": {
+        "day": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "month": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "month",
+        "day"
       ],
       "type": "object"
     },
@@ -3929,6 +3991,45 @@
       ],
       "type": "object"
     },
+    "SetSite": {
+      "additionalProperties": false,
+      "description": "Adds the site or replaces it. A null `default_date` takes June 21 as\nProposed.",
+      "properties": {
+        "daylight_saving": {
+          "$ref": "#/$defs/Sourced5"
+        },
+        "default_date": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced6"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "latitude": {
+          "$ref": "#/$defs/Sourced3"
+        },
+        "longitude": {
+          "$ref": "#/$defs/Sourced3"
+        },
+        "north_bearing": {
+          "$ref": "#/$defs/Sourced3"
+        },
+        "utc_offset": {
+          "$ref": "#/$defs/Sourced4"
+        }
+      },
+      "required": [
+        "latitude",
+        "longitude",
+        "utc_offset",
+        "daylight_saving",
+        "north_bearing"
+      ],
+      "type": "object"
+    },
     "SetSlab": {
       "additionalProperties": false,
       "description": "Sets a slab's thickness and elevation (Q-89).",
@@ -4304,6 +4405,74 @@
           "$ref": "#/$defs/Source"
         },
         "value": {
+          "$ref": "#/$defs/Microdegrees"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Sourced4": {
+      "additionalProperties": false,
+      "description": "A value together with its source (Q-4).",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/UtcOffset"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Sourced5": {
+      "additionalProperties": false,
+      "description": "A value together with its source (Q-4).",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/DaylightSaving"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Sourced6": {
+      "additionalProperties": false,
+      "description": "A value together with its source (Q-4).",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/MonthDay"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Sourced7": {
+      "additionalProperties": false,
+      "description": "A value together with its source (Q-4).",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
           "$ref": "#/$defs/Pitch"
         }
       },
@@ -4571,6 +4740,11 @@
     "Turns": {
       "maximum": 3,
       "minimum": 1,
+      "type": "integer"
+    },
+    "UtcOffset": {
+      "description": "A UTC offset in minutes, east of Greenwich positive.",
+      "format": "int32",
       "type": "integer"
     },
     "Uuid": {

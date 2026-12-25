@@ -174,6 +174,7 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
             }
         }
         Action::SetProjectUnits(args) => doc.project.default_unit = args.default_unit,
+        Action::SetSite(args) => crate::site::set_site(&mut doc, args)?,
         Action::SetConstraintValue(args) => set_dimension(&mut doc, args)?,
         Action::SetWallLayers(args) => {
             // A catalog material with no row is created on first use (Q-140).

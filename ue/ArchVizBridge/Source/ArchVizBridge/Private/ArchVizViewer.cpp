@@ -333,6 +333,8 @@ void AArchVizViewer::Adopt(AActor& Next, ArchViz::FLoadResult&& Loading)
 	}
 	EnsureSky();
 	EnsureExposure();
+	// The new package may have another site, north or default date.
+	ApplyClock();
 }
 
 void AArchVizViewer::EnsureSky()

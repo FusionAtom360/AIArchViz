@@ -1638,3 +1638,46 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Load of g20 and g20-24: 0.29 to 0.39 s, split.
 - Settling, from the first drawn frame of the scene to the screen clearing: 500 elements 3.3 to 3.5 s; g20 2.8 to 3.1 s; g20-24 3.2 to 4.4 s. The first reading arrives after about 0.5 s; the luminance then climbs for 1 to 3 s (g20: 26.6 to 94.3).
 - From start to walking: about 7 to 8 s.
+
+## DEC-376: The site in the document and in scene.json (T-603)
+- Date: 2026-12-24
+- Task or spike: T-603
+- Spec section: none changed. It reads 6 and 12.4; the owner's answers are in Q-436.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - `Document.site` is optional and left out while there is none, so a document without one is unchanged byte for byte. Each value is Sourced; `set_site` (SetSite) writes all of them.
+  - Latitude, longitude and north bearing are integer millionths of a degree (at most 6 decimals are taken); the offset is integer minutes from -12:00 to +14:00; daylight saving is `us_canada`, `eu` or `none`; the default date is a month and a day, not February 29.
+  - scene.json has an optional `site` object with the same six values, without their sources; the Proposed ones are in `proposed_items` with collection `site`.
+
+## DEC-377: The solar position (T-603)
+- Date: 2026-12-24
+- Task or spike: T-603
+- Spec section: none changed. 12.4.
+- Status: Proposed. The method is the owner's choice (Q-436 7); the rest waits for the owner.
+- Decision:
+  - The method is that of NOAA's Global Monitoring Laboratory solar calculator (https://gml.noaa.gov/grad/solcalc/, its script main.js, after J. Meeus, "Astronomical Algorithms"), with its refraction correction, ported into the plugin (ArchVizSolar.cpp). Core holds no float.
+  - Dates are of the year 2026. The year is not shown.
+  - US/Canada: from 2:00 on the second Sunday of March to 2:00 on the first Sunday of November, by the clock. EU: from 1:00 UTC on the last Sunday of March to 1:00 UTC on the last Sunday of October.
+  - `ArchViz.SolarNoaa` holds nine values read from the calculator on 2026-12-24 (Chicago and Sydney) to 0.1 degree. NOAA's page says it is no longer actively maintained.
+
+## DEC-378: T and the Light tab by date and time, where the answers and mockups are silent (T-603)
+- Date: 2026-12-24
+- Task or spike: T-603
+- Spec section: none changed. 12.4.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - A tap is T let go within 0.25 s with no mouse move, wheel click or Backspace, outside the menu. It shows the sun line for 2 s.
+  - Holding T by date and time: 2 minutes for a unit of the mouse (a fifth with Shift), up and down do nothing, the time stops at midnight; a wheel click is a day and the year goes round.
+  - Each change to date and time starts at the default date, 12:00. A reload keeps the mode, date and time and takes the package's new site.
+  - Without a site T does not take the mouse, and the line reads "Sun by date and time needs a site".
+  - The Time slider steps by 5 minutes; the Site row is rounded to 2 decimals.
+
+## DEC-379: The app's Site section, where the mockup is silent (T-603)
+- Date: 2026-12-24
+- Task or spike: T-603
+- Spec section: none changed. 5.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - On an existing site, choosing a daylight saving rule or a month proposes at once; a typed field proposes on Enter.
+  - The proposed date is stated once the user proposes it, even typed as it was.
+  - The assistant cannot set the site: `set_site` is withheld from its tools until Q-437 is answered.

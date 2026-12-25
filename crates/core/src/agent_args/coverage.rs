@@ -63,6 +63,10 @@ const WITHHELD: &[(&str, &str)] = &[
         "only the user gives a file, its license and packaging permission (10.4)",
     ),
     (
+        "set_site",
+        "not decided: the owner has not said whether the assistant may set the site (T-603, Q-437)",
+    ),
+    (
         "import_model",
         "only the user gives a file, its license and packaging permission (10.4)",
     ),

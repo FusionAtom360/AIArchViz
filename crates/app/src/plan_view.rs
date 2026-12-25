@@ -79,7 +79,7 @@ pub const SELECTED: Color32 = Color32::from_rgb(0, 140, 255);
 pub const CONFLICT: Color32 = Color32::from_rgb(230, 40, 40);
 /// An exceeded diagonal and the flag on new work tied into an out-of-square
 /// wall (T-292).
-const WARNING: Color32 = Color32::from_rgb(215, 125, 0);
+pub(crate) const WARNING: Color32 = Color32::from_rgb(215, 125, 0);
 /// Pixels from the plan's bounding box to the first row of dimensions, and
 /// between rows.
 const DIMENSION_GAP: f64 = 28.0;

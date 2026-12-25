@@ -45,6 +45,7 @@ use crate::room_edit::{SetCeiling, SetSlab, SetSpace};
 use crate::rotate::{RotateOccurrence, RotateRefusal};
 use crate::set_material::SetMaterial;
 use crate::set_type::SetOccurrenceType;
+use crate::site::SetSite;
 use crate::solver::{LayerA, SolveError, Solver};
 use crate::split::{MergeRefusal, MergeWalls, SplitRefusal, SplitWall};
 use crate::surface::SetSurfaceMaterial;

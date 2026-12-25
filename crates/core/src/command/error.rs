@@ -51,6 +51,8 @@ pub enum CommandError {
         occurrence: Uuid,
         reason: RotateRefusal,
     },
+    /// A value of SetSite is out of range (T-603), in the words shown at its box.
+    InvalidSite(&'static str),
     /// The key names no violation present after every command of the
     /// proposal (DEC-17).
     NoSuchViolation(ViolationKey),
@@ -114,6 +116,7 @@ impl fmt::Display for CommandError {
             CommandError::CannotRotate { occurrence, reason } => {
                 write!(f, "occurrence {occurrence} cannot be rotated: {reason}")
             }
+            CommandError::InvalidSite(why) => f.write_str(why),
             CommandError::NoSuchViolation(key) => {
                 let kind = serde_json::to_value(key.kind).unwrap_or(Value::Null);
                 let ids: Vec<String> = key.entities.iter().map(ToString::to_string).collect();

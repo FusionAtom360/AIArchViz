@@ -275,7 +275,7 @@
       "description": "A named viewpoint (12.6).",
       "properties": {
         "eye_height": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         },
         "heading": {
           "$ref": "#/$defs/Millidegrees"
@@ -309,7 +309,7 @@
         "elevation": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Sourced"
+              "$ref": "#/$defs/Sourced5"
             },
             {
               "type": "null"
@@ -332,7 +332,7 @@
           "$ref": "#/$defs/Uuid"
         },
         "thickness": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         }
       },
       "required": [
@@ -347,16 +347,16 @@
       "description": "Clearance zone extents around a footprint (Q-8).",
       "properties": {
         "back": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         },
         "front": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         },
         "left": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         },
         "right": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         }
       },
       "required": [
@@ -801,6 +801,15 @@
         }
       ]
     },
+    "DaylightSaving": {
+      "description": "The daylight saving rule, by which the clock changes itself.",
+      "enum": [
+        "us_canada",
+        "eu",
+        "none"
+      ],
+      "type": "string"
+    },
     "DeclaredDimensions": {
       "additionalProperties": false,
       "description": "Declared footprint and height of an element type (10.2).",
@@ -1045,7 +1054,7 @@
       "description": "Two image points and the real distance between them.",
       "properties": {
         "distance": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         },
         "pixel_a": {
           "$ref": "#/$defs/PixelPoint"
@@ -1085,7 +1094,7 @@
           "$ref": "#/$defs/Uuid"
         },
         "thickness": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         }
       },
       "required": [
@@ -1146,7 +1155,7 @@
         "cone": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Sourced4"
+              "$ref": "#/$defs/Sourced8"
             },
             {
               "type": "null"
@@ -1165,13 +1174,13 @@
           ]
         },
         "kelvin": {
-          "$ref": "#/$defs/Sourced4"
+          "$ref": "#/$defs/Sourced8"
         },
         "kind": {
           "$ref": "#/$defs/LightKind"
         },
         "lumens": {
-          "$ref": "#/$defs/Sourced4"
+          "$ref": "#/$defs/Sourced8"
         }
       },
       "required": [
@@ -1199,10 +1208,10 @@
           "description": "An occurrence that has a light."
         },
         "kelvin": {
-          "$ref": "#/$defs/Sourced4"
+          "$ref": "#/$defs/Sourced8"
         },
         "lumens": {
-          "$ref": "#/$defs/Sourced4"
+          "$ref": "#/$defs/Sourced8"
         },
         "on": {
           "type": "boolean"
@@ -1307,10 +1316,38 @@
       ],
       "type": "object"
     },
+    "Microdegrees": {
+      "description": "An angle in millionths of a degree: a latitude (south negative), a\nlongitude (west negative) or the north bearing.",
+      "format": "int32",
+      "type": "integer"
+    },
     "Millidegrees": {
       "maximum": 359999,
       "minimum": 0,
       "type": "integer"
+    },
+    "MonthDay": {
+      "additionalProperties": false,
+      "description": "A day of a year that is not a leap year.",
+      "properties": {
+        "day": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        },
+        "month": {
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": "integer"
+        }
+      },
+      "required": [
+        "month",
+        "day"
+      ],
+      "type": "object"
     },
     "Node": {
       "additionalProperties": false,
@@ -1422,7 +1459,7 @@
           "type": "boolean"
         },
         "height": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         },
         "host": {
           "$ref": "#/$defs/Uuid"
@@ -1431,7 +1468,7 @@
           "$ref": "#/$defs/OpeningKind"
         },
         "offset": {
-          "$ref": "#/$defs/Sourced",
+          "$ref": "#/$defs/Sourced5",
           "description": "From the reference to the anchor edge, positive toward the host's\nnode_b (Q-20)."
         },
         "reference": {
@@ -1439,7 +1476,7 @@
           "description": "The along-wall reference the opening is positioned from."
         },
         "sill": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         },
         "start": {
           "$ref": "#/$defs/Length",
@@ -1457,7 +1494,7 @@
           "description": "How a door or window is built and works (DEC-61); a plain opening\nhas none, and so does a document made before styles."
         },
         "width": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         }
       },
       "required": [
@@ -1499,7 +1536,7 @@
           "description": "A door with one leaf on a hinge.",
           "properties": {
             "hinge": {
-              "$ref": "#/$defs/Sourced2",
+              "$ref": "#/$defs/Sourced6",
               "description": "The edge the leaf is hinged on."
             },
             "kind": {
@@ -1507,11 +1544,11 @@
               "type": "string"
             },
             "swing_angle": {
-              "$ref": "#/$defs/Sourced4",
+              "$ref": "#/$defs/Sourced8",
               "description": "Whole degrees, 1 to 180."
             },
             "swing_to": {
-              "$ref": "#/$defs/Sourced3",
+              "$ref": "#/$defs/Sourced7",
               "description": "The face of the host wall the leaf swings toward (6.1)."
             }
           },
@@ -1532,7 +1569,7 @@
               "type": "string"
             },
             "open_to": {
-              "$ref": "#/$defs/Sourced3",
+              "$ref": "#/$defs/Sourced7",
               "default": {
                 "source": "proposed",
                 "value": "left"
@@ -1540,7 +1577,7 @@
               "description": "The face of the host wall toward which the open panels travel\n(DEC-62)."
             },
             "panel_count": {
-              "$ref": "#/$defs/Sourced4"
+              "$ref": "#/$defs/Sourced8"
             }
           },
           "required": [
@@ -1560,7 +1597,7 @@
             "leaf_thickness": {
               "anyOf": [
                 {
-                  "$ref": "#/$defs/Sourced"
+                  "$ref": "#/$defs/Sourced5"
                 },
                 {
                   "type": "null"
@@ -1569,23 +1606,23 @@
               "description": "The leaf's thickness, planks and brace together (DEC-81). Absent\nin a document saved before the field: see [`leaf_thickness`]."
             },
             "mount_face": {
-              "$ref": "#/$defs/Sourced3",
+              "$ref": "#/$defs/Sourced7",
               "description": "The face of the host wall the rail is mounted on."
             },
             "overlap": {
-              "$ref": "#/$defs/Sourced",
+              "$ref": "#/$defs/Sourced5",
               "description": "How far the leaf reaches beyond each jamb."
             },
             "rail_height": {
-              "$ref": "#/$defs/Sourced",
+              "$ref": "#/$defs/Sourced5",
               "description": "The rail's height above the head of the opening."
             },
             "slide_toward": {
-              "$ref": "#/$defs/Sourced2",
+              "$ref": "#/$defs/Sourced6",
               "description": "The end the leaf slides toward when open."
             },
             "standoff": {
-              "$ref": "#/$defs/Sourced",
+              "$ref": "#/$defs/Sourced5",
               "description": "The gap between the wall face and the leaf."
             }
           },
@@ -1620,16 +1657,16 @@
       "description": "Eave overhang per compass side, applied to every footprint edge facing\nthat way (Q-8).",
       "properties": {
         "neg_x": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         },
         "neg_y": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         },
         "pos_x": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         },
         "pos_y": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         }
       },
       "required": [
@@ -1687,7 +1724,7 @@
           "additionalProperties": false,
           "properties": {
             "elevation": {
-              "$ref": "#/$defs/Sourced"
+              "$ref": "#/$defs/Sourced5"
             },
             "kind": {
               "const": "floor",
@@ -1697,10 +1734,10 @@
               "$ref": "#/$defs/QuarterTurns"
             },
             "x": {
-              "$ref": "#/$defs/Sourced"
+              "$ref": "#/$defs/Sourced5"
             },
             "y": {
-              "$ref": "#/$defs/Sourced"
+              "$ref": "#/$defs/Sourced5"
             }
           },
           "required": [
@@ -1716,14 +1753,14 @@
           "additionalProperties": false,
           "properties": {
             "elevation": {
-              "$ref": "#/$defs/Sourced"
+              "$ref": "#/$defs/Sourced5"
             },
             "kind": {
               "const": "wall_mounted",
               "type": "string"
             },
             "offset": {
-              "$ref": "#/$defs/Sourced"
+              "$ref": "#/$defs/Sourced5"
             },
             "reference": {
               "$ref": "#/$defs/Reference"
@@ -1757,10 +1794,10 @@
               "description": "Turns the item in plan (T-560). Absent while 0."
             },
             "x": {
-              "$ref": "#/$defs/Sourced"
+              "$ref": "#/$defs/Sourced5"
             },
             "y": {
-              "$ref": "#/$defs/Sourced"
+              "$ref": "#/$defs/Sourced5"
             }
           },
           "required": [
@@ -2083,13 +2120,13 @@
       "description": "A shed roof (6.5). With a pitch, the derived height is stored with\nsource Derived (Q-7).",
       "properties": {
         "fascia_depth": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         },
         "footprint": {
           "$ref": "#/$defs/Boundary"
         },
         "high_edge_height": {
-          "$ref": "#/$defs/Sourced",
+          "$ref": "#/$defs/Sourced5",
           "description": "The underside above the storey elevation at the high edge (Q-44,\nQ-68); derived from the low edge and the pitch when not given."
         },
         "ledger": {
@@ -2106,7 +2143,7 @@
         "low_edge_height": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Sourced"
+              "$ref": "#/$defs/Sourced5"
             },
             {
               "type": "null"
@@ -2127,7 +2164,7 @@
         "pitch": {
           "anyOf": [
             {
-              "$ref": "#/$defs/Sourced6"
+              "$ref": "#/$defs/Sourced10"
             },
             {
               "type": "null"
@@ -2135,14 +2172,14 @@
           ]
         },
         "slope_direction": {
-          "$ref": "#/$defs/Sourced5",
+          "$ref": "#/$defs/Sourced9",
           "description": "The direction the roof slopes down; derived when a ledger is named."
         },
         "storey": {
           "$ref": "#/$defs/Uuid"
         },
         "thickness": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         }
       },
       "required": [
@@ -2157,6 +2194,42 @@
       ],
       "type": "object"
     },
+    "Site": {
+      "additionalProperties": false,
+      "description": "The project's site (IfcSite).",
+      "properties": {
+        "daylight_saving": {
+          "$ref": "#/$defs/Sourced3"
+        },
+        "default_date": {
+          "$ref": "#/$defs/Sourced4",
+          "description": "The date the sun by date and time starts at."
+        },
+        "latitude": {
+          "$ref": "#/$defs/Sourced"
+        },
+        "longitude": {
+          "$ref": "#/$defs/Sourced"
+        },
+        "north_bearing": {
+          "$ref": "#/$defs/Sourced",
+          "description": "Degrees clockwise from true north to the top of the plan (+Y)."
+        },
+        "utc_offset": {
+          "$ref": "#/$defs/Sourced2",
+          "description": "Standard time, without daylight saving."
+        }
+      },
+      "required": [
+        "latitude",
+        "longitude",
+        "utc_offset",
+        "daylight_saving",
+        "north_bearing",
+        "default_date"
+      ],
+      "type": "object"
+    },
     "Slab": {
       "additionalProperties": false,
       "description": "A floor slab (IfcSlab).",
@@ -2165,7 +2238,7 @@
           "$ref": "#/$defs/Boundary"
         },
         "elevation": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         },
         "material": {
           "anyOf": [
@@ -2182,7 +2255,7 @@
           "$ref": "#/$defs/Uuid"
         },
         "thickness": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         }
       },
       "required": [
@@ -2212,7 +2285,24 @@
           "$ref": "#/$defs/Source"
         },
         "value": {
-          "$ref": "#/$defs/Length"
+          "$ref": "#/$defs/Microdegrees"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Sourced10": {
+      "additionalProperties": false,
+      "description": "A value together with its source (Q-4).",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/Pitch"
         }
       },
       "required": [
@@ -2229,7 +2319,7 @@
           "$ref": "#/$defs/Source"
         },
         "value": {
-          "$ref": "#/$defs/HostEnd"
+          "$ref": "#/$defs/UtcOffset"
         }
       },
       "required": [
@@ -2246,7 +2336,7 @@
           "$ref": "#/$defs/Source"
         },
         "value": {
-          "$ref": "#/$defs/WallSide"
+          "$ref": "#/$defs/DaylightSaving"
         }
       },
       "required": [
@@ -2256,6 +2346,74 @@
       "type": "object"
     },
     "Sourced4": {
+      "additionalProperties": false,
+      "description": "A value together with its source (Q-4).",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/MonthDay"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Sourced5": {
+      "additionalProperties": false,
+      "description": "A value together with its source (Q-4).",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/Length"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Sourced6": {
+      "additionalProperties": false,
+      "description": "A value together with its source (Q-4).",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/HostEnd"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Sourced7": {
+      "additionalProperties": false,
+      "description": "A value together with its source (Q-4).",
+      "properties": {
+        "source": {
+          "$ref": "#/$defs/Source"
+        },
+        "value": {
+          "$ref": "#/$defs/WallSide"
+        }
+      },
+      "required": [
+        "value",
+        "source"
+      ],
+      "type": "object"
+    },
+    "Sourced8": {
       "additionalProperties": false,
       "description": "A value together with its source (Q-4).",
       "properties": {
@@ -2274,7 +2432,7 @@
       ],
       "type": "object"
     },
-    "Sourced5": {
+    "Sourced9": {
       "additionalProperties": false,
       "description": "A value together with its source (Q-4).",
       "properties": {
@@ -2283,23 +2441,6 @@
         },
         "value": {
           "$ref": "#/$defs/Direction"
-        }
-      },
-      "required": [
-        "value",
-        "source"
-      ],
-      "type": "object"
-    },
-    "Sourced6": {
-      "additionalProperties": false,
-      "description": "A value together with its source (Q-4).",
-      "properties": {
-        "source": {
-          "$ref": "#/$defs/Source"
-        },
-        "value": {
-          "$ref": "#/$defs/Pitch"
         }
       },
       "required": [
@@ -2346,13 +2487,13 @@
       "description": "A storey (IfcBuildingStorey).",
       "properties": {
         "default_ceiling_height": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         },
         "elevation": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         },
         "floor_to_floor": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         },
         "name": {
           "type": "string"
@@ -2426,7 +2567,7 @@
           "$ref": "#/$defs/TileFields"
         },
         {
-          "$ref": "#/$defs/Sourced",
+          "$ref": "#/$defs/Sourced5",
           "description": "The form before T-509: one length, so a square tile."
         }
       ],
@@ -2508,6 +2649,11 @@
         "heading"
       ],
       "type": "object"
+    },
+    "UtcOffset": {
+      "description": "A UTC offset in minutes, east of Greenwich positive.",
+      "format": "int32",
+      "type": "integer"
     },
     "Uuid": {
       "description": "An entity identifier. Serialized as a lowercase hyphenated string.",
@@ -2658,7 +2804,7 @@
       "description": "A wall (IfcWall).",
       "properties": {
         "base_offset": {
-          "$ref": "#/$defs/Sourced"
+          "$ref": "#/$defs/Sourced5"
         },
         "direction": {
           "$ref": "#/$defs/Direction",
@@ -2679,7 +2825,7 @@
           "$ref": "#/$defs/Uuid"
         },
         "left_extent": {
-          "$ref": "#/$defs/Sourced",
+          "$ref": "#/$defs/Sourced5",
           "description": "From the reference line to the left face (6.1)."
         },
         "node_a": {
@@ -2740,7 +2886,7 @@
           "description": "An explicit height above the wall's base.",
           "properties": {
             "height": {
-              "$ref": "#/$defs/Sourced"
+              "$ref": "#/$defs/Sourced5"
             },
             "kind": {
               "const": "height",
@@ -2902,6 +3048,17 @@
       "format": "uint32",
       "minimum": 0,
       "type": "integer"
+    },
+    "site": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/Site"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "The site (T-603); absent from the file until the user adds one."
     },
     "slabs": {
       "additionalProperties": {

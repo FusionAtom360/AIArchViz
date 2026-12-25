@@ -117,6 +117,7 @@ fn the_project_tab_holds_the_project_sections_closed() {
         "Versions",
         "Last change",
         "Storey settings",
+        "Site",
         "Assets and spending",
         "Settings",
         "Project contents",

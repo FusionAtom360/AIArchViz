@@ -1,0 +1,147 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1040 796" width="1040" height="796">
+<title>Project tab, Site section: no site, filled with a Proposed date, invalid entry</title>
+<style>
+text{font-family:'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
+.s{fill:#fff}.m{fill:#808080}.sm{font-size:11px}.h{font-size:15px;fill:#fff}.e{text-anchor:end}.c{text-anchor:middle}
+.am{fill:#d77d00}
+.pn{fill:#1b1b1b}.btn{fill:#3c3c3c}.sel{fill:#005c80}.fld{fill:#0a0a0a}.ln{stroke:#333;stroke-width:1;fill:none}
+</style>
+<rect width="1040" height="796" fill="#101010"/>
+<text x="20" y="28" class="h" font-weight="600">T-603: the Site section on the Project tab (draft for review)</text>
+<text x="20" y="58" class="s">1. No site</text>
+<text x="360" y="58" class="s">2. Site added, date still Proposed</text>
+<text x="700" y="58" class="s">3. Invalid entry, adding a site</text>
+<rect x="20" y="70" width="320" height="604" class="pn" stroke="#333"/>
+<rect x="21" y="71" width="62" height="26" class="pn"/>
+<text x="55" y="89" class="c">Inspect</text>
+<text x="138" y="89" class="c">Constraints  92</text>
+<text x="228" y="89" class="c">Assistant</text>
+<rect x="268" y="71" width="71" height="26" class="sel"/>
+<text x="303" y="89" class="c s">Project</text>
+<line x1="20" y1="98" x2="340" y2="98" class="ln"/>
+<text x="34" y="122">▸ Versions</text>
+<text x="34" y="146">▸ Last change</text>
+<line x1="34" y1="158" x2="326" y2="158" class="ln"/>
+<text x="34" y="178">▸ Storey settings</text>
+<line x1="34" y1="190" x2="326" y2="190" class="ln"/>
+<text x="34" y="210" class="s">▾ Site</text>
+<text x="48" y="240">This project has no site.</text>
+<text x="48" y="262" class="m">Sun by date and time needs a site.</text>
+<rect x="48" y="280" width="80" height="24" class="btn" rx="2"/>
+<text x="88" y="296" class="c">Add site…</text>
+<line x1="34" y1="324" x2="326" y2="324" class="ln"/>
+<text x="34" y="348">▸ Underlays (0)</text>
+<text x="34" y="372">▸ Assets and spending</text>
+<text x="34" y="396">▸ Settings</text>
+<text x="34" y="420">▸ Project contents</text>
+<rect x="360" y="70" width="320" height="604" class="pn" stroke="#333"/>
+<rect x="361" y="71" width="62" height="26" class="pn"/>
+<text x="395" y="89" class="c">Inspect</text>
+<text x="478" y="89" class="c">Constraints  92</text>
+<text x="568" y="89" class="c">Assistant</text>
+<rect x="608" y="71" width="71" height="26" class="sel"/>
+<text x="643" y="89" class="c s">Project</text>
+<line x1="360" y1="98" x2="680" y2="98" class="ln"/>
+<text x="374" y="122">▸ Versions</text>
+<text x="374" y="146">▸ Last change</text>
+<line x1="374" y1="158" x2="666" y2="158" class="ln"/>
+<text x="374" y="178">▸ Storey settings</text>
+<line x1="374" y1="190" x2="666" y2="190" class="ln"/>
+<text x="374" y="210" class="s">▾ Site</text>
+<text x="388" y="240">Latitude</text>
+<rect x="498" y="224" width="96" height="22" class="fld" rx="2"/>
+<text x="506" y="240" class="s">45.5</text>
+<text x="498" y="258" class="m sm">degrees, south is negative</text>
+<text x="388" y="286">Longitude</text>
+<rect x="498" y="270" width="96" height="22" class="fld" rx="2"/>
+<text x="506" y="286" class="s">-100.0</text>
+<text x="498" y="304" class="m sm">degrees, west is negative</text>
+<text x="388" y="332">UTC offset</text>
+<rect x="498" y="316" width="96" height="22" class="fld" rx="2"/>
+<text x="506" y="332" class="s">-6:00</text>
+<text x="498" y="350" class="m sm">standard time, as -6:00</text>
+<text x="388" y="378">Daylight saving</text>
+<rect x="498" y="362" width="120" height="22" class="btn" rx="2"/>
+<text x="506" y="378" class="s">US/Canada</text>
+<text x="610" y="378" class="m sm e">▾</text>
+<text x="388" y="412">North bearing</text>
+<rect x="498" y="396" width="96" height="22" class="fld" rx="2"/>
+<text x="506" y="412" class="s">15</text>
+<text x="388" y="432" class="m sm">Degrees clockwise from true north</text>
+<text x="388" y="448" class="m sm">to the top of the plan</text>
+<text x="388" y="476">Default date</text>
+<rect x="498" y="460" width="70" height="22" class="btn" rx="2"/>
+<text x="506" y="476" class="am">June</text>
+<text x="560" y="476" class="m sm e">▾</text>
+<rect x="574" y="460" width="30" height="22" class="fld" rx="2"/>
+<text x="581" y="476" class="am">21</text>
+<text x="612" y="476" class="am sm">Proposed</text>
+<text x="388" y="510" class="m sm">Press Enter in a field to propose it.</text>
+<line x1="374" y1="554" x2="666" y2="554" class="ln"/>
+<text x="374" y="578">▸ Underlays (0)</text>
+<text x="374" y="602">▸ Assets and spending</text>
+<text x="374" y="626">▸ Settings</text>
+<text x="374" y="650">▸ Project contents</text>
+<rect x="700" y="70" width="320" height="604" class="pn" stroke="#333"/>
+<rect x="701" y="71" width="62" height="26" class="pn"/>
+<text x="735" y="89" class="c">Inspect</text>
+<text x="818" y="89" class="c">Constraints  92</text>
+<text x="908" y="89" class="c">Assistant</text>
+<rect x="948" y="71" width="71" height="26" class="sel"/>
+<text x="983" y="89" class="c s">Project</text>
+<line x1="700" y1="98" x2="1020" y2="98" class="ln"/>
+<text x="714" y="122">▸ Versions</text>
+<text x="714" y="146">▸ Last change</text>
+<line x1="714" y1="158" x2="1006" y2="158" class="ln"/>
+<text x="714" y="178">▸ Storey settings</text>
+<line x1="714" y1="190" x2="1006" y2="190" class="ln"/>
+<text x="714" y="210" class="s">▾ Site</text>
+<text x="728" y="240">Latitude</text>
+<rect x="838" y="224" width="96" height="22" class="fld" rx="2" stroke="#d77d00"/>
+<text x="846" y="240" class="s">97.5</text>
+<text x="838" y="258" class="m sm">degrees, south is negative</text>
+<text x="728" y="286">Longitude</text>
+<rect x="838" y="270" width="96" height="22" class="fld" rx="2"/>
+<text x="846" y="286" class="s">-100.0</text>
+<text x="838" y="304" class="m sm">degrees, west is negative</text>
+<text x="728" y="332">UTC offset</text>
+<rect x="838" y="316" width="96" height="22" class="fld" rx="2"/>
+<text x="846" y="332" class="s">-6:00</text>
+<text x="838" y="350" class="m sm">standard time, as -6:00</text>
+<text x="728" y="378">Daylight saving</text>
+<rect x="838" y="362" width="120" height="22" class="btn" rx="2"/>
+<text x="846" y="378" class="s">US/Canada</text>
+<text x="950" y="378" class="m sm e">▾</text>
+<text x="728" y="412">North bearing</text>
+<rect x="838" y="396" width="96" height="22" class="fld" rx="2"/>
+<text x="846" y="412" class="s">15</text>
+<text x="728" y="432" class="m sm">Degrees clockwise from true north</text>
+<text x="728" y="448" class="m sm">to the top of the plan</text>
+<text x="728" y="476">Default date</text>
+<rect x="838" y="460" width="70" height="22" class="btn" rx="2"/>
+<text x="846" y="476" class="am">June</text>
+<text x="900" y="476" class="m sm e">▾</text>
+<rect x="914" y="460" width="30" height="22" class="fld" rx="2"/>
+<text x="921" y="476" class="am">21</text>
+<text x="952" y="476" class="am sm">Proposed</text>
+<text x="728" y="506" class="am">Latitude must be from -90 to 90.</text>
+<rect x="728" y="518" width="72" height="24" class="btn" rx="2" opacity=".5"/>
+<text x="764" y="534" class="c m">Add site</text>
+<rect x="806" y="518" width="62" height="24" class="btn" rx="2"/>
+<text x="837" y="534" class="c">Cancel</text>
+<line x1="714" y1="562" x2="1006" y2="562" class="ln"/>
+<text x="714" y="586">▸ Underlays (0)</text>
+<text x="714" y="610">▸ Assets and spending</text>
+<text x="714" y="634">▸ Settings</text>
+<text x="714" y="658">▸ Project contents</text>
+<text x="20" y="702" class="s">After Add site, or Enter on a changed field: the review bar, as for other edits</text>
+<rect x="20.5" y="712.5" width="999" height="68" rx="6" fill="#1b1b1b" stroke="#00a0aa" stroke-width="2"/>
+<text x="32" y="732" class="s" font-weight="600">Review: Add site</text>
+<text x="32" y="750" class="s">Add site: latitude 45.5, longitude -100.0, UTC -6:00, US/Canada daylight saving, north 15°, June 21 (Proposed)</text>
+<rect x="32" y="757" width="62" height="19" class="btn" rx="2"/>
+<text x="63.0" y="771" class="c">Confirm</text>
+<rect x="102" y="757" width="58" height="19" class="btn" rx="2"/>
+<text x="131.0" y="771" class="c">Discard</text>
+<rect x="168" y="757" width="54" height="19" class="btn" rx="2"/>
+<text x="195.0" y="771" class="c">Details</text>
+</svg>

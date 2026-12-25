@@ -2403,3 +2403,22 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - Context: mockup 26 shows Epic, render scale 100%, field of view 90, full screen, V-Sync On. The host as built draws at the engine's own scale (73% to 75% at 1920x1080) with V-Sync off, and DEC-103's proposed budget (20 ms with 6 fixtures, 30 ms with 24) was measured so. The mockup may only show a state.
   - (a) Keep the host as built (DEC-368). (b) Start at 100% and V-Sync on, as drawn; at 100% Epic's worst view goes from 16.8 to 23.7 ms with 6 fixtures and from 27.0 to 38.1 ms with 24, over that budget (DEC-370). (c) Start as built but with V-Sync on.
 - Recommendation: (a). The branch has it: nothing of the picture changes by itself.
+
+## Q-436: What does sun by date and time need in the document? (T-603) (status: answered)
+- Context: the plan asks this before any code: the document needs a site (latitude, longitude, time zone), a north bearing for the plan and a default date, all Proposed. None of them is in the document, the app or the Scene Package.
+- Asked: (1) is there a site before the user adds one, and which values are Proposed; (2) how is daylight saving known; (3) where are the values entered; (4) from which north and to which side of the plan is the bearing measured; (5) what the viewer shows when it opens and when the clock mode starts; (6) what the default date is; (7) which solar position algorithm.
+- Answer (owner, 2026-12-24, "All A"):
+  1. No site until the user adds one; sun by date and time says a site is needed. Values the user types are stated, filled-in ones Proposed.
+  2. The user picks a UTC offset (standard time) and a daylight saving rule (US/Canada, EU, none); the clock changes itself. No named time zones.
+  3. Typed fields on the app's Project tab (latitude, longitude, offset, rule, north bearing, default date).
+  4. North bearing: degrees clockwise from true north to the top of the plan. The Direction sliders stay measured from the top of the plan.
+  5. The viewer opens on today's default sun; switching to clock mode starts at the default date, 12:00; "Default sun" in clock mode returns to that.
+  6. Default date: month and day only, proposed June 21, computed for a fixed year.
+  7. The NOAA solar calculator's method, with refraction, tested against NOAA's published calculator.
+- The owner also approved the app mockup docs/mockups/31-site.svg: Site is its own section after Storey settings; south and west are negative; only the date is prefilled; an add button, later edits propose on Enter through the review bar; no Remove site control.
+
+## Q-437: May the assistant set the site? (T-603) (status: open)
+- Spec: 6, 7. Q-436 does not say.
+- As built: `set_site` is in the command set and the app, and is withheld from the assistant's tools (`agent_args/coverage.rs`).
+- A: keep it withheld; the user types the site. B: give the assistant `set_site`; values it takes from the user's words are stated, others Proposed, and it goes through the same review.
+- Recommendation: A. A guessed latitude or north gives a wrong sun that looks right.

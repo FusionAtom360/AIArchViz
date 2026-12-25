@@ -5,6 +5,7 @@
 #include "ArchVizLoadCommon.h"
 
 #include "ArchVizPackageJson.h"
+#include "Misc/DateTime.h"
 #include "Misc/Paths.h"
 
 namespace ArchViz
@@ -161,6 +162,48 @@ namespace ArchViz
 				}
 			}
 			return ParseTransparency(Object, Out, Error);
+		}
+
+		/** The site (T-603); absent while the document has none. */
+		bool ParseSite(const FJsonObject& Root, FScene& Out, FString& Error)
+		{
+			if (!Root.HasField(TEXT("site")))
+			{
+				return true;
+			}
+			const TSharedPtr<FJsonObject>* Object = nullptr;
+			const TSharedPtr<FJsonObject>* Date = nullptr;
+			double Latitude = 0, Longitude = 0, Offset = 0, North = 0, Month = 0, Day = 0;
+			FString Saving;
+			if (!Root.TryGetObjectField(TEXT("site"), Object) ||
+				!(*Object)->TryGetNumberField(TEXT("latitude"), Latitude) ||
+				!(*Object)->TryGetNumberField(TEXT("longitude"), Longitude) ||
+				!(*Object)->TryGetNumberField(TEXT("utc_offset"), Offset) ||
+				!(*Object)->TryGetStringField(TEXT("daylight_saving"), Saving) ||
+				!(*Object)->TryGetNumberField(TEXT("north_bearing"), North) ||
+				!(*Object)->TryGetObjectField(TEXT("default_date"), Date) ||
+				!(*Date)->TryGetNumberField(TEXT("month"), Month) || !(*Date)->TryGetNumberField(TEXT("day"), Day))
+			{
+				return Fail(Error, TEXT("scene.json: the site is incomplete"));
+			}
+			const bool bUs = Saving == TEXT("us_canada"), bEu = Saving == TEXT("eu");
+			if (!(FMath::Abs(Latitude) <= 90e6 && FMath::Abs(Longitude) <= 180e6 && Offset >= -720 && Offset <= 840 &&
+					North >= 0 && North < 360e6 && Month >= 1 && Month <= 12 && Day >= 1 &&
+					Day <= FDateTime::DaysInMonth(2026, static_cast<int32>(Month))) ||
+				(!bUs && !bEu && Saving != TEXT("none")))
+			{
+				return Fail(Error, TEXT("scene.json: a value of the site is out of range"));
+			}
+			FSite Site;
+			Site.Latitude = Latitude / 1e6;
+			Site.Longitude = Longitude / 1e6;
+			Site.OffsetMinutes = static_cast<int32>(Offset);
+			Site.Saving = bUs ? EDaylightSaving::UsCanada : bEu ? EDaylightSaving::Eu : EDaylightSaving::None;
+			Site.NorthBearing = North / 1e6;
+			Site.Month = static_cast<int32>(Month);
+			Site.Day = static_cast<int32>(Day);
+			Out.Site = Site;
+			return true;
 		}
 
 		/** The variant slots, bookmarks and walk start; all may be absent. */
@@ -402,6 +445,10 @@ namespace ArchViz
 			}
 			Out.Lights.Add(MoveTemp(Light));
 		}
+		if (!ParseSite(*Root, Out, Error))
+		{
+			return false;
+		}
 		FObjects Materials;
 		if (Root->HasField(TEXT("materials")) && !Objects(*Root, TEXT("materials"), Materials))
 		{
@@ -439,6 +486,10 @@ namespace ArchViz
 				{
 					Item.Subject = Named->Name;
 				}
+			}
+			if (Item.Subject == TEXT("site"))
+			{
+				Item.Subject = TEXT("Site");
 			}
 			// null for a value with no default.
 			P->TryGetStringField(TEXT("proposed_display"), Item.Display);

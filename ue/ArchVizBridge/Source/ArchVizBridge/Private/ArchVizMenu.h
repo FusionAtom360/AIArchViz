@@ -44,6 +44,10 @@ private:
 	TSharedRef<SWidget> ControlsTab();
 	TSharedRef<SWidget> LightTab();
 	TSharedRef<SWidget> SunSection();
+	/** The Date and time side of the Sun section (T-603, mockups 22 and 24). */
+	TSharedRef<SWidget> ByDate();
+	/** The Direction side: bearing and elevation (T-602). */
+	TSharedRef<SWidget> ByDirection();
 	TSharedRef<SWidget> Lamps();
 	TSharedRef<SWidget> DisplayTab();
 	TSharedRef<SWidget> Picture();

@@ -8,6 +8,13 @@
 
 namespace ArchViz
 {
+	/** How the sun is set (T-603): the menu and a tap of T show the same. */
+	enum class ESunMode : uint8
+	{
+		Direction,
+		Clock,
+	};
+
 	/** Degrees. The default is the T-405b sun. */
 	struct FSun
 	{

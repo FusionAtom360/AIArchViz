@@ -1,4 +1,13 @@
 use super::*;
+use crate::document::{DaylightSaving, Microdegrees, UtcOffset};
+use crate::site::SetSite;
+
+fn stated_site<T>(value: T) -> Sourced<T> {
+    Sourced {
+        value,
+        source: Source::UserStated,
+    }
+}
 
 /// The middle rows of the table.
 pub(super) fn table_b(walls: [Uuid; 3], constraints: [Uuid; 3]) -> Vec<(Action, &'static str)> {
@@ -102,6 +111,18 @@ pub(super) fn table_b(walls: [Uuid; 3], constraints: [Uuid; 3]) -> Vec<(Action, 
                 default_unit: ProjectUnit::Feet,
             }),
             "Set the unit of bare numbers to feet",
+        ),
+        (
+            Action::SetSite(SetSite {
+                latitude: stated_site(Microdegrees(-33_870_000)),
+                longitude: stated_site(Microdegrees(151_210_000)),
+                utc_offset: stated_site(UtcOffset(600)),
+                daylight_saving: stated_site(DaylightSaving::None),
+                north_bearing: stated_site(Microdegrees(0)),
+                default_date: None,
+            }),
+            "Add site: latitude -33.87, longitude 151.21, UTC +10:00, no daylight saving, \
+             north 0\u{b0}, June 21 (Proposed)",
         ),
         (
             Action::CreateDatum(CreateDatum {

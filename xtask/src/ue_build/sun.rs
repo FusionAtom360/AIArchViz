@@ -10,10 +10,15 @@
 
 use std::path::Path;
 
-use archviz_core::{Document, Fixture, Length, OpeningKind, Uuid, VariantKind, VariantSlot};
+use archviz_core::{
+    DaylightSaving, Document, Fixture, Length, Microdegrees, MonthDay, OpeningKind, Site, Source,
+    Sourced, UtcOffset, Uuid, VariantKind, VariantSlot,
+};
 
 use super::color_temperature::{add, preset};
-use super::glass::{IN, bookmark, l_room, run_rendered, scratch, with_window, write};
+use super::glass::{
+    IN, bookmark, l_room, run_rendered, run_rendered_at, scratch, with_window, write,
+};
 
 fn inches(v: i64) -> Length {
     Length::from_nanometers(v * IN)
@@ -126,5 +131,56 @@ fn ue_sun_probe() -> Result<(), String> {
         &shots.join("editor.log"),
         true,
     )?;
+    std::fs::remove_dir_all(&work).map_err(|e| e.to_string())
+}
+
+/// Chicago, north at the top of the plan, June 21.
+fn site() -> Site {
+    fn stated<T>(value: T) -> Sourced<T> {
+        Sourced {
+            value,
+            source: Source::UserStated,
+        }
+    }
+    Site {
+        latitude: stated(Microdegrees(41_880_000)),
+        longitude: stated(Microdegrees(-87_630_000)),
+        utc_offset: stated(UtcOffset(-360)),
+        daylight_saving: stated(DaylightSaving::UsCanada),
+        north_bearing: stated(Microdegrees(0)),
+        default_date: stated(MonthDay { month: 6, day: 21 }),
+    }
+}
+
+/// The sun by date and time in the running game at 1280x720 and 1920x1080
+/// (T-603): T tapped and held, the HUD's line and the Light tab, with and
+/// without a site, pictured in `target/T-603`.
+#[cfg(windows)]
+#[test]
+#[ignore = "needs UE 5.8 and a GPU"]
+fn ue_clock_probe() -> Result<(), String> {
+    let root = crate::workspace_root();
+    let shots = root.join("target").join("T-603");
+    std::fs::create_dir_all(&shots).map_err(|e| e.to_string())?;
+    let work = scratch("clock-probe");
+    let (plain, sited) = (work.join("plain"), work.join("sited"));
+    let mut doc = room(l_room(&root, &work.join("work"))?)?;
+    write(&doc, &plain)?;
+    doc.site = Some(site());
+    write(&doc, &sited)?;
+    for size in [(1280, 720), (1920, 1080)] {
+        run_rendered_at(
+            &root,
+            "ClockProbe",
+            &[
+                ("ArchVizPackage", &sited),
+                ("ArchVizNoSitePackage", &plain),
+                ("ArchVizClockShots", &shots),
+            ],
+            &shots.join(format!("clock-{}.log", size.1)),
+            true,
+            size,
+        )?;
+    }
     std::fs::remove_dir_all(&work).map_err(|e| e.to_string())
 }

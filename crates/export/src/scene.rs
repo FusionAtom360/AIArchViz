@@ -17,12 +17,12 @@ use std::fmt;
 use std::path::Path;
 
 use archviz_core::{
-    Boundary, CanonicalError, ContentHash, Direction, Document, Fidelity, Length, LightKind,
-    MapKind, MaterialProblem, OPENING_GENERATORS, OpeningMaterial, PackageForm, RequiredParameter,
-    SlotProblem, Source, TextureProblem, Thousandths, Transparency, Uuid, VariantKind, WallSide,
-    footprint, height_range, material_package_form, material_problems, model_slot_problems,
-    opening_slot_material, package_form, proposed_items, texture_set_problems, to_canonical_json,
-    to_pretty_json,
+    Boundary, CanonicalError, ContentHash, DaylightSaving, Direction, Document, Fidelity, Length,
+    LightKind, MapKind, MaterialProblem, Microdegrees, MonthDay, OPENING_GENERATORS,
+    OpeningMaterial, PackageForm, RequiredParameter, SlotProblem, Source, TextureProblem,
+    Thousandths, Transparency, UtcOffset, Uuid, VariantKind, WallSide, footprint, height_range,
+    material_package_form, material_problems, model_slot_problems, opening_slot_material,
+    package_form, proposed_items, texture_set_problems, to_canonical_json, to_pretty_json,
 };
 use schemars::JsonSchema;
 use serde::Serialize;

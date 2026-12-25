@@ -30,12 +30,14 @@ mod furnishings;
 mod opening_style;
 mod primitives;
 mod rules_and_assets;
+mod site;
 mod structure;
 
 pub use furnishings::*;
 pub use opening_style::*;
 pub use primitives::*;
 pub use rules_and_assets::*;
+pub use site::*;
 pub use structure::*;
 
 /// A named viewpoint (12.6).
@@ -115,6 +117,9 @@ pub struct Document {
     pub schema_version: u32,
     pub project: Project,
     pub building: Building,
+    /// The site (T-603); absent from the file until the user adds one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site: Option<Site>,
     pub storeys: BTreeMap<Uuid, Storey>,
     pub datums: BTreeMap<Uuid, Datum>,
     pub nodes: BTreeMap<Uuid, Node>,
@@ -168,6 +173,7 @@ impl Document {
             schema_version: SCHEMA_VERSION,
             project,
             building,
+            site: None,
             storeys: BTreeMap::new(),
             datums: BTreeMap::new(),
             nodes: BTreeMap::new(),

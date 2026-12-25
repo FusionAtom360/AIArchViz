@@ -9,6 +9,8 @@ use archviz_core::ProjectUnit;
 use archviz_core::format_length;
 use eframe::egui;
 
+pub(crate) mod site;
+
 impl App {
     /// The Default unit row of the Project tab's Settings (T-333n (d)): the
     /// choice the project's name menu in the top bar also makes, proposed

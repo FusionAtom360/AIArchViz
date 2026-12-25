@@ -110,7 +110,7 @@ bool FArchVizMenuLightSunTest::RunTest(const FString&)
 	{
 		TestTrue(Text, Shows(*Pawn, Text));
 	}
-	TestFalse(TEXT("no date and time yet"), Shows(*Pawn, TEXT("Date and time")));
+	TestTrue(TEXT("beside Date and time (T-603)"), Shows(*Pawn, TEXT("Date and time")));
 
 	TSharedPtr<SSlider> Bearing = Slider(*this, *Pawn, TEXT("Bearing"));
 	TSharedPtr<SSlider> Elevation = Slider(*this, *Pawn, TEXT("Elevation"));

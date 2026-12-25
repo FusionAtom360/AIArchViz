@@ -37,6 +37,7 @@ Same look (egui dark theme, the app's own plan colors, plain widgets, no icons, 
 | 17-library-browser.svg | Library browser (T-571); see panel-inventory.md |
 | 20 to 27 (UE overlay) | The Unreal host: reticle, status lines, Esc menu; see ue-overlay-flow.md (approved, DEC-121) |
 | 28 to 30 (UE loading screen) | The Unreal host while it starts and loads a package; see ue-overlay-flow.md (approved, DEC-124) |
+| 31-site.svg | The Project tab's Site section: no site, add form, filled in, a wrong value (approved by the owner 2026-12-24; T-603, Q-436) |
 | import-flow.md | The import statechart, the built paths, open questions |
 | statecharts.md | Statecharts and event tables for the shell, plan tools, 3D controls, proposals, tabs |
 | panel-inventory.md | Every existing panel and dialog and where it goes |

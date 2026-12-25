@@ -115,6 +115,31 @@ public:
 	/** Turns the sun there, the bearing wrapped and the elevation clamped (T-565). */
 	void SetSun(double Bearing, double Elevation);
 
+	/** How the sun is set: by its direction, or by date and time (T-603). */
+	ArchViz::ESunMode SunMode() const { return Mode; }
+
+	/**
+	 * Changes the mode. The clock starts at the site's default date, 12:00;
+	 * going back to the direction leaves the sun where it is.
+	 */
+	void SetSunMode(ArchViz::ESunMode InMode);
+
+	/** Whether the package on screen has a site, which the clock needs. */
+	bool HasSite() const { return Result.Scene.Site.IsSet(); }
+
+	/** The clock's day of the year and minutes after midnight; meaningful with a site. */
+	int32 ClockDay() const { return Day; }
+	double ClockMinutes() const { return Minutes; }
+
+	/** Sets the clock and the sun with it: the day goes round the year, the time stops at midnight. */
+	void SetClock(int32 InDay, double InMinutes);
+
+	/** The default date, 12:00. */
+	void ResetClock();
+
+	/** The sun the clock gives, below the horizon as it is: bearing and elevation. */
+	ArchViz::FSun ClockSun() const;
+
 private:
 	/** Writes every slot's selection to selections.json; `Status` says why it cannot. */
 	bool WriteSelections(FString& Status) const;
@@ -145,6 +170,16 @@ private:
 
 	/** Kept while the viewer is: over a reload, not over a restart. */
 	ArchViz::FSun SunAt;
+
+	/** Kept, as SunAt is, over a reload and not over a restart. */
+	ArchViz::ESunMode Mode = ArchViz::ESunMode::Direction;
+	int32 Day = 0;
+	double Minutes = 720;
+	/** Whether the clock has been set from a site since the mode was chosen. */
+	bool bClockSet = false;
+
+	/** Turns the sun to the clock's time, in that mode and with a site. */
+	void ApplyClock();
 
 	/** A load begun: what it makes, beside the scene on screen. */
 	struct FPending;

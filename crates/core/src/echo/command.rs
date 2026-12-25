@@ -144,6 +144,15 @@ impl<'a> Names<'a> {
                 self.entity(a.selected, 0),
                 self.selection_target(a.slot)
             ),
+            Action::SetSite(a) => format!(
+                "{} site: {}",
+                if self.before.site.is_some() {
+                    "Edit"
+                } else {
+                    "Add"
+                },
+                crate::site::describe(a)
+            ),
             Action::SetProjectUnits(a) => format!(
                 "Set the unit of bare numbers to {}",
                 match a.default_unit {

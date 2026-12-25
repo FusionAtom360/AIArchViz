@@ -204,6 +204,7 @@ fn extend_baseline(baseline: &mut Document, document: &Document) {
         schema_version: _,
         project: _,
         building: _,
+        site: _,
         storeys,
         datums,
         nodes,

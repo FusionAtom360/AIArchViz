@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: MIT
-// The menu's Light tab (T-602, mockups 22, 24 and 25): the sun that T turns and
-// the lamps that E switches. "Date and time" waits for T-603.
+// The menu's Light tab (T-602, T-603, mockups 22, 24 and 25): the sun that T
+// moves, by date and time or by direction, and the lamps that E switches.
 
 #include "ArchVizMenu.h"
 
 #include "ArchVizMenuSlider.h"
 #include "ArchVizPawn.h"
+#include "ArchVizSolar.h"
 #include "ArchVizViewer.h"
 #include "Widgets/Layout/SScrollBox.h"
 
@@ -16,6 +17,9 @@ namespace
 	/** The elevations SetSun holds (T-565). */
 	constexpr double SunLowest = -18;
 	constexpr double SunSpan = 90 - SunLowest;
+	/** The time slider's range and step, in minutes. */
+	constexpr int32 TimeStep = 5;
+	constexpr float TimeSpan = 24 * 60 - TimeStep;
 
 	FString Degrees(double Value)
 	{
@@ -50,6 +54,123 @@ TSharedRef<SWidget> SArchVizMenu::SunSection()
 		Out->AddSlot().AutoHeight().Padding(0, 4)[ Text(TEXT("Off, no sky (-ArchVizNoSky)"), Bright) ];
 		return Out;
 	}
+	const bool bClock = Viewer->SunMode() == ArchViz::ESunMode::Clock;
+	const auto Mode = [this](ArchViz::ESunMode Picked) {
+		return [this, Picked]() {
+			Pawn->SetSunMode(Picked);
+			Refresh();
+		};
+	};
+	Out->AddSlot().AutoHeight().Padding(0, 0, 0, 0)
+	[
+		SNew(SHorizontalBox)
+		+ SHorizontalBox::Slot().FillWidth(1)
+		[
+			Choice(TEXT("SunByDate"), TEXT("Date and time"), bClock, Mode(ArchViz::ESunMode::Clock))
+		]
+		+ SHorizontalBox::Slot().FillWidth(1).Padding(2, 0, 0, 0)
+		[
+			Choice(TEXT("SunByDirection"), TEXT("Direction"), !bClock, Mode(ArchViz::ESunMode::Direction))
+		]
+	];
+	Out->AddSlot().AutoHeight()[ bClock ? ByDate() : ByDirection() ];
+	return Out;
+}
+
+TSharedRef<SWidget> SArchVizMenu::ByDate()
+{
+	const TSharedRef<SVerticalBox> Out = SNew(SVerticalBox);
+	const AArchVizViewer* Viewer = Pawn->GetViewer();
+	if (!Viewer->HasSite())
+	{
+		Out->AddSlot().AutoHeight().Padding(0, 18, 0, 0)[ Wrapped(TEXT("This project has no site."), Bright) ];
+		Out->AddSlot().AutoHeight().Padding(0, 6, 0, 0)
+		[
+			Wrapped(TEXT("Set the location and north in the app, on the Project tab, then export again."))
+		];
+		return Out;
+	}
+	const ArchViz::FSite& Site = *Viewer->Loaded().Scene.Site;
+	const TSharedRef<STextBlock> Date = Text(ArchViz::DateText(Viewer->ClockDay()), Bright);
+	const TSharedRef<STextBlock> Time = Text(ArchViz::TimeText(Viewer->ClockMinutes()), Bright);
+	const auto SunText = [](const ArchViz::FSun& Sun) {
+		return FString::Printf(TEXT("bearing %s, elevation %s"), *BearingText(Sun.Bearing), *Degrees(Sun.Elevation));
+	};
+	const TSharedRef<STextBlock> Sun = Text(SunText(Viewer->ClockSun()));
+	const TWeakObjectPtr<AArchVizPawn> Player = Pawn;
+	const auto Seen = [Player]() { return Player.IsValid() ? Player->GetViewer() : nullptr; };
+	const auto Show = [Seen, Date, Time, Sun, SunText]() {
+		if (const AArchVizViewer* Now = Seen())
+		{
+			Date->SetText(FText::FromString(ArchViz::DateText(Now->ClockDay())));
+			Time->SetText(FText::FromString(ArchViz::TimeText(Now->ClockMinutes())));
+			Sun->SetText(FText::FromString(SunText(Now->ClockSun())));
+		}
+	};
+	const auto Held = [this](bool bHeld) { SetAdjusting(bHeld); };
+	Out->AddSlot().AutoHeight().Padding(0, 16, 0, 0)
+	[
+		SliderRow(TEXT("Date"),
+			Slider(TEXT("Date"),
+				[Seen]() { return Seen() ? Seen()->ClockDay() / 364.0f : 0.0f; },
+				[Player, Seen, Show](float At) {
+					if (Player.IsValid() && Seen())
+					{
+						Player->SetClock(FMath::RoundToInt32(At * 364), Seen()->ClockMinutes());
+						Show();
+					}
+				},
+				[]() {}, Held),
+			Date)
+	];
+	Out->AddSlot().AutoHeight()
+	[
+		SliderRow(TEXT("Time"),
+			Slider(TEXT("Time"),
+				[Seen]() { return Seen() ? static_cast<float>(Seen()->ClockMinutes() / TimeSpan) : 0.0f; },
+				[Player, Seen, Show](float At) {
+					if (Player.IsValid() && Seen())
+					{
+						const int32 Step = FMath::RoundToInt32(At * TimeSpan / TimeStep);
+						Player->SetClock(Seen()->ClockDay(), Step * TimeStep);
+						Show();
+					}
+				},
+				[]() {}, Held),
+			Time)
+	];
+	const auto Row = [](const TCHAR* Label, const TSharedRef<SWidget>& Value) {
+		return SNew(SBox)
+			.HeightOverride(24)
+			[
+				SNew(SHorizontalBox)
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)
+				[
+					SNew(SBox).WidthOverride(100)[ Text(Label) ]
+				]
+				+ SHorizontalBox::Slot().AutoWidth().VAlign(VAlign_Center)[ Value ]
+			];
+	};
+	Out->AddSlot().AutoHeight().Padding(0, 8, 0, 0)[ Row(TEXT("Site"), Text(ArchViz::SiteText(Site))) ];
+	Out->AddSlot().AutoHeight()[ Row(TEXT("Sun"), Sun) ];
+	Out->AddSlot().AutoHeight().HAlign(HAlign_Left).Padding(0, 6, 0, 0)
+	[
+		SNew(SBox)
+		.WidthOverride(130)
+		[
+			Choice(TEXT("DefaultSun"), TEXT("Default sun"), false, [this]() {
+				Pawn->SunReset();
+				Refresh();
+			}, 28)
+		]
+	];
+	return Out;
+}
+
+TSharedRef<SWidget> SArchVizMenu::ByDirection()
+{
+	const TSharedRef<SVerticalBox> Out = SNew(SVerticalBox);
+	const AArchVizViewer* Viewer = Pawn->GetViewer();
 	const TSharedRef<STextBlock> Bearing = Text(BearingText(Viewer->Sun().Bearing), Bright);
 	const TSharedRef<STextBlock> Elevation = Text(Degrees(Viewer->Sun().Elevation), Bright);
 	const TWeakObjectPtr<AArchVizPawn> Player = Pawn;

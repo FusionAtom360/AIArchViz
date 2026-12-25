@@ -40,6 +40,22 @@ pub struct SceneProject {
     pub name: String,
 }
 
+/// The document's site, its values without their sources.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneSite {
+    /// Millionths of a degree, south negative.
+    pub latitude: Microdegrees,
+    /// Millionths of a degree, west negative.
+    pub longitude: Microdegrees,
+    /// Standard time's offset from UTC in minutes.
+    pub utc_offset: UtcOffset,
+    pub daylight_saving: DaylightSaving,
+    /// Millionths of a degree clockwise from true north to plan +Y.
+    pub north_bearing: Microdegrees,
+    pub default_date: MonthDay,
+}
+
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SceneStorey {
@@ -293,6 +309,10 @@ pub struct Scene {
     pub unit: Unit,
     pub coordinate_system: CoordinateSystem,
     pub project: SceneProject,
+    /// Where the building stands, for the sun by date and time (T-603);
+    /// absent while the document has no site.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub site: Option<SceneSite>,
     pub storeys: Vec<SceneStorey>,
     pub fiducials: Vec<Fiducial>,
     pub elements: Vec<SceneElement>,

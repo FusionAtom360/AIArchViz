@@ -210,6 +210,14 @@ fn row(doc: &Document, p: &serde_json::Value) -> Row {
         Some(shown) => format!("{shown} proposed, {confirm}"),
         None => "needs a value".to_string(),
     };
+    if collection == "site" {
+        // The boxes are on the Project tab, so Select has nothing to pick.
+        let name = field.trim_start_matches('/').replace('_', " ");
+        return Row {
+            sentence: format!("Site {name}: {what}"),
+            select: None,
+        };
+    }
     if let Some(row) = entity.and_then(|id| match collection {
         "nodes" => node_row(doc, id, field, &what),
         "constraints" => doc.constraints.get(&id).map(|c| Row {

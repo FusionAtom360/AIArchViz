@@ -51,13 +51,15 @@ fn open_sections_and_a_selection_keep_the_panel_width() {
     let (ctx, mut app) = open_shop(&"q".repeat(120));
     let first = width(&ctx, &mut app);
     app.panel.tab = Tab::Project;
+    // From the bottom up, so no header is pushed off the window before its turn.
     for header in [
-        "Versions",
-        "Last change",
-        "Storey settings",
-        "Assets and spending",
-        "Settings",
         "Project contents",
+        "Settings",
+        "Assets and spending",
+        "Site",
+        "Storey settings",
+        "Last change",
+        "Versions",
     ] {
         click_in(&ctx, &mut app, SIZE, header);
         let now = width(&ctx, &mut app);

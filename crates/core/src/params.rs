@@ -228,6 +228,7 @@ pub fn required_parameters(document: &Document) -> Result<Vec<RequiredParameter>
             }
         }
     }
+    out.extend(crate::site::proposed(document));
     Ok(out)
 }
 
