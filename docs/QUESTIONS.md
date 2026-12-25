@@ -2510,3 +2510,10 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - A: keep the box; ask only when the model is larger (DEC-454).
   - B: when the box was read from the file, set it to the new file's size.
 - Recommendation: A. The box drives clearances and the plan; it changes only when the user says so.
+
+## Q-526: Are the softer thin shadows under MegaLights acceptable? (T-672) (status: open)
+- Context: with MegaLights on, the ray-traced shadows that the shop's tube lamps cast through the wire shelves lose the fine grid that the shadow maps drew (DEC-466).
+  - (a) Keep it: long lamps cast soft shadows, and the frame is about 13 ms faster on the shop at 1920x1080.
+  - (b) `r.MegaLights.DefaultShadowMethod=1`: MegaLights with shadow maps. It keeps their sharper shadows and pays their per-lamp cost again; not measured.
+  - (c) MegaLights off (DEC-78).
+- Recommendation: (a). The branch has it.

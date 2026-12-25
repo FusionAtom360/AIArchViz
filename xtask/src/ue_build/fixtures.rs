@@ -242,6 +242,23 @@ fn the_host_shadows_a_room_of_many_fixtures() -> Result<(), String> {
     Ok(())
 }
 
+/// The owner turned MegaLights on by default (T-672, DEC-466).
+#[test]
+fn the_host_lights_with_megalights() -> Result<(), String> {
+    let config = crate::workspace_root()
+        .join("ue")
+        .join("ArchVizHost")
+        .join("Config")
+        .join("DefaultEngine.ini");
+    let text = std::fs::read_to_string(&config).map_err(|e| e.to_string())?;
+    assert!(
+        text.lines()
+            .any(|l| l.trim() == "r.MegaLights.EnableForProject=True"),
+        "MegaLights is not on"
+    );
+    Ok(())
+}
+
 /// Splotches on a lamp-lit wall are the noise of Lumen's screen probes. Four
 /// times the directions from a quarter of the probes takes them off for the
 /// same number of rays (T-612). The engine's scalability sets both, and the

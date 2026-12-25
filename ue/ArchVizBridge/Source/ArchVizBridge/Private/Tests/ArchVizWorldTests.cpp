@@ -107,6 +107,8 @@ bool FArchVizLumenTest::RunTest(const FString&)
 	TestEqual(TEXT("Lumen reflections"), Value(TEXT("r.ReflectionMethod")), 1);
 	TestEqual(TEXT("mesh distance fields"), Value(TEXT("r.GenerateMeshDistanceFields")), 1);
 	TestEqual(TEXT("virtual shadow maps"), Value(TEXT("r.Shadow.Virtual.Enable")), 1);
+	// On by the owner's choice (DEC-466).
+	TestEqual(TEXT("MegaLights"), Value(TEXT("r.MegaLights.EnableForProject")), 1);
 	return true;
 }
 

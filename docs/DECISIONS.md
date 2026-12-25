@@ -888,6 +888,7 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 
 - Rationale: with 24 fixtures MegaLights is about a quarter faster than the table's "off" rows, and the pictures look alike (slightly grainier). With 6 the two are the same within the runs' noise. It is not taken because the one editor probe run made with it on ended in an access violation in the renderer (`UnrealEditor-Renderer`, no engine symbols here, so the cause is not known). The packaged runs with it on did not crash. The owner may prefer the speed.
 - To try it: `-dpcvars=r.MegaLights.EnableForProject=1`.
+- Changed later: T-672 turns MegaLights on, at the owner's request (DEC-466).
 
 ## DEC-73: A placed item is dimensioned only when the user asks
 - Date: 2026-12-22
@@ -1983,3 +1984,27 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - The declared size stays, also when it was read from the file at import: a smaller model stands smaller in its box.
   - A model more than 2% larger than the box of a type that uses it is asked about as at import: "Grow the box" (only the boxes it exceeds; authority CAD), "Scale the model down" (into the smallest box) or "Cancel". A box that would break a model variant's footprint is refused.
   - A texture set is converted at the tile size of a material that uses it; an aspect more than 2% off is refused, as at import.
+
+## DEC-466: MegaLights is on by default (T-672)
+- Date: 2026-12-25
+- Task or spike: T-672
+- Spec section: 12.2. It reverses DEC-78. docs/SPEC.md is not edited.
+- Status: approved (owner, 2026-12-25: "Add a task to enable MegaLights by default and run it first.").
+- Decision: `r.MegaLights.EnableForProject=True` in the host's DefaultEngine.ini. The one-pass shadow limit of 32 stays for the path without MegaLights. `-dpcvars=r.MegaLights.EnableForProject=0` turns it off for one run.
+- Measured off and on: packaged Development build of this task, RTX 4050 Laptop 6 GB, vsync off, no frame cap, `ArchViz.FrameSweep` (standing, then turning and stepping) at every viewpoint. Scenes: a copy of the owner's shop (21 lights, four viewpoints added to the copy) and the room of 24 fixtures (`target/g20-24`, 5 viewpoints). Render scale as shipped (DEC-368). A stuck UnrealEditor-Cmd of an earlier task kept about 0.4 of one core busy during every run. Median frame ms (p99) / median GPU ms:
+
+| Scene, window | Off | On |
+|---|---|---|
+| Shop, 1920x1080 | 41.5 (68) / 39.9 | 28.8 (58) / 26.5 |
+| 24 fixtures, 1920x1080 | 24.5 (78) / 22.1 | 20.3 (75) / 17.5 |
+| Shop, 1372x857, run 1 | 40.0 (165) / 33.4 | 26.8 (118) / 23.3 |
+| Shop, 1372x857, run 2 | 38.5 (77) / 34.9 | 26.1 (70) / 22.9 |
+| 24 fixtures, 1372x857, run 1 | 23.1 (104) / 18.6 | 18.8 (68) / 15.3 |
+| 24 fixtures, 1372x857, run 2 | 22.2 (85) / 18.9 | 18.6 (64) / 15.4 |
+
+- Against 60 fps (16.7 ms, the owner's goal for T-673): not reached at 1920x1080 in either scene, off or on. Frames longer than 33 ms are common in both settings.
+- GPU passes on the shop (CSV GPU stats, the flicker runs, median ms, off to on): ShadowDepths 16.8 to 3.7, Lights 8.6 to none, MegaLights none to 2.7, LumenReflections 0.6 to 7.5. The last rise is not explained; it is for T-673.
+- Flicker while standing (`ArchViz.NoiseSweep`, 8 captures a view at 1920x1080): the mean change of a pixel between captures was 0.23 to 0.27 of 255 off and 0.23 to 0.26 on in the shop, 0.19 to 0.21 and 0.20 to 0.21 with 24 fixtures. Pixels ranging over 24 of 255: at most 0.07% off, 0.04% on. No flicker was found standing still. In pictures taken while turning, those with MegaLights on were no worse; the shadows with it off were more smeared. Flicker was not judged by eye in motion.
+- Visible difference: shadows of thin things from the tube lamps are softer with MegaLights on. On the shop's wall the grid of the wire shelves and the outline of the grinder stands, sharp with it off, are mostly gone (Q-526). Elsewhere, and in the 24-fixture room, the pictures look alike. No dark fixtures, angular banding or odd lighting as at gate G-8.
+- Crashes: none in the packaged viewer's frame sweeps (twelve runs, six with it on). The rendered editor probes ran with it on, the fixture probe (DEC-78's crash was in an editor probe) three times: all 17 runs passed (the 86 `ue_automation` tests, fixture, glass, indirect, exposure, color temperature, sun, clock, hud, menu, menu tabs, loading, reload shots, reload memory, packaged L-room), with no access violation or fatal error in their logs. Runs that quit while a CSV profile capture was still running exited with code 777003 after closing the log, off and on alike; without the capture they exit 0.
+- Also seen: five reloads of the shop copy in the editor at 1920x1080 with it on stayed at 4196 MB of video memory, 22 to 24 ms a frame.

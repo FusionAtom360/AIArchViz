@@ -1916,6 +1916,21 @@ Added at the owner's request ("yes, add those three tasks and do them next"). T-
 - Build: the reload is done in steps, as the first load is (T-605), with the progress drawn as the mockup shows it over the old scene, which keeps rendering until the new one takes its place.
 - Done when: automation tests cover the steps, a failed reload and a reload of a package still being written; screenshots at 1280x720 and 1920x1080.
 
+### The owner's UE tasks of 2026-12-25
+
+Added at the owner's request: "Add a task to enable MegaLights by default and run it first. Also, prioritize tasks that directly reflect on the finished product in UE and let me know when those are all done (e.g. default door materials, garage door rails, door interaction). After that, add a task to try different frame rate optimizations without sacrificing quality (record `stat gpu` and `stat fps` results in the test project shop scene and act to optimize where the gpu time goes)." T-672 first, then the tasks seen in the finished UE product, then T-673.
+
+**T-672 MegaLights on by default.** Spec 12.2; DEC-466. Reverses DEC-78.
+
+- Build: turn MegaLights on in the host's settings. Check what DEC-78 and gate G-8 reported (an access violation in the renderer, flicker, odd lighting) in the rendered probes and the packaged viewer, on a copy of the shop and the room of 24 fixtures. A crash that repeats stops the task.
+- Done when: a test finds the setting on; frame times and screenshots with MegaLights off and on are recorded in DECISIONS.md, with every crash and visible difference.
+
+**T-673 Frame rate optimizations without sacrificing quality.** Spec 12.3. Runs after the owner's UE tasks that are seen in the finished product.
+
+- Goal, the owner's (2026-12-25): "For optimization: goal is 60fps 1080p on this machine."
+- Build: record `stat gpu` and `stat fps` on the test project's shop scene (on a copy), then act on where the GPU time goes. No change that lowers the quality of the picture.
+- Done when: before and after `stat gpu` and `stat fps` results and screenshots are recorded in DECISIONS.md.
+
 | REVIEW-5 finding | Task |
 | --- | --- |
 | H-1 | T-649, before T-631; T-667 for the auto-commit level |
