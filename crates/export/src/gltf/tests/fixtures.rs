@@ -243,6 +243,7 @@ pub(crate) fn l_room(with_openings: bool) -> Document {
         uid(14, 0),
         Occurrence {
             label: eq.allocate("EQ").unwrap_or_else(|_| unreachable!()),
+            name: None,
             storey,
             element_type: marker,
             placement: Placement::Floor {

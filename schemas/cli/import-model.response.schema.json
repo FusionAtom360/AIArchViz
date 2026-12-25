@@ -1708,6 +1708,31 @@
             "idempotency_key"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/RenameEntity"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "rename_entity",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -4808,6 +4833,25 @@
       },
       "required": [
         "feature"
+      ],
+      "type": "object"
+    },
+    "RenameEntity": {
+      "additionalProperties": false,
+      "description": "Gives an element type, a material or an equipment item a name. An item's\nown name overrides its type's; null takes it off the item again. A type\nand a material always have a name.",
+      "properties": {
+        "entity": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "name": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      },
+      "required": [
+        "entity"
       ],
       "type": "object"
     },

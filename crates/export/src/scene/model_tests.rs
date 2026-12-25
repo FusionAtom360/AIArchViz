@@ -69,6 +69,7 @@ fn asset(hash: ContentHash, may_package: bool) -> Asset {
 fn floor_item(label: &str, element_type: Uuid, x: i64, turns: u8) -> Occurrence {
     Occurrence {
         label: Label::try_from(label.to_string()).unwrap(),
+        name: None,
         storey: uid(8, 0),
         element_type,
         placement: Placement::Floor {
@@ -325,4 +326,5 @@ fn a_model_larger_than_its_declared_size_is_an_error() {
     assert!(e.contains("Mill") && e.contains("width"), "{e}");
 }
 
+mod names;
 mod seat;

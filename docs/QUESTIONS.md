@@ -2477,3 +2477,10 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - (a) add `export_ifc`, which waits for the user's Confirm like the other two;
   - (b) leave IFC to the app and the CLI, as GLB is.
 - Recommendation: (a). The task asks for it and nothing is written without Confirm.
+
+## Q-491: Should a texture set have a name of its own? (T-618) (status: open)
+- Spec: 10 (an Asset has a kind, hash, source, license and fidelity, no name). T-618 says "rename library assets".
+- Today: the Textures tab lists a texture set under its material's name, or "Texture set 1a2b3c4d" if no material uses it.
+- A: no name of its own; renaming the material renames the row. This is what was built.
+- B: an optional name on the Asset, renamed on the Textures tab.
+- Recommendation: A. Every import makes a material with the set, so a second name would mostly repeat it.

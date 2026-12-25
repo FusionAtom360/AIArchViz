@@ -212,6 +212,7 @@ pub fn place_occurrence(
         id,
         Occurrence {
             label,
+            name: None,
             storey: a.storey,
             element_type: a.element_type,
             placement: a.placement,

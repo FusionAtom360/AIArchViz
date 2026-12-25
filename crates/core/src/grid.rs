@@ -159,6 +159,7 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
         | Action::SetProjectUnits(_)
         | Action::SetSite(_)
         | Action::SetWalkStart(_)
+        | Action::RenameEntity(_)
         | Action::CreateDatum(_) => {}
         // A stated parameter is the user's; a default is filled in later.
         Action::ApplyOperator(a) => {

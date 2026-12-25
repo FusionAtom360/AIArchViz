@@ -181,6 +181,35 @@ bool FArchVizSceneTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArchVizItemNameTest, "ArchViz.ItemNames", TestFlags)
+
+bool FArchVizItemNameTest::RunTest(const FString&)
+{
+	// T-618: `name` is the label, or the item's own name.
+	const TCHAR* Json = TEXT("{\"schema_version\":1,\"unit\":\"nanometer\","
+		"\"coordinate_system\":{\"handedness\":\"right\"},\"fiducials\":[],\"elements\":["
+		"{\"id\":\"a\",\"kind\":\"occurrence\",\"label\":\"EQ-001\",\"name\":\"Old Reliable\","
+		"\"translation\":[0,0,0],\"occurrence\":{\"element_type\":\"t\"},\"material_slots\":{},\"collision\":[]},"
+		"{\"id\":\"b\",\"kind\":\"occurrence\",\"label\":\"EQ-002\",\"name\":\"EQ-002\","
+		"\"translation\":[0,0,0],\"occurrence\":{\"element_type\":\"t\"},\"material_slots\":{},\"collision\":[]}],"
+		"\"proposed_items\":[{\"entity\":\"a\",\"label\":\"EQ-001\",\"field\":\"/clearance/front\","
+		"\"proposed_display\":\"1'\"},{\"entity\":\"b\",\"label\":\"EQ-002\",\"field\":\"/clearance/front\","
+		"\"proposed_display\":\"1'\"}]}");
+	ArchViz::FScene Scene;
+	FString Error;
+	if (!TestTrue(*Error, ArchViz::ParseScene(Json, Scene, Error)) ||
+		!TestEqual(TEXT("elements"), Scene.Elements.Num(), 2) ||
+		!TestEqual(TEXT("proposed"), Scene.Proposed.Num(), 2))
+	{
+		return false;
+	}
+	TestEqual(TEXT("own name and label"), Scene.Elements[0].Title(), FString(TEXT("Old Reliable (EQ-001)")));
+	TestEqual(TEXT("label alone"), Scene.Elements[1].Title(), FString(TEXT("EQ-002")));
+	TestEqual(TEXT("the Proposed list names it"), Scene.Proposed[0].Subject, FString(TEXT("Old Reliable (EQ-001)")));
+	TestEqual(TEXT("or its label"), Scene.Proposed[1].Subject, FString(TEXT("EQ-002")));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArchVizLoaderTest, "ArchViz.Loader", TestFlags)
 
 bool FArchVizLoaderTest::RunTest(const FString&)

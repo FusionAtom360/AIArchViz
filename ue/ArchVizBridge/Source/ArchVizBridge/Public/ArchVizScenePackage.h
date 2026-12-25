@@ -37,6 +37,14 @@ namespace ArchViz
 		FString Kind;
 		/** The human label (W-007, EQ-012); empty without one. */
 		FString Label;
+		/** An item's own name (T-618), which scene.json's `name` holds in
+		 * place of the label; empty without one. */
+		FString Name;
+		/** The label, after the own name when there is one; empty without a label. */
+		FString Title() const
+		{
+			return Name.IsEmpty() ? Label : FString::Printf(TEXT("%s (%s)"), *Name, *Label);
+		}
 		/** An occurrence's model is Generated (spec 12.4). */
 		bool bGenerated = false;
 		/** A catalog light fixture: scene.json's `casts_shadow` is false (T-560). */

@@ -97,6 +97,17 @@ impl<'a> Names<'a> {
         format!("Set {}: {}", self.entity(a.material, 0), parts.join("; "))
     }
 
+    /// `Rename material "Oak" to "White oak"`, `Name EQ-001 "Shop saw"`.
+    pub(super) fn rename_entity(&self, a: &crate::rename::RenameEntity) -> String {
+        let what = self.entity(a.entity, 0);
+        let item = self.get(|x| &x.occurrences, a.entity).is_some();
+        match &a.name {
+            Some(name) if item => format!("Name {what} {name:?}"),
+            Some(name) => format!("Rename {what} to {name:?}"),
+            None => format!("Clear the name of {what}"),
+        }
+    }
+
     pub(super) fn add_constraint(&self, a: &AddConstraint) -> String {
         let mut text = match &a.kind {
             ConstraintKind::Distance {

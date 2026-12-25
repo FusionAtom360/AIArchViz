@@ -59,6 +59,10 @@ pub(super) const OFFERED: &[&str] = &[
 #[cfg(test)]
 const WITHHELD: &[(&str, &str)] = &[
     (
+        "rename_entity",
+        "the audit does not offer it: the user names things (T-618, DEC-434)",
+    ),
+    (
         "set_camera_bookmark",
         "the audit does not offer it: a viewpoint's place is a coordinate (T-639, DEC-190, P2)",
     ),

@@ -60,6 +60,7 @@ pub enum Action {
     SetSurfaceMaterial(SetSurfaceMaterial),
     SetCameraBookmark(SetCameraBookmark),
     SetWalkStart(SetWalkStart),
+    RenameEntity(RenameEntity),
 }
 
 impl Action {
@@ -115,6 +116,7 @@ impl Action {
             Action::SetSurfaceMaterial(_) => "set_surface_material",
             Action::SetCameraBookmark(_) => "set_camera_bookmark",
             Action::SetWalkStart(_) => "set_walk_start",
+            Action::RenameEntity(_) => "rename_entity",
         }
     }
 }

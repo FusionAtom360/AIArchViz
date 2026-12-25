@@ -212,6 +212,7 @@ pub(super) fn plan() -> Document {
             uid(14, n),
             Occurrence {
                 label: eq.allocate(prefix).unwrap_or_else(|_| unreachable!()),
+                name: None,
                 storey,
                 element_type: bench_type,
                 placement,

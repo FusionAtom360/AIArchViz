@@ -70,6 +70,7 @@ impl App {
             .item_shape(id)
             .map_or_else(|| o.label.to_string(), |item| crate::names::title(&item));
         header(ui, &title, &format!("Equipment, {storey}"));
+        self.equipment_name(ui, &doc, id);
         self.equipment_type(ui, &doc, id);
         self.equipment_geometry(ui, &doc, id);
         self.equipment_variants(ui, &doc, id);
@@ -266,6 +267,9 @@ impl App {
 mod color_temperature;
 #[cfg(test)]
 mod color_temperature_tests;
+mod name;
+#[cfg(test)]
+mod name_tests;
 #[cfg(test)]
 mod tests;
 mod types;

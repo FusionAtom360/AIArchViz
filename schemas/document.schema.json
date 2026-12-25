@@ -1423,6 +1423,13 @@
             }
           ]
         },
+        "name": {
+          "description": "Its own name, which overrides its type's (T-618). Absent without one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
         "overlap_allowed": {
           "description": "May overlap walls and other occurrences without a violation (7.7, Q-32).",
           "type": "boolean"

@@ -13,6 +13,7 @@ use crate::document::{
 use crate::identity::{Label, Uuid};
 use crate::items::{Rect, clearance_zone, footprint};
 use crate::length::Length;
+use crate::rename::RenameEntity;
 use crate::solver::{LayerA, Solver};
 use crate::variant_slot::SetVariantSlot;
 
@@ -153,6 +154,13 @@ impl CopiedItem {
             overlap_allowed: item.overlap_allowed,
             light: item.light.clone(),
         })];
+        // Its own name too (T-618, DEC-435).
+        if let Some(name) = &item.name {
+            actions.push(Action::RenameEntity(RenameEntity {
+                entity: id,
+                name: Some(name.clone()),
+            }));
+        }
         actions.extend(self.choices.iter().map(|(kind, options, selected)| {
             Action::SetVariantSlot(SetVariantSlot {
                 slot: None,

@@ -2,6 +2,7 @@
 //! the first needs.
 
 use super::*;
+use crate::rename::RenameEntity;
 use crate::set_type::SetOccurrenceType;
 use crate::surface::SetSurfaceMaterial;
 use crate::viewpoint::{SetCameraBookmark, SetWalkStart};
@@ -44,7 +45,19 @@ pub(super) fn table_d(doc: &mut Document) -> Vec<(Action, &'static str)> {
             eye_height,
         })
     };
+    let rename = |entity, name: Option<&str>| {
+        Action::RenameEntity(RenameEntity {
+            entity,
+            name: name.map(str::to_string),
+        })
+    };
     vec![
+        (
+            rename(OAK, Some("White oak")),
+            r#"Rename material "Oak" to "White oak""#,
+        ),
+        (rename(SAW, Some("Shop saw")), r#"Name EQ-001 "Shop saw""#),
+        (rename(SAW, None), "Clear the name of EQ-001"),
         (
             save(None, "Entry", None),
             "Create camera bookmark \"Entry\" on storey \"Ground\" at (1'-0\", 2'-0\"), \

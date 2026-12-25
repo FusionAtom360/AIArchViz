@@ -126,6 +126,7 @@ pub(crate) fn put(doc: &mut Document, n: u8, placement: Placement, center: (i64,
         id,
         Occurrence {
             label: labels.allocate("EQ").unwrap_or_else(|_| unreachable!()),
+            name: None,
             storey: STOREY,
             element_type: BOX,
             placement,

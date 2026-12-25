@@ -71,6 +71,7 @@ pub(super) fn scene_doc() -> Document {
         uid(14, 1),
         Occurrence {
             label: Label::try_from("EQ-002".to_string()).unwrap_or_else(|e| panic!("{e}")),
+            name: None,
             storey: uid(8, 0),
             element_type: uid(13, 1),
             placement: Placement::CeilingMounted {

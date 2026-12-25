@@ -330,6 +330,7 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
             crate::viewpoint::set_camera_bookmark(&mut doc, args, new_id(0))?;
         }
         Action::SetWalkStart(args) => crate::viewpoint::set_walk_start(&mut doc, args)?,
+        Action::RenameEntity(args) => crate::rename::rename_entity(&mut doc, args)?,
     }
     crate::exportable::check_changed(document, &doc)?;
     Ok(doc)

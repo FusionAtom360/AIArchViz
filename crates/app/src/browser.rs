@@ -9,8 +9,8 @@ use std::collections::BTreeSet;
 use archviz_cli::acquire::LibraryEntry;
 use archviz_converters::TextureConfig;
 use archviz_core::{
-    Action, Authority, DeleteEntity, EntitySet, InputContext, ProjectUnit, SetMaterial, TileSize,
-    Uuid, format_length, parse_length,
+    Action, Authority, DeleteEntity, EntitySet, InputContext, ProjectUnit, RenameEntity,
+    SetMaterial, TileSize, Uuid, format_length, parse_length,
 };
 use eframe::egui;
 
@@ -52,7 +52,8 @@ pub(crate) enum Layout {
 /// What the detail pane's boxes hold, and the values they were filled from.
 #[derive(Default)]
 pub(crate) struct Edit {
-    from: Option<(Key, Option<items::Size>, Option<String>)>,
+    from: Option<(Key, String, Option<items::Size>, Option<String>)>,
+    pub(crate) name: String,
     pub(crate) width: String,
     pub(crate) height: String,
     pub(crate) category: String,
@@ -61,7 +62,12 @@ pub(crate) struct Edit {
 impl Edit {
     /// Refills the boxes when another item is shown or its values changed.
     fn follow(&mut self, item: &Item) {
-        let from = (item.key.clone(), item.size.clone(), item.category.clone());
+        let from = (
+            item.key.clone(),
+            item.name.clone(),
+            item.size.clone(),
+            item.category.clone(),
+        );
         if self.from.as_ref() == Some(&from) {
             return;
         }
@@ -69,6 +75,7 @@ impl Edit {
             Some(items::Size::Tile(t)) => (format_length(t.width), format_length(t.height)),
             _ => Default::default(),
         };
+        self.name.clone_from(&item.name);
         self.category = item.category.clone().unwrap_or_default();
         self.from = Some(from);
     }
@@ -115,6 +122,7 @@ pub(crate) enum Browse {
     Select(Entity),
     TileSize(Uuid),
     Category(Uuid),
+    Rename(Uuid),
     Remove(BTreeSet<Uuid>),
     /// "Place" on a model, "Apply" on a material (T-592).
     Place(Key),
@@ -250,6 +258,7 @@ impl App {
                 self.import_ui.library.open = false;
             }
             Browse::TileSize(material) => self.propose_tile_size(material),
+            Browse::Rename(entity) => self.propose_rename(entity),
             Browse::Category(material) => {
                 let category = self.browser.edit.category.trim().to_string();
                 let action = Action::SetMaterial(SetMaterial {
@@ -269,6 +278,20 @@ impl App {
         if !had_proposal && self.pending.is_some() {
             self.import_ui.library.open = false;
         }
+    }
+
+    /// The name box of the detail pane, as a proposal (T-618).
+    fn propose_rename(&mut self, entity: Uuid) {
+        let name = self.browser.edit.name.trim().to_string();
+        if name.is_empty() {
+            self.message = "Rename: a name cannot be blank".to_string();
+            return;
+        }
+        let action = Action::RenameEntity(RenameEntity {
+            entity,
+            name: Some(name),
+        });
+        self.propose_actions("Rename", vec![action]);
     }
 
     fn propose_tile_size(&mut self, material: Uuid) {

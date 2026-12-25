@@ -17,8 +17,8 @@ namespace ArchViz
 			Out.Add({ Item.Subject, Kind, Path.Replace(TEXT("/"), TEXT(" ")),
 				Item.Display.IsEmpty() ? FString(TEXT("not set")) : Item.Display });
 		}
-		const auto Name = [](const FElement& Element) -> const FString& {
-			return Element.Label.IsEmpty() ? Element.Id : Element.Label;
+		const auto Name = [](const FElement& Element) -> FString {
+			return Element.Label.IsEmpty() ? Element.Id : Element.Title();
 		};
 		for (const FElement& Element : Scene.Elements)
 		{

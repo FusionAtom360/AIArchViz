@@ -101,6 +101,7 @@ fn case_d_fixed_obstructions_refuse() -> Result<(), MoveError> {
         panel,
         Occurrence {
             label: labels.allocate("EQ").unwrap_or_else(|_| unreachable!()),
+            name: None,
             storey: STOREY,
             element_type: box_type,
             placement: Placement::WallMounted {
@@ -139,6 +140,7 @@ fn case_d_fixed_obstructions_refuse() -> Result<(), MoveError> {
         column,
         Occurrence {
             label: labels.allocate("EQ").unwrap_or_else(|_| unreachable!()),
+            name: None,
             storey: STOREY,
             element_type: box_type,
             placement: Placement::Floor {
@@ -247,6 +249,7 @@ fn openings_and_occurrences_move_to_a_target() -> Result<(), MoveError> {
         bench,
         Occurrence {
             label: labels.allocate("EQ").unwrap_or_else(|_| unreachable!()),
+            name: None,
             storey: STOREY,
             element_type: box_type,
             placement: Placement::Floor {

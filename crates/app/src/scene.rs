@@ -364,9 +364,8 @@ impl Scene {
                 id: *id,
                 label: o.label.to_string(),
                 name: doc
-                    .element_types
-                    .get(&o.element_type)
-                    .map_or_else(|| o.label.to_string(), |t| t.name.clone()),
+                    .item_name(*id)
+                    .map_or_else(|| o.label.to_string(), str::to_string),
                 rect: (xy(&r.min), xy(&r.max)),
                 center: xy(&o.center),
                 along,

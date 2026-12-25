@@ -207,6 +207,7 @@ pub(crate) fn five_hundred_mixed() -> Result<Document, String> {
             item,
             Occurrence {
                 label: labels.allocate("EQ").map_err(|e| e.to_string())?,
+                name: None,
                 storey: id("storey", 0),
                 element_type: cabinet,
                 placement: Placement::Floor {

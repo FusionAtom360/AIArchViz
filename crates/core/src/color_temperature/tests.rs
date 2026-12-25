@@ -41,6 +41,7 @@ fn light(doc: &mut Document, n: u8, kind: u8, x: i64, kelvin: u32) -> Result<Uui
         id,
         Occurrence {
             label: Label::try_from(format!("EQ-{n:03}")).map_err(|e| e.to_string())?,
+            name: None,
             storey: STOREY,
             element_type: uid(kind),
             placement: Placement::CeilingMounted {

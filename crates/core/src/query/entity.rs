@@ -121,10 +121,7 @@ pub(super) fn stored_name(doc: &Document, kind: EntityKind, id: Uuid) -> Option<
         K::LayerSet => doc.layer_sets.get(&id).map(|e| e.name.as_str()),
         K::Material => doc.materials.get(&id).map(|e| e.name.as_str()),
         K::ElementType => type_name(&id),
-        K::Occurrence => doc
-            .occurrences
-            .get(&id)
-            .and_then(|o| type_name(&o.element_type)),
+        K::Occurrence => doc.item_name(id),
         K::Underlay => doc.underlays.get(&id).map(|e| e.name.as_str()),
         K::CameraBookmark => doc.camera_bookmarks.get(&id).map(|e| e.name.as_str()),
         _ => None,
@@ -319,6 +316,9 @@ pub(super) fn fields(doc: &Document, kind: EntityKind, id: Uuid) -> Result<Vec<F
             let o = doc.occurrences.get(&id).ok_or(gone)?;
             f.entity("storey", o.storey)?;
             f.entity("type", o.element_type)?;
+            if let Some(own) = &o.name {
+                f.text("name", own)?;
+            }
             let element_type = doc.element_types.get(&o.element_type);
             if let Some(t) = element_type {
                 f.text("type_name", &t.name)?;

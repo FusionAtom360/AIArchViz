@@ -102,6 +102,7 @@ fn occurrence(
 ) -> Result<Occurrence, String> {
     Ok(Occurrence {
         label: Label::try_from(label.to_string()).map_err(|e| e.to_string())?,
+        name: None,
         storey: STOREY,
         element_type,
         placement,

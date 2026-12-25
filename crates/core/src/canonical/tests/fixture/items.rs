@@ -189,6 +189,7 @@ pub(super) fn space_assets_and_items(doc: &mut Document, labels: &mut LabelAlloc
         bench,
         Occurrence {
             label: label("EQ"),
+            name: None,
             storey,
             element_type: bench_type,
             placement: Placement::Floor {
@@ -211,6 +212,7 @@ pub(super) fn space_assets_and_items(doc: &mut Document, labels: &mut LabelAlloc
         id("occurrence", 2),
         Occurrence {
             label: label("L"),
+            name: None,
             storey,
             element_type: light_type,
             placement: Placement::CeilingMounted {
@@ -238,6 +240,7 @@ pub(super) fn space_assets_and_items(doc: &mut Document, labels: &mut LabelAlloc
         id("occurrence", 3),
         Occurrence {
             label: label("EQ"),
+            name: None,
             storey,
             element_type: bench_type,
             placement: Placement::WallMounted {

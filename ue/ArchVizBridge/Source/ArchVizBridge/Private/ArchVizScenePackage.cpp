@@ -424,6 +424,10 @@ namespace ArchViz
 				Element.bGenerated =
 					(*Occurrence)->TryGetStringField(TEXT("fidelity"), Fidelity) && Fidelity == TEXT("generated");
 				(*Occurrence)->TryGetStringField(TEXT("element_type"), Element.ElementType);
+				if (E->TryGetStringField(TEXT("name"), Element.Name) && Element.Name == Element.Label)
+				{
+					Element.Name.Reset();
+				}
 			}
 			if (!ParseSolids(*E, Element))
 			{
@@ -477,15 +481,19 @@ namespace ArchViz
 			{
 				return Fail(Error, TEXT("scene.json: a Proposed item is incomplete"));
 			}
-			// A material has no label: its name says which.
+			// A material has no label: its name says which. An item with a
+			// name of its own is called by it.
 			FString Entity;
-			if (Item.Subject == TEXT("materials") && P->TryGetStringField(TEXT("entity"), Entity))
+			P->TryGetStringField(TEXT("entity"), Entity);
+			if (const FMaterial* Named = Out.Materials.FindByPredicate(
+					[&](const FMaterial& M) { return Item.Subject == TEXT("materials") && M.Id == Entity; }))
 			{
-				if (const FMaterial* Named = Out.Materials.FindByPredicate(
-						[&](const FMaterial& M) { return M.Id == Entity; }))
-				{
-					Item.Subject = Named->Name;
-				}
+				Item.Subject = Named->Name;
+			}
+			else if (const FElement* Owner = Out.Elements.FindByPredicate(
+						 [&](const FElement& E) { return E.Id == Entity && !E.Name.IsEmpty(); }))
+			{
+				Item.Subject = Owner->Title();
 			}
 			if (Item.Subject == TEXT("site"))
 			{

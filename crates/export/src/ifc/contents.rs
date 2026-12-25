@@ -136,7 +136,7 @@ pub(super) fn occurrences(
                 "'{}',$,{},$,{},{placement},{shape},$,.NOTDEFINED.",
                 id.global_id(),
                 string(&o.label.to_string()),
-                string(&kind.name)
+                string(o.name.as_deref().unwrap_or(&kind.name))
             ),
         );
         contained.entry(o.storey).or_default().push(proxy);

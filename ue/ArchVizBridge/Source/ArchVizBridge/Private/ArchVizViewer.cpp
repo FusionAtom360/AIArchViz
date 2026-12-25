@@ -543,7 +543,7 @@ FString AArchVizViewer::Describe(const FString& SlotId, const FString& ElementId
 	// Doors, slabs and the like have no label: their kind names them.
 	const FString What = Slot->Face.IsEmpty() ? Slot->Kind : Slot->Face + TEXT(" face ") + Slot->Kind;
 	FString Out = FString::Printf(TEXT("%s %s option %d of %d"),
-		Element->Label.IsEmpty() ? *Element->Kind : *Element->Label, *What,
+		Element->Label.IsEmpty() ? *Element->Kind : *Element->Title(), *What,
 		Slot->Options.Find(Slot->Selected) + 1, Slot->Options.Num());
 	// A lighting preset is named (Q-147).
 	if (const ArchViz::FLightingPreset* Preset = Slot->Kind == TEXT("lighting") ? FindPreset(Result.Scene, Slot->Selected) : nullptr)

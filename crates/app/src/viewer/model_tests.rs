@@ -40,6 +40,7 @@ fn place(doc: &mut Document, n: u8, element_type: Uuid) -> Uuid {
         occurrence,
         Occurrence {
             label: Label::try_from(format!("EQ-9{n:02}")).expect("a label"),
+            name: None,
             storey,
             element_type,
             placement: Placement::Floor {

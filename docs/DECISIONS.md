@@ -1878,3 +1878,47 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 | The same, loaded again | 21.2 s | 21.4 s |
 
   The differences are within the spread of the runs, the second row's among them.
+
+## DEC-431: What can be renamed (T-618)
+- Date: 2026-12-25
+- Task or spike: T-618
+- Spec section: 3.1, 8.2, 10. It adds a command to the set of 8.2 and an optional name to an Occurrence. docs/SPEC.md is not edited.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - `rename_entity` names an element type, a material or an equipment item. A type and a material always have a name. An item's own name is optional, is not stored when absent, and overrides its type's; a null name takes it off. A blank name is refused; names may repeat.
+  - The library's Models and Materials have a Name box. A texture set has no name of its own (spec 10 gives an Asset none): it is listed under its material's, so renaming the material renames it (Q-491). A download not yet in the project is not renamed.
+  - The item's Inspect tab has a Name row. Enter proposes it, and an empty box takes the name off.
+
+## DEC-432: Where an item's own name is shown (T-618)
+- Date: 2026-12-25
+- Task or spike: T-618
+- Spec section: 11.3, 12. No schema of scene.json changes.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - The app shows it wherever it showed the type's name for the item.
+  - scene.json: the element's `name` is the own name, else the label as before. glTF node names follow.
+  - IFC: the proxy's ObjectType is the own name, else the type's name as before. Its Name stays the label.
+  - DXF shows labels only, as before.
+  - The UE host calls a named item "Name (EQ-001)" in the line that says what a cycle chose and in the Proposed list.
+  - A document with no own names exports the same bytes as before.
+
+## DEC-433: An item is still found by its type's name (T-618)
+- Date: 2026-12-25
+- Task or spike: T-618
+- Spec section: 9.1, 9.3.
+- Status: Proposed. Waits for the owner.
+- Decision: `resolve_reference` by name matches an item on its own name or its type's, so "the band saw" still includes a band saw that has been given a name. `get_entity` gives both (`name` and `type_name`).
+
+## DEC-434: The assistant is not offered the rename command (T-618)
+- Date: 2026-12-25
+- Task or spike: T-618
+- Spec section: 9.1, 9.6. It extends DEC-190's withheld list. docs/SPEC.md is not edited.
+- Status: Proposed. Waits for the owner.
+- Decision: `rename_entity` is withheld from `propose_edit`; the task asks for renaming by the user. The CLI takes it.
+
+## DEC-435: A copy of a named item keeps its name (T-618)
+- Date: 2026-12-25
+- Task or spike: T-618
+- Spec section: none changed. It adds to DEC-426.
+- Status: Proposed. Waits for the owner.
+- Decision: copy, paste and duplicate give the copy the item's own name, by a `rename_entity` after the PlaceOccurrence in the same transaction. Names may repeat (DEC-431).

@@ -122,6 +122,7 @@ fn upsert_light(doc: &mut Document, id: Uuid, spec: &LightSpec) {
         id,
         Occurrence {
             label,
+            name: None,
             storey: spec.storey,
             element_type: spec.element_type,
             placement: Placement::CeilingMounted {

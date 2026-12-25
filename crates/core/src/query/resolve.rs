@@ -176,7 +176,13 @@ fn matches(
         let types = request.kind == Some(EntityKind::ElementType);
         all.retain(|(kind, id)| {
             (types || *kind != EntityKind::ElementType)
-                && name_of(doc, *id).is_some_and(|n| n.to_lowercase() == name)
+                && (name_of(doc, *id).is_some_and(|n| n.to_lowercase() == name)
+                    // An item's own name, beside its type's (DEC-433).
+                    || doc
+                        .occurrences
+                        .get(id)
+                        .and_then(|o| o.name.as_ref())
+                        .is_some_and(|n| n.to_lowercase() == name))
         });
     }
     if let Some(region) = &request.region {

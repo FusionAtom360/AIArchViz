@@ -78,7 +78,9 @@ pub(super) fn equipment(doc: &Document) -> Result<Vec<Element>, GltfError> {
         let f = footprint(doc, *id).map_err(GltfError::Geometry)?;
         let (z0, z1) = height_range(doc, *id).map_err(GltfError::Geometry)?;
         let (a, b) = (p2(&f.min), p2(&f.max));
-        let mut e = Element::new(*id, "occurrence", o.label.to_string());
+        // Its own name, else its label (T-618).
+        let name = o.name.clone().unwrap_or_else(|| o.label.to_string());
+        let mut e = Element::new(*id, "occurrence", name);
         e.extras
             .insert("element_type".into(), json!(o.element_type.to_string()));
         if let Some(model) = doc.element_types.get(&o.element_type).and_then(|t| t.model) {

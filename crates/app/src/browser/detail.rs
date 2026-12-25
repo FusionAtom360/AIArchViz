@@ -71,6 +71,22 @@ fn facts(ui: &mut egui::Ui, item: &Item) {
     }
 }
 
+/// The item's name: a box for a material or a model (T-618). A texture set
+/// is named by its material (DEC-431), and a download is not in the project
+/// yet.
+fn name_row(ui: &mut egui::Ui, item: &Item, edit: &mut Edit, acts: &mut Vec<Browse>) {
+    let (Key::Material(id) | Key::Model(id)) = item.key else {
+        ui.strong(&item.name);
+        return;
+    };
+    ui.horizontal(|ui| {
+        crate::widgets::name_box(ui, &mut edit.name);
+        if ui.button("Rename").clicked() {
+            acts.push(Browse::Rename(id));
+        }
+    });
+}
+
 /// The boxes that change a material; each button makes a proposal.
 fn editing(ui: &mut egui::Ui, item: &Item, edit: &mut Edit, acts: &mut Vec<Browse>) {
     let Key::Material(id) = item.key else {
@@ -140,7 +156,7 @@ pub(super) fn show(
                 over.shrink_clip_rect(rect);
                 over.label(format!("No preview: {why}"));
             }
-            ui.strong(&item.name);
+            name_row(ui, item, edit, acts);
             if item.section != super::Section::Models {
                 ui.label(format!(
                     "Category: {}",

@@ -196,3 +196,29 @@ fn an_accepted_download_is_listed_as_not_yet_in_the_project() {
     assert!(matches!(item.size, Some(Size::Declared(_))));
     assert!(item.remove.is_none() && !item.used() && item.note.is_some());
 }
+
+#[test]
+fn a_material_and_a_model_are_renamed_from_the_detail_pane() {
+    let (ctx, mut app) = library("browser-rename");
+    let cork = material(&app, "Cork");
+    let bench = d_type(&app, "Elm bench");
+    click_on(&ctx, &mut app, "Cork");
+    app.browser.edit.name = "Cork board".into();
+    click_on(&ctx, &mut app, "Rename");
+    assert_eq!(echo(&app), "Rename material \"Cork\" to \"Cork board\"");
+    click_on(&ctx, &mut app, "Confirm");
+    assert_eq!(doc(&app).materials[&cork].name, "Cork board");
+    app.import_ui.library.open = true;
+    assert!(has(&ctx, &mut app, "Cork board"));
+
+    click_on(&ctx, &mut app, "Models");
+    click_on(&ctx, &mut app, "Elm bench");
+    app.browser.edit.name = "   ".into();
+    click_on(&ctx, &mut app, "Rename");
+    assert!(app.pending.is_none());
+    assert!(app.message.contains("blank"), "{}", app.message);
+    app.browser.edit.name = "Long bench".into();
+    click_on(&ctx, &mut app, "Rename");
+    click_on(&ctx, &mut app, "Confirm");
+    assert_eq!(doc(&app).element_types[&bench].name, "Long bench");
+}

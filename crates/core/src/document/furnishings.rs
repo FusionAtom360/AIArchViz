@@ -255,6 +255,9 @@ pub struct LightingPreset {
 #[serde(deny_unknown_fields)]
 pub struct Occurrence {
     pub label: Label,
+    /// Its own name, which overrides its type's (T-618). Absent without one.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub name: Option<String>,
     pub storey: Uuid,
     pub element_type: Uuid,
     pub placement: Placement,

@@ -40,8 +40,7 @@ impl<'a> Users<'a> {
             return (format!("roof on storey {:?}", storey(&r.storey)), Some(2));
         }
         if let Some(o) = doc.occurrences.get(&id) {
-            let kind = doc.element_types.get(&o.element_type);
-            let name = kind.map_or("item", |t| t.name.as_str());
+            let name = doc.item_name(id).unwrap_or("item");
             return (format!("{name} ({})", o.label), Some(3));
         }
         if let Some(s) = doc.slabs.get(&id) {

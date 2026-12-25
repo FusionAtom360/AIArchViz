@@ -120,6 +120,17 @@ fn slots(doc: &Document, owner: Uuid) -> Vec<(VariantKind, Vec<Uuid>, Uuid)> {
 }
 
 #[test]
+fn a_copy_keeps_the_items_own_name() {
+    let (mut doc, id) = furnished();
+    if let Some(o) = doc.occurrences.get_mut(&id) {
+        o.name = Some("Old Reliable".into());
+    }
+    let (history, copy) = paste(&doc, &copied(&doc, id), Some(pt(150, 90)));
+    assert_eq!(got(&history, copy).name.as_deref(), Some("Old Reliable"));
+    assert_eq!(slots(history.document(), copy), slots(&doc, id));
+}
+
+#[test]
 fn a_pasted_copy_keeps_type_rotation_mounting_and_choices_and_undoes() {
     let (doc, id) = furnished();
     let item = copied(&doc, id);

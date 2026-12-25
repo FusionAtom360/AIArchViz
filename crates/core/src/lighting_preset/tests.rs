@@ -44,6 +44,7 @@ fn light_at(doc: &mut Document, n: u8, x: i64, y: i64) -> Result<Uuid, String> {
         id,
         Occurrence {
             label: Label::try_from(format!("EQ-{n:03}")).map_err(|e| e.to_string())?,
+            name: None,
             storey: STOREY,
             element_type: uid(150),
             placement: Placement::CeilingMounted {

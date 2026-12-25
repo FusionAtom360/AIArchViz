@@ -248,6 +248,7 @@ pub(super) fn row(rooms: u16, openings: u16, items: u16, text: &str) -> Document
                 id(14, r * 100 + k),
                 Occurrence {
                     label: ok(item_labels.allocate("EQ")),
+                    name: None,
                     storey,
                     element_type: id(7, 0),
                     placement: Placement::Floor {
