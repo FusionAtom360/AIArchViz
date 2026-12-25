@@ -149,6 +149,8 @@ mod glass;
 #[cfg(test)]
 mod overlay;
 #[cfg(test)]
+mod reload;
+#[cfg(test)]
 mod sun;
 #[cfg(test)]
 mod tests;

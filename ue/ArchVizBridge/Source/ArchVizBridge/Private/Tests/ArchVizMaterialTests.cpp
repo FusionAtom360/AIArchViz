@@ -339,6 +339,43 @@ bool FArchVizTextureCycleTest::RunTest(const FString&)
 	return true;
 }
 
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArchVizReloadReleaseTest, "ArchViz.ReloadRelease", MaterialFlags)
+
+bool FArchVizReloadReleaseTest::RunTest(const FString&)
+{
+	// A reload frees the old scene's textures at once, not at the engine's next
+	// periodic collection a minute on (T-668): several R in that minute held as
+	// many copies in video memory. A failed one frees what it had made.
+	const TSharedRef<FPlayWorld> Test = MakeShared<FPlayWorld>();
+	AArchVizViewer* Viewer = Test->World->SpawnActor<AArchVizViewer>();
+	const FString Materials = MaterialRow(TEXT("m1"), TEXT("Oak"), TEXT("library"), *Tile(TwoFeet, TwoFeet), TexturesA());
+	if (!TestTrue(TEXT("package"), WritePackage(Scene(Materials, TEXT("\"m1\""), TEXT("m1")))))
+	{
+		return false;
+	}
+	FString Error;
+	if (!TestTrue(*FString::Printf(TEXT("opens: %s"), *Error), Viewer->Open(PackageDir(), Error)))
+	{
+		return false;
+	}
+	UMaterialInstanceDynamic* Material = Shown(*Viewer);
+	const TWeakObjectPtr<UTexture> Old = Material ? Map(*Material, TEXT("BaseColorTexture")) : nullptr;
+	TestTrue(TEXT("a texture to watch"), Old.IsValid());
+	TestTrue(TEXT("reloads"), Viewer->Reload(Error));
+
+	// Collected at the end of a frame: give it a few.
+	const TSharedRef<int32> Frames = MakeShared<int32>(0);
+	AddCommand(new FFunctionLatentCommand([this, Test, Old, Frames]() {
+		if (++*Frames < 5)
+		{
+			return false;
+		}
+		TestTrue(TEXT("the old texture is gone"), !Old.IsValid(true));
+		return true;
+	}));
+	return true;
+}
+
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArchVizTextureFallbackTest, "ArchViz.TextureFallback", MaterialFlags)
 
 bool FArchVizTextureFallbackTest::RunTest(const FString&)

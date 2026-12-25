@@ -15,6 +15,7 @@
 #include "Components/SkyLightComponent.h"
 #include "Components/VolumetricCloudComponent.h"
 #include "Engine/DirectionalLight.h"
+#include "Engine/Engine.h"
 #include "Engine/ExponentialHeightFog.h"
 #include "Engine/SkyLight.h"
 #include "Engine/World.h"
@@ -31,6 +32,19 @@ namespace
 	const ArchViz::FElement* FindElement(const ArchViz::FScene& Scene, const FString& Id)
 	{
 		return Scene.Elements.FindByPredicate([&](const ArchViz::FElement& E) { return E.Id == Id; });
+	}
+
+	/**
+	 * A destroyed scene's textures and meshes keep their video memory until
+	 * they are collected, which the engine does about once a minute: ask for
+	 * it at the end of this frame (T-668).
+	 */
+	void FreeDestroyed()
+	{
+		if (GEngine)
+		{
+			GEngine->ForceGarbageCollection(true);
+		}
 	}
 
 	/**
@@ -272,6 +286,9 @@ void AArchVizViewer::DropPending()
 	if (Pending && Pending->Next.IsValid())
 	{
 		ArchViz::DestroyScene(*Pending->Next);
+		// What the load had read goes with it.
+		Pending.Reset();
+		FreeDestroyed();
 	}
 	Pending.Reset();
 }
@@ -332,8 +349,14 @@ void AArchVizViewer::Adopt(AActor& Next, ArchViz::FLoadResult&& Loading)
 	{
 		ArchViz::DestroyScene(*SceneOwner);
 	}
+	const bool bReplaced = SceneOwner != nullptr;
 	SceneOwner = &Next;
+	// Lets go of the old scene's materials, textures and meshes.
 	Result = MoveTemp(Loading);
+	if (bReplaced)
+	{
+		FreeDestroyed();
+	}
 	Failed.Empty();
 	WrittenAt = IFileManager::Get().GetTimeStamp(*(Dir / TEXT("scene.json")));
 	for (const ArchViz::FVariantSlot& Slot : Result.Scene.VariantSlots)

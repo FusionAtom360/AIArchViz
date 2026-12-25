@@ -23,5 +23,10 @@ public class ArchVizBridge : ModuleRules
 			"Projects",
 			// The loading screen while Unreal starts.
 			"PreLoadScreen" });
+		// This process's video memory, for the reload probe (T-668).
+		if (Target.Platform == UnrealTargetPlatform.Win64)
+		{
+			PublicSystemLibraries.Add("dxgi.lib");
+		}
 	}
 }

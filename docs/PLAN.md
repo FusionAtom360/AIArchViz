@@ -1892,6 +1892,25 @@ Order: T-649 first, and before T-631, which would otherwise make a planted proje
 - Build: the auto-commit level leaves `settings.json` for the record of the user's approvals that T-649 built, by the same rules. A level found in the project folder is never used: it is listed with the folder's other approvals, and the user grants it again or not. A moved or copied project starts at off. No tool can write it. The folder keeps its other settings.
 - Done when: tests show that a project folder carrying `all_but_blocked` gets the default level and commits nothing without Confirm, that an existing project's level can be granted again, that a copied folder does not inherit it, and that the settings the folder may keep are unchanged.
 
+### The owner's reload tasks of 2026-12-24
+
+Added at the owner's request ("yes, add those three tasks and do them next"). T-668 first, then T-669, then T-670.
+
+**T-668 A reload leaves video memory full and the frame rate collapses.** Spec 12.3; the owner's report on their shop project (6 GB card; about 299 MB of package assets, about 1 GB of images as uncompressed first mip levels).
+
+- Build: measure first: video memory and frame time of a fresh load and after repeated reloads. Then fix the cause found. A failed reload still keeps the scene on screen.
+- Done when: a test or probe shows that video memory and frame time after several reloads stay within a stated margin of a fresh load.
+
+**T-669 A reload reuses the textures and models whose files are unchanged.** Spec 11.3, 12.3. Depends on T-668.
+
+- Build: a file whose line in manifest.sha256 is what it was at the last load is not read or built again; its texture or model is taken from the scene on screen.
+- Done when: automation tests show that after a change to one file only that file is read and built again, that the reloaded scene equals a fresh load, and that a failed reload keeps the scene on screen.
+
+**T-670 A reload shows its progress, the old scene still rendering.** Spec 12.3; DEC-124. Depends on T-669. Mockup `target/T-670-mockup/32-reload.svg` (and .png), approved by the owner.
+
+- Build: the reload is done in steps, as the first load is (T-605), with the progress drawn as the mockup shows it over the old scene, which keeps rendering until the new one takes its place.
+- Done when: automation tests cover the steps, a failed reload and a reload of a package still being written; screenshots at 1280x720 and 1920x1080.
+
 | REVIEW-5 finding | Task |
 | --- | --- |
 | H-1 | T-649, before T-631; T-667 for the auto-commit level |

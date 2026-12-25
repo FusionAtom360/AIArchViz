@@ -1753,3 +1753,17 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - A wall or ceiling item's smaller model is written to the package as a second file with its vertices moved, because the host takes no node transform; the Unreal plugin and scene.json are unchanged. A file the size of its type's box (within 0.01 mm) is never moved, so documents made before this export the same bytes. A model variant slot owned by a type is seated as that type's first item.
   - The export refuses a model more than 2% larger than its box, as before; a smaller one is no longer an error.
   - Accepting a downloaded STEP into the library no longer refuses a mesh that differs from the published size; it is asked about when its type is made.
+
+## DEC-406: A reload frees the old scene at once, and what "near a fresh load" means (T-668)
+- Date: 2026-12-25
+- Task or spike: T-668
+- Spec section: none changed. 12.3.
+- Status: Proposed. Waits for the owner.
+- Measured on a copy of the owner's shop project (RTX 4050 Laptop, 6 GB; Windows gave the host a budget of 5099 MB), editor `-game` at 1920x1080:
+  - Before: fresh 4405 MB of video memory and a 41 ms frame; 5 reloads a few seconds apart ended at 5695 MB and 183 ms (425 ms after the second). The cause: a destroyed scene's textures and meshes waited for the engine's periodic collection, once a minute, so each R in that minute added a copy.
+- Decision:
+  - The host asks for a full collection at the end of the frame in which a reload replaces the scene, or fails after making part of a new one.
+  - The probe `ArchViz.ReloadMemoryProbe` (`ue_reload_memory`) passes when, 30 s after the last of 5 reloads, the engine's texture memory is within 64 MB of a fresh load, all video memory within 1024 MB, and the frame time within 10 percent and 1 ms.
+- Not solved here:
+  - The old scene stays until the new one is complete, so during a reload both are in video memory (peak 6.0 to 7.4 GB on the shop). For about 15 s after it the frames take 110 to 190 ms; then they are as fresh. T-669 reuses unchanged textures and models, which removes most of the second copy.
+  - After reloads, up to about 940 MB more than a fresh load stays allocated. It is not textures, did not change in 90 s, and did not grow steadily from 3 to 10 reloads; the frame time was as fresh. Inferred, not proven: heaps D3D12 keeps after holding two scenes. Its pool defragmentation settings changed nothing.
