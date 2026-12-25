@@ -12,14 +12,15 @@
 //!
 //! Positions are millimeters in element-local axes (x width, y depth, z
 //! height), normals and texture coordinates have at most six decimals, and
-//! texture coordinates are glTF's (v down). [`ParsedModel::store`] scales the
-//! model to the declared dimensions, puts the origin at the center of its
-//! footprint on the floor, and box projects the texture coordinates it lacks.
+//! texture coordinates are glTF's (v down). [`ParsedModel::store`] keeps the
+//! model's size, or scales it uniformly when asked to (DEC-396), puts the
+//! origin at the center of its footprint on the floor, and box projects the
+//! texture coordinates it lacks.
 
 use std::collections::BTreeMap;
 use std::fmt;
 
-use crate::asset::{NormalizeError, Scale, normalize};
+use crate::asset::{Ratio, exceeds_box, shrink_ratio};
 use crate::document::ContentHash;
 use crate::items::half;
 use crate::length::Length;
@@ -132,7 +133,6 @@ pub struct ParsedModel {
 /// Why a parsed model cannot be stored.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum ModelError {
-    Normalize(NormalizeError),
     /// A texture names an image there is no hash for.
     BadImage(usize),
     /// A coordinate or index is out of range.
@@ -142,7 +142,6 @@ pub enum ModelError {
 impl fmt::Display for ModelError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            ModelError::Normalize(e) => write!(f, "{e}"),
             ModelError::BadImage(n) => write!(f, "a material names image {n}, which is missing"),
             ModelError::Overflow => f.write_str("the model is out of range"),
         }
@@ -277,24 +276,6 @@ fn scaled(v: i128, to: i128, from: i128) -> Result<i128, ModelError> {
         .ok_or(ModelError::Overflow)
 }
 
-/// A normal under a per-axis scale of `to / from`: the inverse scale, made
-/// unit length again.
-fn tilted(n: [i64; 3], from: [i128; 3], to: [i128; 3]) -> [i64; 3] {
-    let mut v = [0i128; 3];
-    for (((v, n), from), to) in v.iter_mut().zip(n).zip(from).zip(to) {
-        // The ratios are within 2% of one another, so millionths of
-        // from / to keep their proportion.
-        *v = i128::from(n) * (from.saturating_mul(1_000_000) / to.max(1));
-    }
-    let length = v
-        .iter()
-        .map(|c| c.unsigned_abs().saturating_mul(c.unsigned_abs()))
-        .fold(0u128, u128::saturating_add)
-        .isqrt();
-    let length = i128::try_from(length).unwrap_or(i128::MAX).max(1);
-    v.map(|c| i64::try_from(c * i128::from(MODEL_UNIT) / length).unwrap_or(0))
-}
-
 /// Texture coordinates by box projection, one unit per meter: the face the
 /// triangle most nearly lies in decides which two axes are used, so that an
 /// image stands upright on every side.
@@ -323,13 +304,21 @@ impl ParsedModel {
         .and_then(sides)
     }
 
-    /// The stored form at `declared` width, depth and height, or at the
-    /// mesh's own size when there is none (a manufacturer STEP, DEC-45).
-    /// `images` are the content hashes of the textures, by image index.
-    /// Also returns what was done, for the asset's converter log.
+    /// The factor that brings the model down into the box `boxed`, when it
+    /// is larger than the box by more than the tolerance.
+    pub fn shrink_into(&self, boxed: [Length; 3]) -> Option<Ratio> {
+        let own = self.extents()?;
+        exceeds_box(own, boxed)
+            .then(|| shrink_ratio(own, boxed))
+            .flatten()
+    }
+
+    /// The stored form at the mesh's own size, or with every axis scaled by
+    /// `scale`. `images` are the content hashes of the textures, by image
+    /// index. Also returns what was done, for the asset's converter log.
     pub fn store(
         &self,
-        declared: Option<[Length; 3]>,
+        scale: Option<Ratio>,
         images: &[ContentHash],
     ) -> Result<(StoredModel, Vec<String>), ModelError> {
         let mut log = self.log.clone();
@@ -340,24 +329,30 @@ impl ParsedModel {
         )
         .ok_or(ModelError::Overflow)?;
         let own = sides((lo, hi)).ok_or(ModelError::Overflow)?;
-        let target = declared.unwrap_or(own);
-        let scale = normalize(own, target).map_err(ModelError::Normalize)?;
-        log.extend(scale.log_entry());
-        let from = own.map(|l| i128::from(l.nanometers()));
-        let to = target.map(|l| i128::from(l.nanometers()));
+        let (num, den) = match scale {
+            Some(r) => {
+                log.push(format!(
+                    "scaled down uniformly by {}/{} to fit the declared size",
+                    r.numerator, r.denominator
+                ));
+                (i128::from(r.numerator), i128::from(r.denominator))
+            }
+            None => (1, 1),
+        };
+        if num <= 0 || den <= 0 {
+            return Err(ModelError::Overflow);
+        }
+        let mut to = [0i128; 3];
+        for (to, own) in to.iter_mut().zip(own) {
+            *to = scaled(i128::from(own.nanometers()), num, den)?;
+        }
         let low = lo.map(|l| i128::from(l.nanometers()));
         // Footprint centered on the origin, base on z = 0.
         let origin = [-half(to[0]), -half(to[1]), 0];
         let place = |p: &[Length; 3]| -> Result<[Length; 3], ModelError> {
             let mut out = [Length::from_nanometers(0); 3];
-            for ((((out, p), low), (from, to)), origin) in out
-                .iter_mut()
-                .zip(p)
-                .zip(low)
-                .zip(from.into_iter().zip(to))
-                .zip(origin)
-            {
-                let at = scaled(i128::from(p.nanometers()) - low, to, from)? + origin;
+            for (((out, p), low), origin) in out.iter_mut().zip(p).zip(low).zip(origin) {
+                let at = scaled(i128::from(p.nanometers()) - low, num, den)? + origin;
                 *out =
                     Length::from_nanometers(i64::try_from(at).map_err(|_| ModelError::Overflow)?);
             }
@@ -397,11 +392,8 @@ impl ParsedModel {
                 };
                 let face = area_vector(a, b, c);
                 for (corner, p) in triangle.iter().zip(&points) {
-                    let n = match scale {
-                        Scale::Uniform(_) => corner.normal,
-                        Scale::NonUniform { .. } => tilted(corner.normal, from, to),
-                    };
-                    let n = n.map(|v| i32::try_from(v).unwrap_or(0));
+                    // A uniform scale leaves a normal as it is.
+                    let n = corner.normal.map(|v| i32::try_from(v).unwrap_or(0));
                     let uv = corner.uv.unwrap_or_else(|| {
                         projected = true;
                         box_uv(face, p)

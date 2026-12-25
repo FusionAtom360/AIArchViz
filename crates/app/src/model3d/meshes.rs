@@ -8,8 +8,8 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use archviz_core::{
-    ContentHash, Document, Fixture, StoredModel, Template, Uuid, VariantKind, height_range,
-    quarter_turns, template_model,
+    ContentHash, Document, Fixture, Length, StoredModel, Template, Uuid, VariantKind, height_range,
+    model_offset, quarter_turns, template_model,
 };
 use archviz_export::{read_model_mesh, sha256_hex};
 
@@ -141,11 +141,33 @@ impl Meshes {
         // The box stands where the item's own type does, and so does a
         // variant (the Scene Package places both alike).
         match (mesh, height_range(doc, id), quarter_turns(doc, id)) {
-            (Some(mesh), Ok((z0, _)), Ok(turns)) => Drawn::Model(Placed {
-                mesh,
-                at: [o.center.x, o.center.y, z0].map(|l| i128::from(l.nanometers())),
-                turns,
-            }),
+            (Some(mesh), Ok((z0, _)), Ok(turns)) => {
+                let mut at = [o.center.x, o.center.y, z0].map(|l| i128::from(l.nanometers()));
+                // A smaller model goes to its wall or ceiling (DEC-396).
+                if let (Some(_), Some(item), Some(size)) = (
+                    t.model,
+                    doc.element_types.get(&o.element_type),
+                    size_of(&mesh),
+                ) {
+                    let by = model_offset(
+                        &o.placement,
+                        &item.declared_dimensions,
+                        &t.declared_dimensions,
+                        size,
+                    );
+                    let [x, y, z] = by.map(|l| i128::from(l.nanometers()));
+                    let (x, y) = match turns % 4 {
+                        0 => (x, y),
+                        1 => (-y, x),
+                        2 => (-x, -y),
+                        _ => (y, -x),
+                    };
+                    for (at, by) in at.iter_mut().zip([x, y, z]) {
+                        *at += by;
+                    }
+                }
+                Drawn::Model(Placed { mesh, at, turns })
+            }
             _ => Drawn::Box(None),
         }
     }
@@ -205,6 +227,22 @@ impl Meshes {
         self.files.insert(hash.as_str().to_string(), mesh.clone());
         Some(mesh)
     }
+}
+
+/// The width, depth and height of a mesh.
+fn size_of(mesh: &Mesh) -> Option<[Length; 3]> {
+    let mut points = mesh.triangles.iter().flatten();
+    let first = *points.next()?;
+    let (low, high) = points.fold((first, first), |(mut low, mut high), p| {
+        for ((low, high), v) in low.iter_mut().zip(&mut high).zip(p) {
+            *low = (*low).min(*v);
+            *high = (*high).max(*v);
+        }
+        (low, high)
+    });
+    Some(std::array::from_fn(|k| {
+        Length::from_nanometers(high[k].saturating_sub(low[k]))
+    }))
 }
 
 /// A linear value as an sRGB byte.

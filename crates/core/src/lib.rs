@@ -95,10 +95,11 @@ pub use agent_args::{AgentArgError, AgentCommands, agent_commands, agent_propose
 pub use assertion::{ClearanceReading, clearance};
 pub use asset::{
     AnchoredScale, FootprintAxis, FootprintMismatch, MaterialProblem, NormalizeError, PackageForm,
-    Ratio, Scale, ScaleAxis, SlotProblem, TOLERANCE_PERCENT, TextureDecision, TextureError,
-    TextureProblem, TextureScale, decide_texture, expected_color_space, footprint_mismatch,
-    material_package_form, material_problems, model_slot_problems, normalize, normalize_to_axis,
-    package_form, texture_set_hash, texture_set_problems,
+    Ratio, ScaleAxis, SlotProblem, TOLERANCE_PERCENT, TextureDecision, TextureError,
+    TextureProblem, TextureScale, decide_texture, exceeds_box, expected_color_space,
+    footprint_mismatch, grown_box, material_package_form, material_problems, model_offset,
+    model_slot_problems, normalize_to_axis, package_form, shrink_ratio, texture_set_hash,
+    texture_set_problems,
 };
 pub use canonical::{
     CanonicalError, document_schema_json, from_canonical_json, to_canonical_json, to_pretty_json,

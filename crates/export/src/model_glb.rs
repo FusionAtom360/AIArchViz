@@ -274,6 +274,8 @@ pub fn read_model_glb(bytes: &[u8]) -> Option<ModelFile> {
 
 mod read;
 pub use read::{MeshPrimitive, read_model_mesh};
+mod shift;
+pub(crate) use shift::shift_model_glb;
 
 #[cfg(test)]
 pub(crate) mod tests;

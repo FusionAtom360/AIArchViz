@@ -47,6 +47,8 @@ impl ModelConfig {
 pub struct ModelImport {
     /// The GLB; the asset's content hash is its SHA-256.
     pub glb: Vec<u8>,
+    /// Its width, depth and height as stored.
+    pub size: [Length; 3],
     /// The PNG files the GLB names, each under its own SHA-256.
     pub textures: Vec<Vec<u8>>,
     /// What the conversion did, for the asset's converter log.
@@ -319,7 +321,7 @@ fn stored(
     config: &ModelConfig,
     input_name: &str,
     input: &[u8],
-    declared: Option<[Length; 3]>,
+    shrink_to: Option<[Length; 3]>,
     mut log: Vec<String>,
 ) -> Result<ModelImport, ModelImportError> {
     let Written {
@@ -343,13 +345,18 @@ fn stored(
             textures.push(png);
         }
     }
+    let scale = shrink_to.and_then(|boxed| parsed.shrink_into(boxed));
     let (model, done) = parsed
-        .store(declared, &hashes)
+        .store(scale, &hashes)
         .map_err(ModelImportError::Model)?;
     log.extend(done);
     let glb = write_model_glb(&model).map_err(source_error)?;
+    let size = model
+        .extents()
+        .ok_or_else(|| source_error("its size is out of range"))?;
     Ok(ModelImport {
         glb,
+        size,
         textures,
         log,
         isolation,
@@ -390,30 +397,29 @@ pub fn measure_model(config: &ModelConfig, path: &Path) -> Result<Measured, Mode
     Ok(Measured { size, z_up_assumed })
 }
 
-/// A user's `.glb` or `.gltf` in the stored form, at `declared` width, depth
-/// and height, or at its own size when there is none.
+/// A user's `.glb` or `.gltf` in the stored form, at its own size. With
+/// `shrink_to`, a model larger than that box is scaled down uniformly into it.
 pub fn import_gltf_model(
     config: &ModelConfig,
     path: &Path,
-    declared: Option<[Length; 3]>,
+    shrink_to: Option<[Length; 3]>,
 ) -> Result<ModelImport, ModelImportError> {
     let (name, bytes, log) = prepared(path)?;
-    stored(config, name, &bytes, declared, log)
+    stored(config, name, &bytes, shrink_to, log)
 }
 
-/// A STEP file in the stored form. A manufacturer's file is trusted and keeps
-/// its own size when `declared` is none (DEC-45).
+/// A STEP file in the stored form, as [`import_gltf_model`].
 pub fn import_step_model(
     config: &ModelConfig,
     step: &Path,
-    declared: Option<[Length; 3]>,
+    shrink_to: Option<[Length; 3]>,
 ) -> Result<ModelImport, ModelImportError> {
     let converted = step_to_mesh(&config.tools, step)?;
     stored(
         config,
         "input.obj",
         &obj(&converted.mesh),
-        declared,
+        shrink_to,
         Vec::new(),
     )
 }

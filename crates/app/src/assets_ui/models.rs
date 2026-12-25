@@ -4,10 +4,8 @@
 //! adds it. A size the library does not publish is typed by the user.
 
 use std::collections::BTreeMap;
-use std::sync::mpsc::channel;
 
 use archviz_cli::acquire::{ModelReview, PendingModel};
-use archviz_cli::models::prepare_model;
 use archviz_converters::ModelConfig;
 use archviz_core::{InputContext, ProjectUnit, format_length, parse_length};
 use eframe::egui;
@@ -143,17 +141,9 @@ impl App {
             .model_config
             .clone()
             .unwrap_or_else(ModelConfig::discover);
-        let (send, done) = channel();
-        let mut job = crate::model_import_ui::Job::new(project.clone(), done);
+        let mut job = crate::model_import_ui::Job::convert(ctx, project, file, given, config);
         job.download = Some(id);
         self.model_job = Some(job);
         self.message = format!("{WHAT}: converting…");
-        let ctx = ctx.clone();
-        std::thread::spawn(move || {
-            let result = prepare_model(&project, &file, &given, &config).map_err(|e| e.message);
-            // The app may have closed; then there is no one to tell.
-            let _ = send.send(result);
-            ctx.request_repaint();
-        });
     }
 }

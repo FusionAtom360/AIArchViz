@@ -1732,3 +1732,24 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - With none found, the line at the bottom says to install ArchViz or to run `cargo xtask ue-build`, and lists the places. Nothing is written for it.
   - The project's `scene-package` is written by the same thread as T-666's, also with the switch off; the viewer starts when it holds the latest commit. If it cannot be written the line says why and no viewer starts.
   - A viewer already running is not looked for: each press starts another.
+
+## DEC-396: A model keeps its own size and proportions (T-616)
+- Date: 2026-12-24
+- Task or spike: T-616
+- Spec section: 10.2. docs/SPEC.md is not edited.
+- Status: Approved by the owner 2026-12-24 (Q-456 to Q-460, "all a on the model questions").
+- Decision: an import never scales a model to its declared dimensions. The declared size is only the item's box (plan, clearances, collision). No model is scaled non-uniformly and no setting turns it on. A model more than 2% larger than its box on any side is asked about in the Import dialog before anything is proposed: "Grow the box" (only the sides the model exceeds), "Scale the model down" (one factor) or Cancel; "Add a variant" and "Place" from a download ask the same in a window of their own, and "Grow the box" is off there when the footprint would no longer match (12.3). `import-model` refuses such a file unless `on_larger` says `grow_box` or `scale_model_down`. A smaller model stands against the wall (wall items), up at the ceiling (ceiling items), else centered on the floor; nothing is scaled up. The local generator's one anchored length (DEC-48) stays.
+- Deviation: 10.2 says a mesh is normalized so its bounding box matches declared dimensions and permits non-uniform scale up to 2%.
+- Rationale: the owner's list of 2026-12-23 (T-616). DEC-45 had already chosen this for a manufacturer's file.
+
+## DEC-397: How a model that keeps its size is shown and exported, where Q-456 to Q-460 are silent (T-616)
+- Date: 2026-12-24
+- Task or spike: T-616
+- Spec section: 10.2, 11.3, 12.3. docs/SPEC.md is not edited.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - The look of the warning (no mockup): in the Import dialog the fields are greyed and under them stand "The model is larger than its box. The model is W wide, D deep, H high. Its box is W wide, D deep, H high." and the three buttons; for a variant the same in a small centered window titled with what is being added. Esc is Cancel. The line above the size fields of a downloaded model now says "Declared size, from the manufacturer (the box; the model keeps its own size):".
+  - A box grown to the model is recorded as CAD-derived (read from the file), with "; grown to the model file" added to its source.
+  - A wall or ceiling item's smaller model is written to the package as a second file with its vertices moved, because the host takes no node transform; the Unreal plugin and scene.json are unchanged. A file the size of its type's box (within 0.01 mm) is never moved, so documents made before this export the same bytes. A model variant slot owned by a type is seated as that type's first item.
+  - The export refuses a model more than 2% larger than its box, as before; a smaller one is no longer an error.
+  - Accepting a downloaded STEP into the library no longer refuses a mesh that differs from the published size; it is asked about when its type is made.

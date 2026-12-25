@@ -3372,7 +3372,7 @@
         },
         "declared_dimensions": {
           "$ref": "#/$defs/DeclaredDimensions",
-          "description": "The declared size and where it comes from (10.2); the stored model is\nalready scaled to it."
+          "description": "The declared size and where it comes from (10.2): the box of the type.\nThe stored model keeps its own size in it (DEC-396)."
         },
         "name": {
           "description": "The element type's name.",

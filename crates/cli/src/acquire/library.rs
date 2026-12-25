@@ -292,8 +292,8 @@ impl Shared {
 
     /// Accepts a download into the library: the license rule (10.4), then
     /// `convert` (the T-503 converter, which gives the mesh's extents in the
-    /// file's own scale), then the 10.2 normalization to the declared size.
-    /// Any failure leaves the file in quarantine, still waiting. Returns the
+    /// file's own scale). The declared size is the box of the type made from
+    /// it later; a larger model is asked about then (DEC-396). Any failure leaves the file in quarantine, still waiting. Returns the
     /// content hash.
     pub fn accept_fetch(
         &mut self,
@@ -354,8 +354,7 @@ impl Shared {
     }
 
     /// The second half: takes the converter's result (the mesh's extents in
-    /// the file's own scale, or why it failed), normalizes to the declared
-    /// size and moves the file from quarantine into the library.
+    /// the file's own scale, or why it failed) and moves the file from quarantine into the library.
     pub fn finish_accept(
         &mut self,
         id: u32,
@@ -368,13 +367,9 @@ impl Shared {
             .get(&id)
             .cloned()
             .ok_or_else(|| not_found("download"))?;
-        let mut asset = self.asset_for(&fetch, review)?;
+        let asset = self.asset_for(&fetch, review)?;
         let path = self.quarantined(&fetch.sha256);
-        let mesh = converted.map_err(|e| CliError::new(ErrorCode::CommandFailed, e))?;
-        let scale = normalize(mesh, review.declared).map_err(|e| bad(e.to_string()))?;
-        if let Some(line) = scale.log_entry() {
-            asset.converter_log.push(line);
-        }
+        converted.map_err(|e| CliError::new(ErrorCode::CommandFailed, e))?;
         // The library gets the bytes checked here, not whatever lies in
         // quarantine a moment later.
         let bytes = self.arrived(&fetch.sha256)?;

@@ -27,7 +27,7 @@ use std::path::{Path, PathBuf};
 use std::time::Duration;
 
 use archviz_core::{
-    Asset, AssetProvenance, AutoCommit, ContentHash, Fidelity, Length, LicenseClass, normalize,
+    Asset, AssetProvenance, AutoCommit, ContentHash, Fidelity, Length, LicenseClass,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};

@@ -2430,3 +2430,44 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
 - A: keep mockup 27. B: change the rows to "Tap: by date and time, or by direction", "Hold, move the mouse: move the sun", "Raise the sun, or change the date", "Default sun".
 - Recommendation: B. Without it nothing on screen tells a user that T can be tapped.
 - Answer (owner, 2026-12-24, "As recommended for both"): B. The four T rows as listed above (DEC-380).
+
+## Q-456: May a model stop being scaled to the declared size? (T-616) (status: answered)
+- Spec: 10.2 ("A mesh is normalized so its bounding box matches declared dimensions"; uniform scale free, non-uniform up to 2% permitted and logged). T-616 cannot be built without leaving it (DEC-396).
+- Today: the import dialog fills width, depth and height from the file. A typed size that differs scales the file to it, one factor per axis, up to 2% apart. A variant made from a download is scaled to the page's figures the same way. The box used for the plan, clearances and collision is the declared size.
+- Reading used below: the "box" of T-616 is the declared size, not the clearance zone around it.
+- A: an import never scales a model. The declared size is only the box; the model keeps the file's size. No non-uniform scale anywhere and no setting that turns it on. The only scaling is the uniform "scale down" the user picks from the warning. The local generator still scales uniformly to its one known length, because its mesh has no size of its own.
+- B: as A, but a difference of up to 2% per axis is still stretched to the box, as now.
+- C: as A, plus a box in the import dialog, off at first, "Stretch to fit the size", for those who want the old behavior (the plan says "by default").
+- Recommendation: A. It does what the task says with no new option, and it is what DEC-45 already chose for a manufacturer's file.
+- Answer (owner, 2026-12-24, "all a on the model questions"): A.
+
+## Q-457: Where does the warning for a larger model appear, and may it be left unanswered? (T-616) (status: answered)
+- Spec: 10.2. The plan says the warning "offers" two things and does not say when.
+- A: in the import dialog, before anything is proposed. It gives both sizes and two buttons, "Grow the box" and "Scale the model down"; Cancel is the only other way out. No document ever holds a model larger than its box. `import-model` on the command line refuses such a file unless told which of the two. "Add a variant" from a download says the same; growing is refused there when the footprint would no longer match (12.3).
+- B: the import goes through, and the larger model is an advisory violation that stays, with both offers on it, until answered or acknowledged. This needs new commands to change a type's size and to replace its model, and the model sticks out of its collision box until then.
+- Recommendation: A. It is smaller and adds no document state. If you want the dialog drawn first, say so and a mockup comes before the code.
+- "Grow the box" raises only the sides the model exceeds. "Scale down" uses the one factor that brings the largest excess to the box.
+- Answer (owner, 2026-12-24, "all a on the model questions"): A.
+
+## Q-458: How much larger is "larger than its box"? (T-616) (status: answered)
+- Spec: 10.2 names 2%, for non-uniform scale. The export already accepts a file within 2% of the declared size on each axis.
+- A: more than 2% on any axis. Within that the model is stored at its own size, without a warning.
+- B: any amount over, to the nanometer.
+- C: more than 1/16 in on any axis.
+- Recommendation: A. It keeps the tolerance already used, and a published size rounded to the inch or millimeter does not warn. On a 100 in machine it lets 2 in stand outside the box; if that is too much for clearances, take C.
+- Answer (owner, 2026-12-24, "all a on the model questions"): A.
+
+## Q-459: Where does a model smaller than its box sit? (T-616) (status: answered)
+- Spec: 10.2, 6.3. Today every model has the box's size, so the question does not arise. The export, the app and the host place a model's footprint center at the box's center and its base at the box's bottom.
+- A: by how the item is mounted. On the floor: centered, on the floor (as now). On a wall: its back against the wall, centered across, at the box's bottom. On a ceiling: its top at the ceiling, centered.
+- B: as now for all. A wall item with a shallower model then stands off the wall by half the difference, and a shorter ceiling item hangs below the ceiling.
+- Recommendation: A.
+- Answer (owner, 2026-12-24, "all a on the model questions"): A.
+
+## Q-460: May a model much smaller than its box be scaled up? (T-616) (status: answered)
+- Spec: 10.2 ("Uniform scale is applied freely"). T-616 offers growing the box or scaling down only.
+- Today: a file exported in the wrong units is corrected by typing the right size. Under Q-456 A a file that is far too large is corrected by "Scale the model down"; one far too small stays small in its box.
+- A: no scale up. The file is fixed where it was made. glTF is in meters by its format and STEP states its units, so this should be rare.
+- B: the dialog also offers "Scale the model up" (uniformly) when the model is smaller than its box on every side. It is beyond what the task asks.
+- Recommendation: A.
+- Answer (owner, 2026-12-24, "all a on the model questions"): A.

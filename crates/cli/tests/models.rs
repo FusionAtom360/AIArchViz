@@ -290,3 +290,42 @@ fn a_file_that_is_not_a_model_imports_nothing() {
     }
     let _ = std::fs::remove_dir_all(&base);
 }
+
+/// T-616: a model larger than its declared size is refused until the request
+/// says to grow the box or to scale the model down.
+#[test]
+fn a_larger_model_needs_the_users_answer() {
+    let Some(f) = fixture("larger") else { return };
+    // The bench is 24 x 12 x 18 in.
+    let small = |on_larger: Option<&str>| {
+        let mut r: Value = serde_json::from_str(&request(&bench(), Some(true))).unwrap();
+        r["declared_dimensions"] = json!({"width": 12 * IN, "depth": 12 * IN, "height": 18 * IN,
+            "authority": "manufacturer_spec"});
+        r["on_larger"] = json!(on_larger);
+        r.to_string()
+    };
+    let (out, status) = archviz("import-model", &f.project, &small(None));
+    assert_ne!(status, 0, "{out}");
+    let text = out.to_string();
+    assert!(
+        text.contains("grow_box") && text.contains("scale_model_down"),
+        "{text}"
+    );
+    let size = |element_type: &str| {
+        let types = ok("query", &f.project, r#"{"collection":"element_types"}"#);
+        types[element_type]["declared_dimensions"].clone()
+    };
+    for (answer, width) in [("grow_box", 24 * IN), ("scale_model_down", 12 * IN)] {
+        let result = ok("import-model", &f.project, &small(Some(answer)));
+        let id = result["element_type"].as_str().unwrap_or_default();
+        // Blender works in f32, so the file is not exact to the nanometer.
+        let got = size(id)["width"].as_i64().unwrap_or_default();
+        assert!((got - width).abs() < 1_000, "{answer}: {got}");
+        let notes = result["notes"].to_string();
+        assert_eq!(
+            notes.contains("uniformly"),
+            answer == "scale_model_down",
+            "{notes}"
+        );
+    }
+}

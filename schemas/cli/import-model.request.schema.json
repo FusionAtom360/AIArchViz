@@ -70,6 +70,21 @@
           "type": "string"
         }
       ]
+    },
+    "OnLarger": {
+      "description": "The user's answer for a model larger than its declared size (DEC-396). A\nmodel is never scaled without it.",
+      "oneOf": [
+        {
+          "const": "grow_box",
+          "description": "Raise the declared sides the model exceeds to the model's.",
+          "type": "string"
+        },
+        {
+          "const": "scale_model_down",
+          "description": "Scale the model down uniformly into the declared size.",
+          "type": "string"
+        }
+      ]
     }
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
@@ -117,6 +132,17 @@
     },
     "name": {
       "type": "string"
+    },
+    "on_larger": {
+      "anyOf": [
+        {
+          "$ref": "#/$defs/OnLarger"
+        },
+        {
+          "type": "null"
+        }
+      ],
+      "description": "Needed when the model is larger than the declared size by more than\n2% on some side: without it such a file is refused."
     },
     "source": {
       "description": "Where the size comes from, e.g. a manufacturer URL.",

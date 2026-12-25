@@ -8,10 +8,12 @@
 
 use std::time::Duration;
 
+use archviz_cli::models::OnLarger;
 use eframe::egui;
 
 use crate::App;
 use crate::materials_ui::Target;
+use crate::model_import_ui::larger::Answer;
 use crate::statechart::{ImportAction, ImportEvent, ImportFields, ImportState, import_step};
 
 /// The field of a form that failed.
@@ -296,6 +298,11 @@ impl App {
 
     /// The typed fields are dropped and the dialog is closed.
     pub(crate) fn close_import_dialog(&mut self) {
+        // A model waiting for an answer about its size goes with the dialog.
+        let asked = self.model_job.as_ref();
+        if asked.is_some_and(|job| job.variant.is_none() && job.larger().is_some()) {
+            self.model_job = None;
+        }
         self.equipment.import_model = None;
         self.materials.import = None;
         if let Some(Item::Download(id)) = self.import_ui.review {
@@ -325,6 +332,7 @@ impl App {
 
     /// The dialog, if it is open. Drawn each frame after the canvas.
     pub(crate) fn import_dialog(&mut self, ctx: &egui::Context) {
+        self.variant_size_window(ctx);
         let state = self.import_ui.state;
         if state == ImportState::Closed {
             return;
@@ -343,7 +351,10 @@ impl App {
             self.step_import(ImportEvent::EditField);
             self.import_ui.field_error = None;
         }
-        let locked = matches!(state, ImportState::Converting | ImportState::Waiting);
+        let asking = state == ImportState::Larger;
+        let locked = asking || matches!(state, ImportState::Converting | ImportState::Waiting);
+        let larger = self.larger_model();
+        let mut answer = None;
         let mut clicks = Clicks::default();
         let (title, import_label) = match shown {
             Shown::Model => ("Import model file", "Import model"),
@@ -430,6 +441,13 @@ impl App {
                     }
                 });
                 ui.separator();
+                if asking {
+                    if let Some(larger) = &larger {
+                        answer = crate::model_import_ui::larger::body(ui, larger, None);
+                        clicks.cancel = answer == Some(Answer::Cancel);
+                    }
+                    return;
+                }
                 ui.horizontal(|ui| {
                     let button = egui::Button::new(import_label);
                     clicks.import = ui.add_enabled(!locked, button).clicked();
@@ -457,6 +475,11 @@ impl App {
                 self.close_import_dialog();
             }
             return;
+        }
+        match answer {
+            Some(Answer::Grow) => self.answer_larger(ctx, OnLarger::GrowBox),
+            Some(Answer::ScaleDown) => self.answer_larger(ctx, OnLarger::ScaleModelDown),
+            _ => {}
         }
         if clicks.reject
             && let Shown::Review(item) = shown

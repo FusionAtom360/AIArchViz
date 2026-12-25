@@ -13,15 +13,15 @@ use std::collections::BTreeMap;
 
 use archviz_core::{
     ContentHash, Document, ElementType, Fixture, Length, PackageForm, Template, TemplateError,
-    Uuid, VariantKind, footprint, format_length, height_range, package_form, quarter_turns,
-    template_model,
+    Uuid, VariantKind, footprint, format_length, height_range, model_offset, package_form,
+    quarter_turns, template_model,
 };
 
 use super::checked::{self, Checked, ModelFacts, PackageFiles};
 use super::element::point3;
 use super::{SceneError, TextureSource, sha256_hex, texture_file};
 use crate::gltf::{GltfError, PlacedOpening};
-use crate::model_glb::{read_model_glb, write_model_glb, write_named_model_glb};
+use crate::model_glb::{read_model_glb, shift_model_glb, write_model_glb, write_named_model_glb};
 
 /// Why a model file cannot go into the package.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -108,7 +108,8 @@ fn named_file(e: SceneError, hash: &ContentHash) -> SceneError {
     }
 }
 
-/// The file's size against the declared one, each axis within the tolerance.
+/// The file's size against the declared one: a model may be smaller than its
+/// box (DEC-396), and no more than the tolerance larger.
 fn check_size(t: &ElementType, extents: [f64; 3]) -> Result<(), SceneError> {
     let d = &t.declared_dimensions;
     for ((axis, declared), meters) in [("width", d.width), ("depth", d.depth), ("height", d.height)]
@@ -118,7 +119,7 @@ fn check_size(t: &ElementType, extents: [f64; 3]) -> Result<(), SceneError> {
         let file = (meters * 1e9).round();
         let want = declared.nanometers() as f64;
         let allowed = want * f64::from(archviz_core::TOLERANCE_PERCENT) / 100.0;
-        if (file - want).abs() > allowed {
+        if file - want > allowed {
             return Err(fail(
                 t,
                 ModelFileProblem::Size {
@@ -268,6 +269,49 @@ impl<'a> Models<'a> {
         self.template(t, &plain).map(Some)
     }
 
+    /// `path`, the file of type `drawn`, as occurrence `item` draws it: a
+    /// library model that is not the size of its box is moved to the wall or
+    /// the ceiling of the item (DEC-396). The model keeps its size.
+    fn seated(&mut self, item: Uuid, drawn: Uuid, path: String) -> Result<String, SceneError> {
+        let doc = self.doc;
+        let Some(o) = doc.occurrences.get(&item) else {
+            return Ok(path);
+        };
+        let (Some(item_type), Some(t)) = (
+            doc.element_types.get(&o.element_type),
+            doc.element_types.get(&drawn),
+        ) else {
+            return Ok(path);
+        };
+        let Some(asset) = t.model.and_then(|m| doc.assets.get(&m)) else {
+            return Ok(path);
+        };
+        let Some(facts) = self.checked.models.get(asset.content_hash.as_str()) else {
+            return Ok(path);
+        };
+        if package_form(Some(asset)) != PackageForm::Model {
+            return Ok(path);
+        }
+        let size = facts
+            .extents
+            .map(|m| Length::from_nanometers((m * 1e9).round() as i64));
+        let by = model_offset(
+            &o.placement,
+            &item_type.declared_dimensions,
+            &t.declared_dimensions,
+            size,
+        );
+        if by.iter().all(|l| l.nanometers() == 0) {
+            return Ok(path);
+        }
+        let hash = asset.content_hash.clone();
+        let bytes = (self.source)(&hash)
+            .ok_or_else(|| named_file(fail(t, ModelFileProblem::Missing), &hash))?;
+        let moved = shift_model_glb(&bytes, by)
+            .ok_or_else(|| named_file(fail(t, ModelFileProblem::NotAModel), &hash))?;
+        Ok(self.add(moved))
+    }
+
     /// Where occurrence `id` is drawn from a file; None when it keeps its own
     /// GLB.
     pub(super) fn occurrence(&mut self, id: Uuid) -> Result<Option<Placed>, SceneError> {
@@ -287,6 +331,7 @@ impl<'a> Models<'a> {
         let Some(path) = path else {
             return Ok(None);
         };
+        let path = self.seated(id, o.element_type, path)?;
         // The footprint's center is the stored one.
         footprint(doc, id).map_err(GltfError::Geometry)?;
         let (z0, _) = height_range(doc, id).map_err(GltfError::Geometry)?;
@@ -301,12 +346,27 @@ impl<'a> Models<'a> {
     pub(super) fn options(
         &mut self,
         kind: VariantKind,
+        owner: Uuid,
         options: &[Uuid],
     ) -> Result<BTreeMap<Uuid, String>, SceneError> {
         let mut out = BTreeMap::new();
         if kind == VariantKind::Model {
+            // A type's slot is seated as its first item is.
+            let doc = self.doc;
+            let item = doc
+                .occurrences
+                .contains_key(&owner)
+                .then_some(owner)
+                .or_else(|| {
+                    let mut all = doc.occurrences.iter();
+                    all.find(|(_, o)| o.element_type == owner)
+                        .map(|(id, _)| *id)
+                });
             for &option in options {
-                if let Some(path) = self.file_or_box(option)? {
+                if let Some(mut path) = self.file_or_box(option)? {
+                    if let Some(item) = item {
+                        path = self.seated(item, option, path)?;
+                    }
                     out.insert(option, path);
                 }
             }

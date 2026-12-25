@@ -314,13 +314,15 @@ fn a_model_missing_from_the_library_or_changed_is_an_error_naming_it() {
 }
 
 #[test]
-fn a_model_whose_size_is_not_the_declared_one_is_an_error() {
+fn a_model_larger_than_its_declared_size_is_an_error() {
     let mut doc = doc();
     if let Some(t) = doc.element_types.get_mut(&uid(13, 0)) {
-        t.declared_dimensions.width = len(42 * IN);
+        t.declared_dimensions.width = len(38 * IN);
     }
     let e = write_scene_package_with(&doc, &library)
         .unwrap_err()
         .to_string();
     assert!(e.contains("Mill") && e.contains("width"), "{e}");
 }
+
+mod seat;

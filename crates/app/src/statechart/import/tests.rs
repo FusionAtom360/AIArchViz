@@ -152,11 +152,42 @@ fn i_13_editing_a_field_changes_nothing() {
     );
 }
 
+#[test]
+fn i_14_a_larger_model_is_asked_about_and_nothing_is_proposed() {
+    assert_eq!(
+        step(State::Converting, Event::WorkerLarger),
+        (State::Larger, Action::AskAboutSize)
+    );
+}
+
+#[test]
+fn i_15_an_answer_goes_back_to_converting() {
+    assert_eq!(
+        step(State::Larger, Event::Answered),
+        (State::Converting, Action::None)
+    );
+}
+
+#[test]
+fn i_16_cancel_and_esc_close_the_question() {
+    for event in [Event::Cancel, Event::Esc] {
+        assert_eq!(
+            step(State::Larger, event),
+            (State::Closed, Action::DropFields)
+        );
+    }
+    assert_eq!(
+        step(State::Larger, Event::ProjectCloses),
+        (State::Closed, Action::DropConversion)
+    );
+}
+
 fn any_state() -> impl Strategy<Value = State> {
     prop_oneof![
         Just(State::Closed),
         Just(State::Editing),
         Just(State::Converting),
+        Just(State::Larger),
         Just(State::Waiting),
     ]
 }
@@ -170,6 +201,8 @@ fn any_event() -> impl Strategy<Value = Event> {
         (flag, fields).prop_map(|(p, f)| import(p, f)),
         flag.prop_map(ok),
         Just(Event::WorkerFailed),
+        Just(Event::WorkerLarger),
+        Just(Event::Answered),
         Just(Event::Cancel),
         Just(Event::Esc),
         Just(Event::PendingEnded),

@@ -68,38 +68,24 @@ fn the_stored_origin_is_the_footprint_center_on_the_floor() {
 }
 
 #[test]
-fn a_declared_size_is_reached_exactly_and_a_non_uniform_scale_is_logged() {
+fn a_model_smaller_than_its_box_keeps_its_own_size() {
     let parsed = parse(&tetra([0, 0, 0], [10, 20, 30], true)).unwrap();
-    // Uniform doubling.
-    let (stored, log) = parsed.store(Some([mm(20), mm(40), mm(60)]), &[]).unwrap();
-    assert_eq!(stored.extents(), Some([mm(20), mm(40), mm(60)]));
-    assert!(log.is_empty(), "{log:?}");
-    // 1% off on x: permitted, logged, and the normal is tilted the other way.
-    let declared = [Length::from_nanometers(10_100_000), mm(20), mm(30)];
-    let (stored, log) = parsed.store(Some(declared), &[]).unwrap();
-    assert_eq!(stored.extents(), Some(declared));
-    assert!(log.iter().any(|l| l.contains("non-uniform")), "{log:?}");
-    let n = stored.primitives[0].normals[0].map(i64::from);
-    let length_squared: i64 = n.iter().map(|v| v * v).sum();
-    assert!(
-        (length_squared - 1_000_000_000_000).abs() < 4_000_000,
-        "{n:?}"
-    );
+    assert_eq!(parsed.shrink_into([mm(100), mm(100), mm(100)]), None);
+    // Within 2% of the box on every side is not larger.
+    let near = [Length::from_nanometers(9_900_000), mm(20), mm(30)];
+    assert_eq!(parsed.shrink_into(near), None);
 }
 
 #[test]
-fn a_declared_size_beyond_two_percent_is_rejected() {
+fn a_larger_model_is_scaled_down_by_one_factor() {
     let parsed = parse(&tetra([0, 0, 0], [10, 20, 30], true)).unwrap();
-    let e = parsed
-        .store(Some([mm(20), mm(20), mm(30)]), &[])
-        .unwrap_err();
-    assert!(
-        matches!(
-            e,
-            ModelError::Normalize(NormalizeError::BeyondTolerance { .. })
-        ),
-        "{e:?}"
-    );
+    // Height is the largest excess: 30 into 15 is one half.
+    let scale = parsed.shrink_into([mm(10), mm(20), mm(15)]).unwrap();
+    let (stored, log) = parsed.store(Some(scale), &[]).unwrap();
+    assert_eq!(stored.extents(), Some([mm(5), mm(10), mm(15)]));
+    assert!(log.iter().any(|l| l.contains("uniformly")), "{log:?}");
+    // The normals are the mesh's own.
+    assert_eq!(stored.primitives[0].normals[0], [0, 600_000, 800_000]);
 }
 
 #[test]
@@ -176,14 +162,15 @@ fn bad_text_is_refused() {
 
 proptest! {
     #[test]
-    fn a_uniformly_scaled_declared_size_is_always_exact(
+    fn a_uniform_scale_is_exact_on_every_axis(
         size in prop::array::uniform3(1i64..10_000),
         at in prop::array::uniform3(-10_000i64..10_000),
         k in 1i64..100,
     ) {
         let parsed = parse(&tetra(at, size, false)).unwrap();
         let declared = size.map(|v| mm(v * k));
-        let (stored, _) = parsed.store(Some(declared), &[]).unwrap();
+        let scale = crate::asset::Ratio { numerator: k, denominator: 1 };
+        let (stored, _) = parsed.store(Some(scale), &[]).unwrap();
         prop_assert_eq!(stored.extents(), Some(declared));
         let (min, _) = stored.bounds().unwrap();
         prop_assert_eq!(min[2], mm(0));

@@ -5,14 +5,13 @@
 //! slot are proposed together.
 
 use std::collections::BTreeMap;
-use std::sync::mpsc::channel;
 
 use archviz_cli::acquire::LibraryEntry;
-use archviz_cli::models::{ModelGiven, PreparedModel, prepare_model};
+use archviz_cli::models::{ModelGiven, PreparedModel};
 use archviz_converters::ModelConfig;
 use archviz_core::{
     Action, AssetKind, Authority, Command, DeclaredDimensions, Document, ElementType, Fixture,
-    Occurrence, SetVariantSlot, Uuid, VariantKind, variant_refusal,
+    Length, Occurrence, SetVariantSlot, Uuid, VariantKind, variant_refusal,
 };
 use eframe::egui;
 
@@ -32,7 +31,24 @@ pub(crate) struct Variant {
 }
 
 impl Variant {
-    fn what(&self, doc: &Document) -> String {
+    /// Why the download cannot be a variant at the size `grown`, if the item
+    /// would refuse its footprint (12.3).
+    pub(crate) fn grown_refusal(&self, doc: &Document, grown: [Length; 3]) -> Option<String> {
+        let item = doc.occurrences.get(&self.item?)?;
+        let own = doc.element_types.get(&item.element_type)?;
+        let [width, depth, height] = grown;
+        let mut kind = own.clone();
+        kind.name = self.download.name.clone();
+        kind.declared_dimensions = DeclaredDimensions {
+            width,
+            depth,
+            height,
+            authority: Authority::CadDerived,
+        };
+        variant_refusal(own, &kind)
+    }
+
+    pub(crate) fn what(&self, doc: &Document) -> String {
         let Some(item) = self.item else {
             return format!("Place {}", self.download.name);
         };
@@ -190,18 +206,10 @@ impl App {
             .model_config
             .clone()
             .unwrap_or_else(ModelConfig::discover);
-        let (send, done) = channel();
-        let mut job = Job::new(project.clone(), done);
+        let mut job = Job::convert(ctx, project, file, given, config);
         job.variant = Some(variant);
         self.model_job = Some(job);
         self.message = format!("{what}: converting…");
-        let ctx = ctx.clone();
-        std::thread::spawn(move || {
-            let result = prepare_model(&project, &file, &given, &config).map_err(|e| e.message);
-            // The app may have closed; then there is no one to tell.
-            let _ = send.send(result);
-            ctx.request_repaint();
-        });
     }
 
     /// Proposes the new type and the slot that offers it, or says why not.

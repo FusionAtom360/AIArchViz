@@ -187,6 +187,11 @@ fn finish(ctx: &Context, app: &mut App) {
 /// An open room whose one accepted download, "Box jig", is a real STEP box
 /// of 100 x 200 x 300 mm made by FreeCAD; None without the converters.
 fn box_jig(tag: &str) -> Option<(Context, App)> {
+    box_jig_in(tag, [mm(100), mm(200), mm(300)])
+}
+
+/// [`box_jig`] with a published size of `declared`, its box.
+fn box_jig_in(tag: &str, declared: [Length; 3]) -> Option<(Context, App)> {
     let config = ModelConfig::discover();
     if !config.tools.freecadcmd.exists() || !config.tools.blender.exists() {
         eprintln!(
@@ -206,7 +211,7 @@ fn box_jig(tag: &str) -> Option<(Context, App)> {
         .unwrap_or_else(|e| panic!("{e}"));
     assert!(made.status.success());
 
-    let (hex, download) = entry("Box jig", [3; 32], [mm(100), mm(200), mm(300)]);
+    let (hex, download) = entry("Box jig", [3; 32], declared);
     let (ctx, mut app, project) = open_with(tag, &[(hex.clone(), download)]);
     let library = project.join("library");
     std::fs::create_dir_all(&library).unwrap_or_else(|e| panic!("{e}"));
@@ -214,6 +219,47 @@ fn box_jig(tag: &str) -> Option<(Context, App)> {
         .unwrap_or_else(|e| panic!("{e}"));
     app.model_config = Some(config);
     Some((ctx, app))
+}
+
+/// Runs frames until the converter asks about the size of its model.
+fn asked(ctx: &Context, app: &mut App) {
+    let started = Instant::now();
+    while app.larger_model().is_none() {
+        assert!(
+            started.elapsed() < Duration::from_secs(120),
+            "{}",
+            app.message
+        );
+        assert!(app.model_job.is_some(), "{}", app.message);
+        std::thread::sleep(Duration::from_millis(50));
+        let _ = texts(ctx, app);
+    }
+    let _ = texts(ctx, app);
+}
+
+/// T-616: a download larger than its published size is asked about before
+/// its type is proposed.
+#[test]
+fn a_larger_download_is_asked_about_before_it_is_placed() {
+    let Some((ctx, mut app)) = box_jig_in("place-larger", [mm(50), mm(200), mm(300)]) else {
+        return;
+    };
+    place_from_library(&ctx, &mut app, "Box jig");
+    asked(&ctx, &mut app);
+    assert!(app.pending.is_none(), "{}", app.message);
+    click_last(&ctx, &mut app, "Cancel");
+    assert!(app.model_job.is_none() && app.pending.is_none());
+
+    for (button, width) in [("Grow the box", 100), ("Scale the model down", 50)] {
+        place_from_library(&ctx, &mut app, "Box jig");
+        asked(&ctx, &mut app);
+        click_on(&ctx, &mut app, button);
+        finish(&ctx, &mut app);
+        assert_eq!(kinds(&app), ["import_model"], "{}", app.message);
+        let size = &commands(&app)[0]["args"]["declared_dimensions"];
+        assert_eq!(size["width"], mm(width).nanometers(), "{button}");
+        click_on(&ctx, &mut app, "Discard");
+    }
 }
 
 /// Clicks "Place" on the download `name` in the library.

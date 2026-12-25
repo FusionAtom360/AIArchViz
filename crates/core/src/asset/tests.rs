@@ -147,122 +147,12 @@ fn an_unknown_class_follows_the_packaging_permission_without_a_note() {
     );
 }
 
-// ---- Normalization ----
+// ---- Scaling a generated mesh ----
 
 fn ratio(n: i64, d: i64) -> Ratio {
     Ratio {
         numerator: n,
         denominator: d,
-    }
-}
-
-#[test]
-fn equal_ratios_are_a_free_uniform_scale() {
-    // 2 : 1 on every axis, in different reduced forms.
-    let mesh = [len(1000), len(500), len(250)];
-    let declared = [len(2000), len(1000), len(500)];
-    match normalize(mesh, declared) {
-        Ok(Scale::Uniform(r)) => {
-            for (m, d) in mesh.iter().zip(declared) {
-                assert_eq!(
-                    i128::from(m.nanometers()) * i128::from(r.numerator),
-                    i128::from(d.nanometers()) * i128::from(r.denominator)
-                );
-            }
-        }
-        other => panic!("{other:?}"),
-    }
-    assert_eq!(Scale::Uniform(ratio(2, 1)).log_entry(), None);
-}
-
-#[test]
-fn a_non_uniform_scale_of_exactly_two_percent_is_permitted_and_logged() {
-    // Axis ratios 1 and 1.02: max over min is exactly 102/100.
-    let mesh = [len(1_000_000), len(1_000_000), len(1_000_000)];
-    let declared = [len(1_000_000), len(1_020_000), len(1_000_000)];
-    let s = normalize(mesh, declared).unwrap_or_else(|e| panic!("{e}"));
-    match s {
-        Scale::NonUniform {
-            axes,
-            deviation_ppm,
-        } => {
-            assert_eq!(deviation_ppm, 20_000);
-            assert_eq!(axes[1], ratio(1_020_000, 1_000_000));
-        }
-        other => panic!("{other:?}"),
-    }
-    let log = s.log_entry().unwrap_or_default();
-    assert!(
-        log.contains("non-uniform") && log.contains("2.0000%"),
-        "{log}"
-    );
-}
-
-#[test]
-fn a_non_uniform_scale_just_beyond_two_percent_is_rejected() {
-    let mesh = [len(1_000_000), len(1_000_000), len(1_000_000)];
-    let declared = [len(1_000_000), len(1_020_001), len(1_000_000)];
-    assert_eq!(
-        normalize(mesh, declared),
-        Err(NormalizeError::BeyondTolerance {
-            deviation_ppm: 20_001
-        })
-    );
-}
-
-#[test]
-fn a_wildly_different_aspect_is_rejected_not_downgraded() {
-    let mesh = [len(1000), len(1000), len(1000)];
-    let declared = [len(1000), len(2000), len(1000)];
-    assert!(matches!(
-        normalize(mesh, declared),
-        Err(NormalizeError::BeyondTolerance { .. })
-    ));
-}
-
-#[test]
-fn a_zero_or_negative_extent_is_refused() {
-    let ok = [len(10), len(10), len(10)];
-    for bad in [[len(0), len(10), len(10)], [len(10), len(-1), len(10)]] {
-        assert_eq!(normalize(bad, ok), Err(NormalizeError::NotPositive));
-        assert_eq!(normalize(ok, bad), Err(NormalizeError::NotPositive));
-    }
-}
-
-#[test]
-fn extents_beyond_the_integer_range_are_an_error_not_a_panic() {
-    let big = [len(i64::MAX), len(i64::MAX), len(i64::MAX - 1)];
-    let r = normalize(big, big);
-    assert!(r.is_ok() || r == Err(NormalizeError::Overflow), "{r:?}");
-}
-
-proptest! {
-    /// A mesh scaled by any whole factor normalizes uniformly, and every
-    /// result reproduces the declared extents exactly.
-    #[test]
-    fn normalization_reproduces_the_declared_extents(
-        m in prop::array::uniform3(1i64..1_000_000_000),
-        d in prop::array::uniform3(1i64..1_000_000_000),
-        k in 1i64..1000,
-    ) {
-        let mesh = m.map(len);
-        let scaled = m.map(|v| len(v * k));
-        prop_assert!(matches!(normalize(mesh, scaled), Ok(Scale::Uniform(_))));
-        if let Ok(s) = normalize(mesh, d.map(len)) {
-            let axes = match s {
-                Scale::Uniform(r) => [r; 3],
-                Scale::NonUniform { axes, deviation_ppm } => {
-                    prop_assert!(deviation_ppm <= 20_000);
-                    axes
-                }
-            };
-            for i in 0..3 {
-                prop_assert_eq!(
-                    i128::from(m[i]) * i128::from(axes[i].numerator),
-                    i128::from(d[i]) * i128::from(axes[i].denominator)
-                );
-            }
-        }
     }
 }
 

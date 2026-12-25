@@ -5,10 +5,8 @@
 //! - Packaging: a model whose license does not permit packaging, or whose
 //!   permission is unknown, or whose class is Restricted, exports as its
 //!   type's Proxy box.
-//! - Normalization: a mesh is scaled per axis so its bounding box equals the
-//!   declared dimensions exactly. Equal ratios are a free uniform scale. Axis
-//!   ratios that differ by at most 2% (max over min, minus one) are a
-//!   permitted, logged non-uniform scale. Beyond 2% the asset is rejected.
+//! - Size: a model keeps its own size and proportions (DEC-396); `fit` says
+//!   how it stands against its type's declared size.
 //! - Footprint: a model variant's declared width and depth stay within 2% of
 //!   its slot owner's, per axis.
 //!
@@ -29,8 +27,8 @@ use crate::length::Length;
 use crate::params::Reason;
 use crate::units::format_length;
 
-/// The permitted deviation, in percent, of non-uniform scale and of a
-/// variant's footprint (10.2).
+/// The permitted deviation, in percent, of a variant's footprint and of a
+/// model over its box (10.2, Q-458).
 pub const TOLERANCE_PERCENT: u32 = 2;
 
 /// What an element type exports as.
@@ -66,47 +64,11 @@ pub struct Ratio {
     pub denominator: i64,
 }
 
-/// How a mesh's bounding box is scaled to the declared dimensions.
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum Scale {
-    /// One factor for all three axes.
-    Uniform(Ratio),
-    /// One factor per axis (x, y, z), within the tolerance. It is logged.
-    NonUniform {
-        axes: [Ratio; 3],
-        deviation_ppm: u32,
-    },
-}
-
-impl Scale {
-    /// The converter-log line of a permitted non-uniform scale.
-    pub fn log_entry(&self) -> Option<String> {
-        match self {
-            Scale::Uniform(_) => None,
-            Scale::NonUniform {
-                axes,
-                deviation_ppm,
-            } => {
-                let [x, y, z] = axes.map(|r| format!("{}/{}", r.numerator, r.denominator));
-                Some(format!(
-                    "non-uniform scale {}.{:04}% (x {x}, y {y}, z {z})",
-                    deviation_ppm / 10_000,
-                    deviation_ppm % 10_000
-                ))
-            }
-        }
-    }
-}
-
-/// Why a mesh cannot be normalized.
+/// Why a mesh cannot be scaled.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub enum NormalizeError {
     /// A mesh or declared extent is zero or negative.
     NotPositive,
-    /// The non-uniform scale exceeds the tolerance: the asset is rejected.
-    BeyondTolerance {
-        deviation_ppm: u64,
-    },
     Overflow,
 }
 
@@ -114,70 +76,12 @@ impl fmt::Display for NormalizeError {
     fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             NormalizeError::NotPositive => f.write_str("a model extent is not positive"),
-            NormalizeError::BeyondTolerance { deviation_ppm } => write!(
-                f,
-                "the model would need a non-uniform scale of {}.{:04}%, beyond {TOLERANCE_PERCENT}%",
-                deviation_ppm / 10_000,
-                deviation_ppm % 10_000
-            ),
             NormalizeError::Overflow => f.write_str("a model extent is out of range"),
         }
     }
 }
 
 impl std::error::Error for NormalizeError {}
-
-/// The scale taking a mesh bounding box `mesh` (x, y, z extents) to
-/// `declared`, or why it cannot be (10.2).
-pub fn normalize(mesh: [Length; 3], declared: [Length; 3]) -> Result<Scale, NormalizeError> {
-    let nm = |l: Length| i128::from(l.nanometers());
-    if mesh.iter().chain(&declared).any(|l| nm(*l) <= 0) {
-        return Err(NormalizeError::NotPositive);
-    }
-    let ratios = [0, 1, 2].map(|i| {
-        let (m, d) = (mesh.get(i).copied(), declared.get(i).copied());
-        Ratio {
-            numerator: d.map_or(0, Length::nanometers),
-            denominator: m.map_or(0, Length::nanometers),
-        }
-    });
-    // Ratio a is less than b when a.num * b.den < b.num * a.den. Each
-    // product of two i64 fits an i128.
-    let key = |a: &Ratio, b: &Ratio| {
-        (i128::from(a.numerator) * i128::from(b.denominator))
-            .cmp(&(i128::from(b.numerator) * i128::from(a.denominator)))
-    };
-    let (Some(lo), Some(hi)) = (
-        ratios.iter().min_by(|a, b| key(a, b)),
-        ratios.iter().max_by(|a, b| key(a, b)),
-    ) else {
-        return Err(NormalizeError::NotPositive);
-    };
-    if key(lo, hi).is_eq() {
-        return Ok(Scale::Uniform(*lo));
-    }
-    // hi / lo = high / low, and the deviation is that minus one.
-    let high = i128::from(hi.numerator) * i128::from(lo.denominator);
-    let low = i128::from(hi.denominator) * i128::from(lo.numerator);
-    let excess = high - low;
-    let ppm = excess
-        .checked_mul(1_000_000)
-        .map(|e| e / low)
-        .ok_or(NormalizeError::Overflow)?;
-    let allowed = excess.checked_mul(100).ok_or(NormalizeError::Overflow)?
-        <= low
-            .checked_mul(i128::from(TOLERANCE_PERCENT))
-            .ok_or(NormalizeError::Overflow)?;
-    if !allowed {
-        return Err(NormalizeError::BeyondTolerance {
-            deviation_ppm: u64::try_from(ppm).unwrap_or(u64::MAX),
-        });
-    }
-    Ok(Scale::NonUniform {
-        axes: ratios,
-        deviation_ppm: u32::try_from(ppm).map_err(|_| NormalizeError::Overflow)?,
-    })
-}
 
 /// An axis of a mesh bounding box.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -336,8 +240,10 @@ pub fn model_slot_problems(doc: &Document) -> Vec<SlotProblem> {
     out
 }
 
+mod fit;
 mod texture;
 
+pub use fit::*;
 pub use texture::*;
 
 #[cfg(test)]

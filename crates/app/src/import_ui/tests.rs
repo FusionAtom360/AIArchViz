@@ -48,6 +48,7 @@ fn fill(app: &mut App) {
 
 fn model() -> PreparedModel {
     PreparedModel {
+        larger: None,
         command: ImportModel {
             name: "Bench".into(),
             declared_dimensions: DeclaredDimensions {

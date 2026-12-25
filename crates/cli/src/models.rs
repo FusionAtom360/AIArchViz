@@ -9,8 +9,9 @@ use archviz_converters::{
     ModelConfig, ModelImport, ModelImportError, import_gltf_model, import_step_model, put_file,
 };
 use archviz_core::{
-    Action, Asset, AssetKind, AssetProvenance, Command, ContentHash, DeclaredDimensions, Fidelity,
-    ImportModel, LicenseClass, ProposedAction, Uuid, propose,
+    Action, Asset, AssetKind, AssetProvenance, Authority, Command, ContentHash, DeclaredDimensions,
+    Fidelity, ImportModel, Length, LicenseClass, ProposedAction, Uuid, exceeds_box, format_length,
+    grown_box, propose,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
@@ -19,12 +20,24 @@ use crate::acquire::LIBRARY;
 use crate::store::Project;
 use crate::{CliError, CommitResult, ErrorCode, Host, commit_typed, propose_error, value};
 
+/// The user's answer for a model larger than its declared size (DEC-396). A
+/// model is never scaled without it.
+#[derive(Debug, Clone, Copy, PartialEq, Eq, Deserialize, JsonSchema)]
+#[serde(rename_all = "snake_case")]
+pub enum OnLarger {
+    /// Raise the declared sides the model exceeds to the model's.
+    GrowBox,
+    /// Scale the model down uniformly into the declared size.
+    ScaleModelDown,
+}
+
 /// What the user says about a model file (10.2, 10.4).
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct ModelGiven {
     /// The element type's name.
     pub name: String,
-    /// The declared size and its authority; the model is scaled to it.
+    /// The declared size and its authority: the item's box. The model keeps
+    /// its own size in it.
     pub declared_dimensions: DeclaredDimensions,
     /// Where the size comes from, e.g. a manufacturer URL.
     pub source: String,
@@ -48,6 +61,10 @@ pub struct ImportModelRequest {
     pub file: String,
     pub name: String,
     pub declared_dimensions: DeclaredDimensions,
+    /// Needed when the model is larger than the declared size by more than
+    /// 2% on some side: without it such a file is refused.
+    #[serde(default)]
+    pub on_larger: Option<OnLarger>,
     /// Where the size comes from, e.g. a manufacturer URL.
     pub source: String,
     /// Exact for a manufacturer's CAD, Library otherwise (10.1).
@@ -84,6 +101,57 @@ pub struct ImportModelResult {
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct PreparedModel {
     pub command: ImportModel,
+    /// Set while the model is larger than its declared size and the user has
+    /// not said what to do: the command must not be proposed as it is.
+    pub larger: Option<LargerModel>,
+}
+
+/// A model that does not fit its declared size.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub struct LargerModel {
+    /// The model's width, depth and height.
+    pub model: [Length; 3],
+    /// The declared ones.
+    pub boxed: [Length; 3],
+}
+
+impl LargerModel {
+    /// Both sizes, as a sentence.
+    pub fn sizes(&self) -> String {
+        let text = |s: [Length; 3]| {
+            let [w, d, h] = s.map(format_length);
+            format!("{w} wide, {d} deep, {h} high")
+        };
+        format!(
+            "The model is {}. Its box is {}.",
+            text(self.model),
+            text(self.boxed)
+        )
+    }
+
+    /// The box with the sides the model exceeds raised to it.
+    pub fn grown(&self) -> [Length; 3] {
+        grown_box(self.model, self.boxed)
+    }
+}
+
+impl PreparedModel {
+    /// "Grow the box": the declared sides the model exceeds become the
+    /// model's, which were read from the file.
+    pub fn grow_box(&mut self) {
+        let Some(larger) = self.larger.take() else {
+            return;
+        };
+        let [width, depth, height] = larger.grown();
+        let d = &mut self.command.declared_dimensions;
+        *d = DeclaredDimensions {
+            width,
+            depth,
+            height,
+            authority: Authority::CadDerived,
+        };
+        self.command.source.push_str("; grown to the model file");
+    }
 }
 
 fn refused(code: ErrorCode, why: impl std::fmt::Display) -> CliError {
@@ -97,6 +165,7 @@ pub fn prepare_model(
     file: &Path,
     given: &ModelGiven,
     config: &ModelConfig,
+    on_larger: Option<OnLarger>,
 ) -> Result<PreparedModel, CliError> {
     let d = &given.declared_dimensions;
     let size = [d.width, d.depth, d.height];
@@ -109,9 +178,10 @@ pub fn prepare_model(
     let extension = file
         .extension()
         .map(|e| e.to_string_lossy().to_ascii_lowercase());
+    let shrink_to = (on_larger == Some(OnLarger::ScaleModelDown)).then_some(size);
     let converted = match extension.as_deref() {
-        Some("glb" | "gltf") => import_gltf_model(config, file, Some(size)),
-        Some("step" | "stp") => import_step_model(config, file, Some(size)),
+        Some("glb" | "gltf") => import_gltf_model(config, file, shrink_to),
+        Some("step" | "stp") => import_step_model(config, file, shrink_to),
         _ => {
             return Err(refused(
                 ErrorCode::BadRequest,
@@ -142,14 +212,22 @@ pub fn prepare_model(
         kind: AssetKind::Model,
         maps: Default::default(),
     };
-    Ok(PreparedModel {
+    let mut prepared = PreparedModel {
         command: ImportModel {
             name: given.name.clone(),
             declared_dimensions: given.declared_dimensions.clone(),
             source: given.source.clone(),
             asset,
         },
-    })
+        larger: exceeds_box(converted.size, size).then_some(LargerModel {
+            model: converted.size,
+            boxed: size,
+        }),
+    };
+    if on_larger == Some(OnLarger::GrowBox) {
+        prepared.grow_box();
+    }
+    Ok(prepared)
 }
 
 /// Writes the model and its textures into `<project>/library/`, each under
@@ -192,7 +270,17 @@ pub(crate) fn import_model(
         Path::new(&req.file),
         &given,
         &ModelConfig::discover(),
+        req.on_larger,
     )?;
+    if let Some(larger) = prepared.larger {
+        return Err(refused(
+            ErrorCode::BadRequest,
+            format!(
+                "{} Pass \"on_larger\": \"grow_box\" or \"scale_model_down\"",
+                larger.sizes()
+            ),
+        ));
+    }
     let notes = prepared.command.asset.converter_log.clone();
     let key = host.new_uuid();
     let command = Command {
@@ -227,6 +315,7 @@ mod tests {
         let _ = fs::remove_dir_all(&dir);
         let model = ModelImport {
             glb: b"a whole model".to_vec(),
+            size: [Length::from_nanometers(1); 3],
             textures: vec![b"a whole texture".to_vec()],
             log: Vec::new(),
             isolation: Isolation::JobOnly,

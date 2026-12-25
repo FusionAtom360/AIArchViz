@@ -17,8 +17,8 @@ use crate::identity::Uuid;
 pub struct ImportModel {
     /// The element type's name.
     pub name: String,
-    /// The declared size and where it comes from (10.2); the stored model is
-    /// already scaled to it.
+    /// The declared size and where it comes from (10.2): the box of the type.
+    /// The stored model keeps its own size in it (DEC-396).
     pub declared_dimensions: DeclaredDimensions,
     /// Where the dimensions come from, e.g. a manufacturer URL.
     pub source: String,

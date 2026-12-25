@@ -13,6 +13,9 @@ pub(crate) enum State {
     Closed,
     Editing,
     Converting,
+    /// The converted model is larger than its box: the user's answer is
+    /// waited for (DEC-396), and nothing is proposed before it.
+    Larger,
     Waiting,
 }
 
@@ -40,6 +43,10 @@ pub(crate) enum Event {
         proposal_pending: bool,
     },
     WorkerFailed,
+    /// The model came out larger than its box.
+    WorkerLarger,
+    /// "Grow the box" or "Scale the model down".
+    Answered,
     Cancel,
     Esc,
     /// The Pending proposal was confirmed or discarded.
@@ -65,6 +72,8 @@ pub(crate) enum Action {
     /// "Not imported: <reason>"; the user's fields are kept.
     ShowReason,
     DropFields,
+    /// The two sizes, "Grow the box", "Scale the model down" and Cancel.
+    AskAboutSize,
     DropConversion,
 }
 
@@ -121,7 +130,9 @@ pub(crate) fn step(state: State, event: Event) -> (State, Action) {
         ) => (S::Waiting, A::HoldResult),
         (S::Waiting, Event::PendingEnded) => (S::Closed, A::Propose),
         (S::Converting, Event::WorkerFailed) => (S::Editing, A::ShowReason),
-        (S::Editing, Event::Cancel | Event::Esc) => (S::Closed, A::DropFields),
+        (S::Converting, Event::WorkerLarger) => (S::Larger, A::AskAboutSize),
+        (S::Larger, Event::Answered) => (S::Converting, A::None),
+        (S::Editing | S::Larger, Event::Cancel | Event::Esc) => (S::Closed, A::DropFields),
         _ => (state, A::None),
     }
 }

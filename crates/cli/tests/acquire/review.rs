@@ -51,8 +51,10 @@ fn accepting_a_fetch_adds_a_validated_normalized_asset_to_the_library() {
     let _ = std::fs::remove_dir_all(&root);
 }
 
+/// DEC-396: the declared size is the box of the type made later; a mesh of
+/// another size is accepted as it is and asked about then.
 #[test]
-fn a_model_more_than_two_percent_off_its_declared_size_stays_out() {
+fn a_model_of_another_size_than_declared_is_accepted() {
     let (root, dir, mut shared, script) = fresh("accept-scale");
     approved(&mut shared);
     let id = fetch(&mut shared, &script)["fetch_id"]
@@ -61,10 +63,9 @@ fn a_model_more_than_two_percent_off_its_declared_size_stays_out() {
     let r = shared.accept_fetch(id, &review(box_mm(1753, 1435, 2438)), &|_: &Path| {
         Ok(box_mm(2062, 2396, 2017))
     });
-    assert!(r.is_err());
-    assert!(shared.library().is_empty());
-    assert_eq!(shared.pending_fetches().len(), 1, "still waiting");
-    assert!(!dir.join("library").exists());
+    let hash = r.unwrap_or_else(|e| panic!("{}", e.message));
+    assert_eq!(shared.library()[&hash].declared, box_mm(1753, 1435, 2438));
+    assert!(dir.join("library").join(format!("{hash}.step")).is_file());
     let _ = std::fs::remove_dir_all(&root);
 }
 

@@ -253,8 +253,7 @@ fn review(declared: [archviz_core::Length; 3]) -> Review {
 
 /// The whole path with the real converter in its sandbox: an agent's
 /// fetch waits in quarantine, the user's accept runs FreeCAD off the UI
-/// thread, normalizes to the declared size and adds the file to the
-/// library; a size more than 2% off is refused and the file stays.
+/// thread and adds the file to the library with its declared size.
 #[test]
 fn accepting_a_download_runs_the_converter_and_fills_the_library() {
     let Some(step) = freecad_box("accept") else {
@@ -280,13 +279,9 @@ fn accepting_a_download_runs_the_converter_and_fills_the_library() {
         rx.recv_timeout(std::time::Duration::from_secs(170))
             .unwrap_or_else(|e| panic!("the converter did not answer: {e}"))
     };
-    // 3% off on one axis: refused, still waiting.
-    let (_, refused) = wait([mm(100), mm(200), mm(309)]);
-    assert!(refused.is_err(), "{refused:?}");
-    assert_eq!(s.assets().fetches.len(), 1);
-    assert!(s.assets().library.is_empty());
-    // Exactly the box: accepted.
-    let (_, accepted) = wait([mm(100), mm(200), mm(300)]);
+    // A published size that is not the file's is the box of the type made
+    // later, and the download is accepted (T-616).
+    let (_, accepted) = wait([mm(100), mm(200), mm(309)]);
     let hash = accepted.unwrap_or_else(|e| panic!("{e}"));
     let view = s.assets();
     assert!(view.fetches.is_empty());

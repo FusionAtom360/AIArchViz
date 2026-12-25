@@ -169,6 +169,10 @@ switched in the walk-through viewer.
 - *Import model file…* (on *Models*) takes `.glb`, `.gltf`, `.step` or `.stp`. The size is
   read from the file; check it, say where it came from and whether its license lets you
   include it in what you deliver.
+  A model keeps its own size and proportions. The size you give is its box, which the plan,
+  clearances and collision use: a smaller model stands in the middle of it on the floor,
+  against the wall or up at the ceiling. If the model is larger than the box by more than 2%,
+  ArchViz asks first: *Grow the box*, *Scale the model down* (every side alike) or *Cancel*.
 - *Import texture folder…* (on *Materials* and *Textures*) makes a material from a set of
   pictures. You give the real size of one repeat. The pictures may be in subfolders; of
   two for the same map, the one nearer the top of the folder is taken.

@@ -5,14 +5,14 @@
 //! click does.
 
 use std::path::PathBuf;
-use std::sync::mpsc::{Receiver, TryRecvError, channel};
+use std::sync::mpsc::{Receiver, TryRecvError};
 use std::time::Duration;
 
 use crate::App;
 use crate::assets_ui::class_name;
 use crate::import_ui::{Field, FieldError, choice_row, row, section, text_row};
-use crate::statechart::ImportAction;
-use archviz_cli::models::{ModelGiven, PreparedModel, prepare_model};
+use crate::statechart::{ImportAction, ImportEvent};
+use archviz_cli::models::{ModelGiven, PreparedModel};
 use archviz_converters::ModelConfig;
 use archviz_core::{
     Action, Authority, Command, DeclaredDimensions, Fidelity, InputContext, Length, LicenseClass,
@@ -165,6 +165,8 @@ pub(crate) struct Job {
     pub(crate) variant: Option<crate::type_popup::variants::Variant>,
     /// The library download under review, when the file is one (T-574).
     pub(crate) download: Option<u32>,
+    /// What was converted, to convert it again scaled down.
+    pub(crate) again: Option<(PathBuf, ModelGiven)>,
 }
 
 impl Job {
@@ -175,6 +177,7 @@ impl Job {
             ready: None,
             variant: None,
             download: None,
+            again: None,
         }
     }
 }
@@ -239,16 +242,8 @@ impl App {
             .model_config
             .clone()
             .unwrap_or_else(ModelConfig::discover);
-        let (send, done) = channel();
-        self.model_job = Some(Job::new(project.clone(), done));
+        self.model_job = Some(Job::convert(ctx, project, file, given, config));
         self.message = format!("{WHAT}: converting…");
-        let ctx = ctx.clone();
-        std::thread::spawn(move || {
-            let result = prepare_model(&project, &file, &given, &config).map_err(|e| e.message);
-            // The app may have closed; then there is no one to tell.
-            let _ = send.send(result);
-            ctx.request_repaint();
-        });
     }
 
     /// Takes the answer of the conversion. A good one is proposed when the
@@ -267,6 +262,13 @@ impl App {
                 }
                 Err(TryRecvError::Disconnected) => Err("the converter stopped".to_string()),
             });
+        }
+        // A model larger than its box waits for the user's answer.
+        if job.larger().is_some() {
+            if job.variant.is_none() {
+                self.step_import(ImportEvent::WorkerLarger);
+            }
+            return;
         }
         // A variant's job is not the dialog's (T-588); it too waits while
         // another proposal is under review.
@@ -355,7 +357,11 @@ impl App {
     }
 }
 
+pub(crate) mod larger;
 pub(crate) mod measure;
+
+#[cfg(test)]
+mod larger_tests;
 
 #[cfg(test)]
 mod measure_tests;

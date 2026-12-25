@@ -58,6 +58,9 @@ stateDiagram-v2
     Converting --> Waiting: conversion ok and a proposal is Pending
     Waiting --> Closed: the Pending proposal ends
     Converting --> Editing: conversion failed (reason shown)
+    Converting --> Larger: the model is larger than its box
+    Larger --> Converting: Grow the box, or Scale the model down
+    Larger --> Closed: Cancel or Esc
     Closed --> Closed: Import refused while a proposal is Pending
 ```
 
@@ -72,6 +75,10 @@ stateDiagram-v2
 | Converting | worker returns ok | a proposal is Pending | Waiting | hold the result (as built: `poll_model_import` returns while pending); the dialog says "Done. It is proposed when you confirm or discard the proposal above." (New text) |
 | Converting | worker fails | none | Editing | "Not imported: <reason>" at the top of the form; the user's fields are kept (as built) |
 | Converting | Cancel | none | Converting | Cancel is disabled while Converting, with the reason in the dialog (question 1 (a)) |
+| Converting | the model is more than 2% larger than its box | none | Larger | T-616, Q-457 (approved; the look is Proposed, DEC-397): both sizes, "Grow the box", "Scale the model down", Cancel; nothing is proposed |
+| Larger | Grow the box | none | Converting | the declared sides the model exceeds become the model's; the result is then proposed or held as any other |
+| Larger | Scale the model down | none | Converting | convert the file again, scaled uniformly into the box |
+| Larger | Cancel or Esc | none | Closed | the converted result is dropped; a download keeps waiting |
 | Editing | Esc | none | Closed | the typed fields are dropped (New: Esc is Cancel in a dialog) |
 | Closed, Editing | the project closes | none | Closed | a running conversion is dropped (as built: "dropped if another project is open") |
 

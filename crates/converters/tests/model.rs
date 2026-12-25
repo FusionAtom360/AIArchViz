@@ -32,12 +32,30 @@ fn declared() -> [Length; 3] {
     [48, 24, 36].map(|v| Length::from_nanometers(v * IN))
 }
 
+/// The bench at 48 x 24 x 36 in. The fixture's root node halves it, and an
+/// import keeps a model's own size (T-616), so this copy does not.
+fn full_size_bench() -> PathBuf {
+    let dir = std::env::temp_dir().join(format!("archviz-bench-{}", std::process::id()));
+    std::fs::create_dir_all(&dir).unwrap();
+    let from = fixture().parent().unwrap().to_path_buf();
+    for name in ["bench.bin", "checker.png", "orm.png"] {
+        std::fs::write(dir.join(name), std::fs::read(from.join(name)).unwrap()).unwrap();
+    }
+    let text = std::fs::read_to_string(fixture()).unwrap();
+    let mut root: serde_json::Value = serde_json::from_str(&text).unwrap();
+    root["nodes"][0]["scale"] = serde_json::json!([1.0, 1.0, 1.0]);
+    root["nodes"][0]["translation"] = serde_json::json!([0.0, 0.0, 0.0]);
+    let path = dir.join(format!("bench-{:?}.gltf", std::thread::current().id()));
+    std::fs::write(&path, root.to_string()).unwrap();
+    path
+}
+
 fn import(config: &ModelConfig) -> ModelImport {
-    import_gltf_model(config, &fixture(), Some(declared())).unwrap_or_else(|e| panic!("{e}"))
+    import_gltf_model(config, &full_size_bench(), None).unwrap_or_else(|e| panic!("{e}"))
 }
 
 #[test]
-fn the_bench_becomes_the_stored_form_at_its_declared_size() {
+fn the_bench_becomes_the_stored_form() {
     let Some(config) = config() else { return };
     let done = import(&config);
     let again = import(&config);
@@ -99,7 +117,17 @@ fn bench_package(config: &ModelConfig) -> (BTreeMap<String, Vec<u8>>, BTreeMap<S
     for bytes in done.textures.iter().chain([&done.glb]) {
         library.insert(sha256_hex(bytes), bytes.clone());
     }
-    let model = ContentHash::parse(&format!("sha256:{}", sha256_hex(&done.glb))).unwrap();
+    let files = package_of(&library, &done.glb, done.log);
+    (library, files)
+}
+
+/// The package of the two benches, their model `glb` read from `library`.
+fn package_of(
+    library: &BTreeMap<String, Vec<u8>>,
+    glb: &[u8],
+    log: Vec<String>,
+) -> BTreeMap<String, Vec<u8>> {
+    let model = ContentHash::parse(&format!("sha256:{}", sha256_hex(glb))).unwrap();
 
     let [width, depth, height] = declared();
     let uuid = |n: u8| Uuid::from_bytes([n; 16]);
@@ -117,7 +145,7 @@ fn bench_package(config: &ModelConfig) -> (BTreeMap<String, Vec<u8>>, BTreeMap<S
         asset_id,
         serde_json::from_value(serde_json::json!({
             "content_hash": model.as_str(), "source_url": null, "license": "CC0",
-            "fidelity": "library", "converter_log": done.log,
+            "fidelity": "library", "converter_log": log,
             "license_class": "public_domain_cc0", "may_package": true,
         }))
         .unwrap(),
@@ -161,8 +189,7 @@ fn bench_package(config: &ModelConfig) -> (BTreeMap<String, Vec<u8>>, BTreeMap<S
             .get(h.as_str().trim_start_matches("sha256:"))
             .cloned()
     };
-    let files = write_scene_package_with(&doc, &source).unwrap_or_else(|e| panic!("{e}"));
-    (library, files)
+    write_scene_package_with(&doc, &source).unwrap_or_else(|e| panic!("{e}"))
 }
 
 #[test]
@@ -179,17 +206,17 @@ fn fixture_package() -> PathBuf {
     Path::new(env!("CARGO_MANIFEST_DIR")).join("../../fixtures/models/bench-package")
 }
 
-/// The package the Unreal plugin's tests load (T-517): committed, and the
-/// same bytes every time. `ARCHVIZ_WRITE_BENCH_PACKAGE=1` rewrites it; review
-/// the diff by hand.
+/// The package the Unreal plugin's tests load (T-517), and a document made
+/// before models kept their own size (T-616): its stored model is the one in
+/// the package, scaled to the declared size then, and it exports the same
+/// bytes. `ARCHVIZ_WRITE_BENCH_PACKAGE=1` rewrites the package from a fresh
+/// conversion (needs Blender); review the diff by hand.
 #[test]
 fn the_bench_package_is_the_committed_fixture() {
-    let Some(config) = config() else { return };
-    let (_, files) = bench_package(&config);
-    let (_, again) = bench_package(&config);
-    assert_eq!(files, again);
     let dir = fixture_package();
     if std::env::var_os("ARCHVIZ_WRITE_BENCH_PACKAGE").is_some() {
+        let Some(config) = config() else { return };
+        let (_, files) = bench_package(&config);
         let _ = std::fs::remove_dir_all(&dir);
         for (path, bytes) in &files {
             let at = dir.join(path);
@@ -197,6 +224,27 @@ fn the_bench_package_is_the_committed_fixture() {
             std::fs::write(at, bytes).unwrap();
         }
     }
+    let read = |folder: &str| -> Vec<(String, Vec<u8>)> {
+        std::fs::read_dir(dir.join(folder))
+            .unwrap()
+            .map(|e| e.unwrap().path())
+            .filter(|p| p.is_file())
+            .map(|p| {
+                let bytes = std::fs::read(&p).unwrap();
+                (p.extension().unwrap().to_string_lossy().into_owned(), bytes)
+            })
+            .collect()
+    };
+    let (glbs, pngs) = (read("assets"), read("assets/textures"));
+    let library: BTreeMap<String, Vec<u8>> = glbs
+        .iter()
+        .chain(&pngs)
+        .map(|(_, bytes)| (sha256_hex(bytes), bytes.clone()))
+        .collect();
+    let [(_, glb)] = glbs.as_slice() else {
+        panic!("one model file, not {}", glbs.len())
+    };
+    let files = package_of(&library, glb, Vec::new());
     for (path, bytes) in &files {
         let committed = std::fs::read(dir.join(path))
             .unwrap_or_else(|e| panic!("{path} is not in {}: {e}", dir.display()));
@@ -249,20 +297,39 @@ fn a_step_box_becomes_the_stored_form_at_its_own_size() {
     let _ = std::fs::remove_dir_all(&dir);
 }
 
-/// T-590: the size read from a file is the size an import at that size keeps,
-/// so no scale is applied.
+/// T-590: the size read from a file is the size an import keeps. T-616: a box
+/// larger than the model changes nothing, and one it exceeds scales it down
+/// by one factor.
 #[test]
-fn a_measured_model_is_imported_at_its_own_size_unscaled() {
+fn a_model_keeps_its_size_unless_it_is_shrunk_into_a_box() {
     let Some(config) = config() else { return };
     let measured = measure_model(&config, &fixture()).unwrap_or_else(|e| panic!("{e}"));
     assert!(!measured.z_up_assumed, "glTF states its up axis");
-    assert!(measured.size.iter().all(|l| l.nanometers() > 0));
-    let done = import_gltf_model(&config, &fixture(), Some(measured.size))
-        .unwrap_or_else(|e| panic!("{e}"));
+    let own = measured.size;
+    assert!(own.iter().all(|l| l.nanometers() > 0));
+    let import = |boxed: Option<[Length; 3]>| {
+        import_gltf_model(&config, &fixture(), boxed).unwrap_or_else(|e| panic!("{e}"))
+    };
+    let plain = import(None);
+    let roomy = import(Some(
+        own.map(|l| Length::from_nanometers(l.nanometers() * 3)),
+    ));
+    assert_eq!(plain.glb, roomy.glb);
+    assert_eq!(plain.size, own);
+    // Half the height only: every side halves.
+    let [w, d, h] = own;
+    let low = import(Some([w, d, Length::from_nanometers(h.nanometers() / 2)]));
+    for (small, own) in low.size.iter().zip(own) {
+        assert!(
+            (small.nanometers() * 2 - own.nanometers()).abs() <= 4,
+            "{:?} of {own:?}",
+            low.size
+        );
+    }
     assert!(
-        !done.log.iter().any(|l| l.contains("non-uniform")),
+        low.log.iter().any(|l| l.contains("uniformly")),
         "{:?}",
-        done.log
+        low.log
     );
     let other = measure_model(&config, Path::new("notes.txt"));
     assert!(

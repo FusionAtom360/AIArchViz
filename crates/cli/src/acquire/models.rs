@@ -266,7 +266,7 @@ impl Shared {
         config: &ModelConfig,
     ) -> Result<PreparedModel, CliError> {
         let (file, given) = self.model_job(id, review)?;
-        let prepared = prepare_model(self.project.dir(), &file, &given, config);
+        let prepared = prepare_model(self.project.dir(), &file, &given, config, None);
         self.finish_model(id, prepared)
     }
 }

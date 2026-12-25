@@ -184,7 +184,7 @@ impl AssetsUi {
         section(ui, "Size", |ui| {
             ui.label("");
             ui.label(
-                "Declared size, from the manufacturer (the model is scaled to it, within 2%):",
+                "Declared size, from the manufacturer (the box; the model keeps its own size):",
             );
             ui.end_row();
             for (field, label, text) in [
