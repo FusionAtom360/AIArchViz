@@ -1964,6 +1964,10 @@ Open points already on record that fit this phase. Each becomes a task, with its
 | Photorealism | The world outside the windows: ground, sky with clouds, context, or a photograph of the site (the owner asked for research, 2026-12-23). | chat |
 | Consistency, usability | T-584 to T-593 cover the owner's feedback of 2026-12-22. They stay in Phase 5b. | section 10 |
 
+### Ideas (not tasks)
+
+- DLSS in the viewer as an upscaling option on NVIDIA cards, compared with the built-in upscaler at the same resolution. Needs NVIDIA's plugin, which the owner downloads, and a check that its license can ship with GPLv3 (owner, 2026-12-25).
+
 ## 12. Phase reviews and release
 
 After the last task of each phase, a fresh /review-phase session audits the work before the next phase starts. A review never runs in a session that wrote the code under review.
