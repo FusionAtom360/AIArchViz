@@ -23,13 +23,18 @@
   },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
-  "description": "`export`: writes one format to `destination`, which must not exist (a\nScene Package may go into an empty folder).",
+  "description": "`export`: writes one format to `destination`, which must not exist (a\nScene Package may go into an empty folder) unless `overwrite` is true.",
   "properties": {
     "destination": {
       "type": "string"
     },
     "format": {
       "$ref": "#/$defs/ExportFormat"
+    },
+    "overwrite": {
+      "default": false,
+      "description": "Replace what an earlier export left at `destination`: a .dxf or .glb\nfile, or this project's scene package, whose other files stay.",
+      "type": "boolean"
     }
   },
   "required": [

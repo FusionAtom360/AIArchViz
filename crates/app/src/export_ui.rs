@@ -1,13 +1,14 @@
 //! Export from the app (T-284; spec 11.1, 11.3, 13.1, P7): the top bar's
 //! Export menu offers DXF, GLB and Scene Package. The folder comes from the
 //! folder picker; the files are written by the command API's `export`, the
-//! same one the CLI runs, so the bytes are the same.
+//! same one the CLI runs, so the bytes are the same. Over an earlier export
+//! it asks first (T-613).
 
 use std::path::{Path, PathBuf};
 
 use crate::App;
 use crate::session::Session;
-use archviz_cli::ExportFormat;
+use archviz_cli::{ExportFormat, Target};
 use eframe::egui;
 
 /// The menu's entries, in order.
@@ -32,16 +33,91 @@ pub(crate) fn destination(folder: &Path, project: &Path, format: ExportFormat) -
     }
 }
 
+/// An export that waits for the user to say whether it may replace the
+/// earlier one.
+pub(crate) struct Replace {
+    format: ExportFormat,
+    folder: PathBuf,
+    /// The project it was asked for; the question closes with it.
+    project: PathBuf,
+}
+
 impl App {
-    /// Exports the open project in `format` into `folder` and says what was
-    /// written, or why nothing was. A provisional model says so (7.4).
+    /// Exports the open project in `format` into `folder`. Over an earlier
+    /// export it only asks; `replace_question` shows the question.
     pub(crate) fn export_to(&mut self, format: ExportFormat, folder: &Path) {
+        self.frame.replace = None;
+        if let Some(session) = &self.session {
+            let dest = destination(folder, session.dir(), format);
+            // A refused target is left to the export, which says why.
+            if session.export_target(format, &dest) == Ok(Target::Replace) {
+                self.message = String::new();
+                self.frame.replace = Some(Replace {
+                    format,
+                    folder: folder.to_path_buf(),
+                    project: session.dir().to_path_buf(),
+                });
+                return;
+            }
+        }
+        self.write_export(format, folder, false);
+    }
+
+    /// The question asked before an earlier export is replaced.
+    pub(crate) fn replace_question(&mut self, ctx: &egui::Context) {
+        let Some(ask) = &self.frame.replace else {
+            return;
+        };
+        let Some(session) = self.session.as_ref().filter(|s| s.dir() == ask.project) else {
+            self.frame.replace = None;
+            return;
+        };
+        let dest = destination(&ask.folder, session.dir(), ask.format);
+        let text = match ask.format {
+            ExportFormat::ScenePackage => format!(
+                "{} already holds a scene package of this project. Replace it? The choices \
+                 made in the viewer and files ArchViz did not write are kept.",
+                dest.display()
+            ),
+            _ => format!("{} already exists. Replace it?", dest.display()),
+        };
+        let mut answer = None;
+        egui::Window::new("Replace export")
+            .collapsible(false)
+            .resizable(false)
+            .anchor(egui::Align2::CENTER_CENTER, egui::Vec2::ZERO)
+            .show(ctx, |ui| {
+                ui.label(text);
+                ui.horizontal(|ui| {
+                    if ui.button("Replace").clicked() {
+                        answer = Some(true);
+                    }
+                    if ui.button("Cancel").clicked() {
+                        answer = Some(false);
+                    }
+                });
+            });
+        let Some(replace) = answer else {
+            return;
+        };
+        if let Some(ask) = self.frame.replace.take() {
+            if replace {
+                self.write_export(ask.format, &ask.folder, true);
+            } else {
+                self.message = "Nothing was exported.".to_string();
+            }
+        }
+    }
+
+    /// Writes the export and says what was written, or why nothing was. A
+    /// provisional model says so (7.4).
+    fn write_export(&mut self, format: ExportFormat, folder: &Path, overwrite: bool) {
         let Some(session) = &self.session else {
             self.message = "Open a project to export it.".to_string();
             return;
         };
         let dest = destination(folder, session.dir(), format);
-        self.message = match session.export(format, &dest) {
+        self.message = match session.export(format, &dest, overwrite) {
             Ok(result) => {
                 let files = result["files"].as_array().map_or(0, Vec::len);
                 let mut text = format!(
@@ -93,7 +169,9 @@ impl App {
                 }
             })
             .response
-            .on_hover_text("Write the plan or model to a folder you pick; nothing is overwritten");
+            .on_hover_text(
+                "Write the plan or model to a folder you pick; it asks before replacing",
+            );
         });
         if let Some(format) = chosen
             && let Some(folder) = rfd::FileDialog::new().pick_folder()
@@ -116,8 +194,14 @@ impl App {
 mod tests {
     use super::*;
     use crate::session::dimension_tests::bare_room;
+    use crate::test_support::{click_on, texts};
     use archviz_export::{write_dxf, write_glb, write_scene_package};
+    use eframe::egui::Context;
     use std::collections::BTreeMap;
+
+    fn shown(ctx: &Context, app: &mut App) -> Vec<String> {
+        texts(ctx, app).into_iter().map(|(t, _)| t).collect()
+    }
 
     fn tree(dir: &Path) -> BTreeMap<String, Vec<u8>> {
         let mut out = BTreeMap::new();
@@ -225,38 +309,86 @@ mod tests {
         let _ = std::fs::remove_dir_all(&base);
     }
 
+    /// T-613: a second export asks first; "Replace" replaces the files and
+    /// keeps the viewer's choices, "Cancel" changes nothing.
     #[test]
-    fn exporting_twice_refuses_and_changes_nothing() {
+    fn a_second_export_asks_first_and_keeps_the_choices() {
         let dir = bare_room("export-twice");
         let base = dir.parent().unwrap_or(&dir).to_path_buf();
         let out = base.join("out");
         std::fs::create_dir_all(&out).unwrap_or_else(|e| panic!("{e}"));
+        let ctx = Context::default();
         let mut app = open(&dir);
         let version = app.session.as_ref().map(Session::version);
         let log = std::fs::read(dir.join("log.jsonl")).unwrap_or_default();
-        let genesis = std::fs::read(dir.join("genesis.json")).unwrap_or_default();
-        app.export_to(ExportFormat::Dxf, &out);
-        let first = std::fs::read(out.join("project.dxf")).unwrap_or_default();
-        assert!(!first.is_empty());
-        std::fs::write(out.join("project.dxf"), b"mine").unwrap_or_default();
-        app.export_to(ExportFormat::Dxf, &out);
-        assert!(app.message.contains("not overwritten"), "{}", app.message);
+        for (format, _) in FORMATS {
+            app.export_to(format, &out);
+            assert!(app.message.starts_with("Exported"), "{}", app.message);
+        }
+        let fresh = tree(&out);
+        let package = out.join("project-scene");
+        std::fs::write(out.join("project.dxf"), b"old").unwrap_or_default();
+        std::fs::write(out.join("project.glb"), b"old").unwrap_or_default();
+        std::fs::write(package.join("scene.json"), {
+            let mut old = fresh["project-scene/scene.json"].clone();
+            old.push(b' ');
+            old
+        })
+        .unwrap_or_default();
+        std::fs::write(package.join("selections.json"), b"chosen").unwrap_or_default();
+        let before = tree(&out);
+
+        for (format, _) in FORMATS {
+            app.export_to(format, &out);
+            let shown = shown(&ctx, &mut app);
+            assert!(shown.iter().any(|t| t.contains("Replace it?")), "{shown:?}");
+            assert_eq!(tree(&out), before, "nothing before the answer");
+            click_on(&ctx, &mut app, "Cancel");
+            assert_eq!(app.message, "Nothing was exported.");
+            assert_eq!(tree(&out), before);
+        }
+        for (format, _) in FORMATS {
+            app.export_to(format, &out);
+            click_on(&ctx, &mut app, "Replace");
+            assert!(app.message.starts_with("Exported"), "{}", app.message);
+            let left = shown(&ctx, &mut app);
+            assert!(!left.iter().any(|t| t.contains("Replace it?")), "{left:?}");
+        }
+        let mut after = tree(&out);
         assert_eq!(
-            std::fs::read(out.join("project.dxf")).unwrap_or_default(),
-            b"mine"
+            after.remove("project-scene/selections.json"),
+            Some(b"chosen".to_vec())
         );
-        app.export_to(ExportFormat::ScenePackage, &out);
-        app.export_to(ExportFormat::ScenePackage, &out);
-        assert!(app.message.contains("not overwritten"), "{}", app.message);
+        assert_eq!(after, fresh);
         assert_eq!(app.session.as_ref().map(Session::version), version);
         assert_eq!(
             std::fs::read(dir.join("log.jsonl")).unwrap_or_default(),
             log
         );
-        assert_eq!(
-            std::fs::read(dir.join("genesis.json")).unwrap_or_default(),
-            genesis
-        );
+        let _ = std::fs::remove_dir_all(&base);
+    }
+
+    /// A folder that is not this project's package is refused, not asked
+    /// about; the question goes away with the project.
+    #[test]
+    fn a_strangers_folder_is_not_asked_about_and_the_question_closes_with_the_project() {
+        let dir = bare_room("export-stranger");
+        let base = dir.parent().unwrap_or(&dir).to_path_buf();
+        let out = base.join("out");
+        std::fs::create_dir_all(out.join("project-scene")).unwrap_or_else(|e| panic!("{e}"));
+        std::fs::write(out.join("project-scene").join("keep.txt"), b"mine").unwrap_or_default();
+        let ctx = Context::default();
+        let mut app = open(&dir);
+        app.export_to(ExportFormat::ScenePackage, &out);
+        assert!(app.message.contains("not overwritten"), "{}", app.message);
+        assert!(app.frame.replace.is_none());
+
+        app.export_to(ExportFormat::Dxf, &out);
+        app.export_to(ExportFormat::Dxf, &out);
+        assert!(app.frame.replace.is_some());
+        app.session = None;
+        shown(&ctx, &mut app);
+        assert!(app.frame.replace.is_none());
         let _ = std::fs::remove_dir_all(&base);
     }
 

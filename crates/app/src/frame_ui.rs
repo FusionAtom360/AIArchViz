@@ -24,6 +24,8 @@ pub(crate) struct Frame {
     pub close_asked: bool,
     /// The start screen's Default unit is Feet (Inches otherwise).
     pub new_feet: bool,
+    /// "Replace it?" of an export is on screen (T-613).
+    pub replace: Option<crate::export_ui::Replace>,
 }
 
 /// The side panel opens one quarter of the window wide, never under 300 px
@@ -74,6 +76,8 @@ impl App {
         self.escape_key(&ui.ctx().clone());
         self.step_keys(&ui.ctx().clone());
         self.shortcut_keys(&ui.ctx().clone());
+        // Before the start screen: the question goes with its project.
+        self.replace_question(&ui.ctx().clone());
         egui::Panel::top("top").show(ui, |ui| self.top_bar(ui));
         self.bottom_bar(ui);
         if self.session.is_none() {

@@ -2,13 +2,15 @@
 //! (T-284; spec 5.4, 7.4, 11.1, 11.3, 13.1, P7).
 //!
 //! The files are the bytes of the pure writers in `archviz_export`, written
-//! to a destination that does not exist yet. Nothing in the project changes.
+//! to a destination that does not exist yet, or, when the request says to
+//! overwrite, over what an earlier export of the same kind left there
+//! (T-613). Nothing in the project changes.
 
 use std::fs::OpenOptions;
 use std::io::{ErrorKind, Write};
 use std::path::Path;
 
-use archviz_core::{ContentHash, Document, proposed_items};
+use archviz_core::{ContentHash, Document, Uuid, proposed_items};
 use archviz_export::{
     MANIFEST_FILE, opening_items, sha256_hex, write_dxf, write_glb, write_package_dir,
     write_scene_package_with,
@@ -17,6 +19,7 @@ use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 
 use crate::materials::library_file;
+use crate::package::{PackageUpdater, TEMP};
 use crate::{CliError, ErrorCode};
 
 /// What can be exported.
@@ -32,12 +35,25 @@ pub enum ExportFormat {
 }
 
 /// `export`: writes one format to `destination`, which must not exist (a
-/// Scene Package may go into an empty folder).
+/// Scene Package may go into an empty folder) unless `overwrite` is true.
 #[derive(Debug, Clone, Deserialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct ExportRequest {
     pub format: ExportFormat,
     pub destination: String,
+    /// Replace what an earlier export left at `destination`: a .dxf or .glb
+    /// file, or this project's scene package, whose other files stay.
+    #[serde(default)]
+    pub overwrite: bool,
+}
+
+/// What is at a destination an export may write.
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub enum Target {
+    /// Nothing, or for a Scene Package an empty folder.
+    Free,
+    /// An earlier export, which is replaced only when the user says so.
+    Replace,
 }
 
 /// One file written.
@@ -112,16 +128,16 @@ fn failed(e: impl std::fmt::Display) -> CliError {
     )
 }
 
-/// Refuses a destination that is empty, whose folder is missing or that is
-/// already there. A Scene Package may use a folder that exists and is empty.
-fn check(destination: &Path, format: ExportFormat) -> Result<(), CliError> {
+/// What an export of `format` to `destination` would do for the project
+/// `project`, or why it is refused.
+pub fn target(project: Uuid, format: ExportFormat, destination: &Path) -> Result<Target, CliError> {
     if destination.as_os_str().is_empty() {
         return Err(CliError::new(
             ErrorCode::BadRequest,
             "nothing was exported: destination is empty".to_string(),
         ));
     }
-    check_free(destination, format)?;
+    let found = found(project, format, destination)?;
     let parent = destination
         .parent()
         .filter(|p| !p.as_os_str().is_empty())
@@ -133,7 +149,35 @@ fn check(destination: &Path, format: ExportFormat) -> Result<(), CliError> {
             "is not a folder that exists",
         ));
     }
-    Ok(())
+    Ok(found)
+}
+
+/// What is at `destination`; refuses what no export may replace.
+fn found(project: Uuid, format: ExportFormat, destination: &Path) -> Result<Target, CliError> {
+    if check_free(destination, format).is_ok() {
+        return Ok(Target::Free);
+    }
+    let no = |why: &str| Err(refuse(ErrorCode::BadRequest, destination, why));
+    let extension = match format {
+        ExportFormat::Dxf => "dxf",
+        ExportFormat::Glb => "glb",
+        ExportFormat::ScenePackage => {
+            return match PackageUpdater::check(destination, project) {
+                Ok(()) => Ok(Target::Replace),
+                Err(e) if e.code == ErrorCode::Io => Err(e),
+                Err(_) => no("is not this project's scene package and is not overwritten"),
+            };
+        }
+    };
+    let same_kind = destination
+        .extension()
+        .is_some_and(|e| e.eq_ignore_ascii_case(extension));
+    if !destination.is_file() || !same_kind {
+        return no(&format!(
+            "is not a .{extension} file and is not overwritten"
+        ));
+    }
+    Ok(Target::Replace)
 }
 
 /// Refuses a destination that is already there.
@@ -181,6 +225,51 @@ fn write_new(destination: &Path, bytes: &[u8]) -> Result<(), CliError> {
         .map_err(|e| CliError::new(ErrorCode::Io, format!("export was cut short: {e}")))
 }
 
+/// Writes `bytes` under a temporary name and renames that over `destination`,
+/// so the old file stays when the new one cannot be written.
+fn replace_file(destination: &Path, bytes: &[u8]) -> Result<(), CliError> {
+    let mut name = destination.as_os_str().to_owned();
+    name.push(TEMP);
+    let temp = std::path::PathBuf::from(name);
+    // What a cut-short export left.
+    let _ = std::fs::remove_file(&temp);
+    let written = write_new(&temp, bytes).and_then(|()| {
+        std::fs::rename(&temp, destination).map_err(|e| {
+            let why = format!("nothing was exported: {}: {e}", destination.display());
+            CliError::new(ErrorCode::Io, why)
+        })
+    });
+    if written.is_err() {
+        let _ = std::fs::remove_file(&temp);
+    }
+    written
+}
+
+/// Brings the earlier scene package at `destination` up to date (T-665) and
+/// lists the files it now holds, as a fresh export would.
+fn replace_package(
+    project: &Path,
+    document: &Document,
+    destination: &Path,
+) -> Result<Vec<ExportedFile>, CliError> {
+    PackageUpdater::default().update(project, document, destination)?;
+    let io = |e: std::io::Error| CliError::new(ErrorCode::Io, format!("export was cut short: {e}"));
+    let manifest = std::fs::read_to_string(destination.join(MANIFEST_FILE)).map_err(io)?;
+    let mut files = vec![listed(MANIFEST_FILE.to_string(), manifest.as_bytes())];
+    for (sha256, path) in manifest.lines().filter_map(|l| l.split_once("  ")) {
+        let file = path
+            .split('/')
+            .fold(destination.to_path_buf(), |p, s| p.join(s));
+        files.push(ExportedFile {
+            path: path.to_string(),
+            bytes: std::fs::metadata(file).map_err(io)?.len(),
+            sha256: sha256.to_string(),
+        });
+    }
+    files.sort_by(|a, b| a.path.cmp(&b.path));
+    Ok(files)
+}
+
 /// Exports the committed `document` of the project at `project`, whose
 /// library holds the textures a Scene Package carries. It only reads both.
 pub fn export(
@@ -189,7 +278,16 @@ pub fn export(
     req: &ExportRequest,
 ) -> Result<ExportResult, CliError> {
     let destination = Path::new(&req.destination);
-    check(destination, req.format)?;
+    let found = target(document.project.id, req.format, destination)?;
+    if found == Target::Replace && !req.overwrite {
+        return Err(refuse(
+            ErrorCode::BadRequest,
+            destination,
+            "already exists and is not overwritten; send \"overwrite\": true to replace it",
+        ));
+    }
+    let replace = found == Target::Replace;
+    let write = if replace { replace_file } else { write_new };
     let mut proposed = proposed_items(document).map_err(failed)?.len();
     // The exports that draw the opening models also list the doors and
     // windows not drawn as their style says.
@@ -199,14 +297,15 @@ pub fn export(
     let files = match req.format {
         ExportFormat::Dxf => {
             let bytes = write_dxf(document).map_err(failed)?.into_bytes();
-            write_new(destination, &bytes)?;
+            write(destination, &bytes)?;
             vec![listed(file_name(destination), &bytes)]
         }
         ExportFormat::Glb => {
             let bytes = write_glb(document).map_err(failed)?;
-            write_new(destination, &bytes)?;
+            write(destination, &bytes)?;
             vec![listed(file_name(destination), &bytes)]
         }
+        ExportFormat::ScenePackage if replace => replace_package(project, document, destination)?,
         ExportFormat::ScenePackage => {
             let textures = |hash: &ContentHash| library_file(project, hash);
             let package = write_scene_package_with(document, &textures).map_err(failed)?;

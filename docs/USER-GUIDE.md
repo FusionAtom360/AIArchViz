@@ -226,10 +226,12 @@ project folder (`Shop.dxf`, `Shop.glb`, `Shop-scene`).
 - **3D model (.glb)** for 3D viewers and Blender.
 - **Scene Package (folder)** for the walk-through viewer. Keep the folder together.
 
-ArchViz never writes over an earlier export. To export again to the same place, first move
-or delete the old file or folder (an old scene folder also holds the choices you made in the
-viewer, so move it rather than delete it if you want them). If the line at the bottom says the model is *provisional*,
-some values are still Proposed; confirm them before sending it to anyone.
+Exporting again to the same place asks first: *Replace* writes over the old files, *Cancel*
+leaves them. A scene folder keeps the choices you made in the viewer and any file you put
+there yourself. A folder that is not a scene package of this project is never written over.
+
+If the line at the bottom says the model is *provisional*, some values are still Proposed;
+confirm them before sending it to anyone.
 
 ### The walk-through keeps itself up to date: change, then `R`
 

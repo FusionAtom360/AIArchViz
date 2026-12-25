@@ -24,7 +24,7 @@ use crate::{CliError, ErrorCode};
 
 const JOURNAL: &str = "update.pending";
 /// Ends the name a file is written under before it is renamed.
-const TEMP: &str = ".archviz-tmp";
+pub(crate) const TEMP: &str = ".archviz-tmp";
 
 /// What one update changed, by path relative to the package folder.
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
@@ -230,6 +230,12 @@ impl PackageUpdater {
             written: write,
             deleted: stale,
         })
+    }
+
+    /// Fails unless `folder` is empty or is a package of `project` that an
+    /// update may replace.
+    pub(crate) fn check(folder: &Path, project: Uuid) -> Result<(), CliError> {
+        Self::default().owned(folder, project).map(|_| ())
     }
 
     fn build(&mut self, project: &Path, document: &Document) -> Result<PackageFiles, CliError> {

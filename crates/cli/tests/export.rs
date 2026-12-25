@@ -9,6 +9,8 @@ use archviz_core::{Document, JoinType, Length, Node, OpeningKind, Uuid, proposed
 use archviz_export::{write_dxf, write_glb, write_scene_package};
 use serde_json::{Value, json};
 
+mod again;
+
 fn archviz(sub: &str, dir: &Path, stdin: &str) -> (Value, i32) {
     let mut child = Command::new(env!("CARGO_BIN_EXE_archviz"))
         .arg(sub)

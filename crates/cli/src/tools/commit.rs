@@ -157,6 +157,8 @@ pub(crate) fn write_export(
     let request = ExportRequest {
         format,
         destination: target.display().to_string(),
+        // An agent's export never replaces anything.
+        overwrite: false,
     };
     let mut done = export(dir, document, &request)?;
     done.destination = destination.to_string();

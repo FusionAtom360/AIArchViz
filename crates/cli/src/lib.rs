@@ -25,7 +25,7 @@ pub mod store;
 pub mod thumbs;
 pub mod tools;
 
-pub use export::{ExportFormat, ExportRequest, ExportResult, ExportedFile};
+pub use export::{ExportFormat, ExportRequest, ExportResult, ExportedFile, Target};
 pub use schema_files::schemas;
 
 use dispatch::{dispatch, execute, parse_request};

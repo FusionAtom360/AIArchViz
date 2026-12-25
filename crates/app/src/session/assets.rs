@@ -1,22 +1,36 @@
 use super::*;
+use archviz_cli::Target;
 use archviz_cli::acquire::FoundApproval;
 
 impl Session {
     /// Exports the committed document through the command API's `export`
     /// (T-284). The result is the command's own: files, hashes and, for a
-    /// provisional model, its notice. The project is not changed.
+    /// provisional model, its notice. The project is not changed. `overwrite`
+    /// is the user's answer to "Replace it?" (T-613).
     pub fn export(
         &self,
         format: ExportFormat,
         destination: &Path,
+        overwrite: bool,
     ) -> Result<serde_json::Value, String> {
         self.request(
             "export",
             &serde_json::json!({
                 "format": format,
                 "destination": destination.display().to_string(),
+                "overwrite": overwrite,
             }),
         )
+    }
+
+    /// Whether an export to `destination` would replace an earlier one.
+    pub fn export_target(
+        &self,
+        format: ExportFormat,
+        destination: &Path,
+    ) -> Result<Target, String> {
+        let project = self.lock().project.history.document().project.id;
+        archviz_cli::export::target(project, format, destination).map_err(|e| e.message)
     }
 
     /// "Save a copy as": the project's genesis and committed log, written

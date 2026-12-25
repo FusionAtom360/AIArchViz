@@ -1689,3 +1689,14 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Status: Approved by the owner 2026-12-24 (Q-438 B), except the point on the column's width.
 - Decision: the T rows read "Tap: by date and time, or by direction", "Hold, move the mouse: move the sun", "Raise the sun, or change the date" (wheel) and "Default sun" (Backspace). Mockup 27 is drawn so.
 - Status of this point: Proposed, not covered by Q-438. So that the longer rows fit the panel at 720 and 1080, the keys' column is 100 wide, not 112: what each key does starts where the Sensitivity slider does. Drawn so in mockup 27.
+
+## DEC-386: How an export over an earlier one asks, and what it replaces (T-613)
+- Date: 2026-12-24
+- Task or spike: T-613
+- Spec section: 11.1, 11.3. docs/SPEC.md is not edited.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - The app asks "Replace it?" with Replace and Cancel, as a window like the one asked at Close. There is no mockup of it.
+  - The CLI cannot ask: the export is refused until the request holds `"overwrite": true`.
+  - Only what an earlier export of the same kind left is replaced: for DXF and GLB a file with that extension, so a project's own files are never replaced; for a Scene Package a folder that is this project's package (T-665), whose other files stay. Anything else is refused as before.
+  - An export the assistant or an MCP client asks for replaces nothing, as before: it is not one the user started.
