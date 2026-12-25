@@ -25,6 +25,9 @@ namespace ArchViz
 	bool MakeGlows(const FScene& Scene, const class FModelSet& Models,
 		const TMap<FString, USceneComponent*>& Elements, TMap<FString, FGlow>& Out);
 
+	/** Parses scene.json from the file's bytes, as the loader has checked them. */
+	bool ReadSceneBytes(const TArray<uint8>& Bytes, FScene& Out, FString& Error);
+
 	/** Reads and parses scene.json of the package folder. */
 	bool ReadScene(const FString& PackageDir, FScene& Out, FString& Error);
 

@@ -11,7 +11,7 @@ using namespace ArchViz::Tests::Interaction;
 
 namespace
 {
-	const TCHAR* const Writing = TEXT("not reloaded: the package is still being written");
+	const TCHAR* const Missing = TEXT("not reloaded: manifest.sha256 is missing");
 
 	bool Unfinish()
 	{
@@ -56,7 +56,7 @@ bool FArchVizReloadUnfinishedTest::RunTest(const FString&)
 		FString(TEXT("the package is being written, trying again")));
 	Wait(*Pawn, 1);
 	TestEqual(TEXT("still kept"), WallX(*Viewer), 0.0);
-	TestTrue(TEXT("finished"), WriteManifest(Moved));
+	TestTrue(TEXT("finished"), ArchViz::Tests::Seal(PackageDir()));
 	Wait(*Pawn, 1);
 	TestEqual(TEXT("loaded once finished"), WallX(*Viewer), 4000.0);
 	TestEqual(TEXT("says so"), Pawn->GetStatus(), FString(TEXT("reloaded")));
@@ -66,7 +66,7 @@ bool FArchVizReloadUnfinishedTest::RunTest(const FString&)
 	TestTrue(TEXT("unfinished"), Unfinish());
 	Reload(*Pawn);
 	Wait(*Pawn, 8);
-	TestEqual(TEXT("gives up"), Pawn->GetStatus(), FString(Writing));
+	TestEqual(TEXT("gives up"), Pawn->GetStatus(), FString(Missing));
 	TestTrue(TEXT("finished late"), WriteScene(Scene(0, TEXT("m1"), true, TEXT("null"))));
 	Wait(*Pawn, 1);
 	TestEqual(TEXT("waits for R"), WallX(*Viewer), 4000.0);
@@ -77,7 +77,7 @@ bool FArchVizReloadUnfinishedTest::RunTest(const FString&)
 	Viewer->AfterRead = [&Reads]() {
 		if (++Reads == 1)
 		{
-			WriteManifest(TEXT("another"));
+			ArchViz::Tests::Seal(PackageDir(), TEXT("\n"));
 		}
 	};
 	Reload(*Pawn);

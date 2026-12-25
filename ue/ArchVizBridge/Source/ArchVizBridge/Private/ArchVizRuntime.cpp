@@ -16,7 +16,6 @@
 #include "IImageWrapper.h"
 #include "IImageWrapperModule.h"
 #include "Misc/Crc.h"
-#include "Misc/FileHelper.h"
 #include "Modules/ModuleManager.h"
 #include "ProceduralMeshComponent.h"
 
@@ -190,15 +189,9 @@ namespace ArchViz
 			return Material;
 		}
 
-		/** A PNG file of the package as a texture; null with `Why` when it cannot be. */
-		UTexture2D* ReadTexture(const FString& File, bool bSrgb, FString& Why)
+		/** A PNG file's bytes as a texture; null with `Why` when they cannot be. */
+		UTexture2D* ReadTexture(const TArray<uint8>& Bytes, bool bSrgb, FString& Why)
 		{
-			TArray<uint8> Bytes;
-			if (!FFileHelper::LoadFileToArray(Bytes, *File))
-			{
-				Why = TEXT("file cannot be read");
-				return nullptr;
-			}
 			IImageWrapperModule& Module = FModuleManager::LoadModuleChecked<IImageWrapperModule>(TEXT("ImageWrapper"));
 			const TSharedPtr<IImageWrapper> Wrapper = Module.CreateImageWrapper(EImageFormat::PNG);
 			TArray64<uint8> Raw;
@@ -268,9 +261,9 @@ namespace ArchViz
 		return Material;
 	}
 
-	UTexture2D* ReadPngTexture(const FString& File, bool bSrgb, FString& Why)
+	UTexture2D* MakePngTexture(const TArray<uint8>& Bytes, bool bSrgb, FString& Why)
 	{
-		return ReadTexture(File, bSrgb, Why);
+		return ReadTexture(Bytes, bSrgb, Why);
 	}
 
 	TSharedRef<FMaterialSet> FMaterialSet::Load(const FScene& Scene, FAssetSet& Assets)

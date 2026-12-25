@@ -253,7 +253,7 @@ IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArchVizLoadingFailedTest, "ArchViz.LoadingFail
 bool FArchVizLoadingFailedTest::RunTest(const FString&)
 {
 	AddExpectedError(TEXT("cannot read"), EAutomationExpectedErrorFlags::Contains, 0);
-	AddExpectedError(TEXT("still being written"), EAutomationExpectedErrorFlags::Contains, 0);
+	AddExpectedError(TEXT("manifest.sha256 is missing"), EAutomationExpectedErrorFlags::Contains, 0);
 	const FString Asset = PackageDir() / TEXT("assets/e1.glb");
 	const auto Broken = [&]() {
 		return WritePackage(SmallScene()) && IFileManager::Get().Delete(*Asset);
@@ -328,7 +328,7 @@ bool FArchVizLoadingFailedTest::RunTest(const FString&)
 		Leave(*Pawn, EScreen::Loading);
 		TestEqual(TEXT("gives up"), Pawn->GetScreen().State, EScreen::Failed);
 		TestEqual(TEXT("and says why"), Pawn->GetScreen().Error,
-			FString(TEXT("the package is still being written")));
+			FString(TEXT("manifest.sha256 is missing")));
 
 		// Failed to the end.
 		const TSharedPtr<SWidget> Quit = Button(*Pawn, TEXT("Quit"));
@@ -380,9 +380,9 @@ bool FArchVizLoadingSplitTest::RunTest(const FString&)
 	const FString Asset = PackageDir() / TEXT("assets/e1.glb");
 	const TPair<const TCHAR*, TFunction<bool()>> Breaks[] = {
 		{ TEXT("no scene.json"), [&]() { return IFileManager::Get().Delete(*Json); } },
-		{ TEXT("not JSON"), [&]() { return FFileHelper::SaveStringToFile(TEXT("{"), *Json); } },
+		{ TEXT("not JSON"), [&]() { return FFileHelper::SaveStringToFile(TEXT("{"), *Json) && ArchViz::Tests::Seal(PackageDir()); } },
 		{ TEXT("no mesh"), [&]() { return IFileManager::Get().Delete(*Asset); } },
-		{ TEXT("not a GLB"), [&]() { return FFileHelper::SaveStringToFile(TEXT("no"), *Asset); } },
+		{ TEXT("not a GLB"), [&]() { return FFileHelper::SaveStringToFile(TEXT("no"), *Asset) && ArchViz::Tests::Seal(PackageDir()); } },
 	};
 	for (const auto& Break : Breaks)
 	{

@@ -16,6 +16,7 @@
 
 using namespace ArchViz::Tests::Interaction;
 using ArchViz::Tests::QuadGlb;
+using ArchViz::Tests::Seal;
 using ArchViz::Tests::TetrahedronGlb;
 
 namespace
@@ -38,26 +39,6 @@ namespace
 	bool WriteGlb(const TCHAR* Path, const TArray<uint8>& Bytes)
 	{
 		return FFileHelper::SaveArrayToFile(Bytes, *(PackageDir() / Path));
-	}
-
-	/** A manifest with a line for every file of the folder, as the export writes. */
-	bool WriteFullManifest()
-	{
-		TArray<FString> Files;
-		IFileManager::Get().FindFilesRecursive(Files, *PackageDir(), TEXT("*.*"), true, false);
-		Files.Sort();
-		FString Text;
-		for (const FString& File : Files)
-		{
-			FString Path = File;
-			FPaths::MakePathRelativeTo(Path, *(PackageDir() + TEXT("/")));
-			if (Path != TEXT("manifest.sha256") && Path != TEXT("selections.json"))
-			{
-				Text += LexToString(FMD5Hash::HashFile(*File)) + TEXT("  ") + Path + TEXT("\n");
-			}
-		}
-		return FFileHelper::SaveStringToFile(
-			Text, *(PackageDir() / TEXT("manifest.sha256")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
 	}
 
 	/**
@@ -93,7 +74,7 @@ namespace
 		IFileManager::Get().DeleteDirectory(*PackageDir(), false, true);
 		return WriteReuseScene(TEXT("wood")) && WriteGlb(TEXT("assets/e1.glb"), TetrahedronGlb()) &&
 			WriteGlb(Post, TetrahedronGlb()) && WriteGlb(TEXT("assets/m.glb"), QuadGlb(1, 2, TEXT("skin.png"), TEXT("pane"))) &&
-			WriteGlb(Chair, QuadGlb(3, 1)) && WritePng(Wood, 2) && WritePng(Skin, 2) && WriteFullManifest();
+			WriteGlb(Chair, QuadGlb(3, 1)) && WritePng(Wood, 2) && WritePng(Skin, 2) && Seal(PackageDir());
 	}
 
 	FString Read(const AArchVizViewer& Viewer)
@@ -228,23 +209,23 @@ bool FArchVizReloadReuseTest::RunTest(const FString&)
 	TestTrue(TEXT("the same mesh"), Bench && MeshOf(*Viewer, TEXT("b1")) == Bench && IsValid(Bench));
 	TestTrue(TEXT("the same texture"), WallWood && TextureOf(*Viewer, TEXT("wall")) == WallWood && IsValid(WallWood));
 
-	TestTrue(TEXT("written"), WritePng(Wood, 4) && WriteFullManifest());
+	TestTrue(TEXT("written"), WritePng(Wood, 4) && Seal(PackageDir()));
 	Reloads(TEXT("a material's texture"), Wood);
 	TestTrue(TEXT("the models stay"), MeshOf(*Viewer, TEXT("b1")) == Bench && MeshOf(*Viewer, TEXT("c1")) == OldChair);
 
-	TestTrue(TEXT("written"), WritePng(Skin, 8) && WriteFullManifest());
+	TestTrue(TEXT("written"), WritePng(Skin, 8) && Seal(PackageDir()));
 	Reloads(TEXT("a model's texture"), Skin);
 	TestTrue(TEXT("its model is rebuilt, the other stays"),
 		MeshOf(*Viewer, TEXT("b1")) != Bench && MeshOf(*Viewer, TEXT("c1")) == OldChair);
 
-	TestTrue(TEXT("written"), WriteGlb(Chair, QuadGlb(2, 2)) && WriteFullManifest());
+	TestTrue(TEXT("written"), WriteGlb(Chair, QuadGlb(2, 2)) && Seal(PackageDir()));
 	Reloads(TEXT("a model"), Chair);
 
-	TestTrue(TEXT("written"), WriteGlb(Post, QuadGlb(2, 2)) && WriteFullManifest());
+	TestTrue(TEXT("written"), WriteGlb(Post, QuadGlb(2, 2)) && Seal(PackageDir()));
 	Reloads(TEXT("an element's mesh"), Post);
 
 	// Glass is scene.json's: the model is built again, from what was read.
-	TestTrue(TEXT("written"), WriteReuseScene(TEXT("glass")) && WriteFullManifest());
+	TestTrue(TEXT("written"), WriteReuseScene(TEXT("glass")) && Seal(PackageDir()));
 	Reloads(TEXT("a glass pane"), TEXT(""));
 	TestTrue(TEXT("casts no shadow"),
 		MeshOf(*Viewer, TEXT("b1")) && !MeshOf(*Viewer, TEXT("b1"))->GetRenderData()->LODResources[0].Sections[0].bCastShadow);
@@ -253,21 +234,16 @@ bool FArchVizReloadReuseTest::RunTest(const FString&)
 	const FString Kept = Describe(*Viewer);
 	const UStaticMesh* Pane = MeshOf(*Viewer, TEXT("b1"));
 	TestTrue(TEXT("written"), WriteReuseScene(TEXT("wood")) && WritePng(Wood, 16) &&
-		WriteGlb(Chair, TArray<uint8>{ 1, 2, 3 }) && WriteFullManifest());
+		WriteGlb(Chair, TArray<uint8>{ 1, 2, 3 }) && Seal(PackageDir()));
 	TestFalse(TEXT("fails"), Viewer->Reload(Error));
 	CollectGarbage(GARBAGE_COLLECTION_KEEPFLAGS);
 	TestEqual(TEXT("the scene stays"), Describe(*Viewer), Kept);
 	TestTrue(TEXT("with its mesh"), MeshOf(*Viewer, TEXT("b1")) == Pane);
-	TestTrue(TEXT("written"), WriteGlb(Chair, QuadGlb(1, 1)) && WriteFullManifest());
+	TestTrue(TEXT("written"), WriteGlb(Chair, QuadGlb(1, 1)) && Seal(PackageDir()));
 	Reloads(TEXT("after a failed reload"), TEXT("assets/n.glb,assets/textures/wood.png"));
 
-	// A file without a line in the manifest is read every time.
-	TestTrue(TEXT("written"), FFileHelper::SaveStringToFile(TEXT("finished\n"), *(PackageDir() / TEXT("manifest.sha256"))));
-	Reloads(TEXT("no lines"),
-		TEXT("assets/e1.glb,assets/e2.glb,assets/m.glb,assets/n.glb,assets/skin.png,assets/textures/wood.png"));
-
 	// A manifest that moves under a first load: none of it is kept.
-	TestTrue(TEXT("written"), WriteFullManifest());
+	TestTrue(TEXT("written"), Seal(PackageDir()));
 	Viewer->AfterRead = []() {
 		FString Text;
 		FFileHelper::LoadFileToString(Text, *(PackageDir() / TEXT("manifest.sha256")));

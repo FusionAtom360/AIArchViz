@@ -2,6 +2,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "ArchVizSeal.h"
 #include "ArchVizSceneLoader.h"
 #include "ArchVizScenePackage.h"
 #include "Components/SceneComponent.h"
@@ -189,7 +190,8 @@ bool FArchVizLoaderTest::RunTest(const FString&)
 	if (!TestTrue(TEXT("writes"),
 			FFileHelper::SaveStringToFile(SceneJson(TEXT("assets/e1.glb")), *(Dir / TEXT("scene.json")),
 				FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) &&
-				FFileHelper::SaveArrayToFile(TetrahedronGlb(), *(Dir / TEXT("assets/e1.glb")))))
+				FFileHelper::SaveArrayToFile(TetrahedronGlb(), *(Dir / TEXT("assets/e1.glb"))) &&
+				ArchViz::Tests::Seal(Dir)))
 	{
 		return false;
 	}

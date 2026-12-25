@@ -310,6 +310,10 @@ same thing; then you see ArchViz's. If the folder is still being written when yo
 the viewer keeps what is on screen, tries again for a few seconds and then says so; press
 `R` again.
 
+The viewer checks every file it reads against the folder's `manifest.sha256`. A folder in which
+a file was changed by hand, or is not listed, is not loaded, and the message names that file.
+Export the scene again to repair it.
+
 `Esc` pauses and opens a menu at the right, with a mouse pointer. Press `Esc` again or click
 *Resume* to go back to walking; *Quit* closes the viewer at once. It has four tabs:
 

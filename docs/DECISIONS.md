@@ -1853,3 +1853,28 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - "Beside" is +X (+Y for an item on a wall that runs in Y), one size and the larger side clearance at a time until the copy covers no other item. Walls are not looked at: an overlap with one is reported as for any item.
   - The copy is remembered while the app runs, so it can be pasted after the original is deleted. It is refused when its type, storey or wall is gone.
   - Lighting presets are not changed: a copied light is not listed in them and shows its own lumens and color while one is selected. No command edits a preset.
+
+## DEC-446: The viewer checks the package against manifest.sha256 (T-642)
+- Date: 2026-12-25
+- Task or spike: T-642
+- Spec section: 11.3, which defines `manifest.sha256` and not who checks it. docs/SPEC.md is not edited.
+- Status: Proposed. Waits for the owner. Built as recommended under the owner's standing permission while away ("you may adhere to worker recommendations as long as you log them in chat").
+- Decision:
+  - The viewer checks. Each file it reads (scene.json, the meshes, the models and every texture) is hashed, and the same bytes are what it uses. The first that differs from its line or has none refuses the whole package: "<file> differs from manifest.sha256" or "<file> is not in manifest.sha256". This holds for a texture too, which is drawn as a stand-in only when its file is as listed and cannot be decoded.
+  - A listed file that cannot be read refuses the package ("cannot read <file>"). A file that is neither there nor listed has nothing to compare: as before, a mesh or a model stops the load and a material's texture becomes a stand-in with a note.
+  - selections.json is not listed and not checked.
+  - A file that R takes from the scene on screen (DEC-421: its line is unchanged) is not read, so not checked again. Changing or deleting it by hand is noticed when the viewer next starts.
+  - A missing manifest is waited for, at the start as with R (T-666), for 5 s of waiting. After that the reason is "manifest.sha256 is missing". This replaces the last sentence of DEC-276 (the first load did not ask for a manifest) and, for a missing manifest, "the package is still being written".
+  - A load that fails while the manifest is missing or changing is one of a package being written: it is tried again, not reported as damage.
+  - SHA-256 is Windows' own (CNG, `bcrypt.lib`): no third-party code, nothing added to the installer. Unreal's core has no SHA-256.
+- Rejected: checking in the app only (a package copied to another machine goes unchecked); warning and loading anyway (M-4 is a wrong scene that looks right).
+- Measured (packaged Development build, offscreen, 8 runs each, medians, under `heavy.ps1 -Exclusive`, a stuck UnrealEditor-Cmd of T-600 still running; before is commit 4827373):
+
+| Load | Before | After |
+| --- | --- | --- |
+| 500 elements (`cargo xtask ue-spike` package) | 540 ms (513 to 635) | 571 ms (513 to 599) |
+| The same, loaded again in the running build | 599 ms | 450 ms |
+| Copy of the owner's shop project (299 MB, 66 elements) | 19.9 s (19.1 to 23.4) | 20.6 s (19.7 to 21.8) |
+| The same, loaded again | 21.2 s | 21.4 s |
+
+  The differences are within the spread of the runs, the second row's among them.

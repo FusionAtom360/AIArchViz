@@ -213,8 +213,10 @@ bool AArchVizViewer::StepLoad(FString& Error, bool* bStillWriting)
 		DropPending();
 		return false;
 	};
+	// A package whose manifest is missing or has moved is one being written
+	// (T-666); without one when the waiting is over, it is damaged (T-642).
 	const auto Writing = [&]() {
-		Error = TEXT("the package is still being written");
+		Error = Manifest(Dir) ? TEXT("the package is still being written") : TEXT("manifest.sha256 is missing");
 		if (bStillWriting)
 		{
 			*bStillWriting = true;
@@ -224,7 +226,7 @@ bool AArchVizViewer::StepLoad(FString& Error, bool* bStillWriting)
 	FPending& Load = *Pending;
 	if (!Load.Load)
 	{
-		if (Load.bAsReload && !Load.Before)
+		if (!Load.Before)
 		{
 			return Writing();
 		}
@@ -252,29 +254,22 @@ bool AArchVizViewer::StepLoad(FString& Error, bool* bStillWriting)
 		AfterRead();
 	}
 #endif
-	if (Load.bAsReload)
+	// Read while it was written, the files may be of two versions.
+	const TOptional<TPair<FString, FDateTime>> After = Manifest(Dir);
+	const bool bMoved = !After || After->Key != Load.Before->Key || After->Value != Load.Before->Value;
+	if (bMoved && (Load.bAsReload || !bStepped))
 	{
-		// Read while it was written, the files may be of two versions.
-		const TOptional<TPair<FString, FDateTime>> After = Manifest(Dir);
-		if (!After || After->Key != Load.Before->Key || After->Value != Load.Before->Value)
-		{
-			return Writing();
-		}
+		return Writing();
 	}
 	if (!bStepped)
 	{
 		return Fail();
 	}
-	// A first load takes a folder as it is. Written meanwhile, its files may
-	// not be what its manifest says, so none of them are kept for R.
-	if (!Load.bAsReload)
+	// Every file of a first load was as its manifest said, so it is taken
+	// though the manifest has moved since, but none of it is kept for R.
+	if (bMoved)
 	{
-		const TOptional<TPair<FString, FDateTime>> After = Manifest(Dir);
-		if (After.IsSet() != Load.Before.IsSet() ||
-			(After && (After->Key != Load.Before->Key || After->Value != Load.Before->Value)))
-		{
-			Load.Loading.Assets->Forget();
-		}
+		Load.Loading.Assets->Forget();
 	}
 	AActor* Next = Load.Next.Get();
 	ArchViz::FLoadResult Loading = MoveTemp(Load.Loading);

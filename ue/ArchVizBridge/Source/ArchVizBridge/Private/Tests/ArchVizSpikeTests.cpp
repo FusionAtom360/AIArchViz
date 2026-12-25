@@ -3,6 +3,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "ArchVizSeal.h"
 #include "ArchVizRuntime.h"
 #include "ArchVizSceneLoader.h"
 #include "ArchVizScenePackage.h"
@@ -89,7 +90,8 @@ namespace
 		IFileManager::Get().DeleteDirectory(*Dir, false, true);
 		return FFileHelper::SaveStringToFile(ArchViz::Tests::SceneJson(TEXT("assets/e1.glb")),
 				   *(Dir / TEXT("scene.json")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) &&
-			FFileHelper::SaveArrayToFile(ArchViz::Tests::TetrahedronGlb(), *(Dir / TEXT("assets/e1.glb")));
+			FFileHelper::SaveArrayToFile(ArchViz::Tests::TetrahedronGlb(), *(Dir / TEXT("assets/e1.glb"))) &&
+			ArchViz::Tests::Seal(Dir);
 	}
 }
 

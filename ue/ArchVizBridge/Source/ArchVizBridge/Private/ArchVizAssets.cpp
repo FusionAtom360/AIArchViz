@@ -4,6 +4,7 @@
 
 #include "ArchVizRuntime.h"
 #include "ArchVizScenePackage.h"
+#include "HAL/FileManager.h"
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 
@@ -13,7 +14,7 @@ namespace ArchViz
 		: Dir(PackageDir), Before(MoveTemp(InBefore))
 	{
 		TArray<FString> Lines;
-		FFileHelper::LoadFileToStringArray(Lines, *(Dir / TEXT("manifest.sha256")));
+		bManifest = FFileHelper::LoadFileToStringArray(Lines, *(Dir / TEXT("manifest.sha256")));
 		for (const FString& Line : Lines)
 		{
 			FString Hash, Path;
@@ -22,6 +23,34 @@ namespace ArchViz
 				Hashes.Add(Path, Hash);
 			}
 		}
+	}
+
+	bool FAssetSet::ReadFile(const FString& Path, TArray<uint8>& Bytes, FString& Error)
+	{
+		const FString* Listed = Hashes.Find(Path);
+		if (!FFileHelper::LoadFileToArray(Bytes, *(Dir / Path)))
+		{
+			Error = FString::Printf(TEXT("cannot read %s"), *Path);
+		}
+		else if (!Listed)
+		{
+			Error = FString::Printf(TEXT("%s is not in manifest.sha256"), *Path);
+		}
+		else if (Sha256Hex(Bytes) != *Listed)
+		{
+			Error = FString::Printf(TEXT("%s differs from manifest.sha256"), *Path);
+		}
+		else
+		{
+			return true;
+		}
+		// A file neither there nor listed has nothing to be compared with: the
+		// load says what it makes of it.
+		if (Damaged.IsEmpty() && (Listed || IFileManager::Get().FileExists(*(Dir / Path))))
+		{
+			Damaged = Error;
+		}
+		return false;
 	}
 
 	bool FAssetSet::Unchanged(const FString& Path) const
@@ -43,7 +72,12 @@ namespace ArchViz
 			return Textures.Add(Key, *Kept).Get();
 		}
 		CountRead(Path);
-		UTexture2D* Made = ReadPngTexture(Dir / Path, bSrgb, Why);
+		TArray<uint8> Bytes;
+		if (!ReadFile(Path, Bytes, Why))
+		{
+			return nullptr;
+		}
+		UTexture2D* Made = MakePngTexture(Bytes, bSrgb, Why);
 		if (Made)
 		{
 			Textures.Add(Key, TStrongObjectPtr<UTexture2D>(Made));
@@ -63,9 +97,8 @@ namespace ArchViz
 		}
 		CountRead(Path);
 		TArray<uint8> Bytes;
-		if (!FFileHelper::LoadFileToArray(Bytes, *(Dir / Path)))
+		if (!ReadFile(Path, Bytes, Error))
 		{
-			Error = FString::Printf(TEXT("cannot read %s"), *Path);
 			return nullptr;
 		}
 		const TSharedRef<FMesh> Made = MakeShared<FMesh>();

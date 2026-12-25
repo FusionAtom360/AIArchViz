@@ -228,7 +228,7 @@ bool FArchVizReloadStepsFailTest::RunTest(const FString&)
 	Viewer->AfterRead = [&Reads]() {
 		if (++Reads == 1)
 		{
-			WriteManifest(TEXT("another"));
+			ArchViz::Tests::Seal(PackageDir(), TEXT("\n"));
 		}
 	};
 	Pawn->ReloadScene();
@@ -265,7 +265,7 @@ bool FArchVizLoadTexturesTest::RunTest(const FString&)
 	{
 		bWritten &= FFileHelper::SaveArrayToFile(Png, *(PackageDir() / File));
 	}
-	if (!TestTrue(TEXT("package"), bWritten))
+	if (!TestTrue(TEXT("package"), bWritten && ArchViz::Tests::Seal(PackageDir())))
 	{
 		return false;
 	}

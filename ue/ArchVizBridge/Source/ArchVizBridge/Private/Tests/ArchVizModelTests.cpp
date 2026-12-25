@@ -6,6 +6,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "ArchVizSeal.h"
 #include "ArchVizModel.h"
 #include "ArchVizQuadGlb.h"
 #include "ArchVizViewer.h"
@@ -193,8 +194,7 @@ namespace
 				   FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) &&
 			FFileHelper::SaveArrayToFile(QuadGlb(1, 2), *(VariantDir() / TEXT("assets/a.glb"))) &&
 			FFileHelper::SaveArrayToFile(QuadGlb(3, 0.5f), *(VariantDir() / TEXT("assets/b.glb"))) &&
-			// What R reads to know the package is finished (T-666).
-			FFileHelper::SaveStringToFile(TEXT("finished\n"), *(VariantDir() / TEXT("manifest.sha256")));
+			ArchViz::Tests::Seal(VariantDir());
 	}
 }
 
@@ -409,7 +409,10 @@ bool FArchVizModelVariantTest::RunTest(const FString&)
 	TestTrue(TEXT("a again"), Extent(*MeshOf(*Viewer, TEXT("EQ-001"))).Equals(FVector(100, 0, 200), 1.0));
 
 	// A file the package lacks is an error that names it, not a crash.
+	// The manifest is written again without it: a file whose line is unchanged
+	// is not read again (T-669).
 	IFileManager::Get().Delete(*(VariantDir() / TEXT("assets/b.glb")));
+	TestTrue(TEXT("written"), ArchViz::Tests::Seal(VariantDir()));
 	TestFalse(TEXT("a missing model file fails the load"), Viewer->Reload(Error));
 	TestTrue(*Error, Error.Contains(TEXT("assets/b.glb")));
 	return true;

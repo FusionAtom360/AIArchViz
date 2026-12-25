@@ -64,8 +64,8 @@ namespace ArchViz
 	/** A new instance of the master material owned by `Outer`, every map off; null when it is missing. */
 	ARCHVIZBRIDGE_API UMaterialInstanceDynamic* MakeMasterInstance(UObject& Outer);
 
-	/** A PNG file of the package as a transient texture; null with `Why` when it cannot be. */
-	ARCHVIZBRIDGE_API UTexture2D* ReadPngTexture(const FString& File, bool bSrgb, FString& Why);
+	/** A PNG file's bytes as a transient texture; null with `Why` when they cannot be. */
+	ARCHVIZBRIDGE_API UTexture2D* MakePngTexture(const TArray<uint8>& Bytes, bool bSrgb, FString& Why);
 
 	/**
 	 * The scene's materials as the master material shows them (spec 12.4): the

@@ -23,7 +23,10 @@ class ARCHVIZBRIDGE_API AArchVizViewer : public AActor
 	GENERATED_BODY()
 
 public:
-	/** Loads the package folder; `Error` says why it cannot. */
+	/**
+	 * Loads the package folder; `Error` says why it cannot. Its files must be
+	 * as manifest.sha256 says (T-642).
+	 */
 	bool Open(const FString& PackageDir, FString& Error);
 
 	/**

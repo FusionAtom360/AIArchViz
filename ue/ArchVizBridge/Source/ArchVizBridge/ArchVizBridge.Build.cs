@@ -27,6 +27,8 @@ public class ArchVizBridge : ModuleRules
 		if (Target.Platform == UnrealTargetPlatform.Win64)
 		{
 			PublicSystemLibraries.Add("dxgi.lib");
+			// SHA-256, to check the package's files against its manifest (T-642).
+			PublicSystemLibraries.Add("bcrypt.lib");
 		}
 	}
 }

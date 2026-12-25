@@ -6,6 +6,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "ArchVizSeal.h"
 #include "ArchVizPawn.h"
 #include "ArchVizRuntime.h"
 #include "ArchVizViewer.h"
@@ -145,8 +146,7 @@ namespace
 			FFileHelper::SaveStringToFile(Json, *(PackageDir() / TEXT("scene.json")),
 				FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) &&
 			Put(TEXT("assets/e1.glb"), ArchViz::Tests::TetrahedronGlb()) &&
-			// What R reads to know the package is finished (T-666).
-			FFileHelper::SaveStringToFile(FMD5::HashAnsiString(*Json), *(PackageDir() / TEXT("manifest.sha256")));
+			ArchViz::Tests::Seal(PackageDir());
 	}
 
 	FString Selections()
@@ -361,6 +361,9 @@ bool FArchVizReloadReleaseTest::RunTest(const FString&)
 	UMaterialInstanceDynamic* Material = Shown(*Viewer);
 	const TWeakObjectPtr<UTexture> Old = Material ? Map(*Material, TEXT("BaseColorTexture")) : nullptr;
 	TestTrue(TEXT("a texture to watch"), Old.IsValid());
+	// A changed file: an unchanged one stays, with the scene that takes it.
+	TestTrue(TEXT("written"), Put(TEXT("assets/textures/a_base.png"), Png(false, 11)) &&
+		ArchViz::Tests::Seal(PackageDir()));
 	TestTrue(TEXT("reloads"), Viewer->Reload(Error));
 
 	// Collected at the end of a frame: give it a few.

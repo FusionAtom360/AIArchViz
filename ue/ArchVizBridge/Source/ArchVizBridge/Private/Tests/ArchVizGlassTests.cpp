@@ -123,7 +123,8 @@ bool FArchVizGlassSectionsTest::RunTest(const FString&)
 	IFileManager::Get().DeleteDirectory(*PackageDir(), false, true);
 	if (!TestTrue(TEXT("package"),
 			WriteScene(WindowScene()) &&
-				FFileHelper::SaveArrayToFile(PaneGlb(), *(PackageDir() / TEXT("assets/pane.glb")))))
+				FFileHelper::SaveArrayToFile(PaneGlb(), *(PackageDir() / TEXT("assets/pane.glb"))) &&
+				ArchViz::Tests::Seal(PackageDir())))
 	{
 		return false;
 	}

@@ -8,6 +8,7 @@
 
 #include "ArchVizPawn.h"
 #include "ArchVizRuntime.h"
+#include "ArchVizSeal.h"
 #include "ArchVizViewer.h"
 #include "Components/PrimitiveComponent.h"
 #include "Engine/Engine.h"
@@ -18,7 +19,6 @@
 #include "Materials/MaterialInstanceDynamic.h"
 #include "Misc/AutomationTest.h"
 #include "Misc/FileHelper.h"
-#include "Misc/SecureHash.h"
 #include "Misc/Paths.h"
 
 namespace ArchViz::Tests
@@ -159,25 +159,19 @@ namespace ArchViz::Tests::Interaction
 		return FPaths::ProjectSavedDir() / TEXT("ArchVizInteractionTest");
 	}
 
-	/** A manifest that differs when the scene does, which R asks for (T-666). */
-	inline bool WriteManifest(const FString& Json)
-	{
-		return FFileHelper::SaveStringToFile(FMD5::HashAnsiString(*Json) + TEXT("  scene.json\n"),
-			*(PackageDir() / TEXT("manifest.sha256")), FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM);
-	}
-
 	inline bool WriteScene(const FString& Json)
 	{
 		return FFileHelper::SaveStringToFile(Json, *(PackageDir() / TEXT("scene.json")),
 				   FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) &&
-			WriteManifest(Json);
+			ArchViz::Tests::Seal(PackageDir());
 	}
 
 	inline bool WritePackage(const FString& Json)
 	{
 		IFileManager::Get().DeleteDirectory(*PackageDir(), false, true);
-		return WriteScene(Json) &&
-			FFileHelper::SaveArrayToFile(ArchViz::Tests::TetrahedronGlb(), *(PackageDir() / TEXT("assets/e1.glb")));
+		return FFileHelper::SaveArrayToFile(
+				   ArchViz::Tests::TetrahedronGlb(), *(PackageDir() / TEXT("assets/e1.glb"))) &&
+			WriteScene(Json);
 	}
 
 	inline FString Selections()

@@ -11,7 +11,6 @@
 #include "Engine/StaticMesh.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "MeshDescription.h"
-#include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "StaticMeshAttributes.h"
 #include "StaticMeshResources.h"
@@ -206,9 +205,8 @@ namespace ArchViz
 		{
 			Assets.CountRead(Path);
 			TArray<uint8> Bytes;
-			if (!FFileHelper::LoadFileToArray(Bytes, *(Assets.Folder() / Path)))
+			if (!Assets.ReadFile(Path, Bytes, Error))
 			{
-				Error = FString::Printf(TEXT("cannot read %s"), *Path);
 				return false;
 			}
 			if (!ReadModelGlb(Bytes, Entry->Model, Why))

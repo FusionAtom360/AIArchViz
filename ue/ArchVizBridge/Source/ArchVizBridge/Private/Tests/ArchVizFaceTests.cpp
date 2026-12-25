@@ -135,7 +135,8 @@ bool FArchVizWallFacesTest::RunTest(const FString&)
 	AArchVizViewer* Viewer = Test.Viewer();
 	if (!TestTrue(TEXT("package"),
 			WritePackage(WallScene()) &&
-				FFileHelper::SaveArrayToFile(WallGlb(), *(PackageDir() / TEXT("assets/wall.glb")))) ||
+				FFileHelper::SaveArrayToFile(WallGlb(), *(PackageDir() / TEXT("assets/wall.glb"))) &&
+				ArchViz::Tests::Seal(PackageDir())) ||
 		!Open(*this, *Viewer))
 	{
 		return false;

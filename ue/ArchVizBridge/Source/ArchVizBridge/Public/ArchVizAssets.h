@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: MIT
-// The texture and model files behind a scene (T-669). A load takes from the
-// scene on screen what manifest.sha256 says is unchanged, and reads the rest.
+// The files behind a scene. Each one read is checked against manifest.sha256
+// (T-642), and a load takes from the scene on screen what the manifest says is
+// unchanged (T-669).
 
 #pragma once
 
@@ -12,6 +13,9 @@ namespace ArchViz
 {
 	class FModelSet;
 	struct FMesh;
+
+	/** The SHA-256 of `Bytes` in lowercase hex, as manifest.sha256 has it. */
+	ARCHVIZBRIDGE_API FString Sha256Hex(const TArray<uint8>& Bytes);
 
 	/**
 	 * What one load read, and took from the load before it. What it shares with
@@ -25,6 +29,23 @@ namespace ArchViz
 		FAssetSet(const FString& PackageDir, TSharedPtr<const FAssetSet> Before);
 		FAssetSet(const FAssetSet&) = delete;
 		FAssetSet& operator=(const FAssetSet&) = delete;
+
+		/** Whether the folder had a manifest.sha256 when the load began. */
+		bool HasManifest() const { return bManifest; }
+
+		/**
+		 * The file at package path `Path`, checked against its line in the
+		 * manifest; false with `Error`. One that differs, has no line, or has
+		 * a line and cannot be read is kept as `Damage`.
+		 */
+		bool ReadFile(const FString& Path, TArray<uint8>& Bytes, FString& Error);
+
+		/**
+		 * Why the package cannot be taken, naming the first file that is not as
+		 * the manifest has it; empty while there is none. The load fails on it,
+		 * also where it would do without the file.
+		 */
+		const FString& Damage() const { return Damaged; }
 
 		/**
 		 * Whether the file's line in manifest.sha256 is what it was at the load
@@ -66,5 +87,7 @@ namespace ArchViz
 		TMap<FString, TSharedPtr<const FMesh>> Meshes;
 		TSharedPtr<const FModelSet> Models;
 		TArray<FString> ReadFiles;
+		FString Damaged;
+		bool bManifest = false;
 	};
 }

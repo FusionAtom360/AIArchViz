@@ -11,6 +11,13 @@
 
 namespace ArchViz
 {
+	bool ReadSceneBytes(const TArray<uint8>& Bytes, FScene& Out, FString& Error)
+	{
+		FString Json;
+		FFileHelper::BufferToString(Json, Bytes.GetData(), Bytes.Num());
+		return ParseScene(Json, Out, Error) && ParseModelFields(Json, Out, Error);
+	}
+
 	bool ReadScene(const FString& PackageDir, FScene& Out, FString& Error)
 	{
 		const FString SceneFile = PackageDir / TEXT("scene.json");

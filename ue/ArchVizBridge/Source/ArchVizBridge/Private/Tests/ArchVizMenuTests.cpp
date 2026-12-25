@@ -253,7 +253,7 @@ bool FArchVizMenuFailedLoadTest::RunTest(const FString&)
 	Press(*Pawn, EKeys::R);
 	Finish(*Pawn);
 	Pawn->UpdateReload(6);
-	TestTrue(TEXT("still being written"), Shows(*Pawn, TEXT("Not loaded: the package is still being written")));
+	TestTrue(TEXT("says why"), Shows(*Pawn, TEXT("Not loaded: manifest.sha256 is missing")));
 
 	// Fixed, and loaded from the menu.
 	if (!TestTrue(TEXT("fixed"), WriteScene(MenuScene())))

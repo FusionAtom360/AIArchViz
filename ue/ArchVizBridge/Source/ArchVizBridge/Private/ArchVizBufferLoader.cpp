@@ -143,6 +143,22 @@ namespace ArchViz
 
 			virtual bool Step(FString& Error) override
 			{
+				const bool bDid = DoStep(Error);
+				// Also where the step did without the file, as for a material's
+				// texture: the package is not what its manifest says (T-642).
+				if (Out.Assets && !Out.Assets->Damage().IsEmpty())
+				{
+					Error = Out.Assets->Damage();
+					return false;
+				}
+				return bDid;
+			}
+
+			virtual bool Done() const override { return Next == EStage::Done; }
+
+		private:
+			bool DoStep(FString& Error)
+			{
 				switch (Next)
 				{
 				case EStage::Scene:
@@ -175,8 +191,7 @@ namespace ArchViz
 				}
 			}
 
-			virtual bool Done() const override { return Next == EStage::Done; }
-
+		public:
 			virtual FLoadProgress Progress() const override
 			{
 				switch (Next)
@@ -211,7 +226,14 @@ namespace ArchViz
 			{
 				// The manifest is read before the files it names.
 				Out.Assets = MakeShared<FAssetSet>(PackageDir, MoveTemp(Before));
-				const bool bRead = ReadScene(PackageDir, Scene, Error);
+				if (!Out.Assets->HasManifest())
+				{
+					Error = TEXT("manifest.sha256 is missing");
+					return false;
+				}
+				TArray<uint8> Bytes;
+				const bool bRead =
+					Out.Assets->ReadFile(TEXT("scene.json"), Bytes, Error) && ReadSceneBytes(Bytes, Scene, Error);
 				Name = Scene.ProjectName;
 				if (!bRead)
 				{

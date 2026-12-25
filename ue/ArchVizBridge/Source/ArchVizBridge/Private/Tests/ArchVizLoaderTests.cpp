@@ -4,6 +4,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "ArchVizSeal.h"
 #include "ArchVizRuntime.h"
 #include "ArchVizSceneLoader.h"
 #include "ArchVizScenePackage.h"
@@ -93,7 +94,8 @@ namespace
 		IFileManager::Get().DeleteDirectory(*Dir, false, true);
 		return FFileHelper::SaveStringToFile(FullScene(), *(Dir / TEXT("scene.json")),
 				   FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) &&
-			FFileHelper::SaveArrayToFile(ArchViz::Tests::TetrahedronGlb(), *(Dir / TEXT("assets/e1.glb")));
+			FFileHelper::SaveArrayToFile(ArchViz::Tests::TetrahedronGlb(), *(Dir / TEXT("assets/e1.glb"))) &&
+			ArchViz::Tests::Seal(Dir);
 	}
 
 	bool LoadFull(FAutomationTestBase& Test, const FLoadWorld& World, ArchViz::FLoadResult& Out)

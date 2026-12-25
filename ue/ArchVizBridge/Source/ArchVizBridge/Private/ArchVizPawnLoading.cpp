@@ -59,7 +59,8 @@ void AArchVizPawn::StartScreen(const FString& Package)
 		SetScreenState(EScreen::NoPackage);
 		return;
 	}
-	ReloadFor = 0;
+	// A package still being written is waited for at the start too (T-642).
+	ReloadFor = RetryWait;
 	LoadBegan = 0;
 	Viewer->BeginLoad(Package);
 	Screen.Name = Viewer->LoadingName();
@@ -113,20 +114,17 @@ void AArchVizPawn::UpdateScreen(float DeltaSeconds)
 
 void AArchVizPawn::StepScreenLoad(float DeltaSeconds)
 {
-	const bool bRetry = ReloadFor > 0;
-	if (bRetry)
+	if (!Viewer->IsLoading())
 	{
-		// A package still being written is waited for, as R does walking.
+		// A package still being written is waited for, as R does walking:
+		// the wait is for the writer, so a try's own loading does not count.
 		ReloadFor -= DeltaSeconds;
 		ReloadIn -= DeltaSeconds;
 		if (ReloadIn > 0 && ReloadFor > 0)
 		{
 			return;
 		}
-		if (!Viewer->IsLoading())
-		{
-			Viewer->BeginLoad(Screen.Folder, true);
-		}
+		Viewer->BeginLoad(Screen.Folder, true);
 	}
 	const double Began = FPlatformTime::Seconds();
 	if (LoadBegan == 0)
