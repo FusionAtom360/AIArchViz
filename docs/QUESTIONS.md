@@ -2504,3 +2504,9 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - (a) the new rule is version 2 of the operator. A stored version 1 grid keeps the old rule, also when its room changes; editing one of its parameters applies it again at version 2, which the preview and the review show. A new version 1 grid is refused;
   - (b) every grid takes the new rule at once.
 - Recommendation: (a).
+
+## Q-511: Should a reload take the new file's size as the box? (T-620) (status: Proposed (owner away: recommended taken))
+- Context: the box may have been read from the file at import (T-590). After an edit that makes the model smaller, the box is still the old size.
+  - A: keep the box; ask only when the model is larger (DEC-454).
+  - B: when the box was read from the file, set it to the new file's size.
+- Recommendation: A. The box drives clearances and the plan; it changes only when the user says so.

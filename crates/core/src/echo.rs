@@ -20,11 +20,11 @@ use crate::command::{Action, Command, DimensionTarget, Motion, SetConstraintValu
 use crate::create::{AddConstraint, CreateRoof, CreateWall, PlaceOccurrence};
 use crate::delete::DeleteEntity;
 use crate::document::{
-    Authority, Axis, Boundary, ConstraintKind, ConstraintStatus, CoveringHost, CoveringKind,
-    DatumGeometry, Direction, Document, Function, HostEnd, ItemSide, KnownDistance, Layer,
-    LightKind, OpeningEdge, OpeningKind, OpeningStyle, Placement, Point, PropertyValue, Provenance,
-    Reference, Source, Sourced, TileSize, VariantKind, ViolationKey, ViolationKind, WallSide,
-    WallTop, leaf_thickness,
+    AssetKind, Authority, Axis, Boundary, ConstraintKind, ConstraintStatus, CoveringHost,
+    CoveringKind, DatumGeometry, Direction, Document, Function, HostEnd, ItemSide, KnownDistance,
+    Layer, LightKind, OpeningEdge, OpeningKind, OpeningStyle, Placement, Point, PropertyValue,
+    Provenance, Reference, Source, Sourced, TileSize, VariantKind, ViolationKey, ViolationKind,
+    WallSide, WallTop, leaf_thickness,
 };
 use crate::edit::{MoveOutcome, displacement, request_for};
 use crate::identity::Uuid;
@@ -32,6 +32,7 @@ use crate::length::Length;
 use crate::opening_size::SetOpeningSize;
 use crate::opening_style::{SetOpeningStyle, SetOpeningSwing, hinge_words};
 use crate::operator::{ApplyOperator, RemoveOperator};
+use crate::replace_asset::ReplaceAsset;
 use crate::roof_edit::SetRoof;
 use crate::room_edit::SetSpace;
 use crate::rotate::RotateOccurrence;

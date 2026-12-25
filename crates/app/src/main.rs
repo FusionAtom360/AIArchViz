@@ -151,6 +151,7 @@ mod proposal_state;
 mod rail_ui;
 mod recent;
 mod refusal;
+mod reload_ui;
 mod report;
 mod review;
 mod review_details_ui;
@@ -218,6 +219,10 @@ struct App {
     /// The last projects opened, and the file they are kept in (None in tests).
     recent: recent::Recent,
     recent_file: Option<std::path::PathBuf>,
+    /// Where each imported asset's file is on this computer (T-620).
+    sources_file: Option<std::path::PathBuf>,
+    /// "Reload from file", while it converts.
+    reload: Option<reload_ui::Job>,
     name: String,
     building: String,
     copy_to: String,
@@ -351,6 +356,8 @@ impl App {
             folder: String::new(),
             recent: recent::Recent::default(),
             recent_file: None,
+            sources_file: None,
+            reload: None,
             name: String::new(),
             building: String::new(),
             copy_to: String::new(),
@@ -482,6 +489,10 @@ fn main() -> std::process::ExitCode {
             cc.egui_ctx.set_fonts(fonts);
             let mut app = App::new();
             app.recent_file = recent::settings_file();
+            app.sources_file = app
+                .recent_file
+                .as_ref()
+                .map(|f| f.with_file_name("sources.json"));
             if let Some(file) = &app.recent_file {
                 app.recent = recent::Recent::load(file);
             }

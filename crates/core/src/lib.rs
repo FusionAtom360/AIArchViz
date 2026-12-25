@@ -64,6 +64,7 @@ mod proposal;
 mod proxy;
 pub mod query;
 mod rename;
+mod replace_asset;
 mod report;
 mod roof;
 mod roof_edit;
@@ -200,6 +201,7 @@ pub use proposal::{
 };
 pub use proxy::{GYPSUM_BOARD, ProxyValues, Thousandths, Transparency, WOOD_STUD};
 pub use rename::RenameEntity;
+pub use replace_asset::ReplaceAsset;
 pub use report::{LengthChange, ReportError, diff, length_changes};
 pub use roof::{RoofGeometry, RoofProblem, derive_roofs, roof_geometry, roof_outline};
 pub use roof_edit::SetRoof;

@@ -185,6 +185,7 @@ impl App {
     pub(crate) fn conversion_running(&self) -> bool {
         self.model_job.is_some()
             || self.texture_job.is_some()
+            || self.reload.is_some()
             || !self.assets.materials.is_idle()
             || self.assets.converting()
     }
@@ -292,6 +293,7 @@ impl App {
         self.step_import(ImportEvent::ProjectCloses);
         self.model_job = None;
         self.texture_job = None;
+        self.reload = None;
         self.assets.drop_conversions();
         self.import_ui = ImportUi::default();
     }

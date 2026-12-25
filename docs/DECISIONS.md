@@ -1944,3 +1944,42 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - A grid that cannot be proposed is not drawn, and the form says why.
   - The 3D view does not draw it, as it does not draw an opening being placed.
   - No mockup was made: nothing new is on screen but the drawing and that one line.
+
+## DEC-451: A reload is a `replace_asset` command (T-620)
+- Date: 2026-12-25
+- Task or spike: T-620
+- Spec section: none changed. 8.2 gains the command `replace_asset`.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - `replace_asset` puts the newly converted asset in the old one's place under the same id, so every type, occurrence, surface and variant follows, and one undo brings the old one back (its files stay in the library).
+  - License, license class, packaging permission, override note, source URL and provenance are the old asset's. A material's tile size is unchanged; its Proxy color is the new base color map's mean.
+  - The assistant and MCP are not offered it, as they are not offered the imports.
+
+## DEC-452: Where an import's source file is remembered (T-620)
+- Date: 2026-12-25
+- Task or spike: T-620
+- Spec section: none changed.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - `ArchViz/sources.json` in the user's app data folder, beside `recent.json`: for each asset content hash, the file or folder and, for a folder, the normal-map convention chosen. Nothing of it is in the project.
+  - The app's Import dialog records it. The CLI's `import-model` and `import-material` do not.
+
+## DEC-453: "Reload from file" when the file is not known (T-620)
+- Date: 2026-12-25
+- Task or spike: T-620
+- Spec section: none changed.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - The button is on every model, material and texture set imported from a file of the user's: not on downloads or generated assets.
+  - When this computer has no record, or the file has moved, it opens a file (or folder) dialog; the file picked is remembered. So imports made before T-620, by the CLI or on another computer can be reloaded too.
+  - A file that converts to the same result proposes nothing and says it has not changed.
+
+## DEC-454: A reload keeps the box (T-620)
+- Date: 2026-12-25
+- Task or spike: T-620
+- Spec section: 10.2 (DEC-396), unchanged.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - The declared size stays, also when it was read from the file at import: a smaller model stands smaller in its box.
+  - A model more than 2% larger than the box of a type that uses it is asked about as at import: "Grow the box" (only the boxes it exceeds; authority CAD), "Scale the model down" (into the smallest box) or "Cancel". A box that would break a model variant's footprint is refused.
+  - A texture set is converted at the tile size of a material that uses it; an aspect more than 2% off is refused, as at import.

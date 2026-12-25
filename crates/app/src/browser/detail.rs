@@ -201,6 +201,11 @@ fn actions(ui: &mut egui::Ui, item: &Item, acts: &mut Vec<Browse>) {
         }
         Key::Texture(_) => {}
     }
+    if let Some(asset) = item.reload
+        && ui.button("Reload from file").clicked()
+    {
+        acts.push(Browse::Reload(asset));
+    }
     match &item.remove {
         Some(ids) => {
             if ui.button("Remove from project").clicked() {

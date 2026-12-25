@@ -196,6 +196,7 @@ impl<'a> Names<'a> {
                 )
             }
             Action::SetMaterial(a) => self.set_material(a),
+            Action::ReplaceAsset(a) => self.replace_asset(a),
             Action::SetOccurrenceType(a) => self.set_occurrence_type(a),
             Action::ImportModel(a) => {
                 let carried = a.asset.may_package == Some(true)

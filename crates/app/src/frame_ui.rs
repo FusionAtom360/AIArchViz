@@ -73,6 +73,8 @@ impl App {
         self.refresh_preview();
         self.poll_texture_import(&ui.ctx().clone());
         self.poll_model_import(&ui.ctx().clone());
+        self.poll_reload(&ui.ctx().clone());
+        self.reload_window(ui.ctx());
         self.poll_model_measure(&ui.ctx().clone());
         self.follow_library_use();
         self.drop_refusal(ui.ctx());

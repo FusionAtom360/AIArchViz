@@ -127,6 +127,8 @@ pub(crate) enum Browse {
     /// "Place" on a model, "Apply" on a material (T-592).
     Place(Key),
     Apply(Uuid),
+    /// "Reload from file" on an asset (T-620).
+    Reload(Uuid),
 }
 
 /// The toolbar, the items of `section` and the detail pane.
@@ -251,6 +253,7 @@ impl App {
                 self.start_apply(material);
             }
             Browse::Import(kind) => self.open_import(kind),
+            Browse::Reload(asset) => self.reload_asset(ctx, asset),
             Browse::Select(entity) => {
                 self.plan.selected = Some(entity);
                 self.plan.selected_dimension = None;

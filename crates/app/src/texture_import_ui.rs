@@ -12,6 +12,7 @@ use crate::App;
 use crate::assets_ui::class_name;
 use crate::import_ui::{Field, FieldError, choice_row, row, section, text_row};
 use crate::materials_ui::{Target, assign};
+use crate::reload_ui::record::Source;
 use crate::statechart::ImportAction;
 use archviz_cli::materials::{NormalMap, Prepared, TextureFolder, prepare_material};
 use archviz_converters::TextureConfig;
@@ -143,6 +144,8 @@ pub(crate) struct Job {
     project: PathBuf,
     target: Target,
     from_source: bool,
+    /// The folder, remembered for "Reload from file" (T-620).
+    source: Source,
     done: Receiver<Result<Prepared, String>>,
     /// The answer, once it came and while it waits for the proposal.
     ready: Option<Result<Prepared, String>>,
@@ -220,10 +223,15 @@ impl App {
             .clone()
             .unwrap_or_else(TextureConfig::discover);
         let (send, done) = channel();
+        let source = Source {
+            path: folder.clone(),
+            directx: given.normal_map == NormalMap::Directx,
+        };
         self.texture_job = Some(Job {
             project: project.clone(),
             target,
             from_source,
+            source,
             done,
             ready: None,
         });
@@ -265,6 +273,7 @@ impl App {
         };
         match job.ready {
             Some(Ok(prepared)) => {
+                self.remember_source(prepared.command.asset.content_hash.as_str(), &job.source);
                 let held = self.session.as_ref().and_then(|s| {
                     let hash = &prepared.command.asset.content_hash;
                     s.material_with_content(hash)

@@ -108,6 +108,39 @@ impl<'a> Names<'a> {
         }
     }
 
+    pub(super) fn replace_asset(&self, a: &ReplaceAsset) -> String {
+        let types = self.before.element_types.iter();
+        let materials = self.before.materials.iter();
+        let (what, users): (&str, Vec<Uuid>) = match a.replacement.kind {
+            AssetKind::Model => (
+                "model",
+                types
+                    .filter(|(_, t)| t.model == Some(a.asset))
+                    .map(|(id, _)| *id)
+                    .collect(),
+            ),
+            AssetKind::TextureSet => (
+                "textures",
+                materials
+                    .filter(|(_, m)| m.asset == Some(a.asset))
+                    .map(|(id, _)| *id)
+                    .collect(),
+            ),
+        };
+        let names: BTreeSet<String> = users.iter().map(|id| self.entity(*id, 0)).collect();
+        let mut text = format!("Reload the {what} of {} from its changed file", join(names));
+        for (id, d) in &a.grown {
+            text.push_str(&format!(
+                "; the box of {} grows to {} wide, {} deep, {} high",
+                self.entity(*id, 0),
+                len(d.width),
+                len(d.depth),
+                len(d.height)
+            ));
+        }
+        text
+    }
+
     pub(super) fn add_constraint(&self, a: &AddConstraint) -> String {
         let mut text = match &a.kind {
             ConstraintKind::Distance {

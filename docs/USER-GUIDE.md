@@ -178,6 +178,11 @@ switched in the walk-through viewer.
 - *Import texture folder…* (on *Materials* and *Textures*) makes a material from a set of
   pictures. You give the real size of one repeat. The pictures may be in subfolders; of
   two for the same map, the one nearer the top of the folder is taken.
+- *Reload from file*, on a model or material you imported, converts the file again after you
+  have changed it, and proposes putting it in place of the old one everywhere it is used.
+  Where the file is on this computer is remembered here, not in the project; if it is not
+  known, or the file has moved, ArchViz asks for it. A model that has become larger than its
+  box is asked about as at import.
 - A light fixture (recessed can or fluorescent strip) is picked in the equipment *Type*
   list. On its *Inspect* tab, *Offer color temperatures* lets the viewer switch the color of
   the light.

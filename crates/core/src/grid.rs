@@ -327,6 +327,11 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
         }
         Action::CreateElementType(t) => s.declared(&t.declared_dimensions),
         Action::ImportModel(m) => s.declared(&m.declared_dimensions),
+        Action::ReplaceAsset(a) => {
+            for d in a.grown.values() {
+                s.declared(d);
+            }
+        }
         Action::SetMaterial(m) => {
             if let Some(t) = &m.tile_size
                 && t.authority == Authority::UserStatedExact

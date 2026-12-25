@@ -3,11 +3,13 @@
 
 use super::*;
 use crate::rename::RenameEntity;
+use crate::replace_asset::ReplaceAsset;
 use crate::set_type::SetOccurrenceType;
 use crate::surface::SetSurfaceMaterial;
 use crate::viewpoint::{SetCameraBookmark, SetWalkStart};
 
 const VIEW: Uuid = Uuid::from_bytes([7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10]);
+const SAW_MODEL: Uuid = Uuid::from_bytes([7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 11]);
 const PRESS_TYPE: Uuid = Uuid::from_bytes([7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9]);
 
 pub(super) fn second_type(doc: &mut Document) {
@@ -35,6 +37,12 @@ pub(super) fn table_d(doc: &mut Document) -> Vec<(Action, &'static str)> {
             heading: facing,
         },
     );
+    let mut model = model_asset();
+    doc.assets.insert(SAW_MODEL, model.clone());
+    if let Some(saw) = doc.element_types.get_mut(&SAW_TYPE) {
+        saw.model = Some(SAW_MODEL);
+    }
+    model.content_hash = crate::document::ContentHash::from_digest([11; 32]);
     let save = |bookmark, name: &str, eye_height| {
         Action::SetCameraBookmark(SetCameraBookmark {
             bookmark,
@@ -52,6 +60,15 @@ pub(super) fn table_d(doc: &mut Document) -> Vec<(Action, &'static str)> {
         })
     };
     vec![
+        (
+            Action::ReplaceAsset(Box::new(ReplaceAsset {
+                asset: SAW_MODEL,
+                replacement: model,
+                grown: Default::default(),
+                base_color: None,
+            })),
+            r#"Reload the model of type "Band saw" from its changed file"#,
+        ),
         (
             rename(OAK, Some("White oak")),
             r#"Rename material "Oak" to "White oak""#,

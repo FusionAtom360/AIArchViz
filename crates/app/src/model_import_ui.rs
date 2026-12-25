@@ -11,6 +11,7 @@ use std::time::Duration;
 use crate::App;
 use crate::assets_ui::class_name;
 use crate::import_ui::{Field, FieldError, choice_row, row, section, text_row};
+use crate::reload_ui::record::Source;
 use crate::statechart::{ImportAction, ImportEvent};
 use archviz_cli::models::{ModelGiven, PreparedModel};
 use archviz_converters::ModelConfig;
@@ -292,7 +293,17 @@ impl App {
         match job.ready {
             Some(Ok(prepared)) => match job.download {
                 Some(id) => self.propose_download(&job.project, id, prepared),
-                None => self.propose_model(&job.project, prepared),
+                None => {
+                    if let Some((file, _)) = job.again {
+                        let hash = prepared.command.asset.content_hash.as_str();
+                        let source = Source {
+                            path: file,
+                            directx: false,
+                        };
+                        self.remember_source(hash, &source);
+                    }
+                    self.propose_model(&job.project, prepared);
+                }
             },
             Some(Err(e)) => {
                 let why = e.strip_prefix("nothing was imported: ").unwrap_or(&e);

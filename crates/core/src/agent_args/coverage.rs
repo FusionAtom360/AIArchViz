@@ -74,6 +74,7 @@ const WITHHELD: &[(&str, &str)] = &[
         "import_material",
         "only the user gives a file, its license and packaging permission (10.4)",
     ),
+    ("replace_asset", "only the user gives a file (10.4, T-620)"),
     (
         "set_site",
         "not decided: the owner has not said whether the assistant may set the site (T-603, Q-437)",

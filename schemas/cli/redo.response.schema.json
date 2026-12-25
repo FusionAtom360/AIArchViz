@@ -1588,6 +1588,31 @@
           "additionalProperties": false,
           "properties": {
             "args": {
+              "$ref": "#/$defs/ReplaceAsset"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "replace_asset",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
               "$ref": "#/$defs/SetMaterial"
             },
             "id": {
@@ -4828,6 +4853,46 @@
       },
       "required": [
         "entity"
+      ],
+      "type": "object"
+    },
+    "ReplaceAsset": {
+      "additionalProperties": false,
+      "description": "Replaces the content of an asset.",
+      "properties": {
+        "asset": {
+          "$ref": "#/$defs/Uuid"
+        },
+        "base_color": {
+          "description": "A texture set: the mean of the new base color map, the Proxy color of\nthe materials that use it (10.2), sRGB. Null for a model.",
+          "items": {
+            "format": "uint8",
+            "maximum": 255,
+            "minimum": 0,
+            "type": "integer"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": [
+            "array",
+            "null"
+          ]
+        },
+        "grown": {
+          "additionalProperties": {
+            "$ref": "#/$defs/DeclaredDimensions"
+          },
+          "description": "A model larger than its box, which the user chose to grow: the new\nboxes, by element type. Only types that use the asset.",
+          "type": "object"
+        },
+        "replacement": {
+          "$ref": "#/$defs/Asset",
+          "description": "The asset as converted again, with the license and provenance of the\nold one. It has the same kind."
+        }
+      },
+      "required": [
+        "asset",
+        "replacement"
       ],
       "type": "object"
     },

@@ -116,6 +116,17 @@ pub(crate) struct Item {
     /// The thumbnail to draw; its size is set by the view.
     pub(crate) thumb: ThumbnailRequest,
     pub(crate) note: Option<&'static str>,
+    /// The asset "Reload from file" replaces (T-620): one imported from a
+    /// file of the user's.
+    pub(crate) reload: Option<Uuid>,
+}
+
+/// `id`, if its asset came from a file of the user's.
+fn reloadable(doc: &Document, id: Uuid) -> Option<Uuid> {
+    doc.assets
+        .get(&id)
+        .filter(|a| crate::reload_ui::from_a_file(a))
+        .map(|_| id)
 }
 
 impl Item {
@@ -183,6 +194,7 @@ pub(crate) fn blank(key: Key, section: Section, name: &str, thumb: ThumbnailRequ
         recent: 0,
         thumb,
         note: None,
+        reload: None,
     }
 }
 
@@ -217,6 +229,11 @@ pub(crate) fn items(
             with_asset(&mut item, a);
         }
         item.size = m.tile_size.map(Size::Tile);
+        // Its textures are converted at the material's tile size.
+        item.reload = m
+            .asset
+            .filter(|_| m.tile_size.is_some())
+            .and_then(|a| reloadable(doc, a));
         item.category = material_category(m).map(String::from);
         item.users = users.list(&[*id]);
         let mut names = asset_names(m.asset);
@@ -261,6 +278,7 @@ pub(crate) fn items(
         let mut item = blank(Key::Texture(*id), Section::Textures, &name, thumb);
         with_asset(&mut item, a);
         item.size = shown.tile_size.map(Size::Tile);
+        item.reload = shown.tile_size.and_then(|_| reloadable(doc, *id));
         item.category = first.and_then(material_category).map(String::from);
         item.users = users.list(&ids);
         let mut names = asset_names(Some(*id));
@@ -286,6 +304,7 @@ pub(crate) fn items(
         let mut item = blank(Key::Model(*id), Section::Models, &t.name, thumb);
         with_asset(&mut item, a);
         item.size = Some(Size::Declared(t.declared_dimensions.clone()));
+        item.reload = reloadable(doc, asset_id);
         item.size_source = Some(t.source.clone()).filter(|s| !s.is_empty());
         item.users = users.list(&[*id, asset_id]);
         let mut names = asset_names(Some(asset_id));
