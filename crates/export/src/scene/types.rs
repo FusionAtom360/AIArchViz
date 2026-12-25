@@ -89,6 +89,43 @@ pub enum ElementKind {
     Occurrence,
 }
 
+/// The way a door's leaves move, in the model frame of its element: x along
+/// the wall, y toward its left face, z up from the sill (T-626).
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(tag = "kind", rename_all = "snake_case", deny_unknown_fields)]
+pub enum SceneDoorMotion {
+    /// About the upright line through `pivot`, `degrees` counterclockwise
+    /// seen from above.
+    Swing { pivot: [Length; 2], degrees: i32 },
+    /// By `by` along x.
+    Slide { by: Length },
+    /// Up to the height `top` and back toward the face `toward`, on a track
+    /// that bends at `radius` above `top` and then runs level.
+    Overhead {
+        toward: WallSide,
+        top: Length,
+        radius: Length,
+    },
+}
+
+/// One moving piece of a door: its model file, placed as its element is, and
+/// its collision while closed, a box in the model frame that moves with it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneDoorLeaf {
+    pub mesh: String,
+    pub min: [Length; 3],
+    pub max: [Length; 3],
+}
+
+/// How a door opens. The element's own `mesh` is then what stays in the wall.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+#[serde(deny_unknown_fields)]
+pub struct SceneDoor {
+    pub motion: SceneDoorMotion,
+    pub leaves: Vec<SceneDoorLeaf>,
+}
+
 /// A collision solid: a counterclockwise plan outline between two heights.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
 #[serde(deny_unknown_fields)]
@@ -138,7 +175,7 @@ pub struct SceneElement {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub rotation: Option<u8>,
     /// Solids the runtime builds collision from (12.1). Empty for doors and
-    /// windows, so their openings stay passable.
+    /// windows; a door that opens has its collision on its leaves.
     pub collision: Vec<CollisionPrism>,
     /// Material per named slot.
     pub material_slots: BTreeMap<String, Uuid>,
@@ -152,6 +189,9 @@ pub struct SceneElement {
     /// light, are placed as written above and then turned onto the slope.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub tilt: Option<SceneTilt>,
+    /// Only for a door that opens: a styled door drawn as its style says.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub door: Option<SceneDoor>,
 }
 
 /// A turn about the horizontal line through `about` that lies across the

@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "ArchVizDoor.h"
 #include "CoreMinimal.h"
 
 namespace ArchViz
@@ -57,6 +58,8 @@ namespace ArchViz
 		FVector Translation = FVector::ZeroVector;
 		/** Quarter turns counterclockwise, only for a model file; -1 for the other GLBs. */
 		int32 Rotation = -1;
+		/** Only for a door that opens; `Mesh` is then what stays in the wall. */
+		TOptional<FDoor> Door;
 		/** Only for a fixture on a sloped roof; the rest is as if level. */
 		TOptional<FTilt> Tilt;
 		/** Material id per slot name. */

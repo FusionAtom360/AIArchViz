@@ -263,7 +263,10 @@ fn a_style_in_a_test_table_is_packaged_like_the_slider() {
     let (scene, files) =
         scene_and_assets(&doc, &|_| None, &table, &mut Checked::default()).unwrap();
     let e = scene.elements.iter().find(|e| e.id == door).unwrap();
-    let bytes = files[e.mesh.as_ref().unwrap()].as_ref().unwrap();
+    // A garage door's panel moves, and this one is nothing else (T-626).
+    assert_eq!(e.mesh, None);
+    let leaf = &e.door.as_ref().unwrap().leaves[0].mesh;
+    let bytes = files[leaf].as_ref().unwrap();
     assert_eq!(e.rotation, Some(0));
     assert_eq!(glb_json(bytes)["materials"][0]["name"], json!("panel"));
     assert!(read_model_glb(bytes).is_some());
@@ -319,9 +322,10 @@ fn a_styled_door_is_a_model_file_the_validator_accepts() {
     });
     let schema: Value = serde_json::from_str(SCHEMA_FILE).unwrap();
     let validator = jsonschema::validator_for(&schema).unwrap();
+    // What stays in the wall; the leaves are `door_tests`' (T-626).
     for (style, names) in [
-        (hinged(90), ["frame", "leaf", "hardware"]),
-        (garage, ["panel", "track", "hardware"]),
+        (hinged(90), &["frame", "hardware"][..]),
+        (garage, &["track"][..]),
     ] {
         let doc = door_doc(style);
         let id = opening_of(&doc, OpeningKind::Door);

@@ -2517,3 +2517,22 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - (b) `r.MegaLights.DefaultShadowMethod=1`: MegaLights with shadow maps. It keeps their sharper shadows and pays their per-lamp cost again; not measured.
   - (c) MegaLights off (DEC-78).
 - Recommendation: (a). The branch has it.
+
+## Q-531: What should a door with no style do? (T-626) (status: Proposed (owner away: recommended taken))
+- Context: a *Plain* door, or a styled one drawn plain because it does not fit, has no hinge, no slide and no kind. It is drawn closed and has no collision.
+  - A: leave it: it does not open and is walked through.
+  - B: give it collision. It could then never be passed.
+  - C: swing it on the catalog's default hinge and side.
+- Recommendation: A. Give the door a type to make it open.
+
+## Q-532: Which door is the "sliding" one? (T-626) (status: Proposed (owner away: recommended taken))
+- Context: the task lists swing, sliding, barn and garage doors. The only door styles are hinged, garage and barn; `slider_2` is a window.
+  - A: the barn door is the sliding door.
+  - B: a sliding (pocket or bypass) door style is added by a new task.
+- Recommendation: A.
+
+## Q-533: Should a barn door with no room to slide still open? (T-626) (status: Proposed (owner away: recommended taken))
+- Context: it is drawn without its rail and listed. If it slides, its leaf runs into the corner wall or whatever is beside it.
+  - A: it slides all the same.
+  - B: it does not open, and so cannot be passed.
+- Recommendation: A.

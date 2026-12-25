@@ -309,6 +309,8 @@ pub fn write_package_dir(files: &BTreeMap<String, Vec<u8>>, dir: &Path) -> Resul
 #[cfg(test)]
 mod barn_tests;
 #[cfg(test)]
+mod door_tests;
+#[cfg(test)]
 mod face_tests;
 #[cfg(test)]
 mod model_tests;

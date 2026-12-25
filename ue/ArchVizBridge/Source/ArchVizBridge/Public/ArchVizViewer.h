@@ -23,6 +23,8 @@ class ARCHVIZBRIDGE_API AArchVizViewer : public AActor
 	GENERATED_BODY()
 
 public:
+	AArchVizViewer();
+
 	/**
 	 * Loads the package folder; `Error` says why it cannot. Its files must be
 	 * as manifest.sha256 says (T-642).
@@ -60,6 +62,14 @@ public:
 	FString LoadingName() const;
 
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+	virtual void Tick(float DeltaSeconds) override;
+
+	/**
+	 * Moves every door `Seconds` on toward open or closed, as each tick does
+	 * (T-626). E on a door is `Cycle` of the first of its `SlotsOf`; what is
+	 * open is not written and not kept over a reload.
+	 */
+	void MoveDoors(float Seconds);
 
 #if WITH_DEV_AUTOMATION_TESTS
 	/** Runs after a load has read the folder, before it looks at the manifest again. */

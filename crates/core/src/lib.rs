@@ -175,8 +175,8 @@ pub use model_template::{quarter_turns, template_model};
 pub use mount::{Mount, Slope, ceiling_mount};
 pub use opening_model::{
     ModelFace, ModelPoint, ModelSolid, OPENING_GENERATORS, OpeningFit, OpeningGenerator,
-    OpeningInput, OpeningModel, OpeningModelError, OpeningSlot, barn_without_rail, cuboid,
-    opening_fit, opening_model,
+    OpeningInput, OpeningLeaf, OpeningModel, OpeningModelError, OpeningMotion, OpeningParts,
+    OpeningSlot, barn_without_rail, cuboid, opening_fit, opening_model, opening_parts,
 };
 pub use opening_size::SetOpeningSize;
 pub use opening_style::{

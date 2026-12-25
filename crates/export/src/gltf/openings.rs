@@ -4,8 +4,9 @@
 //! Core says whether the style can be built (T-651).
 
 use archviz_core::{
-    Direction, Document, OpeningFit, OpeningGenerator, OpeningModel, Point, Reason,
-    RequiredParameter, Unit, Uuid, describe_opening, opening_fit,
+    Direction, Document, Length, OpeningFit, OpeningGenerator, OpeningInput, OpeningModel,
+    OpeningParts, Point, Reason, RequiredParameter, Unit, Uuid, describe_opening, opening_fit,
+    opening_parts,
 };
 
 use super::{Element, GltfError, P3};
@@ -13,6 +14,8 @@ use super::{Element, GltfError, P3};
 /// An opening model and where it stands.
 pub(crate) struct PlacedOpening {
     pub(crate) model: OpeningModel,
+    /// Its fixed part and leaves, for a door that opens (T-626).
+    pub(crate) parts: Option<OpeningParts>,
     /// The model's origin in world nanometers: the middle of the opening, at
     /// the wall's mid-thickness, on the sill.
     pub(crate) at: P3,
@@ -95,8 +98,22 @@ pub(super) fn place(doc: &Document, table: &[OpeningGenerator], id: Uuid, void: 
         Direction::NegX => (2, hi - half, across),
         Direction::NegY => (3, across, hi - half),
     };
+    let thickness = i64::try_from(void.across.1 - void.across.0).unwrap_or(i64::MAX);
+    let parts = o.style.as_ref().and_then(|style| {
+        let input = OpeningInput {
+            document: doc,
+            id,
+            width: o.width.value,
+            height: o.height.value,
+            sill: o.sill.value,
+            wall_thickness: Length::from_nanometers(thickness),
+            style,
+        };
+        opening_parts(&input, &model)
+    });
     let placed = PlacedOpening {
         model,
+        parts,
         at: [x, y, void.sill],
         turns,
     };

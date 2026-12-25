@@ -10,6 +10,7 @@ use crate::units::{ProjectUnit, format_length};
 
 mod barn;
 mod doors;
+mod motion;
 
 const IN: i64 = 25_400_000;
 

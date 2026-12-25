@@ -296,6 +296,10 @@ namespace ArchViz
 				const FElement& Element = Scene.Elements[I];
 				AActor* Actor = SpawnElementActor(Owner, Element);
 				Out.Actors.Add(Element.Id, Actor);
+				if (Element.Door)
+				{
+					PlaceDoor(*Actor, Element, Out);
+				}
 				if (Element.Mesh.IsEmpty())
 				{
 					return true;

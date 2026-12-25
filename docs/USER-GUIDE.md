@@ -297,7 +297,7 @@ computer to make you a shortcut that does it.)
 | Key | What it does |
 | --- | --- |
 | `W` `A` `S` `D`, mouse | Walk and look around. |
-| `E` | Switch what you are looking at to its next choice (material, model or light). |
+| `E` | Open or close the door you are looking at. On anything else, switch to its next choice (material, model or light). |
 | `Shift`+`E` | For a light's color, change only that one light. |
 | `Q` | If it offers more than one kind of choice, pick which `E` changes. |
 | `1` to `9` | Jump to a saved viewpoint, if the scene has any. |
@@ -311,6 +311,10 @@ computer to make you a shortcut that does it.)
 A small ring marks the middle of the screen. It turns blue when `E` would change what you are
 looking at, and the words under it say what that is and its value now. What a key did shows at
 the bottom for a few seconds; a problem, in red, stays until you press another of these keys.
+
+Hinged, barn and garage doors open. A closed one stops you; an open one lets you through. A
+door waits while you stand in its way, and every door is closed again after `R`. A *Plain* door
+does not open and can be walked through.
 
 `R` keeps a choice you made with `E`, unless ArchViz has since chosen something else for the
 same thing; then you see ArchViz's. If the folder is still being written when you press `R`,

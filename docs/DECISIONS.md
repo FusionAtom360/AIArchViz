@@ -2008,3 +2008,24 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Visible difference: shadows of thin things from the tube lamps are softer with MegaLights on. On the shop's wall the grid of the wire shelves and the outline of the grinder stands, sharp with it off, are mostly gone (Q-526). Elsewhere, and in the 24-fixture room, the pictures look alike. No dark fixtures, angular banding or odd lighting as at gate G-8.
 - Crashes: none in the packaged viewer's frame sweeps (twelve runs, six with it on). The rendered editor probes ran with it on, the fixture probe (DEC-78's crash was in an editor probe) three times: all 17 runs passed (the 86 `ue_automation` tests, fixture, glass, indirect, exposure, color temperature, sun, clock, hud, menu, menu tabs, loading, reload shots, reload memory, packaged L-room), with no access violation or fatal error in their logs. Runs that quit while a CSV profile capture was still running exited with code 777003 after closing the log, off and on alike; without the capture they exit 0.
 - Also seen: five reloads of the shop copy in the editor at 1920x1080 with it on stayed at 4196 MB of video memory, 22 to 24 ms a frame.
+
+## DEC-471: The Scene Package says how a door opens
+- Date: 2026-12-25
+- Task or spike: T-626
+- Spec section: 11.3, 12.1, 12.3. docs/SPEC.md is not edited.
+- Status: Proposed.
+- Decision: a styled door's element gains `door`: `motion` (`swing` with `pivot` and `degrees`, `slide` with `by`, or `overhead` with `toward`, `top` and `radius`) and `leaves`, each a model file with the box that is its collision while closed, all in the element's model frame. The element's `mesh` is then only what stays in the wall (frame and hinge knuckles, barn rail, garage tracks), and null when nothing does. Core does the split (`opening_parts`); the plugin plays it back and derives no geometry. The field is optional, so `schema_version` stays 1 and an older package loads with doors as before. The DXF, GLB and IFC exports are unchanged.
+
+## DEC-472: How each kind of door moves
+- Date: 2026-12-25
+- Task or spike: T-626
+- Spec section: 12.3, which covers cycling options and does not mention opening doors.
+- Status: Proposed.
+- Decision: a hinged leaf and its levers turn about the middle of the knuckles by the style's swing angle. A barn leaf and its hangers slide by the width plus one overlap, which puts it at the slide-side jamb as DEC-62 draws it. Each garage panel rides one track: upright to the head, a 12 in bend above it, then level 12 in over the head (DEC-62's allowance) toward `open_to`, until the bottom panel is past the bend. A ceiling lower than that hides the open panels. T-628 can draw its tracks on that line. A door takes 1 s each way. Collision is the leaf or panel itself, not its handles.
+
+## DEC-473: E on a door
+- Date: 2026-12-25
+- Task or spike: T-626
+- Spec section: 12.3.
+- Status: Proposed. The owner set the task: doors open and close with E, and the state is not kept.
+- Decision: a door is the first thing E offers on itself, with *Door open* or *closed* on screen; `Q` picks its other choices when it has any. Doors are closed after a load or a reload, and nothing about them is written. A door stops before it would move into the player and goes on when the player has left its way.

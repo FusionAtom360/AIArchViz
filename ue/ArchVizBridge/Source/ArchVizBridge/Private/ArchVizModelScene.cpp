@@ -93,6 +93,18 @@ namespace ArchViz
 					}
 					Scene.Elements[I].Rotation = static_cast<int32>(Turns);
 				}
+				const TSharedPtr<FJsonObject>* Door = nullptr;
+				if ((*Elements)[I]->TryGetObject(Element) && (*Element)->TryGetObjectField(TEXT("door"), Door))
+				{
+					FDoor Parsed;
+					if (Scene.Elements[I].Rotation < 0 || !ParseDoor(**Door, Parsed) ||
+						Parsed.Leaves.ContainsByPredicate([](const FDoorLeafFile& Leaf) { return !Inside(Leaf.Mesh); }))
+					{
+						return Fail(Error, FString::Printf(
+							TEXT("scene.json: the door of '%s' is malformed"), *Scene.Elements[I].Id));
+					}
+					Scene.Elements[I].Door = MoveTemp(Parsed);
+				}
 			}
 		}
 		const TArray<TSharedPtr<FJsonValue>>* Slots = nullptr;

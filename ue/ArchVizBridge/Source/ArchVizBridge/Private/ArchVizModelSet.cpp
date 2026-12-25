@@ -175,6 +175,13 @@ namespace ArchViz
 			{
 				Paths.AddUnique(Element.Mesh);
 			}
+			if (Element.Door)
+			{
+				for (const FDoorLeafFile& Leaf : Element.Door->Leaves)
+				{
+					Paths.AddUnique(Leaf.Mesh);
+				}
+			}
 		}
 		for (const FVariantSlot& Slot : Scene.VariantSlots)
 		{

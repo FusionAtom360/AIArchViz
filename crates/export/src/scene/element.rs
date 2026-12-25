@@ -182,10 +182,11 @@ pub(super) fn element(
         (_, Some(opening)) => Some(models.opening(opening)?),
         _ => None,
     };
-    let (mesh, translation, rotation) = match placed {
-        Some(p) => (Some(p.path), p.translation, Some(p.rotation)),
+    let (mesh, door, translation, rotation) = match placed {
+        Some(p) => (p.path, p.door, p.translation, Some(p.rotation)),
         None => (
             (!e.faces.is_empty()).then(|| mesh_path(e.id)),
+            None,
             point3(e.origin())?,
             None,
         ),
@@ -202,6 +203,7 @@ pub(super) fn element(
         collision: e.prisms.iter().map(prism).collect::<Result<_, _>>()?,
         material_slots: slots,
         tilt: tilt(doc, e.id)?,
+        door,
         casts_shadow: occurrence
             .as_ref()
             .and_then(|o| doc.element_types.get(&o.element_type))

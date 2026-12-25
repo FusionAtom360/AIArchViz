@@ -389,6 +389,134 @@
       ],
       "type": "object"
     },
+    "SceneDoor": {
+      "additionalProperties": false,
+      "description": "How a door opens. The element's own `mesh` is then what stays in the wall.",
+      "properties": {
+        "leaves": {
+          "items": {
+            "$ref": "#/$defs/SceneDoorLeaf"
+          },
+          "type": "array"
+        },
+        "motion": {
+          "$ref": "#/$defs/SceneDoorMotion"
+        }
+      },
+      "required": [
+        "motion",
+        "leaves"
+      ],
+      "type": "object"
+    },
+    "SceneDoorLeaf": {
+      "additionalProperties": false,
+      "description": "One moving piece of a door: its model file, placed as its element is, and\nits collision while closed, a box in the model frame that moves with it.",
+      "properties": {
+        "max": {
+          "items": {
+            "$ref": "#/$defs/Length"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        },
+        "mesh": {
+          "type": "string"
+        },
+        "min": {
+          "items": {
+            "$ref": "#/$defs/Length"
+          },
+          "maxItems": 3,
+          "minItems": 3,
+          "type": "array"
+        }
+      },
+      "required": [
+        "mesh",
+        "min",
+        "max"
+      ],
+      "type": "object"
+    },
+    "SceneDoorMotion": {
+      "description": "The way a door's leaves move, in the model frame of its element: x along\nthe wall, y toward its left face, z up from the sill (T-626).",
+      "oneOf": [
+        {
+          "additionalProperties": false,
+          "description": "About the upright line through `pivot`, `degrees` counterclockwise\nseen from above.",
+          "properties": {
+            "degrees": {
+              "format": "int32",
+              "type": "integer"
+            },
+            "kind": {
+              "const": "swing",
+              "type": "string"
+            },
+            "pivot": {
+              "items": {
+                "$ref": "#/$defs/Length"
+              },
+              "maxItems": 2,
+              "minItems": 2,
+              "type": "array"
+            }
+          },
+          "required": [
+            "kind",
+            "pivot",
+            "degrees"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "By `by` along x.",
+          "properties": {
+            "by": {
+              "$ref": "#/$defs/Length"
+            },
+            "kind": {
+              "const": "slide",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "by"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "description": "Up to the height `top` and back toward the face `toward`, on a track\nthat bends at `radius` above `top` and then runs level.",
+          "properties": {
+            "kind": {
+              "const": "overhead",
+              "type": "string"
+            },
+            "radius": {
+              "$ref": "#/$defs/Length"
+            },
+            "top": {
+              "$ref": "#/$defs/Length"
+            },
+            "toward": {
+              "$ref": "#/$defs/WallSide"
+            }
+          },
+          "required": [
+            "kind",
+            "toward",
+            "top",
+            "radius"
+          ],
+          "type": "object"
+        }
+      ]
+    },
     "SceneElement": {
       "additionalProperties": false,
       "properties": {
@@ -400,11 +528,22 @@
           ]
         },
         "collision": {
-          "description": "Solids the runtime builds collision from (12.1). Empty for doors and\nwindows, so their openings stay passable.",
+          "description": "Solids the runtime builds collision from (12.1). Empty for doors and\nwindows; a door that opens has its collision on its leaves.",
           "items": {
             "$ref": "#/$defs/CollisionPrism"
           },
           "type": "array"
+        },
+        "door": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/SceneDoor"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "Only for a door that opens: a styled door drawn as its style says."
         },
         "id": {
           "$ref": "#/$defs/Uuid"

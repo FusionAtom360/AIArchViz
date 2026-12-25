@@ -47,6 +47,8 @@ namespace ArchViz
 		 * "right", or empty for what is neither (T-584). Others have no entry.
 		 */
 		TMap<FString, TArray<FString>> Faces;
+		/** The doors that open, by element id (T-626). */
+		TMap<FString, FPlacedDoor> Doors;
 		/** One collision component per element with prisms, by element id. */
 		TMap<FString, UPrimitiveComponent*> Solids;
 		/** One light component per light, by fixture id. */

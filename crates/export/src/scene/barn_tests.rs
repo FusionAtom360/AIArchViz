@@ -1,7 +1,7 @@
 //! The barn door in the exports (T-556): its rail against the T-551 track,
 //! and a door with no room to slide listed as drawn without its rail.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 
 use archviz_core::*;
 use serde_json::{Value, json};
@@ -81,12 +81,17 @@ fn door_slots(doc: &Document, files: &BTreeMap<String, Vec<u8>>) -> Vec<String> 
         .as_array()
         .and_then(|a| a.iter().find(|e| e["id"] == id))
         .expect("the door");
-    glb_json(&files[element["mesh"].as_str().unwrap()])["materials"]
-        .as_array()
-        .unwrap()
-        .iter()
-        .map(|m| m["name"].as_str().unwrap().to_string())
-        .collect()
+    // The rail stays in the wall and the leaf moves (T-626).
+    let leaves = element["door"]["leaves"].as_array().expect("leaves");
+    let mut meshes: Vec<&Value> = leaves.iter().map(|l| &l["mesh"]).collect();
+    meshes.push(&element["mesh"]);
+    let mut names = BTreeSet::new();
+    for path in meshes.iter().filter_map(|m| m.as_str()) {
+        for m in glb_json(&files[path])["materials"].as_array().unwrap() {
+            names.insert(m["name"].as_str().unwrap().to_string());
+        }
+    }
+    names.into_iter().rev().collect()
 }
 
 /// The items of an export that say a door has no rail.

@@ -12,14 +12,16 @@
 use std::collections::BTreeMap;
 
 use archviz_core::{
-    ContentHash, Document, ElementType, Fixture, Length, PackageForm, Template, TemplateError,
-    Uuid, VariantKind, footprint, format_length, height_range, model_offset, package_form,
-    quarter_turns, template_model,
+    ContentHash, Document, ElementType, Fixture, Length, OpeningModel, OpeningMotion, OpeningParts,
+    PackageForm, Template, TemplateError, Uuid, VariantKind, footprint, format_length,
+    height_range, model_offset, package_form, quarter_turns, template_model,
 };
 
 use super::checked::{self, Checked, ModelFacts, PackageFiles};
 use super::element::point3;
-use super::{SceneError, TextureSource, sha256_hex, texture_file};
+use super::{
+    SceneDoor, SceneDoorLeaf, SceneDoorMotion, SceneError, TextureSource, sha256_hex, texture_file,
+};
 use crate::gltf::{GltfError, PlacedOpening};
 use crate::model_glb::{read_model_glb, shift_model_glb, write_model_glb, write_named_model_glb};
 
@@ -67,7 +69,10 @@ impl std::fmt::Display for ModelFileProblem {
 
 /// How an element drawn from a model file is placed.
 pub(super) struct Placed {
-    pub path: String,
+    /// None for a door that is all leaf.
+    pub path: Option<String>,
+    /// Only for a door that opens (T-626).
+    pub door: Option<SceneDoor>,
     pub translation: [Length; 3],
     /// Quarter turns counterclockwise.
     pub rotation: u8,
@@ -158,12 +163,55 @@ impl<'a> Models<'a> {
     /// Where a styled door or window is drawn from its procedural model:
     /// openings with the same parameters name one file.
     pub(super) fn opening(&mut self, placed: &PlacedOpening) -> Result<Placed, SceneError> {
-        let bytes = write_named_model_glb(&placed.model.stored(), &placed.model.slot_names())?;
+        let (path, door) = match &placed.parts {
+            None => (Some(self.styled(&placed.model)?), None),
+            Some(parts) => {
+                let fixed = &parts.fixed;
+                let path = (!fixed.slots.is_empty())
+                    .then(|| self.styled(fixed))
+                    .transpose()?;
+                (path, Some(self.door(parts)?))
+            }
+        };
         Ok(Placed {
-            path: self.add(bytes),
+            path,
+            door,
             translation: point3(placed.at)?,
             rotation: placed.turns,
         })
+    }
+
+    fn styled(&mut self, model: &OpeningModel) -> Result<String, SceneError> {
+        let bytes = write_named_model_glb(&model.stored(), &model.slot_names())?;
+        Ok(self.add(bytes))
+    }
+
+    fn door(&mut self, parts: &OpeningParts) -> Result<SceneDoor, SceneError> {
+        let motion = match parts.motion {
+            OpeningMotion::Swing { pivot, degrees } => SceneDoorMotion::Swing { pivot, degrees },
+            OpeningMotion::Slide { by } => SceneDoorMotion::Slide { by },
+            OpeningMotion::Overhead {
+                toward,
+                top,
+                radius,
+            } => SceneDoorMotion::Overhead {
+                toward,
+                top,
+                radius,
+            },
+        };
+        let leaves = parts
+            .leaves
+            .iter()
+            .map(|leaf| {
+                Ok(SceneDoorLeaf {
+                    mesh: self.styled(&leaf.model)?,
+                    min: leaf.min,
+                    max: leaf.max,
+                })
+            })
+            .collect::<Result<_, SceneError>>()?;
+        Ok(SceneDoor { motion, leaves })
     }
 
     fn template(&mut self, t: &ElementType, template: &Template) -> Result<String, SceneError> {
@@ -336,7 +384,8 @@ impl<'a> Models<'a> {
         footprint(doc, id).map_err(GltfError::Geometry)?;
         let (z0, _) = height_range(doc, id).map_err(GltfError::Geometry)?;
         Ok(Some(Placed {
-            path,
+            path: Some(path),
+            door: None,
             translation: [o.center.x, o.center.y, z0],
             rotation: quarter_turns(doc, id).map_err(GltfError::Geometry)?,
         }))

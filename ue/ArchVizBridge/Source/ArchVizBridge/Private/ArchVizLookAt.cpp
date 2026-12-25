@@ -83,27 +83,38 @@ FString AArchVizViewer::ElementAt(const FVector& Start, const FVector& End, FStr
 		return Box.ComputeSquaredDistanceToPoint(Start) <= Best &&
 			FMath::LineBoxIntersection(Box, Start, End, End - Start);
 	};
+	// A model file's mesh: the file's own triangles, placed.
+	const auto Try = [&](const FString& Id, const UStaticMeshComponent& Model) {
+		const ArchViz::FModelSet::FEntry* Entry = Result.Models->FindByMesh(Model.GetStaticMesh());
+		if (Entry && May(Model))
+		{
+			TArray<TArray<FBox>>* Boxes = Parts.Find(&Entry->Model);
+			if (!Boxes)
+			{
+				Boxes = &Parts.Add(&Entry->Model, RunBoxes(Entry->Model));
+			}
+			const TOptional<double> Hit = ModelHit(Model, Entry->Model, *Boxes, Start, End);
+			if (Hit && (*Hit < Best || (*Hit == Best && Id < Nearest)))
+			{
+				Best = *Hit;
+				Nearest = Id;
+				Face.Reset();
+			}
+		}
+	};
+	// A door's leaves, wherever they have moved to.
+	for (const TPair<FString, ArchViz::FPlacedDoor>& Door : Result.Doors)
+	{
+		for (const UStaticMeshComponent* Leaf : Door.Value.Meshes)
+		{
+			Try(Door.Key, *Leaf);
+		}
+	}
 	for (const TPair<FString, USceneComponent*>& Pair : Result.Elements)
 	{
-		// A model file's element: the file's own triangles, placed.
 		if (const UStaticMeshComponent* Model = Cast<UStaticMeshComponent>(Pair.Value))
 		{
-			const ArchViz::FModelSet::FEntry* Entry = Result.Models->FindByMesh(Model->GetStaticMesh());
-			if (Entry && May(*Model))
-			{
-				TArray<TArray<FBox>>* Boxes = Parts.Find(&Entry->Model);
-				if (!Boxes)
-				{
-					Boxes = &Parts.Add(&Entry->Model, RunBoxes(Entry->Model));
-				}
-				const TOptional<double> Hit = ModelHit(*Model, Entry->Model, *Boxes, Start, End);
-				if (Hit && (*Hit < Best || (*Hit == Best && Pair.Key < Nearest)))
-				{
-					Best = *Hit;
-					Nearest = Pair.Key;
-					Face.Reset();
-				}
-			}
+			Try(Pair.Key, *Model);
 			continue;
 		}
 		UProceduralMeshComponent* Mesh = Cast<UProceduralMeshComponent>(Pair.Value);
