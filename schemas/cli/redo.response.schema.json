@@ -1658,6 +1658,56 @@
             "idempotency_key"
           ],
           "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetCameraBookmark"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_camera_bookmark",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/SetWalkStart"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "set_walk_start",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
         }
       ]
     },
@@ -3655,6 +3705,11 @@
       "format": "int32",
       "type": "integer"
     },
+    "Millidegrees": {
+      "maximum": 359999,
+      "minimum": 0,
+      "type": "integer"
+    },
     "MonthDay": {
       "additionalProperties": false,
       "description": "A day of a year that is not a leap year.",
@@ -4831,6 +4886,51 @@
       ],
       "type": "object"
     },
+    "SetCameraBookmark": {
+      "additionalProperties": false,
+      "description": "Saves a viewpoint: a new one (`bookmark` is null), or every value of an\nexisting one. A null `eye_height` takes the catalog's as Proposed (12.6).",
+      "properties": {
+        "bookmark": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "eye_height": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Sourced"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        },
+        "heading": {
+          "$ref": "#/$defs/Millidegrees"
+        },
+        "name": {
+          "type": "string"
+        },
+        "position": {
+          "$ref": "#/$defs/Point"
+        },
+        "storey": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "name",
+        "storey",
+        "position",
+        "heading"
+      ],
+      "type": "object"
+    },
     "SetCeiling": {
       "additionalProperties": false,
       "description": "Sets a ceiling's thickness and elevation (Q-89).",
@@ -5463,6 +5563,23 @@
         "owner",
         "options"
       ],
+      "type": "object"
+    },
+    "SetWalkStart": {
+      "additionalProperties": false,
+      "description": "Makes a viewpoint the default walk start; null clears it.",
+      "properties": {
+        "bookmark": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ]
+        }
+      },
       "type": "object"
     },
     "SetWallFunction": {

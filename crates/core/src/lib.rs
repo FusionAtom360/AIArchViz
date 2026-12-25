@@ -88,6 +88,7 @@ mod units;
 mod validity;
 mod variant_slot;
 mod view;
+mod viewpoint;
 mod wall_top;
 
 pub use acknowledge::AcknowledgeViolations;
@@ -244,4 +245,5 @@ pub use validity::{
 pub use variant_slot::SetVariantSlot;
 pub use variant_slot::faces::variant_slot_targets;
 pub use view::{CameraPitch, CameraPose, ViewContext, ViewFrame};
+pub use viewpoint::{SetCameraBookmark, SetWalkStart};
 pub use wall_top::SetWallTop;

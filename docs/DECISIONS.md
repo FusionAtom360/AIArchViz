@@ -1754,6 +1754,24 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - The export refuses a model more than 2% larger than its box, as before; a smaller one is no longer an error.
   - Accepting a downloaded STEP into the library no longer refuses a mesh that differs from the published size; it is asked about when its type is made.
 
+## DEC-401: The commands for viewpoints and the walk start (T-639)
+- Date: 2026-12-24
+- Task or spike: T-639 (REVIEW-4 H-6)
+- Spec section: 6, 12.6. It adds two commands to the set of 8.2. docs/SPEC.md is not edited.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - `set_camera_bookmark` creates a viewpoint (`bookmark` null) or replaces every value of one: name, storey, position, heading and eye height. A null `eye_height` is the catalog's 5'-4" as Proposed, on a change too.
+  - `set_walk_start` makes a viewpoint the walk start; null clears it. Setting what is already so is accepted.
+  - A viewpoint is deleted with `delete_entity`, which already did it and clears the walk start with it.
+  - Refused: an unknown viewpoint or storey, a blank name (names may repeat), an eye height of zero or less, one that puts the eye beyond what an export holds, and a stated eye height or a position off the 1/16 in grid.
+
+## DEC-402: The assistant is not offered the viewpoint commands (T-639)
+- Date: 2026-12-24
+- Task or spike: T-639
+- Spec section: 9.1, 9.6, P2. It extends DEC-190's withheld list. docs/SPEC.md is not edited.
+- Status: Proposed. Waits for the owner.
+- Decision: `set_camera_bookmark` and `set_walk_start` are withheld from `propose_edit`: a viewpoint's place is a coordinate. `delete_entity` stays offered and so can still delete a viewpoint, after the user's review, as before this task.
+
 ## DEC-406: A reload frees the old scene at once, and what "near a fresh load" means (T-668)
 - Date: 2026-12-25
 - Task or spike: T-668

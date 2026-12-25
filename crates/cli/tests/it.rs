@@ -26,3 +26,4 @@ mod thumbnails;
 mod tools;
 mod transcripts;
 mod unlocked;
+mod viewpoints;

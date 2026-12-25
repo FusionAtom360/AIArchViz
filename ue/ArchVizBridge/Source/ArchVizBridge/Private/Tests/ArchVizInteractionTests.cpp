@@ -7,6 +7,7 @@
 
 #include "ArchVizInteractionHelpers.h"
 #include "Components/InputComponent.h"
+#include "Interfaces/IPluginManager.h"
 #include "UnrealClient.h"
 
 using namespace ArchViz::Tests::Interaction;
@@ -191,6 +192,39 @@ bool FArchVizBookmarksTest::RunTest(const FString&)
 	Pawn->ReloadScene();
 	Pawn->GoToStart();
 	TestEqual(TEXT("origin"), Pawn->EyeLocation(), FVector(0, 0, 162.56), 1e-2f);
+
+	// The CLI's own package (T-639), from a document built with its commands;
+	// `cargo test -p archviz-cli` checks it byte for byte.
+	const TSharedPtr<IPlugin> Plugin = IPluginManager::Get().FindPlugin(TEXT("ArchVizBridge"));
+	FString Fixture;
+	for (const TCHAR* Up : { TEXT("../../fixtures"), TEXT("../../../../fixtures") })
+	{
+		FString Candidate = FPaths::ConvertRelativePathToFull(
+			(Plugin ? Plugin->GetBaseDir() : FString()) / Up / TEXT("bookmarks/package"));
+		FPaths::CollapseRelativeDirectories(Candidate);
+		if (FPaths::FileExists(Candidate / TEXT("scene.json")))
+		{
+			Fixture = Candidate;
+			break;
+		}
+	}
+	FString Error;
+	const bool bOpened = !Fixture.IsEmpty() && Viewer->Open(Fixture, Error);
+	if (!TestTrue(*FString::Printf(TEXT("the CLI's package opens: %s"), *Error), bOpened))
+	{
+		return false;
+	}
+	// The walk starts at "Entry", second by name: (40, 80) in on a storey
+	// 120 in up, the default eye height of 64 in, facing north.
+	Pawn->GoToStart();
+	TestEqual(TEXT("its walk start"), Pawn->EyeLocation(), FVector(101.6, -203.2, 467.36), 1e-2f);
+	TestEqual(TEXT("faces north"), Pawn->GetActorForwardVector(), FVector(0, -1, 0), 1e-4f);
+	// "Desk" at (100, 200) in, a stated eye height of 60 in, facing west.
+	TestTrue(TEXT("Desk"), Pawn->GoToBookmark(1));
+	TestEqual(TEXT("its eye"), Pawn->EyeLocation(), FVector(254, -508, 457.2), 1e-2f);
+	TestEqual(TEXT("faces west"), Pawn->GetActorForwardVector(), FVector(-1, 0, 0), 1e-4f);
+	TestTrue(TEXT("Entry"), Pawn->GoToBookmark(2));
+	TestFalse(TEXT("the deleted one is gone"), Pawn->GoToBookmark(3));
 	return true;
 }
 

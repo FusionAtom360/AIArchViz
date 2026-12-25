@@ -295,6 +295,7 @@ mod creation;
 mod edits;
 mod entities;
 mod more;
+mod viewpoint;
 
 /// What a move moves: its name, its axis if known without solving, and
 /// what a target coordinate names when that is not the subject itself.

@@ -31,8 +31,8 @@ fn nm(l: Length) -> i128 {
     i128::from(l.nanometers())
 }
 
-/// Refuses `after` when a roof, ceiling or slab that is new or changed since
-/// `before` could not be exported.
+/// Refuses `after` when a roof, ceiling, slab or viewpoint that is new or
+/// changed since `before` could not be exported.
 pub(crate) fn check_changed(before: &Document, after: &Document) -> Result<(), CommandError> {
     for (id, s) in &after.slabs {
         if before.slabs.get(id) == Some(s) {
@@ -56,6 +56,16 @@ pub(crate) fn check_changed(before: &Document, after: &Document) -> Result<(), C
             if beyond(&[bottom, bottom + nm(c.thickness.value)]) {
                 return Err(refuse("the ceiling's elevation and thickness"));
             }
+        }
+    }
+    for (id, b) in &after.camera_bookmarks {
+        if before.camera_bookmarks.get(id) == Some(b) {
+            continue;
+        }
+        if let Some(storey) = after.storeys.get(&b.storey)
+            && beyond(&[nm(storey.elevation.value) + nm(b.eye_height.value)])
+        {
+            return Err(refuse("the storey's elevation and the eye height"));
         }
     }
     for (id, r) in &after.roofs {

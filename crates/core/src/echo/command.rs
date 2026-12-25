@@ -106,6 +106,8 @@ impl<'a> Names<'a> {
             }
             Action::SetCeiling(a) => self.set_surface(a.ceiling, a.thickness, a.elevation, None),
             Action::SetSurfaceMaterial(a) => self.set_surface_material(a),
+            Action::SetCameraBookmark(a) => self.set_camera_bookmark(a),
+            Action::SetWalkStart(a) => self.set_walk_start(a),
             Action::SetRoof(a) => self.set_roof(a),
             Action::SetVariantSlot(a) => self.set_variant_slot(a),
             Action::CreateLightingPreset(a) => self.create_lighting_preset(a),

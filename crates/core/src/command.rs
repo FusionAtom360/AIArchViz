@@ -53,6 +53,7 @@ use crate::underlay::{self, CreateUnderlay, SetUnderlayCalibration};
 use crate::units::ProjectUnit;
 use crate::variant_slot::SetVariantSlot;
 use crate::variant_slot::faces::variant_slot_targets;
+use crate::viewpoint::{SetCameraBookmark, SetWalkStart};
 use crate::wall_top::SetWallTop;
 
 /// One command.

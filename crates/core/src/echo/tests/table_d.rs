@@ -4,7 +4,9 @@
 use super::*;
 use crate::set_type::SetOccurrenceType;
 use crate::surface::SetSurfaceMaterial;
+use crate::viewpoint::{SetCameraBookmark, SetWalkStart};
 
+const VIEW: Uuid = Uuid::from_bytes([7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 10]);
 const PRESS_TYPE: Uuid = Uuid::from_bytes([7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 9]);
 
 pub(super) fn second_type(doc: &mut Document) {
@@ -15,8 +17,54 @@ pub(super) fn second_type(doc: &mut Document) {
     doc.element_types.insert(PRESS_TYPE, press);
 }
 
-pub(super) fn table_d() -> Vec<(Action, &'static str)> {
+/// Adds the viewpoint the rows change, which only this table's test has.
+pub(super) fn table_d(doc: &mut Document) -> Vec<(Action, &'static str)> {
+    let at = Point {
+        x: l(12 * IN),
+        y: l(24 * IN),
+    };
+    let facing = Millidegrees::new(22_500).unwrap_or_else(|| unreachable!());
+    doc.camera_bookmarks.insert(
+        VIEW,
+        CameraBookmark {
+            name: "Door".into(),
+            storey: STOREY,
+            position: at,
+            eye_height: prop(64 * IN),
+            heading: facing,
+        },
+    );
+    let save = |bookmark, name: &str, eye_height| {
+        Action::SetCameraBookmark(SetCameraBookmark {
+            bookmark,
+            name: name.into(),
+            storey: STOREY,
+            position: at,
+            heading: facing,
+            eye_height,
+        })
+    };
     vec![
+        (
+            save(None, "Entry", None),
+            "Create camera bookmark \"Entry\" on storey \"Ground\" at (1'-0\", 2'-0\"), \
+             facing 22.5\u{b0}, eye height 5'-4\" (Proposed)",
+        ),
+        (
+            save(Some(VIEW), "Desk", Some(user(60 * IN))),
+            "Change camera bookmark \"Door\": name \"Desk\", on storey \"Ground\" at (1'-0\", \
+             2'-0\"), facing 22.5\u{b0}, eye height 5'-0\"",
+        ),
+        (
+            Action::SetWalkStart(SetWalkStart {
+                bookmark: Some(VIEW),
+            }),
+            r#"Set the walk start to camera bookmark "Door""#,
+        ),
+        (
+            Action::SetWalkStart(SetWalkStart { bookmark: None }),
+            "Clear the walk start",
+        ),
         (
             Action::SetOccurrenceType(SetOccurrenceType {
                 occurrence: SAW,

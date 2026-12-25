@@ -326,6 +326,10 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
         }
         Action::ApplyOperator(args) => crate::operator::apply_operator(&mut doc, args, new_id(0))?,
         Action::RemoveOperator(args) => doc = crate::operator::remove_operator(&doc, args)?.0,
+        Action::SetCameraBookmark(args) => {
+            crate::viewpoint::set_camera_bookmark(&mut doc, args, new_id(0))?;
+        }
+        Action::SetWalkStart(args) => crate::viewpoint::set_walk_start(&mut doc, args)?,
     }
     crate::exportable::check_changed(document, &doc)?;
     Ok(doc)

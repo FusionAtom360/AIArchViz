@@ -158,6 +158,7 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
         | Action::CreateLightingPreset(_)
         | Action::SetProjectUnits(_)
         | Action::SetSite(_)
+        | Action::SetWalkStart(_)
         | Action::CreateDatum(_) => {}
         // A stated parameter is the user's; a default is filled in later.
         Action::ApplyOperator(a) => {
@@ -172,6 +173,12 @@ fn user_stated(action: &Action) -> Vec<(String, Length)> {
             s.always("/args/seed/y", sp.seed.y);
         }
         Action::CreateWall(w) => s.wall(w),
+        // A viewpoint's place is where the user put it.
+        Action::SetCameraBookmark(b) => {
+            s.always("/args/position/x", b.position.x);
+            s.always("/args/position/y", b.position.y);
+            s.option("/args/eye_height", &b.eye_height);
+        }
         Action::SetWallLayers(w) => {
             s.layers("/args/layers", &w.layers);
             s.sourced("/args/left_extent", &w.left_extent);

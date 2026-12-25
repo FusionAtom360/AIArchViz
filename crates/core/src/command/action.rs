@@ -58,6 +58,8 @@ pub enum Action {
     SetMaterial(SetMaterial),
     SetOccurrenceType(SetOccurrenceType),
     SetSurfaceMaterial(SetSurfaceMaterial),
+    SetCameraBookmark(SetCameraBookmark),
+    SetWalkStart(SetWalkStart),
 }
 
 impl Action {
@@ -111,6 +113,8 @@ impl Action {
             Action::SetMaterial(_) => "set_material",
             Action::SetOccurrenceType(_) => "set_occurrence_type",
             Action::SetSurfaceMaterial(_) => "set_surface_material",
+            Action::SetCameraBookmark(_) => "set_camera_bookmark",
+            Action::SetWalkStart(_) => "set_walk_start",
         }
     }
 }

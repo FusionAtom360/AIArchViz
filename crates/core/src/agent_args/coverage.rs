@@ -59,6 +59,14 @@ pub(super) const OFFERED: &[&str] = &[
 #[cfg(test)]
 const WITHHELD: &[(&str, &str)] = &[
     (
+        "set_camera_bookmark",
+        "the audit does not offer it: a viewpoint's place is a coordinate (T-639, DEC-190, P2)",
+    ),
+    (
+        "set_walk_start",
+        "the audit does not offer it: the user picks where the walk starts (T-639, DEC-190)",
+    ),
+    (
         "import_material",
         "only the user gives a file, its license and packaging permission (10.4)",
     ),
