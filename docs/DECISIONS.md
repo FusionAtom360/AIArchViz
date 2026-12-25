@@ -1676,8 +1676,16 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Date: 2026-12-24
 - Task or spike: T-603
 - Spec section: none changed. 5.
-- Status: Proposed. Waits for the owner.
+- Status: Proposed. Waits for the owner, except the third point, approved by the owner 2026-12-24 (Q-437 A).
 - Decision:
   - On an existing site, choosing a daylight saving rule or a month proposes at once; a typed field proposes on Enter.
   - The proposed date is stated once the user proposes it, even typed as it was.
-  - The assistant cannot set the site: `set_site` is withheld from its tools until Q-437 is answered.
+  - The assistant cannot set the site: `set_site` is withheld from its tools (Q-437).
+
+## DEC-380: The Controls tab names the tap of T (T-603)
+- Date: 2026-12-24
+- Task or spike: T-603
+- Spec section: none changed. It changes approved mockup 27.
+- Status: Approved by the owner 2026-12-24 (Q-438 B), except the point on the column's width.
+- Decision: the T rows read "Tap: by date and time, or by direction", "Hold, move the mouse: move the sun", "Raise the sun, or change the date" (wheel) and "Default sun" (Backspace). Mockup 27 is drawn so.
+- Status of this point: Proposed, not covered by Q-438. So that the longer rows fit the panel at 720 and 1080, the keys' column is 100 wide, not 112: what each key does starts where the Sensitivity slider does. Drawn so in mockup 27.

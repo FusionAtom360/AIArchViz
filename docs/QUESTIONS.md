@@ -2417,14 +2417,16 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   7. The NOAA solar calculator's method, with refraction, tested against NOAA's published calculator.
 - The owner also approved the app mockup docs/mockups/31-site.svg: Site is its own section after Storey settings; south and west are negative; only the date is prefilled; an add button, later edits propose on Enter through the review bar; no Remove site control.
 
-## Q-437: May the assistant set the site? (T-603) (status: open)
+## Q-437: May the assistant set the site? (T-603) (status: answered)
 - Spec: 6, 7. Q-436 does not say.
 - As built: `set_site` is in the command set and the app, and is withheld from the assistant's tools (`agent_args/coverage.rs`).
 - A: keep it withheld; the user types the site. B: give the assistant `set_site`; values it takes from the user's words are stated, others Proposed, and it goes through the same review.
 - Recommendation: A. A guessed latitude or north gives a wrong sun that looks right.
+- Answer (owner, 2026-12-24, "As recommended for both"): A. `set_site` stays withheld from the assistant.
 
-## Q-438: Should the Controls tab say what T does by date and time? (T-603) (status: open)
+## Q-438: Should the Controls tab say what T does by date and time? (T-603) (status: answered)
 - Spec: 12.4. Mockup 27.
 - As built: the keys are as mockup 27 draws them: "Hold, move the mouse: turn the sun", "Raise or lower the sun" (wheel), "Default sun" (Backspace). Nothing names the tap, and by date and time the mouse changes the time and the wheel the date.
 - A: keep mockup 27. B: change the rows to "Tap: by date and time, or by direction", "Hold, move the mouse: move the sun", "Raise the sun, or change the date", "Default sun".
 - Recommendation: B. Without it nothing on screen tells a user that T can be tapped.
+- Answer (owner, 2026-12-24, "As recommended for both"): B. The four T rows as listed above (DEC-380).

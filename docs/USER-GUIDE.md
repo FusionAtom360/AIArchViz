@@ -275,7 +275,8 @@ computer to make you a shortcut that does it.)
 | `Shift`+`E` | For a light's color, change only that one light. |
 | `Q` | If it offers more than one kind of choice, pick which `E` changes. |
 | `1` to `9` | Jump to a saved viewpoint, if the scene has any. |
-| Hold `T`, move the mouse | Move the sun. The wheel raises or lowers it, `Backspace` puts it back. |
+| Tap `T` | Set the sun by date and time, or by direction. |
+| Hold `T`, move the mouse | Move the sun. By direction the wheel raises or lowers it; by date and time the mouse changes the time of day and the wheel the date. `Backspace` puts it back. |
 | `P` | Take a picture (saved in the viewer's `Saved` folder). |
 | `R` | Load the scene folder again, after a change in ArchViz. |
 | `Esc` | Open or close the menu. |
@@ -296,9 +297,16 @@ the viewer keeps what is on screen, tries again for a few seconds and then says 
 - **Project:** what is loaded and when it was written, the folder, *Reload*, the saved
   viewpoints (click one, or press its number, to go there) and the *Proposed values*, which
   are the values that were assumed. Click a line of that list to see each value.
-- **Light:** the sun's *Bearing* (clockwise from the top of the plan) and *Elevation*, the
-  same sun that `T` moves, and *Default sun*; under *Lamps*, the lighting choices of each
-  room, which do what `E` does. The sun is not kept when you close the viewer.
+- **Light:** under *Sun*, *Date and time* or *Direction*, the same choice a tap of `T` makes.
+  By direction: *Bearing* (clockwise from the top of the plan) and *Elevation*. By date and
+  time: *Date* and *Time*, which start at the site's date at noon. *Default sun* goes back.
+  Under *Lamps*, the lighting choices of each room, which do what `E` does. The sun is not
+  kept when you close the viewer.
+
+  Date and time needs to know where the building is. In ArchViz, on the *Project* tab, open
+  *Site*, choose *Add site…*, type the latitude and longitude (south and west are negative),
+  the UTC offset of standard time, the daylight saving rule and the north bearing (degrees
+  clockwise from true north to the top of the plan), then export again.
 - **Display:** *Quality*, *Render scale* (lower is faster and less sharp), *Field of view*,
   the *Frame time* now, *Full screen* or *Window*, *V-Sync* and *Default display*. These are
   kept when you close the viewer.

@@ -16,7 +16,7 @@ namespace
 		return FString::Printf(TEXT("%.1f"), Sensitivity);
 	}
 
-	/** A row of keys and what they do, 112 from the left. */
+	/** A row of keys and what they do, 100 from the left, as the slider above. */
 	TSharedRef<SWidget> Keys(std::initializer_list<const TCHAR*> Names, const TCHAR* Does)
 	{
 		const TSharedRef<SHorizontalBox> Caps = SNew(SHorizontalBox);
@@ -34,7 +34,7 @@ namespace
 			.VAlign(VAlign_Top)
 			[
 				SNew(SHorizontalBox)
-				+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(112).HeightOverride(18)[ Caps ] ]
+				+ SHorizontalBox::Slot().AutoWidth()[ SNew(SBox).WidthOverride(100).HeightOverride(18)[ Caps ] ]
 				+ SHorizontalBox::Slot().FillWidth(1).VAlign(VAlign_Top)[ Text(Does, Bright) ]
 			];
 	}
@@ -74,8 +74,12 @@ TSharedRef<SWidget> SArchVizMenu::ControlsTab()
 		+ SVerticalBox::Slot().AutoHeight()[ Keys({ TEXT("Shift"), TEXT("E") }, TEXT("Next option, this light only")) ]
 		+ SVerticalBox::Slot().AutoHeight()[ Keys({ TEXT("Q") }, TEXT("Next thing to change on it")) ]
 		+ SVerticalBox::Slot().AutoHeight()[ Keys({ TEXT("1"), TEXT(" to"), TEXT("9") }, TEXT("Go to a viewpoint")) ]
-		+ SVerticalBox::Slot().AutoHeight()[ Keys({ TEXT("T") }, TEXT("Hold, move the mouse: turn the sun")) ]
-		+ SVerticalBox::Slot().AutoHeight()[ Keys({ TEXT("T"), TEXT(" wheel") }, TEXT("Raise or lower the sun")) ]
+		+ SVerticalBox::Slot().AutoHeight()[ Keys({ TEXT("T") }, TEXT("Tap: by date and time, or by direction")) ]
+		+ SVerticalBox::Slot().AutoHeight()[ Keys({ TEXT("T") }, TEXT("Hold, move the mouse: move the sun")) ]
+		+ SVerticalBox::Slot().AutoHeight()
+		[
+			Keys({ TEXT("T"), TEXT(" wheel") }, TEXT("Raise the sun, or change the date"))
+		]
 		+ SVerticalBox::Slot().AutoHeight()[ Keys({ TEXT("T"), TEXT("Backspace") }, TEXT("Default sun")) ]
 		+ SVerticalBox::Slot().AutoHeight()[ Keys({ TEXT("P") }, TEXT("Save a screenshot")) ]
 		+ SVerticalBox::Slot().AutoHeight()[ Keys({ TEXT("R") }, TEXT("Reload the package")) ]

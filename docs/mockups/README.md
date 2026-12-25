@@ -35,7 +35,7 @@ Same look (egui dark theme, the app's own plan colors, plain widgets, no icons, 
 | 06 to 09 (import) | Material and asset import: Import dialog, downloaded material review, Library window, result; see import-flow.md |
 | 10 to 13 (walkthrough) | The first-run walkthrough: first run, a step, the Steps list, the last page; see walkthrough-flow.md (approved; task T-333n) |
 | 17-library-browser.svg | Library browser (T-571); see panel-inventory.md |
-| 20 to 27 (UE overlay) | The Unreal host: reticle, status lines, Esc menu; see ue-overlay-flow.md (approved, DEC-121) |
+| 20 to 27 (UE overlay) | The Unreal host: reticle, status lines, Esc menu; see ue-overlay-flow.md (approved, DEC-121). 27's T rows were reworded and a Tap row added, approved by the owner 2026-12-24 (Q-438, DEC-380) |
 | 28 to 30 (UE loading screen) | The Unreal host while it starts and loads a package; see ue-overlay-flow.md (approved, DEC-124) |
 | 31-site.svg | The Project tab's Site section: no site, add form, filled in, a wrong value (approved by the owner 2026-12-24; T-603, Q-436) |
 | import-flow.md | The import statechart, the built paths, open questions |

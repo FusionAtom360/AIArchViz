@@ -28,32 +28,34 @@ text{font-family:Roboto,'Segoe UI',Arial,sans-serif;font-size:13px;fill:#b4b4b4}
 <rect x="965" y="196" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="975.0" y="209" class="c s sm">A</text>
 <rect x="989" y="196" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="999.0" y="209" class="c s sm">S</text>
 <rect x="1013" y="196" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="1023.0" y="209" class="c s sm">D</text>
-<text x="1052" y="209" class="s">Walk</text>
+<text x="1040" y="209" class="s">Walk</text>
 <rect x="940" y="224" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="950.0" y="237" class="c s sm">E</text>
-<text x="1052" y="237" class="s">Next option of what you look at</text>
+<text x="1040" y="237" class="s">Next option of what you look at</text>
 <rect x="940" y="252" width="36" height="18" rx="2" fill="none" stroke="#909090"/><text x="958.0" y="265" class="c s sm">Shift</text>
 <rect x="980" y="252" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="990.0" y="265" class="c s sm">E</text>
-<text x="1052" y="265" class="s">Next option, this light only</text>
+<text x="1040" y="265" class="s">Next option, this light only</text>
 <rect x="940" y="280" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="950.0" y="293" class="c s sm">Q</text>
-<text x="1052" y="293" class="s">Next thing to change on it</text>
+<text x="1040" y="293" class="s">Next thing to change on it</text>
 <rect x="940" y="308" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="950.0" y="321" class="c s sm">1</text>
 <text x="964" y="321" class="sm">to</text>
 <rect x="978.9" y="308" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="988.9" y="321" class="c s sm">9</text>
-<text x="1052" y="321" class="s">Go to a viewpoint</text>
+<text x="1040" y="321" class="s">Go to a viewpoint</text>
 <rect x="940" y="336" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="950.0" y="349" class="c s sm">T</text>
-<text x="1052" y="349" class="s">Hold, move the mouse: turn the sun</text>
+<text x="1040" y="349" class="s">Tap: by date and time, or by direction</text>
 <rect x="940" y="364" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="950.0" y="377" class="c s sm">T</text>
-<text x="964" y="377" class="sm">wheel</text>
-<text x="1052" y="377" class="s">Raise or lower the sun</text>
+<text x="1040" y="377" class="s">Hold, move the mouse: move the sun</text>
 <rect x="940" y="392" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="950.0" y="405" class="c s sm">T</text>
-<rect x="964" y="392" width="69" height="18" rx="2" fill="none" stroke="#909090"/><text x="998.5" y="405" class="c s sm">Backspace</text>
-<text x="1052" y="405" class="s">Default sun</text>
-<rect x="940" y="420" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="950.0" y="433" class="c s sm">P</text>
-<text x="1052" y="433" class="s">Save a screenshot</text>
-<rect x="940" y="448" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="950.0" y="461" class="c s sm">R</text>
-<text x="1052" y="461" class="s">Reload the package</text>
-<rect x="940" y="476" width="32" height="18" rx="2" fill="none" stroke="#909090"/><text x="956.0" y="489" class="c s sm">Esc</text>
-<text x="1052" y="489" class="s">This menu</text>
+<text x="964" y="405" class="sm">wheel</text>
+<text x="1040" y="405" class="s">Raise the sun, or change the date</text>
+<rect x="940" y="420" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="950.0" y="433" class="c s sm">T</text>
+<rect x="964" y="420" width="69" height="18" rx="2" fill="none" stroke="#909090"/><text x="998.5" y="433" class="c s sm">Backspace</text>
+<text x="1040" y="433" class="s">Default sun</text>
+<rect x="940" y="448" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="950.0" y="461" class="c s sm">P</text>
+<text x="1040" y="461" class="s">Save a screenshot</text>
+<rect x="940" y="476" width="20" height="18" rx="2" fill="none" stroke="#909090"/><text x="950.0" y="489" class="c s sm">R</text>
+<text x="1040" y="489" class="s">Reload the package</text>
+<rect x="940" y="504" width="32" height="18" rx="2" fill="none" stroke="#909090"/><text x="956.0" y="517" class="c s sm">Esc</text>
+<text x="1040" y="517" class="s">This menu</text>
 <!-- docked: the same in every tab -->
 <line x1="920" y1="660.5" x2="1280" y2="660.5" class="ln"/>
 <rect x="940" y="676" width="206" height="28" rx="2" class="sel"/>

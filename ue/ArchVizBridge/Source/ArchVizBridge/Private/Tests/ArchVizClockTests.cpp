@@ -320,6 +320,17 @@ bool FArchVizMenuClockTest::RunTest(const FString&)
 	Tap(*Pawn);
 	Pawn->SetMenuOpen(true);
 	TestTrue(TEXT("T's mode in the menu"), Tagged(*Pawn, TEXT("Time")).IsValid());
+
+	// The Controls tab names the tap, and words that hold in both modes (Q-438).
+	Pawn->SetMenuOpen(false);
+	Pawn->SetMenuTab(EMenuTab::Controls);
+	Pawn->SetMenuOpen(true);
+	for (const TCHAR* Text : { TEXT("Tap: by date and time, or by direction"),
+			 TEXT("Hold, move the mouse: move the sun"), TEXT("Raise the sun, or change the date"),
+			 TEXT("Default sun") })
+	{
+		TestTrue(Text, Shows(*Pawn, Text));
+	}
 	return true;
 }
 
