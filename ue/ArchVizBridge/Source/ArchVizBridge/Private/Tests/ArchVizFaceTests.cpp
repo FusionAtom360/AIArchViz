@@ -121,8 +121,8 @@ namespace
 	{
 		return FString::Printf(
 			TEXT("{\"schema_version\":1,\"project\":\"p\",\"selections\":[")
-			TEXT("{\"slot\":\"sl\",\"selected\":\"%s\",\"face\":\"left\"},")
-			TEXT("{\"slot\":\"sr\",\"selected\":\"%s\",\"face\":\"right\"}]}"),
+			TEXT("{\"slot\":\"sl\",\"selected\":\"%s\",\"document\":\"m1\",\"face\":\"left\"},")
+			TEXT("{\"slot\":\"sr\",\"selected\":\"%s\",\"document\":\"m3\",\"face\":\"right\"}]}"),
 			Left, Right);
 	}
 }

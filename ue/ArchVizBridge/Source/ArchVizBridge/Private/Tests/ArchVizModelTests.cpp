@@ -384,13 +384,13 @@ bool FArchVizModelVariantTest::RunTest(const FString&)
 	FString Status;
 	TestTrue(TEXT("cycles"), Viewer->Cycle(TEXT("s1"), Status));
 	TestEqual(TEXT("selections.json"), Selections(),
-		FString(TEXT("{\"schema_version\":1,\"project\":\"p\",\"selections\":[{\"slot\":\"s1\",\"selected\":\"b\"}]}")));
+		FString(TEXT("{\"schema_version\":1,\"project\":\"p\",\"selections\":[{\"slot\":\"s1\",\"selected\":\"b\",\"document\":\"a\"}]}")));
 	TestTrue(*FString::Printf(TEXT("swapped to b, got %s"), *Extent(*MeshOf(*Viewer, TEXT("EQ-001"))).ToString()),
 		Extent(*MeshOf(*Viewer, TEXT("EQ-001"))).Equals(FVector(300, 0, 50), 1.0));
 
 	TestTrue(TEXT("cycles back"), Viewer->Cycle(TEXT("s1"), Status));
 	TestEqual(TEXT("selections.json again"), Selections(),
-		FString(TEXT("{\"schema_version\":1,\"project\":\"p\",\"selections\":[{\"slot\":\"s1\",\"selected\":\"a\"}]}")));
+		FString(TEXT("{\"schema_version\":1,\"project\":\"p\",\"selections\":[{\"slot\":\"s1\",\"selected\":\"a\",\"document\":\"a\"}]}")));
 	TestTrue(TEXT("a again"), Extent(*MeshOf(*Viewer, TEXT("EQ-001"))).Equals(FVector(100, 0, 200), 1.0));
 
 	// A file the package lacks is an error that names it, not a crash.

@@ -1,8 +1,23 @@
 {
+  "$defs": {
+    "Uuid": {
+      "description": "An entity identifier. Serialized as a lowercase hyphenated string.",
+      "format": "uuid",
+      "type": "string"
+    }
+  },
   "$schema": "https://json-schema.org/draft/2020-12/schema",
   "additionalProperties": false,
   "description": "`import-selections`: reads `path`, a selections.json.",
   "properties": {
+    "accept": {
+      "default": [],
+      "description": "The slots of `conflicts` whose choice from the viewer is to be applied\nover the document's.",
+      "items": {
+        "$ref": "#/$defs/Uuid"
+      },
+      "type": "array"
+    },
     "actor": {
       "default": null,
       "type": [

@@ -166,7 +166,7 @@ bool FArchVizMenuLightLampsTest::RunTest(const FString&)
 		Pawn->SetMenuOpen(false);
 		Pawn->Interact();
 		ByKey = Selections();
-		TestTrue(TEXT("E picks the lamps"), ByKey.Contains(TEXT("{\"slot\":\"s1\",\"selected\":\"p2\"}")));
+		TestTrue(TEXT("E picks the lamps"), ByKey.Contains(TEXT("{\"slot\":\"s1\",\"selected\":\"p2\",")));
 	}
 	{
 		FPlayWorld Test;
@@ -194,7 +194,8 @@ bool FArchVizMenuLightLampsTest::RunTest(const FString&)
 		TestTrue(TEXT("a row each, named by its room"), Shows(*Pawn, TEXT("Office")) && Shows(*Pawn, TEXT("Lab")));
 		TestTrue(TEXT("the second"), Click(*Pawn, TEXT("Lamp1_1")));
 		TestTrue(TEXT("only its slot"),
-			Selections().Contains(TEXT("{\"slot\":\"s1\",\"selected\":\"p1\"},{\"slot\":\"s2\",\"selected\":\"p2\"}")));
+			Selections().Contains(TEXT("{\"slot\":\"s1\",\"selected\":\"p1\",")) &&
+				Selections().Contains(TEXT("{\"slot\":\"s2\",\"selected\":\"p2\",")));
 
 		// A choice that cannot be written says why.
 		const FString File = PackageDir() / TEXT("selections.json");

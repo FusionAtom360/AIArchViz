@@ -2,24 +2,32 @@
 //! SetVariantSelection commands through propose and commit (T-406; spec
 //! 12.3, Q-123).
 //!
-//! One import is one commit, so one undo reverts it. A slot that already
-//! holds the file's option is skipped; if nothing differs, nothing is
-//! committed. A file naming an unknown slot or option is refused whole.
+//! One import is one commit, so one undo reverts it. Each entry may say which
+//! option the document had when the choice was made (T-637), and the two
+//! sides are compared with it: a slot the viewer did not change is left
+//! alone, one the document has not changed since is applied, and one changed
+//! in both places is a conflict, applied only when `accept` names it. A file
+//! without that option has a conflict for every slot that differs. A slot or
+//! option that no longer exists is reported and skipped. If nothing is to be
+//! applied, nothing is committed.
 
-use std::collections::BTreeMap;
+use std::collections::{BTreeMap, BTreeSet};
 use std::io::ErrorKind;
 use std::path::Path;
 
 use archviz_core::{
-    Action, Command, Document, ProposedAction, SetVariantSelection, Uuid, WallSide, propose,
+    Action, Command, History, ProposedAction, SetVariantSelection, Uuid, WallSide, propose,
     variant_slot_targets,
 };
 use schemars::JsonSchema;
 use serde::{Deserialize, Serialize};
 use serde_json::Value;
 
+use self::labels::{option_label, slot_label};
 use crate::store::Project;
 use crate::{CliError, CommitResult, ErrorCode, Host, commit_typed, propose_error, value};
+
+mod labels;
 
 /// The only selections.json version this reads.
 const SCHEMA_VERSION: u32 = 1;
@@ -29,6 +37,10 @@ const SCHEMA_VERSION: u32 = 1;
 #[serde(deny_unknown_fields)]
 pub struct ImportSelectionsRequest {
     pub path: String,
+    /// The slots of `conflicts` whose choice from the viewer is to be applied
+    /// over the document's.
+    #[serde(default)]
+    pub accept: Vec<Uuid>,
     #[serde(default)]
     pub timestamp_ms: Option<i64>,
     #[serde(default)]
@@ -40,6 +52,9 @@ pub struct ImportSelectionsRequest {
 struct FileSelection {
     slot: Uuid,
     selected: Uuid,
+    /// The option the document had when the choice was made (T-637).
+    #[serde(default)]
+    document: Option<Uuid>,
     /// The face of the wall a slot is on (T-584).
     #[serde(default)]
     face: Option<WallSide>,
@@ -61,13 +76,44 @@ pub struct SelectionChange {
     pub to: Uuid,
 }
 
-#[derive(Debug, Clone, Serialize, JsonSchema)]
+/// A slot changed in the viewer and in the document, left as the document
+/// has it.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct SelectionConflict {
+    pub slot: Uuid,
+    /// The slot's name, such as "W-001 left face material".
+    pub label: String,
+    /// The option the document has.
+    pub document: Uuid,
+    /// The option chosen in the viewer.
+    pub selected: Uuid,
+}
+
+/// An entry that names a slot or an option the document no longer has.
+#[derive(Debug, Clone, PartialEq, Eq, Serialize, JsonSchema)]
+pub struct SkippedSelection {
+    pub slot: Uuid,
+    /// The slot's name, as it was if the slot is gone; its id if the
+    /// project's history does not know it.
+    pub label: String,
+    /// The option chosen in the viewer, when it is the option that is gone;
+    /// absent when the slot is.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub option: Option<Uuid>,
+    /// That option's name, if the project's history knows one.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub option_label: Option<String>,
+}
+
+/// Every list is in slot order.
+#[derive(Debug, Clone, Default, Serialize, JsonSchema)]
 pub struct ImportSelectionsResult {
-    /// In slot order.
     pub changed: Vec<SelectionChange>,
-    /// Slots in the file that already held that option.
+    /// Slots the viewer did not change, or that already held its option.
     pub unchanged: usize,
-    /// The commit, or null when nothing differed.
+    pub conflicts: Vec<SelectionConflict>,
+    pub skipped: Vec<SkippedSelection>,
+    /// The commit, or null when nothing was to be applied.
     pub commit: Option<CommitResult>,
 }
 
@@ -94,16 +140,16 @@ fn read(path: &Path) -> Result<SelectionsFile, CliError> {
     Ok(file)
 }
 
-/// The commands that bring `doc` to the file's selections, in slot order,
-/// and how many slots already match. Unknown slots and options are left for
-/// core to refuse.
+/// What importing `file` does, and the commands that do it, in slot order.
 fn plan(
-    doc: &Document,
+    history: &History,
     file: &SelectionsFile,
+    accept: &BTreeSet<Uuid>,
     host: &mut dyn Host,
-) -> Result<(Vec<SelectionChange>, Vec<Command>, usize), CliError> {
-    // Each slot and what it is to show. An id from before faces names both
-    // faces' slots (T-584).
+) -> Result<(ImportSelectionsResult, Vec<Command>), CliError> {
+    let doc = history.document();
+    // Each slot, what the viewer chose and what the document had then. An id
+    // from before faces names both faces' slots (T-584).
     let mut wanted = BTreeMap::new();
     for s in &file.selections {
         let mut slots = variant_slot_targets(doc, s.slot);
@@ -115,32 +161,53 @@ fn plan(
             if s.face.is_some() && on.is_some() && s.face != on {
                 return Err(bad(format!("slot {slot} is on the other face")));
             }
-            if wanted.insert(slot, s.selected).is_some() {
+            if wanted.insert(slot, (s.selected, s.document)).is_some() {
                 return Err(bad(format!("slot {slot} is listed twice")));
             }
         }
     }
-    let mut changes = Vec::new();
+    let mut out = ImportSelectionsResult::default();
     let mut commands = Vec::new();
-    let mut unchanged = 0;
-    for (slot, selected) in wanted {
-        let current = doc.variant_slots.get(&slot).map(|v| v.selected);
-        if current == Some(selected) {
-            unchanged += 1;
+    for (slot, (selected, then)) in wanted {
+        let Some(found) = doc.variant_slots.get(&slot) else {
+            out.skipped.push(SkippedSelection {
+                slot,
+                label: slot_label(history, slot),
+                option: None,
+                option_label: None,
+            });
             continue;
+        };
+        if then == Some(selected) || found.selected == selected {
+            out.unchanged += 1;
+        } else if !found.options.contains(&selected) {
+            out.skipped.push(SkippedSelection {
+                slot,
+                label: slot_label(history, slot),
+                option: Some(selected),
+                option_label: option_label(history, found.kind, selected),
+            });
+        } else if then == Some(found.selected) || accept.contains(&slot) {
+            out.changed.push(SelectionChange {
+                slot,
+                from: found.selected,
+                to: selected,
+            });
+            commands.push(Command {
+                id: host.new_uuid(),
+                idempotency_key: host.new_uuid(),
+                action: Action::SetVariantSelection(SetVariantSelection { slot, selected }),
+            });
+        } else {
+            out.conflicts.push(SelectionConflict {
+                slot,
+                label: slot_label(history, slot),
+                document: found.selected,
+                selected,
+            });
         }
-        changes.push(SelectionChange {
-            slot,
-            from: current.unwrap_or(slot),
-            to: selected,
-        });
-        commands.push(Command {
-            id: host.new_uuid(),
-            idempotency_key: host.new_uuid(),
-            action: Action::SetVariantSelection(SetVariantSelection { slot, selected }),
-        });
     }
-    Ok((changes, commands, unchanged))
+    Ok((out, commands))
 }
 
 pub(crate) fn import(
@@ -156,20 +223,18 @@ pub(crate) fn import(
             file.project, doc.project.id
         )));
     }
-    let (changed, commands, unchanged) = plan(doc, &file, host)?;
-    if commands.is_empty() {
-        return value(&ImportSelectionsResult {
-            changed,
-            unchanged,
-            commit: None,
-        });
+    let accept = req.accept.into_iter().collect();
+    let (mut out, commands) = plan(&project.history, &file, &accept, host)?;
+    if !commands.is_empty() {
+        let proposal = propose(&project.history, &ProposedAction::Commands { commands })
+            .map_err(propose_error)?;
+        out.commit = Some(commit_typed(
+            project,
+            proposal,
+            req.timestamp_ms,
+            req.actor,
+            host,
+        )?);
     }
-    let proposal =
-        propose(&project.history, &ProposedAction::Commands { commands }).map_err(propose_error)?;
-    let commit = commit_typed(project, proposal, req.timestamp_ms, req.actor, host)?;
-    value(&ImportSelectionsResult {
-        changed,
-        unchanged,
-        commit: Some(commit),
-    })
+    value(&out)
 }

@@ -1686,9 +1686,29 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Date: 2026-12-24
 - Task or spike: T-603
 - Spec section: none changed. It changes approved mockup 27.
-- Status: Approved by the owner 2026-12-24 (Q-438 B), except the point on the column's width.
+- Status: Approved by the owner 2026-12-24 (Q-438 B; the column's width: "yes, merge it with the narrower column").
 - Decision: the T rows read "Tap: by date and time, or by direction", "Hold, move the mouse: move the sun", "Raise the sun, or change the date" (wheel) and "Default sun" (Backspace). Mockup 27 is drawn so.
-- Status of this point: Proposed, not covered by Q-438. So that the longer rows fit the panel at 720 and 1080, the keys' column is 100 wide, not 112: what each key does starts where the Sensitivity slider does. Drawn so in mockup 27.
+- Status of this point: Approved by the owner 2026-12-24, not covered by Q-438. So that the longer rows fit the panel at 720 and 1080, the keys' column is 100 wide, not 112: what each key does starts where the Sensitivity slider does. Drawn so in mockup 27.
+
+## DEC-381: selections.json keeps what the document had, and an import compares with it (T-637)
+- Date: 2026-12-24
+- Task or spike: T-637
+- Spec section: 12.3. An addition to the file format of Q-123; docs/SPEC.md is not edited.
+- Status: Approved by the owner 2026-12-23, as PLAN.md T-637 writes it.
+- Decision:
+  - Each entry of selections.json gains `document`, the option the document had when the choice was made. schema_version stays 1. The viewer keeps a choice over R only while the document's option is unchanged, so it writes the option of the loaded package.
+  - On import: `selected` equal to `document`, or to what the document holds now, is left alone; `document` equal to what the document holds now is applied; anything else, and every difference in an entry without `document`, is a conflict.
+
+## DEC-382: What `import-selections` takes and reports (T-637)
+- Date: 2026-12-24
+- Task or spike: T-637
+- Spec section: none changed. 12.3.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - The request takes `accept`, a list of slot ids: their conflicts are applied, in the same commit as the rest. An id that is no conflict does nothing.
+  - The result adds `conflicts` (slot, label, the document's option, the viewer's) and `skipped` (slot, label, and the option and its name when it is the option that is gone). A file naming an unknown slot or option was refused whole before.
+  - A removed slot is reported even if the viewer had not changed it. A removed option is reported only if the viewer chose it.
+  - The label of a slot is its owner's label or name, the face and what it swaps, such as "W-001 left face material". For something removed, it is taken from the documents that undo would bring back; if none has it, the id. selections.json holds no labels.
 
 ## DEC-386: How an export over an earlier one asks, and what it replaces (T-613)
 - Date: 2026-12-24

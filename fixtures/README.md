@@ -86,3 +86,12 @@ After a change to the converter or the writer, rewrite it and review the diff by
 ```powershell
 $env:ARCHVIZ_WRITE_BENCH_PACKAGE = "1"; cargo test -p archviz-converters --test it bench_package; Remove-Item Env:ARCHVIZ_WRITE_BENCH_PACKAGE
 ```
+
+## selections
+
+The round trip of T-637. `selections/package` is a Scene Package of two material slots, exported by the CLI and
+checked byte for byte by `crates/cli/tests/selections_from_ue.rs` (rewrite it with
+`ARCHVIZ_WRITE_SELECTIONS_PACKAGE=1`). `selections/selections.json` is what the UE host writes after one E on it:
+the UE test `ArchViz.SelectionsFile` compares its own file with it, and the Rust test imports it. After a change
+to what the host writes, run that test alone, copy its file from
+`ue/ArchVizHost/Saved/ArchVizInteractionTest/selections/selections.json` and review the diff.

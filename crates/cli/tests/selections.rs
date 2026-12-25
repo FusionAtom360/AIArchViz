@@ -13,11 +13,11 @@ use archviz_core::{
 };
 use serde_json::{Value, json};
 
-fn uid(n: u8) -> Uuid {
+pub(crate) fn uid(n: u8) -> Uuid {
     Uuid::from_bytes([n; 16])
 }
 
-fn archviz(sub: &str, dir: &Path, stdin: &str) -> (Value, i32) {
+pub(crate) fn archviz(sub: &str, dir: &Path, stdin: &str) -> (Value, i32) {
     let mut child = Command::new(env!("CARGO_BIN_EXE_archviz"))
         .arg(sub)
         .arg(dir)
@@ -46,7 +46,7 @@ fn temp(tag: &str) -> PathBuf {
 
 /// A project with two slots: 10 (options 11, 12, 13; selected 11) and
 /// 20 (options 21, 22; selected 21).
-fn project(tag: &str) -> (PathBuf, PathBuf) {
+pub(crate) fn project(tag: &str) -> (PathBuf, PathBuf) {
     let root = temp(tag);
     let dir = root.join("project");
     let mut doc = Document::new(
@@ -77,18 +77,20 @@ fn project(tag: &str) -> (PathBuf, PathBuf) {
     (root, dir)
 }
 
+/// What a viewer of an export of `project` writes: slots 10 and 20 held
+/// their first option.
 fn selections_file(root: &Path, project: Uuid, pairs: &[(u8, u8)]) -> PathBuf {
     let path = root.join("selections.json");
     let selections: Vec<Value> = pairs
         .iter()
-        .map(|(s, o)| json!({"slot": uid(*s), "selected": uid(*o)}))
+        .map(|(s, o)| json!({"slot": uid(*s), "selected": uid(*o), "document": uid(s + 1)}))
         .collect();
     let text = json!({"schema_version": 1, "project": project, "selections": selections});
     std::fs::write(&path, text.to_string()).unwrap_or_else(|e| panic!("{e}"));
     path
 }
 
-fn import(dir: &Path, path: &Path) -> (Value, i32) {
+pub(crate) fn import(dir: &Path, path: &Path) -> (Value, i32) {
     archviz(
         "import-selections",
         dir,
@@ -96,7 +98,7 @@ fn import(dir: &Path, path: &Path) -> (Value, i32) {
     )
 }
 
-fn selected(dir: &Path, slot: u8) -> Uuid {
+pub(crate) fn selected(dir: &Path, slot: u8) -> Uuid {
     let project = archviz_cli::store::open(dir).unwrap_or_else(|e| panic!("{}", e.message));
     project
         .history
@@ -107,7 +109,7 @@ fn selected(dir: &Path, slot: u8) -> Uuid {
         .unwrap_or_else(|| panic!("no slot {slot}"))
 }
 
-fn version(dir: &Path) -> u64 {
+pub(crate) fn version(dir: &Path) -> u64 {
     archviz_cli::store::open(dir)
         .unwrap_or_else(|e| panic!("{}", e.message))
         .history
@@ -186,7 +188,7 @@ fn a_color_temperature_chosen_in_ue_is_exported_again() {
     archviz_cli::store::create(&dir, &doc).unwrap_or_else(|e| panic!("{}", e.message));
     let file = root.join("selections.json");
     let text = json!({"schema_version": 1, "project": uid(1),
-        "selections": [{"slot": uid(30), "selected": kelvin(4000)}]});
+        "selections": [{"slot": uid(30), "selected": kelvin(4000), "document": kelvin(3000)}]});
     std::fs::write(&file, text.to_string()).unwrap_or_else(|e| panic!("{e}"));
     let (out, status) = import(&dir, &file);
     assert_eq!(status, 0, "{out}");
@@ -254,14 +256,16 @@ fn a_face_is_imported_and_an_old_pair_id_sets_both() {
         let slots = &p.history.document().variant_slots;
         [left, right].map(|id| slots[&id].selected)
     };
-    let wrong = write(json!([{"slot": left, "selected": uid(42), "face": "right"}]));
+    let wrong =
+        write(json!([{"slot": left, "selected": uid(42), "document": uid(41), "face": "right"}]));
     let (out, status) = import(&dir, &wrong);
     assert_eq!(status, 2, "{out}");
-    let one = write(json!([{"slot": right, "selected": uid(42), "face": "right"}]));
+    let one =
+        write(json!([{"slot": right, "selected": uid(42), "document": uid(41), "face": "right"}]));
     let (out, status) = import(&dir, &one);
     assert_eq!(status, 0, "{out}");
     assert_eq!(both(&dir), [uid(41), uid(42)]);
-    let old = write(json!([{"slot": pair, "selected": uid(42)}]));
+    let old = write(json!([{"slot": pair, "selected": uid(42), "document": uid(41)}]));
     let (out, status) = import(&dir, &old);
     assert_eq!(status, 0, "{out}");
     assert_eq!(both(&dir), [uid(42), uid(42)]);
@@ -298,21 +302,6 @@ fn one_import_is_one_undo() {
     assert_eq!(status, 0, "{out}");
     assert_eq!(selected(&dir, 10), uid(11));
     assert_eq!(selected(&dir, 20), uid(21));
-}
-
-#[test]
-fn an_unknown_slot_or_option_refuses_the_whole_file() {
-    let (root, dir) = project("refuse");
-    let bad_slot = selections_file(&root, uid(1), &[(10, 12), (99, 12)]);
-    let (out, status) = import(&dir, &bad_slot);
-    assert_eq!(status, 7, "{out}");
-    assert_eq!(out["error"]["code"], "COMMAND_FAILED");
-    let bad_option = selections_file(&root, uid(1), &[(10, 12), (20, 12)]);
-    let (out, status) = import(&dir, &bad_option);
-    assert_eq!(status, 7, "{out}");
-    // Nothing from either file was applied.
-    assert_eq!(selected(&dir, 10), uid(11));
-    assert_eq!(version(&dir), 0);
 }
 
 #[test]

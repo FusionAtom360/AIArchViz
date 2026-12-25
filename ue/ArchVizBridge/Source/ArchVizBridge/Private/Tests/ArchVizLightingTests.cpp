@@ -49,7 +49,7 @@ namespace
 	FString Expected(const TCHAR* Selected)
 	{
 		return FString::Printf(
-			TEXT("{\"schema_version\":1,\"project\":\"p\",\"selections\":[{\"slot\":\"s1\",\"selected\":\"%s\"}]}"),
+			TEXT("{\"schema_version\":1,\"project\":\"p\",\"selections\":[{\"slot\":\"s1\",\"selected\":\"%s\",\"document\":\"p1\"}]}"),
 			Selected);
 	}
 

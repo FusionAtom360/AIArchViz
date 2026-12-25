@@ -121,8 +121,12 @@ namespace
 		return TPair<FString, FDateTime>(MoveTemp(Text), IFileManager::Get().GetTimeStamp(*File));
 	}
 
-	/** Every slot's selection, by slot id (Q-123). */
-	FString SelectionsJson(const ArchViz::FScene& Scene)
+	/**
+	 * Every slot's selection, by slot id (Q-123), each with what the document
+	 * had when it was chosen (T-637): a choice is only kept over a reload
+	 * while the document says the same, so that is what the loaded one says.
+	 */
+	FString SelectionsJson(const ArchViz::FScene& Scene, const TMap<FString, FString>& FromDocument)
 	{
 		FString Out;
 		const TSharedRef<TJsonWriter<TCHAR, TCondensedJsonPrintPolicy<TCHAR>>> Writer =
@@ -136,6 +140,11 @@ namespace
 			Writer->WriteObjectStart();
 			Writer->WriteValue(TEXT("slot"), Slot.Id);
 			Writer->WriteValue(TEXT("selected"), Slot.Selected);
+			// Not known while another folder is being loaded.
+			if (const FString* Document = FromDocument.Find(Slot.Id))
+			{
+				Writer->WriteValue(TEXT("document"), *Document);
+			}
 			if (!Slot.Face.IsEmpty())
 			{
 				Writer->WriteValue(TEXT("face"), Slot.Face);
@@ -472,7 +481,7 @@ bool AArchVizViewer::WriteSelections(FString& Status) const
 	// Written aside and moved over, so a reader never finds half a file.
 	const FString File = Dir / TEXT("selections.json");
 	const FString Aside = File + TEXT(".tmp");
-	if (!FFileHelper::SaveStringToFile(SelectionsJson(Result.Scene), *Aside,
+	if (!FFileHelper::SaveStringToFile(SelectionsJson(Result.Scene, FromDocument), *Aside,
 			FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM) ||
 		!IFileManager::Get().Move(*File, *Aside))
 	{

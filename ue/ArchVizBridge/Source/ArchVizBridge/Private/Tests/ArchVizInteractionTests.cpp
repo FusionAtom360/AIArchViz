@@ -36,11 +36,11 @@ bool FArchVizCycleSlotsTest::RunTest(const FString&)
 	TestTrue(TEXT("material cycles"), Viewer->Cycle(TEXT("s1"), Status));
 	TestTrue(TEXT("recolored"), Colored(*Viewer, TEXT("wall"), TEXT("m1")));
 	TestEqual(TEXT("after material"), Selections(),
-		Expected(TEXT("m1"), TEXT("l1"), TEXT("m3"), TEXT("v2"), TEXT("m5")));
+		Expected(TEXT("m1"), TEXT("l1"), TEXT("m3"), TEXT("v2"), TEXT("m5"), TEXT("m2")));
 
 	TestTrue(TEXT("lighting cycles"), Viewer->Cycle(TEXT("s2"), Status));
 	TestEqual(TEXT("after lighting"), Selections(),
-		Expected(TEXT("m1"), TEXT("l2"), TEXT("m3"), TEXT("v2"), TEXT("m5")));
+		Expected(TEXT("m1"), TEXT("l2"), TEXT("m3"), TEXT("v2"), TEXT("m5"), TEXT("m2")));
 	TestEqual(TEXT("says which"), Viewer->Describe(TEXT("s2"), TEXT("wall")),
 		FString(TEXT("W-001 lighting option 2 of 3")));
 	TestTrue(TEXT("lighting leaves the color"), Colored(*Viewer, TEXT("wall"), TEXT("m1")));
@@ -51,7 +51,7 @@ bool FArchVizCycleSlotsTest::RunTest(const FString&)
 
 	TestTrue(TEXT("model cycles"), Viewer->Cycle(TEXT("s4"), Status));
 	TestEqual(TEXT("after all"), Selections(),
-		Expected(TEXT("m1"), TEXT("l2"), TEXT("m4"), TEXT("v1"), TEXT("m5")));
+		Expected(TEXT("m1"), TEXT("l2"), TEXT("m4"), TEXT("v1"), TEXT("m5"), TEXT("m2")));
 
 	TestFalse(TEXT("no such slot"), Viewer->Cycle(TEXT("nope"), Status));
 	return true;
@@ -85,7 +85,7 @@ bool FArchVizLookAtTest::RunTest(const FString&)
 		FString(TEXT("W-001 lighting option 1 of 3 (slot 2 of 2)")));
 	Pawn->Interact();
 	TestEqual(TEXT("and E cycles it"), Selections(),
-		Expected(TEXT("m2"), TEXT("l2"), TEXT("m3"), TEXT("v2"), TEXT("m5")));
+		Expected(TEXT("m2"), TEXT("l2"), TEXT("m3"), TEXT("v2"), TEXT("m5"), TEXT("m1")));
 
 	Face(*Pawn, 30);
 	Pawn->Interact();
@@ -147,7 +147,7 @@ bool FArchVizReloadTest::RunTest(const FString&)
 	Viewer->Cycle(TEXT("s1"), Status);
 	// The lighting chosen before the reload is kept (T-666).
 	TestEqual(TEXT("the file holds what shows"), Selections(),
-		Expected(TEXT("m1"), TEXT("l2"), TEXT("m3"), TEXT("v2"), TEXT("m5")));
+		Expected(TEXT("m1"), TEXT("l2"), TEXT("m3"), TEXT("v2"), TEXT("m5"), TEXT("m2")));
 
 	// A package that cannot be read leaves the scene alone.
 	if (!TestTrue(TEXT("broken"), WriteScene(TEXT("{"))))

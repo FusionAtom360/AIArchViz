@@ -187,15 +187,23 @@ namespace ArchViz::Tests::Interaction
 		return Out;
 	}
 
-	/** selections.json with the selected option of s1 to s5. */
-	inline FString Expected(const TCHAR* S1, const TCHAR* S2, const TCHAR* S3, const TCHAR* S4, const TCHAR* S5)
+	/** One entry of selections.json: the choice, and the document's at the time. */
+	inline FString Entry(const TCHAR* Slot, const TCHAR* Selected, const TCHAR* Document)
 	{
 		return FString::Printf(
-			TEXT("{\"schema_version\":1,\"project\":\"p\",\"selections\":[")
-			TEXT("{\"slot\":\"s1\",\"selected\":\"%s\"},{\"slot\":\"s2\",\"selected\":\"%s\"},")
-			TEXT("{\"slot\":\"s3\",\"selected\":\"%s\"},{\"slot\":\"s4\",\"selected\":\"%s\"},")
-			TEXT("{\"slot\":\"s5\",\"selected\":\"%s\"}]}"),
-			S1, S2, S3, S4, S5);
+			TEXT("{\"slot\":\"%s\",\"selected\":\"%s\",\"document\":\"%s\"}"), Slot, Selected, Document);
+	}
+
+	/**
+	 * selections.json with the selected option of s1 to s5 of Scene(), whose
+	 * wall has `WallDocument`.
+	 */
+	inline FString Expected(const TCHAR* S1, const TCHAR* S2, const TCHAR* S3, const TCHAR* S4, const TCHAR* S5,
+		const TCHAR* WallDocument)
+	{
+		return FString::Printf(TEXT("{\"schema_version\":1,\"project\":\"p\",\"selections\":[%s,%s,%s,%s,%s]}"),
+			*Entry(TEXT("s1"), S1, WallDocument), *Entry(TEXT("s2"), S2, TEXT("l1")), *Entry(TEXT("s3"), S3, TEXT("m3")),
+			*Entry(TEXT("s4"), S4, TEXT("v2")), *Entry(TEXT("s5"), S5, TEXT("m5")));
 	}
 
 	inline bool Open(FAutomationTestBase& Test, AArchVizViewer& Viewer)

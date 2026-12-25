@@ -137,7 +137,7 @@ bool FArchVizSunTest::RunTest(const FString&)
 	FString Status;
 	Viewer->Cycle(TEXT("s1"), Status);
 	TestEqual(TEXT("selections hold no sun"), Selections(),
-		Expected(TEXT("m2"), TEXT("l1"), TEXT("m3"), TEXT("v2"), TEXT("m5")));
+		Expected(TEXT("m2"), TEXT("l1"), TEXT("m3"), TEXT("v2"), TEXT("m5"), TEXT("m1")));
 
 	UInputComponent* Input = NewObject<UInputComponent>(Pawn);
 	Pawn->SetupPlayerInputComponent(Input);

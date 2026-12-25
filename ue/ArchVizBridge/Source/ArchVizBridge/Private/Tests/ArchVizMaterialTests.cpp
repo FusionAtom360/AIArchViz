@@ -159,7 +159,7 @@ namespace
 	FString Selected(const TCHAR* Option)
 	{
 		return FString::Printf(
-			TEXT("{\"schema_version\":1,\"project\":\"p\",\"selections\":[{\"slot\":\"s1\",\"selected\":\"%s\"}]}"),
+			TEXT("{\"schema_version\":1,\"project\":\"p\",\"selections\":[{\"slot\":\"s1\",\"selected\":\"%s\",\"document\":\"m1\"}]}"),
 			Option);
 	}
 

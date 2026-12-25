@@ -64,7 +64,7 @@ namespace
 		}
 		for (const TPair<FString, int32>& Option : Slot->Kelvins)
 		{
-			if (Text.Contains(FString::Printf(TEXT("{\"slot\":\"%s\",\"selected\":\"%s\"}"), *Slot->Id, *Option.Key)))
+			if (Text.Contains(FString::Printf(TEXT("{\"slot\":\"%s\",\"selected\":\"%s\","), *Slot->Id, *Option.Key)))
 			{
 				return Option.Value;
 			}

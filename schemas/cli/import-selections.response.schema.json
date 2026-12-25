@@ -3392,9 +3392,9 @@
       "type": "object"
     },
     "ImportSelectionsResult": {
+      "description": "Every list is in slot order.",
       "properties": {
         "changed": {
-          "description": "In slot order.",
           "items": {
             "$ref": "#/$defs/SelectionChange"
           },
@@ -3409,10 +3409,22 @@
               "type": "null"
             }
           ],
-          "description": "The commit, or null when nothing differed."
+          "description": "The commit, or null when nothing was to be applied."
+        },
+        "conflicts": {
+          "items": {
+            "$ref": "#/$defs/SelectionConflict"
+          },
+          "type": "array"
+        },
+        "skipped": {
+          "items": {
+            "$ref": "#/$defs/SkippedSelection"
+          },
+          "type": "array"
         },
         "unchanged": {
-          "description": "Slots in the file that already held that option.",
+          "description": "Slots the viewer did not change, or that already held its option.",
           "format": "uint",
           "minimum": 0,
           "type": "integer"
@@ -3420,7 +3432,9 @@
       },
       "required": [
         "changed",
-        "unchanged"
+        "unchanged",
+        "conflicts",
+        "skipped"
       ],
       "type": "object"
     },
@@ -4884,6 +4898,33 @@
       ],
       "type": "object"
     },
+    "SelectionConflict": {
+      "description": "A slot changed in the viewer and in the document, left as the document\nhas it.",
+      "properties": {
+        "document": {
+          "$ref": "#/$defs/Uuid",
+          "description": "The option the document has."
+        },
+        "label": {
+          "description": "The slot's name, such as \"W-001 left face material\".",
+          "type": "string"
+        },
+        "selected": {
+          "$ref": "#/$defs/Uuid",
+          "description": "The option chosen in the viewer."
+        },
+        "slot": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "slot",
+        "label",
+        "document",
+        "selected"
+      ],
+      "type": "object"
+    },
     "SetCeiling": {
       "additionalProperties": false,
       "description": "Sets a ceiling's thickness and elevation (Q-89).",
@@ -5574,6 +5615,41 @@
       "required": [
         "wall",
         "top"
+      ],
+      "type": "object"
+    },
+    "SkippedSelection": {
+      "description": "An entry that names a slot or an option the document no longer has.",
+      "properties": {
+        "label": {
+          "description": "The slot's name, as it was if the slot is gone; its id if the\nproject's history does not know it.",
+          "type": "string"
+        },
+        "option": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "The option chosen in the viewer, when it is the option that is gone;\nabsent when the slot is."
+        },
+        "option_label": {
+          "description": "That option's name, if the project's history knows one.",
+          "type": [
+            "string",
+            "null"
+          ]
+        },
+        "slot": {
+          "$ref": "#/$defs/Uuid"
+        }
+      },
+      "required": [
+        "slot",
+        "label"
       ],
       "type": "object"
     },

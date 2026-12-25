@@ -136,7 +136,7 @@ bool FArchVizMenuEventsTest::RunTest(const FString&)
 	EscWalking(*Pawn);
 	TestTrue(TEXT("Quit is there"), Click(*Pawn, TEXT("Quit")));
 	TestEqual(TEXT("quits once"), Quits, 1);
-	TestTrue(TEXT("the choice is in selections.json"), AtQuit.Contains(TEXT("{\"slot\":\"s1\",\"selected\":\"m2\"}")));
+	TestTrue(TEXT("the choice is in selections.json"), AtQuit.Contains(TEXT("{\"slot\":\"s1\",\"selected\":\"m2\",")));
 	return true;
 }
 
