@@ -100,6 +100,7 @@ mod bar_ui;
 mod browser;
 mod camera;
 mod chat_ui;
+mod copy_paste;
 mod deletion;
 mod diagonal;
 mod dimension;
@@ -336,6 +337,8 @@ struct App {
     panel: panel_ui::Panel,
     /// The Import dialog's state and the Library window (T-333f).
     import_ui: import_ui::ImportUi,
+    /// The item last copied, for Paste (T-615). Kept while the app runs.
+    clipboard: Option<archviz_core::CopiedItem>,
     /// Why the last proposal was refused, shown by the pointer (T-575).
     refusal: Option<refusal::Refusal>,
 }
@@ -407,6 +410,7 @@ impl App {
             frame: frame_ui::Frame::default(),
             panel: panel_ui::Panel::default(),
             import_ui: import_ui::ImportUi::default(),
+            clipboard: None,
             refusal: None,
         }
     }

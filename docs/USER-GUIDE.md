@@ -343,5 +343,7 @@ them brought back into the project.
 | `Enter` | Finish a run of walls, or apply a number you typed. |
 | `Delete` | Propose removing what is selected. |
 | `Ctrl+Z`, `Ctrl+Y` | Undo and redo. |
+| `Ctrl+C`, `Ctrl+V` | Copy the selected item of equipment; paste it at the pointer (in 3D, beside it). |
+| `Ctrl+D` | Duplicate the selected item beside itself. |
 | `3` | Switch between plan and 3D. |
 | `Home`, `F` | Fit everything; zoom to the selection. |

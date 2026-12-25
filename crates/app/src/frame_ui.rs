@@ -79,6 +79,7 @@ impl App {
         self.escape_key(&ui.ctx().clone());
         self.step_keys(&ui.ctx().clone());
         self.shortcut_keys(&ui.ctx().clone());
+        self.copy_keys(&ui.ctx().clone());
         // Before the start screen: the question goes with its project.
         self.replace_question(&ui.ctx().clone());
         egui::Panel::top("top").show(ui, |ui| self.top_bar(ui));

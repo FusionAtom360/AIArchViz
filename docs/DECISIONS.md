@@ -1839,3 +1839,17 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - The line of a key (E, Q, a viewpoint, the sun) takes the progress's place while it shows; the progress comes back after it.
   - R and Reload do nothing while a reload's steps run; the button is dimmed. While R only waits for a package being written, R starts the wait over, as before.
   - A choice made with E while the reload runs is kept, as T-666 keeps a choice over a reload.
+
+## DEC-426: How copy, paste and duplicate of equipment work (T-615)
+- Date: 2026-12-25
+- Task or spike: T-615
+- Spec section: none changed. 8.2 gains no command.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - `Ctrl+C` copies the selected item, `Ctrl+V` puts a copy under the plan's pointer, and `Ctrl+D` puts one beside the selected item. In 3D, or with the pointer off the plan, a paste goes beside the copied item. There are no buttons or menu entries.
+  - A paste is not a new command: it is PlaceOccurrence and then one SetVariantSlot for each choice the item offers (models, color temperatures), proposed as one transaction, so the agent's tools are unchanged and one undo removes the copy. Core works out all of it, positions included (P2).
+  - The copy keeps storey, type, rotation, mounting, elevation, clearances, Fixed, May overlap and light. Its position is Proposed, as for any placement. It is not given the original's dimensions or accepted violations.
+  - A wall-mounted copy stays on the same wall and face, at the pointer's place along the wall.
+  - "Beside" is +X (+Y for an item on a wall that runs in Y), one size and the larger side clearance at a time until the copy covers no other item. Walls are not looked at: an overlap with one is reported as for any item.
+  - The copy is remembered while the app runs, so it can be pasted after the original is deleted. It is refused when its type, storey or wall is gone.
+  - Lighting presets are not changed: a copied light is not listed in them and shows its own lumens and color while one is selected. No command edits a preset.

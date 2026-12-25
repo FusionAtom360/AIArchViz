@@ -346,6 +346,14 @@ impl PlanView {
         self.framing = true;
     }
 
+    /// Where a paste at the pointer puts an item's center, snapped as a
+    /// placement is; None with the pointer off the plan (T-615).
+    pub(crate) fn paste_point(&self, scene: &Scene) -> Option<World> {
+        let (at, v) = self.pointer.zip(self.viewport.as_ref())?;
+        let step = visible_step(v.scale());
+        Some(crate::equipment::center(scene, at, v.nm(SNAP_PX), step))
+    }
+
     /// Where a world point was drawn last frame (tests click on it).
     #[cfg(test)]
     pub fn screen_of(&self, w: World) -> Option<Pos2> {

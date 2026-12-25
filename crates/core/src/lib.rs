@@ -29,6 +29,7 @@ mod delete;
 mod determine;
 mod document;
 mod door_zone;
+mod duplicate;
 mod echo;
 mod edit;
 mod edit_tools;
@@ -137,6 +138,7 @@ pub use document::*;
 pub use door_zone::{
     BarnZone, DoorZone, SwingZone, WindowPanes, ZoneShape, door_zone, door_zones, window_panes,
 };
+pub use duplicate::CopiedItem;
 pub use echo::describe_constraint;
 pub use echo::describe_opening;
 pub use echo::describe_reference;
