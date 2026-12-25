@@ -1892,6 +1892,11 @@ Order: T-649 first, and before T-631, which would otherwise make a planted proje
 - Build: the auto-commit level leaves `settings.json` for the record of the user's approvals that T-649 built, by the same rules. A level found in the project folder is never used: it is listed with the folder's other approvals, and the user grants it again or not. A moved or copied project starts at off. No tool can write it. The folder keeps its other settings.
 - Done when: tests show that a project folder carrying `all_but_blocked` gets the default level and commits nothing without Confirm, that an existing project's level can be granted again, that a copied folder does not inherit it, and that the settings the folder may keep are unchanged.
 
+**T-671 A change freezes the app for one to two seconds.** Owner's report, 2026-12-24: changing a wall's material or dragging equipment waits before anything happens. Bisected to T-608 (`49f77c3`): the height of a ceiling-hung item works out every ceiling's outline and the roof over it, and the checks of one `validate` asked once for each item and again for each item at each styled door, so `validate` on the owner's shop went from about 3 ms to 36 ms in a release build. A change validates several times and opening a project once per log entry.
+
+- Build: one `validate` works out each ceiling's and roof's outline at most once, with the same violations.
+- Done when: a test with doors, hung items and a ceiling counts one outline per ceiling for one `validate`.
+
 ### The owner's reload tasks of 2026-12-24
 
 Added at the owner's request ("yes, add those three tasks and do them next"). T-668 first, then T-669, then T-670.

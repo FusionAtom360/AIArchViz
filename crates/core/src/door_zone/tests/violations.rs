@@ -5,7 +5,9 @@ use crate::clearance::{ClearanceError, ClearanceRequest, clearance_resolve};
 use crate::command::tests::cmd;
 use crate::command::{Action, Motion, MoveOccurrence};
 use crate::defaults::MIN_JAMB_DISTANCE;
-use crate::document::{Axis, ElementType, Function, Node, Placement, ViolationKey, ViolationKind};
+use crate::document::{
+    Axis, Boundary, Ceiling, ElementType, Function, Node, Placement, ViolationKey, ViolationKind,
+};
 use crate::items::tests::{BOX, floor, put};
 use crate::log::History;
 use crate::proposal::{ProposedAction, commit, derive, propose};
@@ -472,4 +474,36 @@ fn a_barn_violation_says_what_is_free_and_needed() -> Result<(), String> {
         "{text}"
     );
     Ok(())
+}
+
+/// The overlap checks of one `validate` once worked out every ceiling's
+/// outline again for each hung item and again for each door.
+#[test]
+fn one_validate_works_out_each_ceiling_outline_once() {
+    let mut doc = base();
+    door(&mut doc, 1, 20, hinged(HostEnd::NodeA, WallSide::Left, 90));
+    door(&mut doc, 2, 120, hinged(HostEnd::NodeA, WallSide::Left, 90));
+    let square = vec![pt(0, 0), pt(240, 0), pt(240, 120), pt(0, 120)];
+    doc.ceilings.insert(
+        uid(21, 1),
+        Ceiling {
+            storey: STOREY,
+            boundary: Boundary::Explicit { points: square },
+            thickness: sourced(IN / 2),
+            elevation: None,
+            material: None,
+        },
+    );
+    for n in 1..=3 {
+        let at = i64::from(n) * 60 * IN;
+        let hung = Placement::CeilingMounted {
+            x: sourced(at),
+            y: sourced(60 * IN),
+            rotation: Default::default(),
+        };
+        put(&mut doc, n, hung, (i64::from(n) * 60, 60));
+    }
+    crate::mount::OUTLINES.set(0);
+    found(&doc);
+    assert_eq!(crate::mount::OUTLINES.get(), 1);
 }

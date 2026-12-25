@@ -8,6 +8,9 @@
 //! footprint, so none of it is inside the roof. A hung strip also reaches the
 //! underside at its center with its stem, as far as its drop allows.
 
+use std::cell::OnceCell;
+use std::collections::BTreeMap;
+
 use crate::defaults::fixtures::{HOUSING_HEIGHT, TUBE_DIAMETER};
 use crate::document::{Axis, Direction, Document, Occurrence, Point};
 use crate::fixture_model::Fixture;
@@ -15,7 +18,7 @@ use crate::geometry::{GeometryError, ring};
 use crate::identity::Uuid;
 use crate::items::footprint;
 use crate::length::Length;
-use crate::roof::{roof_geometry, roof_outline};
+use crate::roof::{RoofGeometry, roof_geometry, roof_outline};
 use crate::space::boundary_outline;
 
 /// The slope of the roof a fixture lies on: it falls `rise` over `run` going
@@ -35,6 +38,12 @@ pub struct Mount {
     /// Set when the item tilts about that top center; its own dimensions and
     /// footprint are then those of the level item.
     pub slope: Option<Slope>,
+}
+
+#[cfg(test)]
+thread_local! {
+    /// Ceiling and roof outlines worked out on this thread (T-671).
+    pub(crate) static OUTLINES: std::cell::Cell<usize> = const { std::cell::Cell::new(0) };
 }
 
 fn n(l: Length) -> i128 {
@@ -80,8 +89,72 @@ fn surface_or_drop(document: &Document, o: &Occurrence) -> Option<Option<Length>
     })
 }
 
-/// Where ceiling-mounted item `id` hangs.
+/// Where ceiling-mounted item `id` hangs. Asking for several items of one
+/// document, use one `Overhead`.
 pub fn ceiling_mount(document: &Document, id: Uuid) -> Result<Mount, GeometryError> {
+    Overhead::new(document).mount(id)
+}
+
+/// A roof's outline with its overhangs, and its geometry.
+type RoofOver = Option<(Vec<Point>, RoofGeometry)>;
+
+/// What is over the items of one document: each ceiling's and roof's outline,
+/// worked out when first needed and then kept, however many items ask
+/// (T-671).
+pub(crate) struct Overhead<'a> {
+    pub(crate) document: &'a Document,
+    ceilings: BTreeMap<Uuid, OnceCell<Option<Vec<Point>>>>,
+    roofs: BTreeMap<Uuid, OnceCell<RoofOver>>,
+}
+
+impl<'a> Overhead<'a> {
+    pub(crate) fn new(document: &'a Document) -> Overhead<'a> {
+        Overhead {
+            document,
+            ceilings: document
+                .ceilings
+                .keys()
+                .map(|id| (*id, OnceCell::new()))
+                .collect(),
+            roofs: document
+                .roofs
+                .keys()
+                .map(|id| (*id, OnceCell::new()))
+                .collect(),
+        }
+    }
+
+    /// Whether ceiling `id` is over `p`.
+    fn ceiling_covers(&self, id: Uuid, p: Point) -> bool {
+        let outline = self.ceilings.get(&id).and_then(|cell| {
+            cell.get_or_init(|| {
+                #[cfg(test)]
+                OUTLINES.set(OUTLINES.get() + 1);
+                let c = self.document.ceilings.get(&id)?;
+                boundary_outline(self.document, &c.boundary).ok()
+            })
+            .as_ref()
+        });
+        outline.is_some_and(|outline| covers(outline, p))
+    }
+
+    fn roof(&self, id: Uuid) -> Option<&(Vec<Point>, RoofGeometry)> {
+        let cell = self.roofs.get(&id)?;
+        cell.get_or_init(|| {
+            let outline = roof_outline(self.document, id).ok()?;
+            Some((outline, roof_geometry(self.document, id).ok()?))
+        })
+        .as_ref()
+    }
+
+    /// Where ceiling-mounted item `id` hangs.
+    pub(crate) fn mount(&self, id: Uuid) -> Result<Mount, GeometryError> {
+        mount_under(self, id)
+    }
+}
+
+fn mount_under(over: &Overhead<'_>, id: Uuid) -> Result<Mount, GeometryError> {
+    let document = over.document;
     let o = document
         .occurrences
         .get(&id)
@@ -94,12 +167,10 @@ pub fn ceiling_mount(document: &Document, id: Uuid) -> Result<Mount, GeometryErr
     // Above the storey elevation.
     let ceiling = document
         .ceilings
-        .values()
-        .filter(|c| c.storey == o.storey)
-        .filter(|c| {
-            boundary_outline(document, &c.boundary).is_ok_and(|outline| covers(&outline, o.center))
-        })
-        .map(|c| c.elevation.as_ref().map_or(default, |e| n(e.value)))
+        .iter()
+        .filter(|(_, c)| c.storey == o.storey)
+        .filter(|(id, _)| over.ceiling_covers(**id, o.center))
+        .map(|(_, c)| c.elevation.as_ref().map_or(default, |e| n(e.value)))
         .min();
     let mut under: Option<(i128, Option<Slope>)> = ceiling.map(|height| (height, None));
     for (&roof, r) in document.roofs.iter().filter(|(_, r)| r.storey == o.storey) {
@@ -121,10 +192,13 @@ pub fn ceiling_mount(document: &Document, id: Uuid) -> Result<Mount, GeometryErr
             && base.iter().any(|p| n(p.x) >= x - reach)
             && base.iter().any(|p| n(p.y) <= y + reach)
             && base.iter().any(|p| n(p.y) >= y - reach);
-        if !near || !roof_outline(document, roof).is_ok_and(|outline| covers(&outline, o.center)) {
+        if !near {
             continue;
         }
-        let Ok(g) = roof_geometry(document, roof) else {
+        let Some((_, g)) = over
+            .roof(roof)
+            .filter(|(outline, _)| covers(outline, o.center))
+        else {
             continue;
         };
         let along = |p: Point| match g.axis() {

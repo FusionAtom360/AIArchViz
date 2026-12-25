@@ -41,8 +41,9 @@ use crate::geometry::{
     wall_profiles,
 };
 use crate::identity::Uuid;
-use crate::items::{Rect, bounding_rect, clearance_zone, footprint, gaps, height_range};
+use crate::items::{Rect, bounding_rect, clearance_zone, footprint, gaps, height_range_under};
 use crate::length::Length;
+use crate::mount::Overhead;
 use crate::space::SpaceError;
 use crate::space::{boundary_outline, space_boundary};
 
@@ -243,11 +244,14 @@ pub fn validate(document: &Document, min_jamb: Length) -> Result<Vec<Violation>,
     }
 
     // 5. Occurrences: overlap, clearance zones, MinClearance (Q-32).
-    occurrence_checks(&sound, &geometry, &mut found)?;
+    // What hangs from the ceiling is measured from what is over it, which
+    // both checks ask for.
+    let over = Overhead::new(&sound);
+    occurrence_checks(&over, &geometry, &mut found)?;
 
     // 6. Door clearance zones, which never block (DEC-62). Two barn doors
     // may each report the other, under one key.
-    crate::door_zone::check_doors(&sound, &geometry, &mut found)?;
+    crate::door_zone::check_doors(&over, &geometry, &mut found)?;
 
     // 7. Styles that cannot be built, which never block.
     crate::opening_model::check_styles(&sound, &geometry, &mut found);
@@ -300,10 +304,11 @@ fn heights_overlap(a: (Length, Length), b: (Length, Length)) -> bool {
 }
 
 fn occurrence_checks(
-    document: &Document,
+    over: &Overhead<'_>,
     geometry: &std::collections::BTreeMap<Uuid, crate::geometry::WallGeometry>,
     found: &mut Vec<(ViolationKey, Detail)>,
 ) -> Result<(), GeometryError> {
+    let document = over.document;
     let key = |kind, mut entities: Vec<Uuid>| {
         entities.sort();
         ViolationKey { kind, entities }
@@ -317,7 +322,7 @@ fn occurrence_checks(
                 occurrence: o,
                 footprint: footprint(document, *id)?,
                 zone: clearance_zone(document, *id)?,
-                heights: height_range(document, *id)?,
+                heights: height_range_under(over, *id)?,
             })
         })
         .collect::<Result<Vec<_>, GeometryError>>()?;

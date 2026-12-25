@@ -12,8 +12,9 @@ use super::{BarnZone, DoorZone, SwingZone, ZoneShape, nm, xy, zone_of};
 use crate::document::{Direction, Document, Function, Placement, ViolationKey, ViolationKind};
 use crate::geometry::{GeometryError, WallGeometry, wall_profiles};
 use crate::identity::Uuid;
-use crate::items::{Rect, footprint, height_range};
+use crate::items::{Rect, footprint, height_range_under};
 use crate::length::Length;
+use crate::mount::Overhead;
 use crate::validity::{Detail, rect_points};
 
 fn rect_region(r: &Rect) -> Region {
@@ -94,10 +95,11 @@ fn key(kind: ViolationKind, mut entities: Vec<Uuid>) -> ViolationKey {
 /// Appends every door violation of `document`, whose walls are sound and
 /// have the geometry `walls`.
 pub(crate) fn check_doors(
-    document: &Document,
+    over: &Overhead<'_>,
     walls: &BTreeMap<Uuid, WallGeometry>,
     found: &mut Vec<(ViolationKey, Detail)>,
 ) -> Result<(), GeometryError> {
+    let document = over.document;
     let mut zones = Vec::new();
     for id in document.openings.keys() {
         if let Some((zone, carried)) = zone_of(document, walls, *id)? {
@@ -120,7 +122,7 @@ pub(crate) fn check_doors(
             if o.storey != zone.storey || o.overlap_allowed {
                 continue;
             }
-            let heights = height_range(document, *id)?;
+            let heights = height_range_under(over, *id)?;
             // A garage door's panels meet what hangs from the ceiling down
             // to them, and Fixed items at their height.
             let hung = garage

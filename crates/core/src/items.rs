@@ -18,7 +18,7 @@ use crate::document::{
 use crate::geometry::GeometryError;
 use crate::identity::Uuid;
 use crate::length::Length;
-use crate::mount::ceiling_mount;
+use crate::mount::Overhead;
 
 /// An axis-aligned rectangle in plan, `min` to `max`.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -185,6 +185,15 @@ pub fn footprint(document: &Document, id: Uuid) -> Result<Rect, GeometryError> {
 
 /// The absolute bottom and top elevations of the item.
 pub fn height_range(document: &Document, id: Uuid) -> Result<(Length, Length), GeometryError> {
+    height_range_under(&Overhead::new(document), id)
+}
+
+/// [`height_range`] for one of several items of one document.
+pub(crate) fn height_range_under(
+    over: &Overhead<'_>,
+    id: Uuid,
+) -> Result<(Length, Length), GeometryError> {
+    let document = over.document;
     let o = occurrence(document, id)?;
     let storey = document
         .storeys
@@ -201,9 +210,7 @@ pub fn height_range(document: &Document, id: Uuid) -> Result<(Length, Length), G
         Placement::Floor { elevation, .. } | Placement::WallMounted { elevation, .. } => {
             level + i128::from(elevation.value.nanometers())
         }
-        Placement::CeilingMounted { .. } => {
-            i128::from(ceiling_mount(document, id)?.top.nanometers()) - height
-        }
+        Placement::CeilingMounted { .. } => i128::from(over.mount(id)?.top.nanometers()) - height,
     };
     Ok((to_length(bottom)?, to_length(bottom + height)?))
 }
