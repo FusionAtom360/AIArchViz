@@ -59,7 +59,7 @@ public:
 	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
 
 #if WITH_DEV_AUTOMATION_TESTS
-	/** Runs after a reload has read the folder, before it looks at the manifest again. */
+	/** Runs after a load has read the folder, before it looks at the manifest again. */
 	TFunction<void()> AfterRead;
 #endif
 

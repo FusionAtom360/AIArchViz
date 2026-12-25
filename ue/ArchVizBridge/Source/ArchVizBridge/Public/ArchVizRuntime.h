@@ -76,11 +76,12 @@ namespace ArchViz
 	{
 	public:
 		/**
-		 * Reads every texture file of the scene's materials from the package
-		 * folder. A file that cannot be read leaves its material in Proxy form
-		 * and adds a line to `Notes()`; a Generated material adds one too.
+		 * Takes every texture file of the scene's materials from `Assets`, which
+		 * reads what it does not have. A file that cannot be read leaves its
+		 * material in Proxy form and adds a line to `Notes()`; a Generated
+		 * material adds one too.
 		 */
-		static TSharedRef<FMaterialSet> Load(const FString& PackageDir, const FScene& Scene);
+		static TSharedRef<FMaterialSet> Load(const FScene& Scene, class FAssetSet& Assets);
 
 		/**
 		 * Gives every section of `Component` an instance of the master material

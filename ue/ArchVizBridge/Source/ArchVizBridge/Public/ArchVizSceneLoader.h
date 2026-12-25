@@ -62,6 +62,8 @@ namespace ArchViz
 		TSharedPtr<class FMaterialSet> Materials;
 		/** The model files the scene draws, built once each; null before a load (T-517). */
 		TSharedPtr<class FModelSet> Models;
+		/** The files behind the scene, which the next load may take from (T-669). */
+		TSharedPtr<class FAssetSet> Assets;
 	};
 
 	/** Destroys `Owner` and every element actor a load attached to it. */
@@ -96,9 +98,12 @@ namespace ArchViz
 
 		/**
 		 * Loads the package folder under `Owner`, at the world origin, a step
-		 * at a time. `Owner` and `Out` must outlive the load returned.
+		 * at a time. `Owner` and `Out` must outlive the load returned. A file
+		 * whose manifest line is what it was for `Before` is not read again
+		 * (T-669).
 		 */
-		virtual TUniquePtr<ISceneLoad> Begin(const FString& PackageDir, AActor& Owner, FLoadResult& Out) = 0;
+		virtual TUniquePtr<ISceneLoad> Begin(const FString& PackageDir, AActor& Owner, FLoadResult& Out,
+			TSharedPtr<const class FAssetSet> Before = nullptr) = 0;
 
 		/** As `Begin`, every step at once. */
 		bool Load(const FString& PackageDir, AActor& Owner, FLoadResult& Out, FString& Error)

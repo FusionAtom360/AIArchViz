@@ -5,6 +5,7 @@
 
 #include "ArchVizModel.h"
 
+#include "ArchVizAssets.h"
 #include "ArchVizRuntime.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
@@ -13,45 +14,63 @@
 #include "Misc/FileHelper.h"
 #include "Misc/Paths.h"
 #include "StaticMeshAttributes.h"
+#include "StaticMeshResources.h"
 #include "UObject/Package.h"
 
 namespace ArchViz
 {
 	namespace
 	{
-		/** Textures read once per file and use, whichever material names them. */
-		using FTextureCache = TMap<FString, TStrongObjectPtr<UTexture2D>>;
+		/** The package path of a texture a model names beside itself. */
+		FString Beside(const FString& ModelPath, const FString& File)
+		{
+			return FPaths::GetPath(ModelPath) / File;
+		}
+
+		/** The textures a model names, by package path, and whether each is sRGB. */
+		TArray<TPair<FString, bool>> TexturesOf(const FModel& Model, const FString& ModelPath)
+		{
+			TArray<TPair<FString, bool>> Out;
+			for (const FModelMaterial& Material : Model.Materials)
+			{
+				const TPair<const FString*, bool> Named[] = { { &Material.BaseColorFile, true },
+					{ &Material.NormalFile, false }, { &Material.MetallicRoughnessFile, false },
+					{ &Material.OcclusionFile, false } };
+				for (const TPair<const FString*, bool>& File : Named)
+				{
+					if (!File.Key->IsEmpty())
+					{
+						Out.Emplace(Beside(ModelPath, *File.Key), File.Value);
+					}
+				}
+			}
+			return Out;
+		}
 
 		/** A texture of a material: the file beside the model, read as `bSrgb`. */
-		bool SetTexture(UMaterialInstanceDynamic& Material, const FString& PackageDir, const FString& ModelPath,
-			const FString& File, bool bSrgb, const TCHAR* Texture, const TCHAR* Use, FTextureCache& Cache, FString& Error)
+		bool SetTexture(UMaterialInstanceDynamic& Material, const FString& ModelPath, const FString& File, bool bSrgb,
+			const TCHAR* Texture, const TCHAR* Use, FAssetSet& Assets, FString& Error)
 		{
 			if (File.IsEmpty())
 			{
 				return true;
 			}
-			const FString Path = FPaths::GetPath(ModelPath) / File;
-			const FString Key = FString::Printf(TEXT("%s|%d"), *Path, bSrgb ? 1 : 0);
-			TStrongObjectPtr<UTexture2D>* Found = Cache.Find(Key);
-			if (!Found)
+			const FString Path = Beside(ModelPath, File);
+			FString Why;
+			UTexture2D* Read = Assets.Texture(Path, bSrgb, Why);
+			if (!Read)
 			{
-				FString Why;
-				UTexture2D* Read = ReadPngTexture(PackageDir / Path, bSrgb, Why);
-				if (!Read)
-				{
-					Error = FString::Printf(TEXT("%s: %s"), *Path, *Why);
-					return false;
-				}
-				Found = &Cache.Add(Key, TStrongObjectPtr<UTexture2D>(Read));
+				Error = FString::Printf(TEXT("%s: %s"), *Path, *Why);
+				return false;
 			}
-			Material.SetTextureParameterValue(Texture, Found->Get());
+			Material.SetTextureParameterValue(Texture, Read);
 			Material.SetScalarParameterValue(Use, 1);
 			return true;
 		}
 
 		/** The master material showing a model material with the model's own texture coordinates. */
-		UMaterialInstanceDynamic* MakeMaterial(const FString& PackageDir, const FString& ModelPath,
-			const FModelMaterial& Source, FTextureCache& Cache, FString& Error)
+		UMaterialInstanceDynamic* MakeMaterial(const FString& ModelPath, const FModelMaterial& Source,
+			FAssetSet& Assets, FString& Error)
 		{
 			UMaterialInstanceDynamic* Material = MakeMasterInstance(*GetTransientPackage());
 			if (!Material)
@@ -64,14 +83,14 @@ namespace ArchViz
 			Material->SetVectorParameterValue(TEXT("Color"), Source.BaseColor);
 			Material->SetScalarParameterValue(TEXT("Roughness"), Source.Roughness);
 			Material->SetScalarParameterValue(TEXT("Metallic"), Source.Metallic);
-			if (!SetTexture(*Material, PackageDir, ModelPath, Source.BaseColorFile, true, TEXT("BaseColorTexture"),
-					TEXT("UseBaseColorMap"), Cache, Error) ||
-				!SetTexture(*Material, PackageDir, ModelPath, Source.NormalFile, false, TEXT("NormalTexture"),
-					TEXT("UseNormalMap"), Cache, Error) ||
-				!SetTexture(*Material, PackageDir, ModelPath, Source.MetallicRoughnessFile, false,
-					TEXT("MetallicRoughnessTexture"), TEXT("UseMetallicRoughnessMap"), Cache, Error) ||
-				!SetTexture(*Material, PackageDir, ModelPath, Source.OcclusionFile, false,
-					TEXT("AmbientOcclusionTexture"), TEXT("UseAmbientOcclusionMap"), Cache, Error))
+			if (!SetTexture(*Material, ModelPath, Source.BaseColorFile, true, TEXT("BaseColorTexture"),
+					TEXT("UseBaseColorMap"), Assets, Error) ||
+				!SetTexture(*Material, ModelPath, Source.NormalFile, false, TEXT("NormalTexture"),
+					TEXT("UseNormalMap"), Assets, Error) ||
+				!SetTexture(*Material, ModelPath, Source.MetallicRoughnessFile, false,
+					TEXT("MetallicRoughnessTexture"), TEXT("UseMetallicRoughnessMap"), Assets, Error) ||
+				!SetTexture(*Material, ModelPath, Source.OcclusionFile, false,
+					TEXT("AmbientOcclusionTexture"), TEXT("UseAmbientOcclusionMap"), Assets, Error))
 			{
 				return nullptr;
 			}
@@ -172,24 +191,55 @@ namespace ArchViz
 		return Paths;
 	}
 
-	bool FModelSet::Add(const FString& PackageDir, const FString& Path, FString& Error)
+	bool FModelSet::Add(const FString& Path, FAssetSet& Assets, const TArray<FString>& GlassSlots, FString& Error)
 	{
-		TArray<uint8> Bytes;
-		if (!FFileHelper::LoadFileToArray(Bytes, *(PackageDir / Path)))
-		{
-			Error = FString::Printf(TEXT("cannot read %s"), *Path);
-			return false;
-		}
-		TUniquePtr<FEntry> Entry = MakeUnique<FEntry>();
+		const FModelSet* Before = Assets.ModelsBefore();
+		const TSharedPtr<FEntry> Old =
+			Before && Assets.Unchanged(Path) ? Before->Entries.FindRef(Path) : nullptr;
+		TSharedPtr<FEntry> Entry = MakeShared<FEntry>();
 		FString Why;
-		if (!ReadModelGlb(Bytes, Entry->Model, Why))
+		if (Old)
 		{
-			Error = FString::Printf(TEXT("%s: %s"), *Path, *Why);
-			return false;
+			Entry->Model = Old->Model;
+		}
+		else
+		{
+			Assets.CountRead(Path);
+			TArray<uint8> Bytes;
+			if (!FFileHelper::LoadFileToArray(Bytes, *(Assets.Folder() / Path)))
+			{
+				Error = FString::Printf(TEXT("cannot read %s"), *Path);
+				return false;
+			}
+			if (!ReadModelGlb(Bytes, Entry->Model, Why))
+			{
+				Error = FString::Printf(TEXT("%s: %s"), *Path, *Why);
+				return false;
+			}
+		}
+		// Taken whole while its textures and its glass are what they were.
+		if (Old && Old->GlassSlots == GlassSlots)
+		{
+			const TArray<TPair<FString, bool>> Named = TexturesOf(Old->Model, Path);
+			if (!Named.ContainsByPredicate(
+					[&](const TPair<FString, bool>& Texture) { return !Assets.Unchanged(Texture.Key); }))
+			{
+				// Each goes on to this load's set, for the load after it.
+				for (const TPair<FString, bool>& Texture : Named)
+				{
+					if (!Assets.Texture(Texture.Key, Texture.Value, Why))
+					{
+						Error = FString::Printf(TEXT("%s: %s: %s"), *Path, *Texture.Key, *Why);
+						return false;
+					}
+				}
+				Entries.Add(Path, Old);
+				return true;
+			}
 		}
 		for (const FModelMaterial& Source : Entry->Model.Materials)
 		{
-			UMaterialInstanceDynamic* Material = MakeMaterial(PackageDir, Path, Source, Textures, Why);
+			UMaterialInstanceDynamic* Material = MakeMaterial(Path, Source, Assets, Why);
 			if (!Material)
 			{
 				Error = FString::Printf(TEXT("%s: %s"), *Path, *Why);
@@ -203,6 +253,17 @@ namespace ArchViz
 			Error = FString::Printf(TEXT("%s: the engine cannot build a mesh from it"), *Path);
 			return false;
 		}
+		// Set here, before anything draws the mesh: a shared one is not changed.
+		Entry->GlassSlots = GlassSlots;
+		FStaticMeshRenderData* Data = Entry->Mesh->GetRenderData();
+		for (int32 S = 0; Data && Data->LODResources.Num() > 0 && S < Entry->Model.Sections.Num(); ++S)
+		{
+			if (GlassSlots.Contains(Entry->Model.Materials[Entry->Model.Sections[S].Material].Name) &&
+				Data->LODResources[0].Sections.IsValidIndex(S))
+			{
+				Data->LODResources[0].Sections[S].bCastShadow = false;
+			}
+		}
 		Entries.Add(Path, MoveTemp(Entry));
 		return true;
 	}
@@ -210,9 +271,10 @@ namespace ArchViz
 	bool FModelSet::Load(const FString& PackageDir, const FScene& Scene, TSharedPtr<FModelSet>& Out, FString& Error)
 	{
 		TSharedRef<FModelSet> Set = MakeShared<FModelSet>();
+		FAssetSet Assets(PackageDir, nullptr);
 		for (const FString& Path : Files(Scene))
 		{
-			if (!Set->Add(PackageDir, Path, Error))
+			if (!Set->Add(Path, Assets, {}, Error))
 			{
 				return false;
 			}
@@ -223,13 +285,13 @@ namespace ArchViz
 
 	const FModelSet::FEntry* FModelSet::Find(const FString& Path) const
 	{
-		const TUniquePtr<FEntry>* Found = Entries.Find(Path);
+		const TSharedPtr<FEntry>* Found = Entries.Find(Path);
 		return Found ? Found->Get() : nullptr;
 	}
 
 	const FModelSet::FEntry* FModelSet::FindByMesh(const UStaticMesh* Mesh) const
 	{
-		for (const TPair<FString, TUniquePtr<FEntry>>& Pair : Entries)
+		for (const TPair<FString, TSharedPtr<FEntry>>& Pair : Entries)
 		{
 			if (Pair.Value->Mesh.Get() == Mesh)
 			{

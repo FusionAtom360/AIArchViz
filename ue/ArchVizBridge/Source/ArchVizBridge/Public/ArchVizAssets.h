@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: MIT
+// The texture and model files behind a scene (T-669). A load takes from the
+// scene on screen what manifest.sha256 says is unchanged, and reads the rest.
+
+#pragma once
+
+#include "CoreMinimal.h"
+#include "Engine/Texture2D.h"
+#include "UObject/StrongObjectPtr.h"
+
+namespace ArchViz
+{
+	class FModelSet;
+	struct FMesh;
+
+	/**
+	 * What one load read, and took from the load before it. What it shares with
+	 * that load is never changed: the scene on screen draws it until the new
+	 * one is whole, and stays as it is when the load fails.
+	 */
+	class ARCHVIZBRIDGE_API FAssetSet
+	{
+	public:
+		/** For a load of `PackageDir`, which may take from `Before`. Reads the manifest. */
+		FAssetSet(const FString& PackageDir, TSharedPtr<const FAssetSet> Before);
+		FAssetSet(const FAssetSet&) = delete;
+		FAssetSet& operator=(const FAssetSet&) = delete;
+
+		/**
+		 * Whether the file's line in manifest.sha256 is what it was at the load
+		 * before. A file without a line is never unchanged.
+		 */
+		bool Unchanged(const FString& Path) const;
+
+		/** A PNG file of the package as a texture, one per file and use; null with `Why`. */
+		UTexture2D* Texture(const FString& Path, bool bSrgb, FString& Why);
+
+		/** The triangles of an element's GLB file; null with `Error`. */
+		TSharedPtr<const FMesh> Mesh(const FString& Path, FString& Error);
+
+		/** Notes that `Path` was read from disk. */
+		void CountRead(const FString& Path) { ReadFiles.Add(Path); }
+
+		/** The package paths of the texture and GLB files this load read. */
+		const TArray<FString>& Read() const { return ReadFiles; }
+
+		/** The folder loaded. */
+		const FString& Folder() const { return Dir; }
+
+		/** The models of the load before; null without one. */
+		const FModelSet* ModelsBefore() const;
+
+		/** Makes the next load read everything: the manifest moved under this one. */
+		void Forget() { Hashes.Empty(); }
+
+		/** The load is whole: lets go of the one before, and keeps its own models. */
+		void Finish(TSharedPtr<const FModelSet> InModels);
+
+	private:
+		const FString Dir;
+		TSharedPtr<const FAssetSet> Before;
+		/** The SHA-256 of each file, by package path, as manifest.sha256 gives it. */
+		TMap<FString, FString> Hashes;
+		/** By path and use. */
+		TMap<FString, TStrongObjectPtr<UTexture2D>> Textures;
+		TMap<FString, TSharedPtr<const FMesh>> Meshes;
+		TSharedPtr<const FModelSet> Models;
+		TArray<FString> ReadFiles;
+	};
+}

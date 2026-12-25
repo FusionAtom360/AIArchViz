@@ -2,6 +2,7 @@
 
 #include "ArchVizRuntime.h"
 
+#include "ArchVizAssets.h"
 #include "ArchVizLoadCommon.h"
 #include "Components/PrimitiveComponent.h"
 #include "ConstrainedDelaunay2.h"
@@ -272,7 +273,7 @@ namespace ArchViz
 		return ReadTexture(File, bSrgb, Why);
 	}
 
-	TSharedRef<FMaterialSet> FMaterialSet::Load(const FString& PackageDir, const FScene& Scene)
+	TSharedRef<FMaterialSet> FMaterialSet::Load(const FScene& Scene, FAssetSet& Assets)
 	{
 		TSharedRef<FMaterialSet> Out = MakeShared<FMaterialSet>();
 		for (const FMaterial& Material : Scene.Materials)
@@ -287,7 +288,7 @@ namespace ArchViz
 				for (const FMapSlot& Slot : MapSlots)
 				{
 					const FString* Path = Material.Textures.Find(Slot.Kind);
-					UTexture2D* Texture = Path ? ReadTexture(PackageDir / *Path, Slot.bSrgb, Why) : nullptr;
+					UTexture2D* Texture = Path ? Assets.Texture(*Path, Slot.bSrgb, Why) : nullptr;
 					if (Path && !Texture)
 					{
 						Look.bTextured = false;

@@ -4,6 +4,7 @@
 
 #include "ArchVizViewerLights.h"
 
+#include "ArchVizAssets.h"
 #include "ArchVizModel.h"
 #include "ArchVizRuntime.h"
 #include "Components/LightComponent.h"
@@ -178,7 +179,7 @@ struct AArchVizViewer::FPending
 	TWeakObjectPtr<AActor> Next;
 	ArchViz::FLoadResult Loading;
 	TUniquePtr<ArchViz::ISceneLoad> Load;
-	/** The manifest as it was before a reload; unset on a first load. */
+	/** The manifest as it was before the load; unset without one. */
 	TOptional<TPair<FString, FDateTime>> Before;
 	bool bAsReload = false;
 };
@@ -193,7 +194,6 @@ void AArchVizViewer::BeginLoad(const FString& PackageDir, bool bAsReload)
 		// A first load takes what the folder holds: there is no scene to keep.
 		Dir = PackageDir;
 		FromDocument.Empty();
-		return;
 	}
 	Pending->Before = Manifest(Dir);
 }
@@ -231,21 +231,23 @@ bool AArchVizViewer::StepLoad(FString& Error, bool* bStillWriting)
 		// The new scene is made beside the old one, which stays if it fails.
 		AActor* Next = GetWorld()->SpawnActor<AActor>();
 		Load.Next = Next;
-		Load.Load = ArchViz::MakeBufferLoader()->Begin(Dir, *Next, Load.Loading);
+		// A reload takes the unchanged files from the scene on screen (T-669).
+		Load.Load = ArchViz::MakeBufferLoader()->Begin(
+			Dir, *Next, Load.Loading, Load.bAsReload ? Result.Assets : nullptr);
 	}
 	const bool bStepped = Load.Load->Step(Error);
 	if (bStepped && !Load.Load->Done())
 	{
 		return true;
 	}
+#if WITH_DEV_AUTOMATION_TESTS
+	if (AfterRead)
+	{
+		AfterRead();
+	}
+#endif
 	if (Load.bAsReload)
 	{
-#if WITH_DEV_AUTOMATION_TESTS
-		if (AfterRead)
-		{
-			AfterRead();
-		}
-#endif
 		// Read while it was written, the files may be of two versions.
 		const TOptional<TPair<FString, FDateTime>> After = Manifest(Dir);
 		if (!After || After->Key != Load.Before->Key || After->Value != Load.Before->Value)
@@ -256,6 +258,17 @@ bool AArchVizViewer::StepLoad(FString& Error, bool* bStillWriting)
 	if (!bStepped)
 	{
 		return Fail();
+	}
+	// A first load takes a folder as it is. Written meanwhile, its files may
+	// not be what its manifest says, so none of them are kept for R.
+	if (!Load.bAsReload)
+	{
+		const TOptional<TPair<FString, FDateTime>> After = Manifest(Dir);
+		if (After.IsSet() != Load.Before.IsSet() ||
+			(After && (After->Key != Load.Before->Key || After->Value != Load.Before->Value)))
+		{
+			Load.Loading.Assets->Forget();
+		}
 	}
 	AActor* Next = Load.Next.Get();
 	ArchViz::FLoadResult Loading = MoveTemp(Load.Loading);

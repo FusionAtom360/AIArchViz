@@ -3,15 +3,13 @@
 // Nothing is derived from profiles or parameters. Collision is not made from
 // these meshes (12.1).
 
+#include "ArchVizAssets.h"
 #include "ArchVizLoadCommon.h"
 #include "ArchVizModel.h"
 #include "ArchVizRuntime.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/StaticMesh.h"
 #include "GameFramework/Actor.h"
-#include "StaticMeshResources.h"
-#include "Misc/FileHelper.h"
-#include "Misc/Paths.h"
 #include "ProceduralMeshComponent.h"
 
 namespace ArchViz
@@ -74,24 +72,44 @@ namespace ArchViz
 
 		/**
 		 * Shows each section whose slot the element gives a material in that
-		 * material (T-557). Glass sections cast no shadow, so sun and sky
-		 * light come through; the file's other users name the same slots.
+		 * material (T-557).
 		 */
 		void ApplySlots(UStaticMeshComponent& Component, const FElement& Element, const FModelSet::FEntry& Entry,
 			const FMaterialSet& Materials)
 		{
-			FStaticMeshRenderData* Data = Entry.Mesh->GetRenderData();
 			for (int32 S = 0; S < Entry.Model.Sections.Num(); ++S)
 			{
-				const FString* Id =
-					Element.MaterialSlots.Find(Entry.Model.Materials[Entry.Model.Sections[S].Material].Name);
-				if (Id && Materials.ApplyAt(Component, S, *Id) && Materials.IsGlass(*Id) && Data &&
-					Data->LODResources.Num() > 0 && Data->LODResources[0].Sections.IsValidIndex(S))
+				if (const FString* Id =
+						Element.MaterialSlots.Find(Entry.Model.Materials[Entry.Model.Sections[S].Material].Name))
 				{
-					Data->LODResources[0].Sections[S].bCastShadow = false;
-					Component.MarkRenderStateDirty();
+					Materials.ApplyAt(Component, S, *Id);
 				}
 			}
+		}
+
+		/**
+		 * The slot names of a model file that are glass for any of its elements,
+		 * sorted. Glass casts no shadow, so sun and sky light come through; the
+		 * file's users share its mesh, and name the same slots.
+		 */
+		TArray<FString> GlassSlots(const FScene& Scene, const FString& File, const FMaterialSet& Materials)
+		{
+			TArray<FString> Out;
+			for (const FElement& Element : Scene.Elements)
+			{
+				if (Element.Rotation >= 0 && Element.Mesh == File)
+				{
+					for (const TPair<FString, FString>& Slot : Element.MaterialSlots)
+					{
+						if (Materials.IsGlass(Slot.Value))
+						{
+							Out.AddUnique(Slot.Key);
+						}
+					}
+				}
+			}
+			Out.Sort();
+			return Out;
 		}
 
 		/** A model file's element: a static mesh component sharing the file's mesh, turned in quarter turns. */
@@ -117,8 +135,9 @@ namespace ArchViz
 		class FBufferLoad final : public ISceneLoad
 		{
 		public:
-			FBufferLoad(const FString& InPackageDir, AActor& InOwner, FLoadResult& InOut)
-				: PackageDir(InPackageDir), Owner(InOwner), Out(InOut)
+			FBufferLoad(const FString& InPackageDir, AActor& InOwner, FLoadResult& InOut,
+				TSharedPtr<const FAssetSet> InBefore)
+				: PackageDir(InPackageDir), Owner(InOwner), Out(InOut), Before(MoveTemp(InBefore))
 			{
 			}
 
@@ -131,7 +150,7 @@ namespace ArchViz
 				case EStage::Meshes:
 					return ReadMesh(Error);
 				case EStage::Materials:
-					Out.Materials = FMaterialSet::Load(PackageDir, Scene);
+					Out.Materials = FMaterialSet::Load(Scene, *Out.Assets);
 					Models = MakeShared<FModelSet>();
 					Next = Files.IsEmpty() ? EStage::Elements : EStage::Models;
 					At = 0;
@@ -181,6 +200,8 @@ namespace ArchViz
 
 			bool ReadSceneFile(FString& Error)
 			{
+				// The manifest is read before the files it names.
+				Out.Assets = MakeShared<FAssetSet>(PackageDir, MoveTemp(Before));
 				const bool bRead = ReadScene(PackageDir, Scene, Error);
 				Name = Scene.ProjectName;
 				if (!bRead)
@@ -209,23 +230,13 @@ namespace ArchViz
 				{
 					return true;
 				}
-				TArray<uint8> Bytes;
-				if (!FFileHelper::LoadFileToArray(Bytes, *(PackageDir / File)))
-				{
-					Error = FString::Printf(TEXT("cannot read %s"), *File);
-					return false;
-				}
-				if (!ReadGlb(Bytes, Meshes[I], Error))
-				{
-					Error = FString::Printf(TEXT("%s: %s"), *File, *Error);
-					return false;
-				}
-				return true;
+				Meshes[I] = Out.Assets->Mesh(File, Error);
+				return Meshes[I].IsValid();
 			}
 
 			bool ReadModel(FString& Error)
 			{
-				if (!Models->Add(PackageDir, Files[At], Error))
+				if (!Models->Add(Files[At], *Out.Assets, GlassSlots(Scene, Files[At], *Out.Materials), Error))
 				{
 					return false;
 				}
@@ -265,7 +276,7 @@ namespace ArchViz
 				UProceduralMeshComponent* Component = NewObject<UProceduralMeshComponent>(Actor);
 				Attach(*Actor, *Component, Element.Translation);
 				Out.Elements.Add(Element.Id, Component);
-				if (!FillMesh(*Component, Element, Meshes[I], Out))
+				if (!FillMesh(*Component, Element, *Meshes[I], Out))
 				{
 					Error = TEXT("the master material is missing from this build");
 					return false;
@@ -291,6 +302,7 @@ namespace ArchViz
 					Out.Proposed.Add(ProposedText(Line));
 				}
 				Out.Scene = MoveTemp(Scene);
+				Out.Assets->Finish(Out.Models);
 				Next = EStage::Done;
 				return true;
 			}
@@ -298,10 +310,11 @@ namespace ArchViz
 			const FString PackageDir;
 			AActor& Owner;
 			FLoadResult& Out;
+			TSharedPtr<const FAssetSet> Before;
 			EStage Next = EStage::Scene;
 			FScene Scene;
 			FString Name;
-			TArray<FMesh> Meshes;
+			TArray<TSharedPtr<const FMesh>> Meshes;
 			TArray<FString> Files;
 			TSharedPtr<FModelSet> Models;
 			/** The element or file of the stage that comes next. */
@@ -312,9 +325,10 @@ namespace ArchViz
 		class FBufferLoader final : public ISceneLoader
 		{
 		public:
-			virtual TUniquePtr<ISceneLoad> Begin(const FString& PackageDir, AActor& Owner, FLoadResult& Out) override
+			virtual TUniquePtr<ISceneLoad> Begin(const FString& PackageDir, AActor& Owner, FLoadResult& Out,
+				TSharedPtr<const FAssetSet> Before) override
 			{
-				return MakeUnique<FBufferLoad>(PackageDir, Owner, Out);
+				return MakeUnique<FBufferLoad>(PackageDir, Owner, Out, MoveTemp(Before));
 			}
 		};
 	}

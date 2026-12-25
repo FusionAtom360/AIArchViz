@@ -16,6 +16,8 @@ class UStaticMeshComponent;
 
 namespace ArchViz
 {
+	class FAssetSet;
+
 	/** A material of a model file: glTF's metallic-roughness set. */
 	struct FModelMaterial
 	{
@@ -76,6 +78,8 @@ namespace ArchViz
 			TStrongObjectPtr<UStaticMesh> Mesh;
 			/** One instance of the master material per section, shared by every user. */
 			TArray<TStrongObjectPtr<UMaterialInterface>> Materials;
+			/** The names of its materials whose sections are glass and cast no shadow (T-557). */
+			TArray<FString> GlassSlots;
 		};
 
 		/**
@@ -88,8 +92,12 @@ namespace ArchViz
 		/** The files `Load` reads, in its order. */
 		static TArray<FString> Files(const FScene& Scene);
 
-		/** Reads and builds one of them, as `Load` does (T-605). */
-		bool Add(const FString& PackageDir, const FString& Path, FString& Error);
+		/**
+		 * Reads and builds one of them, as `Load` does (T-605); `GlassSlots` are
+		 * sorted. What `Assets` says is unchanged is taken from the models of
+		 * the load before (T-669).
+		 */
+		bool Add(const FString& Path, FAssetSet& Assets, const TArray<FString>& GlassSlots, FString& Error);
 
 		/** The entry of a package path; null for a file the scene does not use. */
 		const FEntry* Find(const FString& Path) const;
@@ -101,8 +109,7 @@ namespace ArchViz
 		static void Show(UStaticMeshComponent& Component, const FEntry& Entry);
 
 	private:
-		TMap<FString, TUniquePtr<FEntry>> Entries;
-		/** Textures read once per file and use, whichever material names them. */
-		TMap<FString, TStrongObjectPtr<UTexture2D>> Textures;
+		/** An entry is shared with the next load while its files are unchanged, and never changed. */
+		TMap<FString, TSharedPtr<FEntry>> Entries;
 	};
 }

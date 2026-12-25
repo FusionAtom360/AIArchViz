@@ -7,6 +7,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "ArchVizModel.h"
+#include "ArchVizQuadGlb.h"
 #include "ArchVizViewer.h"
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Engine.h"
@@ -26,6 +27,66 @@
 #include "Misc/Paths.h"
 #include "StaticMeshResources.h"
 
+namespace ArchViz::Tests
+{
+	/**
+	 * A glTF quad `Width` by `Height` meters standing on its bottom edge, one
+	 * material, red or showing the image file `Skin` beside it.
+	 */
+	TArray<uint8> QuadGlb(float Width, float Height, const TCHAR* Skin, const TCHAR* Name)
+	{
+		const float Positions[] = { -Width / 2, 0, 0, Width / 2, 0, 0, Width / 2, Height, 0, -Width / 2, Height, 0 };
+		const float Normals[] = { 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1 };
+		const float Uvs[] = { 0, 1, 1, 1, 1, 0, 0, 0 };
+		const uint32 Indices[] = { 0, 1, 2, 0, 2, 3 };
+		TArray<uint8> Bin;
+		for (const auto& Part : { TConstArrayView<uint8>(reinterpret_cast<const uint8*>(Positions), sizeof(Positions)),
+				 TConstArrayView<uint8>(reinterpret_cast<const uint8*>(Normals), sizeof(Normals)),
+				 TConstArrayView<uint8>(reinterpret_cast<const uint8*>(Uvs), sizeof(Uvs)),
+				 TConstArrayView<uint8>(reinterpret_cast<const uint8*>(Indices), sizeof(Indices)) })
+		{
+			Bin.Append(Part.GetData(), Part.Num());
+		}
+		const FString Texture = Skin ? FString(TEXT("\"baseColorTexture\":{\"index\":0},")) : FString();
+		const FString Images = Skin
+			? FString::Printf(TEXT("\"textures\":[{\"source\":0}],\"images\":[{\"uri\":\"%s\"}],"), Skin)
+			: FString();
+		const FString Json = FString::Printf(
+			TEXT("{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],")
+			TEXT("\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1,\"TEXCOORD_0\":2},")
+			TEXT("\"indices\":3,\"material\":0}]}],")
+			TEXT("%s\"materials\":[{\"name\":\"%s\",\"pbrMetallicRoughness\":{%s\"baseColorFactor\":[1,0,0,1],")
+			TEXT("\"metallicFactor\":0,")
+			TEXT("\"roughnessFactor\":1}}],")
+			TEXT("\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":4,\"type\":\"VEC3\"},")
+			TEXT("{\"bufferView\":1,\"componentType\":5126,\"count\":4,\"type\":\"VEC3\"},")
+			TEXT("{\"bufferView\":2,\"componentType\":5126,\"count\":4,\"type\":\"VEC2\"},")
+			TEXT("{\"bufferView\":3,\"componentType\":5125,\"count\":6,\"type\":\"SCALAR\"}],")
+			TEXT("\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":48},")
+			TEXT("{\"buffer\":0,\"byteOffset\":48,\"byteLength\":48},{\"buffer\":0,\"byteOffset\":96,\"byteLength\":32},")
+			TEXT("{\"buffer\":0,\"byteOffset\":128,\"byteLength\":24}],\"buffers\":[{\"byteLength\":152}]}"),
+			*Images, Name, *Texture);
+		FTCHARToUTF8 Text(*Json);
+		TArray<uint8> Chunk(reinterpret_cast<const uint8*>(Text.Get()), Text.Length());
+		while (Chunk.Num() % 4)
+		{
+			Chunk.Add(' ');
+		}
+		TArray<uint8> Out;
+		const auto U32 = [&Out](uint32 V) { Out.Append(reinterpret_cast<const uint8*>(&V), 4); };
+		U32(0x46546C67);
+		U32(2);
+		U32(12 + 8 + Chunk.Num() + 8 + Bin.Num());
+		U32(Chunk.Num());
+		U32(0x4E4F534A);
+		Out.Append(Chunk);
+		U32(Bin.Num());
+		U32(0x004E4942);
+		Out.Append(Bin);
+		return Out;
+	}
+}
+
 namespace
 {
 	constexpr EAutomationTestFlags ModelFlags =
@@ -33,6 +94,8 @@ namespace
 
 	/** The declared size of the bench of fixtures/models/bench-package: 48 x 24 x 36 in, in cm. */
 	const FVector BenchSize(121.92, 60.96, 91.44);
+
+	using ArchViz::Tests::QuadGlb;
 
 	/** T-516's 2% tolerance (spec 10.2) on each side. */
 	bool Near(const FVector& Got, const FVector& Want)
@@ -108,54 +171,6 @@ namespace
 	FVector Extent(const UStaticMeshComponent& Component)
 	{
 		return Component.Bounds.BoxExtent * 2;
-	}
-
-	/** A glTF quad `Width` by `Height` meters standing on its bottom edge, one material. */
-	TArray<uint8> QuadGlb(float Width, float Height)
-	{
-		const float Positions[] = { -Width / 2, 0, 0, Width / 2, 0, 0, Width / 2, Height, 0, -Width / 2, Height, 0 };
-		const float Normals[] = { 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1 };
-		const float Uvs[] = { 0, 1, 1, 1, 1, 0, 0, 0 };
-		const uint32 Indices[] = { 0, 1, 2, 0, 2, 3 };
-		TArray<uint8> Bin;
-		for (const auto& Part : { TConstArrayView<uint8>(reinterpret_cast<const uint8*>(Positions), sizeof(Positions)),
-				 TConstArrayView<uint8>(reinterpret_cast<const uint8*>(Normals), sizeof(Normals)),
-				 TConstArrayView<uint8>(reinterpret_cast<const uint8*>(Uvs), sizeof(Uvs)),
-				 TConstArrayView<uint8>(reinterpret_cast<const uint8*>(Indices), sizeof(Indices)) })
-		{
-			Bin.Append(Part.GetData(), Part.Num());
-		}
-		const FString Json = FString::Printf(
-			TEXT("{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],")
-			TEXT("\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1,\"TEXCOORD_0\":2},")
-			TEXT("\"indices\":3,\"material\":0}]}],")
-			TEXT("\"materials\":[{\"pbrMetallicRoughness\":{\"baseColorFactor\":[1,0,0,1],\"metallicFactor\":0,")
-			TEXT("\"roughnessFactor\":1}}],")
-			TEXT("\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":4,\"type\":\"VEC3\"},")
-			TEXT("{\"bufferView\":1,\"componentType\":5126,\"count\":4,\"type\":\"VEC3\"},")
-			TEXT("{\"bufferView\":2,\"componentType\":5126,\"count\":4,\"type\":\"VEC2\"},")
-			TEXT("{\"bufferView\":3,\"componentType\":5125,\"count\":6,\"type\":\"SCALAR\"}],")
-			TEXT("\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":48},")
-			TEXT("{\"buffer\":0,\"byteOffset\":48,\"byteLength\":48},{\"buffer\":0,\"byteOffset\":96,\"byteLength\":32},")
-			TEXT("{\"buffer\":0,\"byteOffset\":128,\"byteLength\":24}],\"buffers\":[{\"byteLength\":152}]}"));
-		FTCHARToUTF8 Text(*Json);
-		TArray<uint8> Chunk(reinterpret_cast<const uint8*>(Text.Get()), Text.Length());
-		while (Chunk.Num() % 4)
-		{
-			Chunk.Add(' ');
-		}
-		TArray<uint8> Out;
-		const auto U32 = [&Out](uint32 V) { Out.Append(reinterpret_cast<const uint8*>(&V), 4); };
-		U32(0x46546C67);
-		U32(2);
-		U32(12 + 8 + Chunk.Num() + 8 + Bin.Num());
-		U32(Chunk.Num());
-		U32(0x4E4F534A);
-		Out.Append(Chunk);
-		U32(Bin.Num());
-		U32(0x004E4942);
-		Out.Append(Bin);
-		return Out;
 	}
 
 	FString VariantDir()

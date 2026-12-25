@@ -1785,3 +1785,17 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Not solved here:
   - The old scene stays until the new one is complete, so during a reload both are in video memory (peak 6.0 to 7.4 GB on the shop). For about 15 s after it the frames take 110 to 190 ms; then they are as fresh. T-669 reuses unchanged textures and models, which removes most of the second copy.
   - After reloads, up to about 940 MB more than a fresh load stays allocated. It is not textures, did not change in 90 s, and did not grow steadily from 3 to 10 reloads; the frame time was as fresh. Inferred, not proven: heaps D3D12 keeps after holding two scenes. Its pool defragmentation settings changed nothing.
+
+## DEC-421: What a reload takes from the scene on screen (T-669)
+- Date: 2026-12-25
+- Task or spike: T-669
+- Spec section: none changed. 11.3, 12.3.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - A file is unchanged when its line in manifest.sha256 has the hash it had at the last load. It is then not read again. The manifest is trusted: a file altered by hand without its line changing is not noticed.
+  - This holds for the textures, the model files and the GLB of each element (their triangles are kept, though the task names only textures and models). scene.json is always read, and every component is made again from it.
+  - A file without a line is read every time. A first load whose manifest changes while it reads keeps nothing for the next.
+  - A model is built again, from the triangles already read, when one of its textures changes or when scene.json makes other sections of it glass. Its shadow flags are now set when the mesh is built, never on a mesh the screen is drawing.
+  - Opening another folder reads it all.
+- Measured on a copy of the owner's shop project (same machine and probe as DEC-406), 5 reloads of an unchanged package: each takes 0.1 to 0.2 s; video memory stays at 4173 MB with a peak of 4409 MB, against 4408 MB for the fresh load.
+- Not solved here: after a reload the frames still take about 105 ms (fresh: 40 ms) for about 12 s, then are as fresh. Video memory does not grow then, so DEC-406's second copy was not the only cause. Inferred, not proven: every component is new, and the engine works out the lighting again.
