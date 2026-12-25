@@ -16,6 +16,7 @@ use archviz_core::{Document, Length, Uuid, VariantKind, WallSide, format_length}
 use crate::camera::{Camera, P3, V3, cross, dot};
 
 pub mod meshes;
+mod openings;
 pub(crate) mod strike;
 
 use meshes::{Drawn, Meshes};
@@ -229,7 +230,11 @@ impl Model {
                         }
                     }
                 }
-                let colors = paint(doc, s.id, s.kind, &triangles);
+                let colors = paint(doc, s.id, s.kind, &triangles)
+                    .into_iter()
+                    .zip(openings::own_colors(doc, &s))
+                    .map(|(given, own)| given.or(own))
+                    .collect();
                 Item {
                     id: s.id,
                     kind: s.kind,

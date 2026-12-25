@@ -430,4 +430,35 @@ fn the_view_reads_the_open_projects_library() {
     assert_eq!(library, expected);
 }
 
+/// T-623: a window's frame and sash are drawn in their catalog white, not in
+/// the blue of its glass.
+#[test]
+fn a_window_frame_is_white_and_its_glass_blue() {
+    use crate::test_support::document;
+    use crate::test_support::doors::{add_opening, door_room};
+    let (_, mut app) = door_room("viewer-window");
+    let window = add_opening(&mut app, Direction::NegX, 5, 4, StyleRequest::Slider2);
+    let doc = document(&app);
+    let mut v = Viewer::new();
+    v.refresh(1, || doc);
+    alone(&mut v, window, FRONT);
+    let Some(rs) = gpu() else { return };
+    let picture = Picture::of(&mut v, &rs);
+    let (lo, hi) = item(&v, window).span.expect("a box");
+    let [lo, hi] = [lo, hi].map(|p| p.map(|v| v as i64));
+    let white = |p: Pixel| p[0] > 150 && p[0].abs_diff(p[2]) < 15;
+    let at = |x: i64, z: i64| picture.at([x, lo[1], z]);
+    let middle = (lo[2] + hi[2]) / 2;
+    // The 1 1/2 in jamb, the 2 in sill member and the sash stile inside the
+    // jamb.
+    let jamb = at(lo[0] + 3 * IN / 4, middle);
+    let sill = at((lo[0] + hi[0]) / 2 - 10 * IN, lo[2] + IN);
+    let sash = at(lo[0] + 9 * IN / 4, middle);
+    for (name, p) in [("jamb", jamb), ("sill", sill), ("sash", sash)] {
+        assert!(white(p), "{name} {p:?}");
+    }
+    let glass = at(lo[0] + (hi[0] - lo[0]) / 4, middle);
+    assert!(glass[2] > glass[0].saturating_add(30), "glass {glass:?}");
+}
+
 mod budget;

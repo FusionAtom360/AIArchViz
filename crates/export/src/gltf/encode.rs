@@ -56,6 +56,9 @@ pub struct Solid {
     pub kind: &'static str,
     pub name: String,
     pub faces: Vec<Face>,
+    /// The opening model slot of each face; empty for an element with no
+    /// opening model.
+    pub slots: Vec<&'static str>,
 }
 
 /// Every element with a mesh, in GLB node order; datums have none.
@@ -79,7 +82,16 @@ pub(super) fn to_solids(elements: Vec<Element>) -> Result<Vec<Solid>, GltfError>
                 Ok(Face { points, triangles })
             })
             .collect::<Result<Vec<Face>, GltfError>>()?;
+        // The faces of an opening model are its slots' in order.
+        let slots = e.opening.map_or_else(Vec::new, |o| {
+            o.model
+                .slots
+                .iter()
+                .flat_map(|s| s.solids.iter().flatten().map(|_| s.name))
+                .collect()
+        });
         out.push(Solid {
+            slots,
             id: e.id,
             kind: e.kind,
             name: e.name,
