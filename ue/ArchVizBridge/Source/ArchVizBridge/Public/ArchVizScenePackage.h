@@ -83,8 +83,14 @@ namespace ArchViz
 		double Lumens = 0;
 		double Kelvin = 0;
 		FVector Position = FVector::ZeroVector;
-		/** The light names an IES profile; the package holds none (Q-122). */
+		/** The light names an IES profile. */
 		bool bIes = false;
+		/** The profile's package path, `assets/<sha256>.ies`; empty without one. */
+		FString Ies;
+		/** The loader gave the light its profile. */
+		bool bIesApplied = false;
+		/** Quarter turns counterclockwise of a fixture with a profile (DEC-456). */
+		int32 Turns = 0;
 		/** The whole beam angle of a spot light, when scene.json gives one. */
 		TOptional<double> ConeDegrees;
 		/** A rect light's extent along world X and Y, when scene.json gives it. */
@@ -273,7 +279,7 @@ namespace ArchViz
 
 	/**
 	 * The lines of the Proposed list (spec 12.4): each Proposed item, then
-	 * each Generated model and material, then each IES profile left out.
+	 * each Generated model and material, then each IES profile not applied.
 	 */
 	ARCHVIZBRIDGE_API TArray<FProposedLine> ProposedLines(const FScene& Scene);
 

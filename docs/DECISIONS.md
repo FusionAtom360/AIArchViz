@@ -2160,3 +2160,20 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Spec section: 10.1. docs/SPEC.md is not edited. The T-551 zone is unchanged.
 - Status: Proposed.
 - Decision: an upright bar pull, 9 in between two round mounts, on the front face only, centered on the stile away from the slide side and level with the middle rail. It stands 1 5/8 in proud of the leaf, past the zone's depth, as the hanger straps do; no clearance report changes. It slides with the leaf, and a door drawn without its rail keeps it.
+
+## DEC-456: IES profiles in the project, the package and the viewer (T-643)
+- Date: 2026-12-25
+- Task or spike: T-643
+- Spec section: 11.3, which names no place for the files; 6, 12.4. docs/SPEC.md is not edited.
+- Status: Proposed. Waits for the owner. Built as recommended under the owner's standing permission while away ("you may adhere to worker recommendations as long as you log them in chat").
+- Decision:
+  - A profile is an asset of kind `light_profile`, stored in the project library as `<sha256>.ies`, as the file is. The command `import_light_profile` adds it and sets `light.ies` of the fixtures it names; the CLI subcommand is `import-light-profile`. The assistant is not offered it (10.4: only the user gives a file and its license). The app has no control for it yet (Q-516).
+  - The importer takes LM-63 files with TILT=NONE and Type C photometry whose angles cover what their symmetry needs. Anything else is refused with the reason.
+  - The package holds `assets/<sha256>.ies`, byte for byte, listed in manifest.sha256, only when the asset may be packaged (10.4); else the fixture is on the Proposed list and the viewer keeps its plain beam. `lights[].ies` names the file by its content hash, as before. A light with a profile on a turned fixture also has `quarter_turns` (1 to 3); the field is otherwise absent.
+  - The viewer reads the file itself (LM-63 reader in the plugin) and makes a `UTextureLightProfile` at run time, without the editor. The engine's `FIESConverter` is not used: it stops the program on a file with no horizontal angles and carries the last value past the file's vertical angles.
+  - The light gives off the document's lumens in total, and the profile says only where they go: the file's candela are relative. The component stays in lumens and the texture's multiplier is 4π divided by the steradians the normalized profile covers.
+  - A light with a profile is a point light, whatever its kind: the profile is the whole distribution. Its cone angle and a strip's emitter size are not used, so a strip with a profile casts the shadows of a point.
+  - The 0 degree vertical angle points down. The 0 degree horizontal plane points east at no turn and turns with the fixture; horizontal angles run counterclockwise seen from above.
+  - A file that cannot be read leaves the light as it is and "IES profile: not applied" on the list. A file that differs from the manifest refuses the package (DEC-446).
+- Rejected: the engine's lumens times the profile's own factor (a narrow downlight gets a small part of its lumens); the file's brightness instead of the document's lumens (12.4, T-643); keeping spot and rect lights (the cone and the emitter cut or bend the measured distribution); storing a rewritten file (11.3 copies library files byte for byte).
+- Spike result (2026-12-26): a packaged build (`cargo xtask ue-build`) makes the profile texture at run time; `ArchViz.IesProbe` there logged a point light with its profile and 900 lumens, and the pictures are in target/owner-review/T-643/.

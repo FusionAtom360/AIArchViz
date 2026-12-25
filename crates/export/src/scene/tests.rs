@@ -12,6 +12,7 @@ mod color_temperature;
 mod fixtures;
 mod lighting;
 mod mount;
+mod profiles;
 mod proxies;
 mod textures;
 

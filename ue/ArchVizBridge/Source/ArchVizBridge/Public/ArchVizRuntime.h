@@ -15,6 +15,7 @@ class ULightComponent;
 class UMaterialInstanceDynamic;
 class UPrimitiveComponent;
 class USceneComponent;
+class UTextureLightProfile;
 
 namespace ArchViz
 {
@@ -40,10 +41,13 @@ namespace ArchViz
 
 	/**
 	 * One light component per light of the scene, by fixture id, on the
-	 * fixture's actor in `Actors`, or on `Owner` when it has none there.
+	 * fixture's actor in `Actors`, or on `Owner` when it has none there. A
+	 * light with a profile in `Profiles` is a point light shaped by it,
+	 * whatever its kind (DEC-456).
 	 */
 	ARCHVIZBRIDGE_API void AddLights(AActor& Owner, const FScene& Scene,
-		TMap<FString, ULightComponent*>& Out, const TMap<FString, AActor*>& Actors = {});
+		TMap<FString, ULightComponent*>& Out, const TMap<FString, AActor*>& Actors = {},
+		const TMap<FString, UTextureLightProfile*>& Profiles = {});
 
 	/**
 	 * Stops each light's own fixture casting shadows: the light sits on one of

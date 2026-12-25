@@ -10,6 +10,7 @@ use archviz_core::ContentHash;
 #[derive(Debug, Default)]
 pub struct Checked {
     pub(super) pngs: BTreeSet<String>,
+    pub(super) profiles: BTreeSet<String>,
     pub(super) models: BTreeMap<String, ModelFacts>,
 }
 
@@ -17,6 +18,7 @@ impl Checked {
     /// Drops what is known of one file, so the next build reads it.
     pub fn forget(&mut self, hash: &ContentHash) {
         self.pngs.remove(hash.as_str());
+        self.profiles.remove(hash.as_str());
         self.models.remove(hash.as_str());
     }
 }

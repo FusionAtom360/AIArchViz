@@ -395,7 +395,7 @@ fn one_rendering_per_command_kind() {
     rows.extend(table_d::table_d(&mut doc));
     let covered: BTreeSet<String> = rows.iter().map(|(a, _)| a.kind().to_string()).collect();
     assert_eq!(covered, all_kinds());
-    assert_eq!(covered.len(), 51);
+    assert_eq!(covered.len(), 52);
     for (action, expected) in rows {
         let (text, c, after) = echo(&doc, action);
         assert_eq!(text, expected, "{}", c.action.kind());

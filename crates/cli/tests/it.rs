@@ -10,6 +10,7 @@ mod context_budget;
 mod export;
 mod fixtures;
 mod host;
+mod light_profiles;
 mod log_failure;
 mod materials;
 mod models;

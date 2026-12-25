@@ -198,6 +198,23 @@ impl<'a> Names<'a> {
             Action::SetMaterial(a) => self.set_material(a),
             Action::ReplaceAsset(a) => self.replace_asset(a),
             Action::SetOccurrenceType(a) => self.set_occurrence_type(a),
+            Action::ImportLightProfile(a) => {
+                let carried = a.asset.may_package == Some(true)
+                    && package_form(Some(&a.asset)) == PackageForm::Model;
+                let fixtures: Vec<String> =
+                    a.fixtures.iter().map(|id| self.entity(*id, 0)).collect();
+                format!(
+                    "Import a light profile for {}, license {:?} ({}); {}",
+                    fixtures.join(", "),
+                    a.asset.license,
+                    class_words(a.asset.license_class),
+                    if carried {
+                        "its file goes into exports"
+                    } else {
+                        "its file stays out of exports (the lights keep their plain beam there)"
+                    }
+                )
+            }
             Action::ImportModel(a) => {
                 let carried = a.asset.may_package == Some(true)
                     && package_form(Some(&a.asset)) == PackageForm::Model;

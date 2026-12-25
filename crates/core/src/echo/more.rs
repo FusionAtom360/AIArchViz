@@ -126,6 +126,8 @@ impl<'a> Names<'a> {
                     .map(|(id, _)| *id)
                     .collect(),
             ),
+            // ReplaceAsset refuses one.
+            AssetKind::LightProfile => ("light profile", Vec::new()),
         };
         let names: BTreeSet<String> = users.iter().map(|id| self.entity(*id, 0)).collect();
         let mut text = format!("Reload the {what} of {} from its changed file", join(names));

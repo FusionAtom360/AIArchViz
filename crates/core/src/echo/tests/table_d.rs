@@ -2,6 +2,8 @@
 //! the first needs.
 
 use super::*;
+use crate::document::{Asset, AssetKind, AssetProvenance, LicenseClass, Light, LightKind};
+use crate::import_light_profile::ImportLightProfile;
 use crate::rename::RenameEntity;
 use crate::replace_asset::ReplaceAsset;
 use crate::set_type::SetOccurrenceType;
@@ -22,6 +24,28 @@ pub(super) fn second_type(doc: &mut Document) {
 
 /// Adds the viewpoint the rows change, which only this table's test has.
 pub(super) fn table_d(doc: &mut Document) -> Vec<(Action, &'static str)> {
+    if let Some(saw) = doc.occurrences.get_mut(&SAW) {
+        saw.light = Some(Light {
+            kind: LightKind::Spot,
+            lumens: prop_value(800),
+            kelvin: prop_value(2700),
+            cone: None,
+            ies: None,
+        });
+    }
+    let profile = Asset {
+        content_hash: ContentHash::from_digest([5; 32]),
+        source_url: None,
+        license: "Maker's terms".into(),
+        fidelity: Fidelity::Library,
+        converter_log: Vec::new(),
+        license_class: LicenseClass::Commercial,
+        license_override_note: None,
+        may_package: None,
+        provenance: AssetProvenance::default(),
+        kind: AssetKind::LightProfile,
+        maps: Default::default(),
+    };
     let at = Point {
         x: l(12 * IN),
         y: l(24 * IN),
@@ -94,6 +118,14 @@ pub(super) fn table_d(doc: &mut Document) -> Vec<(Action, &'static str)> {
         (
             Action::SetWalkStart(SetWalkStart { bookmark: None }),
             "Clear the walk start",
+        ),
+        (
+            Action::ImportLightProfile(Box::new(ImportLightProfile {
+                asset: profile,
+                fixtures: vec![SAW],
+            })),
+            "Import a light profile for EQ-001, license \"Maker's terms\" (commercial); its file \
+             stays out of exports (the lights keep their plain beam there)",
         ),
         (
             Action::SetOccurrenceType(SetOccurrenceType {

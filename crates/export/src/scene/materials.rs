@@ -6,7 +6,7 @@ use archviz_core::{Fixture, Reason, quarter_turns};
 
 /// The reason and text of an asset's entry, if it has one: it exports in its
 /// Proxy form, or its license class is Unknown (10.4, DEC-140).
-fn license_item(
+pub(super) fn license_item(
     form: PackageForm,
     asset: Option<&archviz_core::Asset>,
     proxy: &str,
@@ -35,6 +35,7 @@ fn license_item(
 /// Unknown license (10.4).
 pub(super) fn package_proposed_items(doc: &Document) -> Result<Vec<RequiredParameter>, SceneError> {
     let mut items = proposed_items(doc)?;
+    items.extend(profiles::profile_items(doc));
     let mut add = |collection: &str, entity, field: &str, (reason, text): (Reason, String)| {
         items.push(RequiredParameter {
             collection: collection.to_string(),
@@ -197,7 +198,11 @@ pub(super) fn lights(doc: &Document) -> Result<Vec<SceneLight>, SceneError> {
         };
         let turns = quarter_turns(doc, *id).map_err(GltfError::Geometry)?;
         let size = size.map(|[x, y]| if turns % 2 == 0 { [x, y] } else { [y, x] });
+        // Only a profile's horizontal angles need to know how the fixture is
+        // turned.
+        let quarter_turns = (l.ies.is_some() && turns % 4 != 0).then_some(turns % 4);
         out.push(SceneLight {
+            quarter_turns,
             cone_degrees: l.cone.as_ref().map(|c| c.value),
             size,
             id: *id,

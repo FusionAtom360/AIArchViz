@@ -40,6 +40,7 @@ mod element;
 mod errors;
 mod materials;
 mod models;
+mod profiles;
 mod types;
 
 /// The scene.json format version.
@@ -72,6 +73,11 @@ pub enum SceneError {
     /// A texture file a packaged material needs cannot go into the package.
     TextureFile {
         material: String,
+        hash: ContentHash,
+        problem: TextureFileProblem,
+    },
+    /// A light profile file that goes into the package cannot.
+    ProfileFile {
         hash: ContentHash,
         problem: TextureFileProblem,
     },
@@ -149,6 +155,19 @@ impl fmt::Display for SceneError {
                 let hex = hash.as_str().strip_prefix("sha256:");
                 let file = format!("{}.png", hex.unwrap_or(hash.as_str()));
                 write!(f, "material {material:?}: texture file {file} {why}")
+            }
+            SceneError::ProfileFile { hash, problem } => {
+                let why = match problem {
+                    TextureFileProblem::Missing => "is not in the project library",
+                    TextureFileProblem::HashMismatch => "does not hash to its name",
+                    TextureFileProblem::NotPng => "is not a profile",
+                };
+                let hex = hash.as_str().strip_prefix("sha256:");
+                write!(
+                    f,
+                    "light profile file {}.ies {why}",
+                    hex.unwrap_or(hash.as_str())
+                )
             }
             SceneError::ModelFile {
                 element_type,

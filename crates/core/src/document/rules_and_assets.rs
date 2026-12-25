@@ -144,7 +144,7 @@ fn is_model(k: &AssetKind) -> bool {
     *k == AssetKind::Model
 }
 
-/// The two kinds of asset (10).
+/// The kinds of asset (10).
 #[derive(Debug, Clone, Copy, Default, PartialEq, Eq, Serialize, Deserialize, JsonSchema)]
 #[serde(rename_all = "snake_case")]
 pub enum AssetKind {
@@ -153,6 +153,8 @@ pub enum AssetKind {
     Model,
     /// The image maps a material references.
     TextureSet,
+    /// An IES light profile a light references (11.3, 12.4).
+    LightProfile,
 }
 
 /// The kind of a texture map (10).

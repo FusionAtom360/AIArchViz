@@ -2,6 +2,7 @@
 
 #include "ArchVizAssets.h"
 
+#include "ArchVizIes.h"
 #include "ArchVizRuntime.h"
 #include "ArchVizScenePackage.h"
 #include "HAL/FileManager.h"
@@ -81,6 +82,31 @@ namespace ArchViz
 		if (Made)
 		{
 			Textures.Add(Key, TStrongObjectPtr<UTexture2D>(Made));
+		}
+		return Made;
+	}
+
+	UTextureLightProfile* FAssetSet::Profile(const FString& Path, FString& Why)
+	{
+		if (const TStrongObjectPtr<UTextureLightProfile>* Found = Profiles.Find(Path))
+		{
+			return Found->Get();
+		}
+		if (const TStrongObjectPtr<UTextureLightProfile>* Kept =
+				Unchanged(Path) ? Before->Profiles.Find(Path) : nullptr)
+		{
+			return Profiles.Add(Path, *Kept).Get();
+		}
+		CountRead(Path);
+		TArray<uint8> Bytes;
+		if (!ReadFile(Path, Bytes, Why))
+		{
+			return nullptr;
+		}
+		UTextureLightProfile* Made = MakeIesTexture(Bytes, Why);
+		if (Made)
+		{
+			Profiles.Add(Path, TStrongObjectPtr<UTextureLightProfile>(Made));
 		}
 		return Made;
 	}

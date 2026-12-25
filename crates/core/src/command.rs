@@ -33,6 +33,7 @@ use crate::document::{
     Opening, OpeningEdge, OpeningKind, Placement, Reference, Source, Sourced, Storey, ViolationKey,
 };
 use crate::identity::Uuid;
+use crate::import_light_profile::ImportLightProfile;
 use crate::import_material::ImportMaterial;
 use crate::import_model::ImportModel;
 use crate::length::Length;

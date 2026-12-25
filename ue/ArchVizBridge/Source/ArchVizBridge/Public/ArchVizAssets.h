@@ -7,6 +7,7 @@
 
 #include "CoreMinimal.h"
 #include "Engine/Texture2D.h"
+#include "Engine/TextureLightProfile.h"
 #include "UObject/StrongObjectPtr.h"
 
 namespace ArchViz
@@ -56,13 +57,16 @@ namespace ArchViz
 		/** A PNG file of the package as a texture, one per file and use; null with `Why`. */
 		UTexture2D* Texture(const FString& Path, bool bSrgb, FString& Why);
 
+		/** An IES file of the package as a light profile, one per file; null with `Why`. */
+		UTextureLightProfile* Profile(const FString& Path, FString& Why);
+
 		/** The triangles of an element's GLB file; null with `Error`. */
 		TSharedPtr<const FMesh> Mesh(const FString& Path, FString& Error);
 
 		/** Notes that `Path` was read from disk. */
 		void CountRead(const FString& Path) { ReadFiles.Add(Path); }
 
-		/** The package paths of the texture and GLB files this load read. */
+		/** The package paths of the texture, profile and GLB files this load read. */
 		const TArray<FString>& Read() const { return ReadFiles; }
 
 		/** The folder loaded. */
@@ -84,6 +88,8 @@ namespace ArchViz
 		TMap<FString, FString> Hashes;
 		/** By path and use. */
 		TMap<FString, TStrongObjectPtr<UTexture2D>> Textures;
+		/** By path. */
+		TMap<FString, TStrongObjectPtr<UTextureLightProfile>> Profiles;
 		TMap<FString, TSharedPtr<const FMesh>> Meshes;
 		TSharedPtr<const FModelSet> Models;
 		TArray<FString> ReadFiles;

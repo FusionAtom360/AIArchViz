@@ -2615,3 +2615,9 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - A: both faces alike (DEC-499).
   - B: grooves inside and raised panels outside.
 - Recommendation: A.
+
+## Q-516: Where does the app let the user give a fixture its IES file? (T-643) (status: Proposed (owner away: recommended taken))
+- Context: T-643 says "importing an IES file stores it as an asset" and names no control. A control in the app needs a mockup the owner reviews.
+  - (a) the command and the CLI subcommand now; the app control as its own task with a mockup;
+  - (b) a button in the fixture inspector now, without a mockup review.
+- Recommendation: (a). Taken: the app has no control until the owner asks for the task.

@@ -235,7 +235,7 @@
       "type": "object"
     },
     "AssetKind": {
-      "description": "The two kinds of asset (10).",
+      "description": "The kinds of asset (10).",
       "oneOf": [
         {
           "const": "model",
@@ -245,6 +245,11 @@
         {
           "const": "texture_set",
           "description": "The image maps a material references.",
+          "type": "string"
+        },
+        {
+          "const": "light_profile",
+          "description": "An IES light profile a light references (11.3, 12.4).",
           "type": "string"
         }
       ]
@@ -1598,6 +1603,31 @@
             },
             "kind": {
               "const": "replace_asset",
+              "type": "string"
+            }
+          },
+          "required": [
+            "kind",
+            "args",
+            "id",
+            "idempotency_key"
+          ],
+          "type": "object"
+        },
+        {
+          "additionalProperties": false,
+          "properties": {
+            "args": {
+              "$ref": "#/$defs/ImportLightProfile"
+            },
+            "id": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "idempotency_key": {
+              "$ref": "#/$defs/Uuid"
+            },
+            "kind": {
+              "const": "import_light_profile",
               "type": "string"
             }
           },
@@ -3325,6 +3355,28 @@
         "node_b"
       ],
       "type": "string"
+    },
+    "ImportLightProfile": {
+      "additionalProperties": false,
+      "description": "Adds a light profile and sets it as the profile of each named fixture.",
+      "properties": {
+        "asset": {
+          "$ref": "#/$defs/Asset",
+          "description": "The profile asset: its file by content hash, license, packaging\npermission and the converter log with the source note."
+        },
+        "fixtures": {
+          "description": "The fixtures (occurrences with a light) that get the profile; at\nleast one, each once.",
+          "items": {
+            "$ref": "#/$defs/Uuid"
+          },
+          "type": "array"
+        }
+      },
+      "required": [
+        "asset",
+        "fixtures"
+      ],
+      "type": "object"
     },
     "ImportMaterial": {
       "additionalProperties": false,

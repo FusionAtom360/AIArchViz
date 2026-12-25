@@ -15,6 +15,7 @@ pub(super) enum Request {
     ImportSelections(selections::ImportSelectionsRequest),
     ImportMaterial(materials::ImportMaterialRequest),
     ImportModel(models::ImportModelRequest),
+    ImportLightProfile(light_profiles::ImportLightProfileRequest),
 }
 
 /// Parses the request of a subcommand other than `new`, before the project
@@ -43,6 +44,7 @@ pub(super) fn parse_request(sub: &str, stdin: &str) -> Result<Request, CliError>
         "import-selections" => Request::ImportSelections(parse(stdin)?),
         "import-material" => Request::ImportMaterial(parse(stdin)?),
         "import-model" => Request::ImportModel(parse(stdin)?),
+        "import-light-profile" => Request::ImportLightProfile(parse(stdin)?),
         other => return Err(bad(format!("unknown subcommand {other:?}; {USAGE}"))),
     })
 }
@@ -149,6 +151,7 @@ pub(super) fn execute(
         Request::ImportSelections(req) => selections::import(project, req, host),
         Request::ImportMaterial(req) => import_material(project, req, host),
         Request::ImportModel(req) => models::import_model(project, req, host),
+        Request::ImportLightProfile(req) => light_profiles::import(project, req, host),
         Request::RequiredParameters => {
             let doc = project.history.document();
             let parameters = required_parameters(doc)

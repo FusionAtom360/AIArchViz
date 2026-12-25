@@ -15,6 +15,7 @@ mod exports;
 mod fit;
 pub mod gate;
 pub mod host;
+pub mod light_profiles;
 pub mod materials;
 pub mod models;
 pub mod package;
@@ -296,7 +297,7 @@ fn fallback_response(message: &str) -> String {
     })
 }
 
-const USAGE: &str = "usage: archviz <new|apply|propose|commit|undo|redo|query|solve|validate|required-parameters|export|import-selections|import-material|import-model> <project-folder>";
+const USAGE: &str = "usage: archviz <new|apply|propose|commit|undo|redo|query|solve|validate|required-parameters|export|import-selections|import-material|import-model|import-light-profile> <project-folder>";
 
 fn bad(message: String) -> CliError {
     CliError::new(ErrorCode::BadRequest, message)

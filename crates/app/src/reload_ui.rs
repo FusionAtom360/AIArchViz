@@ -230,6 +230,7 @@ fn plan(doc: &Document, id: Uuid, directx: bool) -> Result<(String, Again), Stri
             };
             Ok((material.name.clone(), Again::Textures(Box::new(given))))
         }
+        AssetKind::LightProfile => Err("a light profile is imported again".to_string()),
     }
 }
 
@@ -262,6 +263,7 @@ impl App {
         let there = match kind {
             AssetKind::Model => source.path.is_file(),
             AssetKind::TextureSet => source.path.is_dir(),
+            AssetKind::LightProfile => false,
         };
         there.then_some(source)
     }
@@ -291,6 +293,7 @@ impl App {
                     AssetKind::TextureSet => {
                         dialog.set_title("Reload the textures from").pick_folder()
                     }
+                    AssetKind::LightProfile => None,
                 };
                 picked.map(|path| Source {
                     path,

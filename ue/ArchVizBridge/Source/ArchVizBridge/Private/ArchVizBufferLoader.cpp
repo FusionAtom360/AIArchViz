@@ -320,10 +320,36 @@ namespace ArchViz
 				return true;
 			}
 
+			/** The profile of each light that has a readable one, by light id. */
+			TMap<FString, UTextureLightProfile*> ReadProfiles()
+			{
+				TMap<FString, UTextureLightProfile*> Profiles;
+				for (FLight& Light : Scene.Lights)
+				{
+					if (Light.Ies.IsEmpty())
+					{
+						continue;
+					}
+					// One that cannot be read leaves the light as it is and
+					// stays on the list as not applied.
+					FString Why;
+					if (UTextureLightProfile* Profile = Out.Assets->Profile(Light.Ies, Why))
+					{
+						Profiles.Add(Light.Id, Profile);
+						Light.bIesApplied = true;
+					}
+					else
+					{
+						UE_LOG(LogTemp, Warning, TEXT("ArchViz: %s not applied: %s"), *Light.Ies, *Why);
+					}
+				}
+				return Profiles;
+			}
+
 			bool Finish(FString& Error)
 			{
 				AddCollision(Owner, Scene, Out.Solids, Out.Actors);
-				AddLights(Owner, Scene, Out.Lights, Out.Actors);
+				AddLights(Owner, Scene, Out.Lights, Out.Actors, ReadProfiles());
 				StopFixtureShadows(Scene, Out.Elements);
 				ApplyTilts(Scene, Out);
 				if (!MakeGlows(Scene, *Out.Models, Out.Elements, Out.Glows))

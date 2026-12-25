@@ -11,6 +11,7 @@
 #include "Components/RectLightComponent.h"
 #include "Components/SpotLightComponent.h"
 #include "Engine/CollisionProfile.h"
+#include "Engine/TextureLightProfile.h"
 #include "GameFramework/Actor.h"
 #include "Materials/MaterialInstanceDynamic.h"
 #include "IImageWrapper.h"
@@ -108,13 +109,15 @@ namespace ArchViz
 	}
 
 	void AddLights(AActor& Owner, const FScene& Scene, TMap<FString, ULightComponent*>& Out,
-		const TMap<FString, AActor*>& Actors)
+		const TMap<FString, AActor*>& Actors, const TMap<FString, UTextureLightProfile*>& Profiles)
 	{
 		for (const FLight& Light : Scene.Lights)
 		{
 			AActor& Actor = Holder(Owner, Actors, Light.Id);
 			ULocalLightComponent* Component = nullptr;
-			switch (Light.Kind)
+			// The profile is the whole distribution: no cone or emitter area.
+			UTextureLightProfile* Profile = Profiles.FindRef(Light.Id);
+			switch (Profile ? ELight::Point : Light.Kind)
 			{
 			case ELight::Point:
 				Component = NewObject<UPointLightComponent>(&Actor);
@@ -127,7 +130,13 @@ namespace ArchViz
 				break;
 			}
 			// A light component looks along +X.
-			if (Light.Kind != ELight::Point)
+			if (Profile)
+			{
+				// Nadir down, the 0 degree plane east at no turn (DEC-456).
+				Component->SetRelativeRotation(FRotator(-90, 90 - 90 * Light.Turns, 0));
+				Component->IESTexture = Profile;
+			}
+			else if (Light.Kind != ELight::Point)
 			{
 				Component->SetRelativeRotation(FRotator(-90, 0, 0));
 			}
@@ -135,7 +144,10 @@ namespace ArchViz
 			Component->Intensity = static_cast<float>(Light.Lumens);
 			Component->bUseTemperature = true;
 			Component->Temperature = static_cast<float>(Light.Kelvin);
-			ShapeLight(*Component, Light);
+			if (!Profile)
+			{
+				ShapeLight(*Component, Light);
+			}
 			Attach(Actor, *Component, Light.Position);
 			Out.Add(Light.Id, Component);
 		}

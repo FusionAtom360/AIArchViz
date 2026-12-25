@@ -1,0 +1,108 @@
+{
+  "$defs": {
+    "Fidelity": {
+      "description": "Asset fidelity tiers (10.1).",
+      "enum": [
+        "exact",
+        "library",
+        "generated",
+        "proxy"
+      ],
+      "type": "string"
+    },
+    "LicenseClass": {
+      "description": "License classes (10.4).",
+      "oneOf": [
+        {
+          "enum": [
+            "public_domain_cc0",
+            "attribution",
+            "restricted",
+            "unknown"
+          ],
+          "type": "string"
+        },
+        {
+          "const": "commercial",
+          "description": "Purchased.",
+          "type": "string"
+        }
+      ]
+    },
+    "Uuid": {
+      "description": "An entity identifier. Serialized as a lowercase hyphenated string.",
+      "format": "uuid",
+      "type": "string"
+    }
+  },
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "additionalProperties": false,
+  "description": "`import-light-profile`: an IES file and the fixtures it belongs to.",
+  "properties": {
+    "actor": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "fidelity": {
+      "$ref": "#/$defs/Fidelity",
+      "default": "library",
+      "description": "Exact for the manufacturer's file of this fixture, Library otherwise."
+    },
+    "file": {
+      "description": "The `.ies` file.",
+      "type": "string"
+    },
+    "fixtures": {
+      "description": "The fixtures (occurrences with a light) that get the profile.",
+      "items": {
+        "$ref": "#/$defs/Uuid"
+      },
+      "type": "array"
+    },
+    "license": {
+      "type": "string"
+    },
+    "license_class": {
+      "$ref": "#/$defs/LicenseClass"
+    },
+    "license_override_note": {
+      "default": null,
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "may_package": {
+      "default": null,
+      "description": "Whether the license lets the file go into a delivered Scene Package;\nwithout it the lights keep their plain beam in the viewer.",
+      "type": [
+        "boolean",
+        "null"
+      ]
+    },
+    "source_note": {
+      "description": "Where the file was bought or found.",
+      "type": "string"
+    },
+    "timestamp_ms": {
+      "default": null,
+      "format": "int64",
+      "type": [
+        "integer",
+        "null"
+      ]
+    }
+  },
+  "required": [
+    "file",
+    "fixtures",
+    "license_class",
+    "license",
+    "source_note"
+  ],
+  "title": "ImportLightProfileRequest",
+  "type": "object"
+}

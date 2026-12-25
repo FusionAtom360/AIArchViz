@@ -84,5 +84,10 @@ pub fn schemas() -> Result<Vec<(String, String)>, String> {
         schema_text::<models::ImportModelRequest>()?,
         schema_text::<Response<models::ImportModelResult>>()?,
     ));
+    out.extend(pair(
+        "import-light-profile",
+        schema_text::<light_profiles::ImportLightProfileRequest>()?,
+        schema_text::<Response<light_profiles::ImportLightProfileResult>>()?,
+    ));
     Ok(out)
 }

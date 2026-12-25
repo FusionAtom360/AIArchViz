@@ -38,6 +38,7 @@ mod fixture_model;
 mod geometry;
 mod grid;
 mod identity;
+mod import_light_profile;
 mod import_material;
 mod import_model;
 mod inverse;
@@ -158,6 +159,7 @@ pub use geometry::{
     opening_violations, update_joins, wall_geometry, wall_profiles,
 };
 pub use identity::{Label, LabelAllocator, LabelError, PROJECT_NAMESPACE, Uuid};
+pub use import_light_profile::ImportLightProfile;
 pub use import_material::ImportMaterial;
 pub use import_model::ImportModel;
 pub use inverse::{InverseError, inverse};

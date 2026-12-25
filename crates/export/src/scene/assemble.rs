@@ -140,6 +140,10 @@ pub(super) fn scene_and_assets(
         })
         .collect();
     checked::merge(&mut assets, models.files);
+    checked::merge(
+        &mut assets,
+        profiles::profile_files(doc, source, models.checked)?,
+    );
     let scene = Scene {
         schema_version: SCENE_SCHEMA_VERSION,
         unit: Unit::Nanometer,

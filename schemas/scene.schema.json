@@ -689,6 +689,16 @@
           "minItems": 3,
           "type": "array"
         },
+        "quarter_turns": {
+          "description": "Quarter turns counterclockwise of a fixture with a profile, 1 to 3;\nabsent when it is not turned. It turns the profile's 0 degree plane.",
+          "format": "uint8",
+          "maximum": 255,
+          "minimum": 0,
+          "type": [
+            "integer",
+            "null"
+          ]
+        },
         "size": {
           "description": "The extent of a fluorescent fixture's tube array along world X and Y:\nthe size of its rect light.",
           "items": {

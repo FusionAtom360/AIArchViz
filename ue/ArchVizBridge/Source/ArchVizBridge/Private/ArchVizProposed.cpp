@@ -36,7 +36,7 @@ namespace ArchViz
 		}
 		for (const FLight& Light : Scene.Lights)
 		{
-			if (!Light.bIes)
+			if (!Light.bIes || Light.bIesApplied)
 			{
 				continue;
 			}

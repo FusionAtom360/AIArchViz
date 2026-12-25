@@ -52,6 +52,9 @@ pub(crate) fn replace_asset(doc: &mut Document, args: &ReplaceAsset) -> Result<(
     match new.kind {
         AssetKind::Model => replace_model(doc, args)?,
         AssetKind::TextureSet => replace_textures(doc, args)?,
+        AssetKind::LightProfile => {
+            return Err(invalid("a light profile is imported again, not reloaded"));
+        }
     }
     doc.assets.insert(args.asset, new.clone());
     Ok(())

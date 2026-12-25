@@ -24,6 +24,16 @@ namespace ArchViz
 		/** The widest half angle a spot is given. */
 		constexpr double MaxHalfConeDegrees = 80;
 
+		bool IsSha256(const FString& Text)
+		{
+			int32 Digits = 0;
+			for (const TCHAR C : Text)
+			{
+				Digits += FChar::IsHexDigit(C) ? 1 : 0;
+			}
+			return Text.Len() == 64 && Digits == 64;
+		}
+
 		/**
 		 * The area in square meters of a section's faces that do not point
 		 * straight up: those turned up lie against the housing or the ceiling
@@ -79,6 +89,22 @@ namespace ArchViz
 		// null without a profile.
 		const TSharedPtr<FJsonObject>* Ies = nullptr;
 		Out.bIes = Object.TryGetObjectField(TEXT("ies"), Ies);
+		// The file is named by its hash. Anything else names no file.
+		FString Hash;
+		if (Out.bIes && (*Ies)->TryGetStringField(TEXT("content_hash"), Hash) && Hash.RemoveFromStart(TEXT("sha256:")) &&
+			IsSha256(Hash))
+		{
+			Out.Ies = FString::Printf(TEXT("assets/%s.ies"), *Hash);
+		}
+		double Turns = 0;
+		if (Object.TryGetNumberField(TEXT("quarter_turns"), Turns))
+		{
+			if (!(Turns >= 0 && Turns <= 3 && Turns == FMath::FloorToDouble(Turns)))
+			{
+				return false;
+			}
+			Out.Turns = static_cast<int32>(Turns);
+		}
 
 		// Both absent for most lights.
 		double Cone = 0;

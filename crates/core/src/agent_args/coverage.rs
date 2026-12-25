@@ -80,6 +80,10 @@ const WITHHELD: &[(&str, &str)] = &[
         "not decided: the owner has not said whether the assistant may set the site (T-603, Q-437)",
     ),
     (
+        "import_light_profile",
+        "only the user gives a file, its license and packaging permission (10.4)",
+    ),
+    (
         "import_model",
         "only the user gives a file, its license and packaging permission (10.4)",
     ),
@@ -160,6 +164,7 @@ mod tests {
         for kind in [
             "import_material",
             "import_model",
+            "import_light_profile",
             "acknowledge_violations",
             "create_underlay",
             "set_underlay_calibration",

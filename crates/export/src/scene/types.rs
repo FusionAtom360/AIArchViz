@@ -323,6 +323,10 @@ pub struct SceneLight {
     /// the size of its rect light.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub size: Option<[Length; 2]>,
+    /// Quarter turns counterclockwise of a fixture with a profile, 1 to 3;
+    /// absent when it is not turned. It turns the profile's 0 degree plane.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub quarter_turns: Option<u8>,
 }
 
 /// A named viewpoint (12.6); `z` is the absolute eye height.

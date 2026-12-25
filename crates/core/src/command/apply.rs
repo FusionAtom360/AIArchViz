@@ -322,6 +322,9 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
             crate::import_model::import_model(&mut doc, args, new_id(0), new_id(1))?;
         }
         Action::ReplaceAsset(args) => crate::replace_asset::replace_asset(&mut doc, args)?,
+        Action::ImportLightProfile(args) => {
+            crate::import_light_profile::import_light_profile(&mut doc, args, new_id(0))?;
+        }
         Action::SetMaterial(args) => crate::set_material::set_material(&mut doc, args)?,
         Action::SetOccurrenceType(args) => {
             crate::set_type::set_occurrence_type(&mut doc, args)?;

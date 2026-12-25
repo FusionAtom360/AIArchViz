@@ -2,6 +2,7 @@
 
 mod convert;
 mod generator;
+mod ies;
 mod library;
 mod material_gen;
 mod material_runner;
@@ -19,6 +20,7 @@ pub use generator::{
     GenerateError, GenerateInput, GeneratedModel, GeneratorId, HostedGenerator, LocalConfig,
     LocalGenerator, Locality, MAX_IMAGE_BYTES, MeshGenerator, generate_model, sha256_content_hash,
 };
+pub use ies::{IesError, IesSummary, MAX_IES_BYTES, check_ies};
 pub use library::{hash_file, put_file};
 pub use material_gen::{
     GeneratedMaterial, HostedMaterialGenerator, MaterialGenerateError, MaterialGenerator,

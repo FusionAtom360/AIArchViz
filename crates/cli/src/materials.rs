@@ -161,7 +161,7 @@ pub fn prepare_material(
 pub(crate) fn library_file(project: &Path, hash: &ContentHash) -> Option<Vec<u8>> {
     let hex = hash.as_str().strip_prefix("sha256:")?;
     let library = project.join(LIBRARY);
-    ["png", "glb"]
+    ["png", "glb", "ies"]
         .into_iter()
         .find_map(|extension| fs::read(library.join(format!("{hex}.{extension}"))).ok())
 }
