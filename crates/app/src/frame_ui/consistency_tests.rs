@@ -90,7 +90,7 @@ fn plan_and_3d_are_in_the_view_left_of_fit_and_frame_selected() {
 fn undo_and_redo_follow_the_file_controls_on_the_top_bar() {
     let (ctx, mut app) = open_shop("consistency-undo");
     let drawn = texts_in(&ctx, &mut app, SIZE);
-    let export = rect_of(&drawn, "Export…");
+    let export = rect_of(&drawn, "Launch in UE5");
     let (undo, redo) = (rect_of(&drawn, "Undo"), rect_of(&drawn, "Redo"));
     for at in [undo, redo] {
         assert!(at.max.y < TOP_BAR, "{at:?} is not in the top bar");
@@ -98,7 +98,7 @@ fn undo_and_redo_follow_the_file_controls_on_the_top_bar() {
     assert!(export.max.x < undo.min.x && undo.max.x < redo.min.x);
     assert!(
         undo.min.x - export.max.x < 40.0,
-        "Undo is not beside Export…"
+        "Undo is not beside the file controls"
     );
 }
 

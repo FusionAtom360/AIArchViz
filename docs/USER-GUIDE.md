@@ -240,8 +240,8 @@ open, ArchViz keeps a scene folder named `scene-package` inside the project fold
 rewrites what changed after every change you, the assistant or another program make,
 undo and redo included. Proposals you have not confirmed are not in it.
 
-1. Open the viewer on that folder once. *Export…*, then *Copy scene package path*, gives you
-   the path (section 12 says how to start the viewer).
+1. Press *Launch in UE5* on the top bar. ArchViz writes what is not yet written and starts
+   the viewer on that folder.
 2. Change something in ArchViz.
 3. Go to the viewer and press `R`.
 
@@ -261,7 +261,13 @@ makes its own when it is opened.
 
 ## 12. The walk-through viewer
 
-The viewer shows a Scene Package with real lighting. **Started from the Start menu it is
+The viewer shows a Scene Package with real lighting. For the project you have open, press
+*Launch in UE5* on the top bar: it also works with the automatic updates switched off. Each
+press starts another viewer, so afterwards use `R` in the one already open. If the line at
+the bottom says no viewer was found, install ArchViz with its installer and start the
+installed program, or, in a copy of the source, run `cargo xtask ue-build`.
+
+To show another scene folder, start the viewer yourself. **Started from the Start menu it is
 empty: it has to be told which folder to show.** Press `Windows`+`R` and enter the line below
 on one line, with your version number and your scene folder. (Or ask whoever set up your
 computer to make you a shortcut that does it.)

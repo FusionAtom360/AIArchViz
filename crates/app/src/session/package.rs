@@ -32,6 +32,17 @@ pub enum PackageState {
     Failed(String),
 }
 
+/// A launch's request for the package of the committed document (T-614).
+#[derive(Default)]
+enum Asked {
+    #[default]
+    No,
+    /// Not written yet; the switch does not matter.
+    Waiting,
+    /// Written, or why it could not be.
+    Done(Result<(), String>),
+}
+
 /// Brings a folder up to date: project folder, document, package folder.
 pub(crate) type Writer = Box<dyn FnMut(&Path, &Document, &Path) -> Result<(), String> + Send>;
 
@@ -52,6 +63,7 @@ pub(super) struct Exporter {
     stop: Option<Sender<()>>,
     thread: Option<JoinHandle<()>>,
     state: Arc<Mutex<PackageState>>,
+    asked: Arc<Mutex<Asked>>,
 }
 
 impl Exporter {
@@ -59,11 +71,15 @@ impl Exporter {
         let state = Arc::new(Mutex::new(PackageState::Updating));
         let (stop, stopped) = channel();
         let seen = state.clone();
-        let thread = std::thread::spawn(move || run(&shared, &dir, write, &seen, &stopped));
+        let asked = Arc::new(Mutex::new(Asked::No));
+        let wanted = asked.clone();
+        let thread =
+            std::thread::spawn(move || run(&shared, &dir, write, &seen, &wanted, &stopped));
         Exporter {
             stop: Some(stop),
             thread: Some(thread),
             state,
+            asked,
         }
     }
 }
@@ -83,6 +99,7 @@ fn run(
     dir: &Path,
     mut write: Writer,
     state: &Mutex<PackageState>,
+    asked: &Mutex<Asked>,
     stopped: &Receiver<()>,
 ) {
     let folder = dir.join(PACKAGE_FOLDER);
@@ -94,13 +111,20 @@ fn run(
     let mut failed: Option<(u64, Instant)> = None;
     let mut closing = false;
     loop {
+        // A launch waits: write now, switched off or not.
+        let wanted = matches!(
+            *asked.lock().unwrap_or_else(PoisonError::into_inner),
+            Asked::Waiting
+        );
         let (on, job) = {
             let shared = shared.lock().unwrap_or_else(PoisonError::into_inner);
             let history = &shared.project.history;
             let version = history.version();
-            let on = shared.project.auto_package();
-            let due = written != Some(version)
-                && failed.is_none_or(|(v, at)| closing || v != version || at.elapsed() >= RETRY);
+            let on = shared.project.auto_package() || wanted;
+            let due = wanted
+                || written != Some(version)
+                    && failed
+                        .is_none_or(|(v, at)| closing || v != version || at.elapsed() >= RETRY);
             let job = (on && due).then(|| (version, history.document().clone()));
             (on, job)
         };
@@ -114,7 +138,21 @@ fn run(
             if failed.is_none() {
                 set(PackageState::Updating);
             }
-            match write(dir, &document, &folder) {
+            let result = write(dir, &document, &folder);
+            if wanted {
+                // A commit made during the write is written first.
+                let current = shared
+                    .lock()
+                    .unwrap_or_else(PoisonError::into_inner)
+                    .project
+                    .history
+                    .version();
+                if result.is_err() || current == version {
+                    *asked.lock().unwrap_or_else(PoisonError::into_inner) =
+                        Asked::Done(result.clone());
+                }
+            }
+            match result {
                 Ok(()) => {
                     (written, failed) = (Some(version), None);
                     set(PackageState::Current(version));
@@ -156,6 +194,27 @@ impl Session {
             PackageState::Off => PackageState::Updating,
             PackageState::Current(v) if *v != version => PackageState::Updating,
             state => state.clone(),
+        }
+    }
+
+    /// Asks for the package of the committed document to be written now,
+    /// also when the updates are switched off (T-614).
+    pub fn ask_for_package(&self) {
+        let asked = self.exporter.asked.lock();
+        *asked.unwrap_or_else(PoisonError::into_inner) = Asked::Waiting;
+    }
+
+    /// How the package asked for turned out, told once; None while it is
+    /// being written.
+    pub fn asked_package(&self) -> Option<Result<(), String>> {
+        let asked = self.exporter.asked.lock();
+        let mut asked = asked.unwrap_or_else(PoisonError::into_inner);
+        match std::mem::take(&mut *asked) {
+            Asked::Done(result) => Some(result),
+            other => {
+                *asked = other;
+                None
+            }
         }
     }
 

@@ -26,6 +26,8 @@ pub(crate) struct Frame {
     pub new_feet: bool,
     /// "Replace it?" of an export is on screen (T-613).
     pub replace: Option<crate::export_ui::Replace>,
+    /// "Launch in UE5" (T-614).
+    pub launch: crate::launch_ui::Launch,
 }
 
 /// The side panel opens one quarter of the window wide, never under 300 px
@@ -67,6 +69,7 @@ impl App {
     /// 3D view in the middle with its overlays; with none, the start screen.
     pub(crate) fn layout(&mut self, ui: &mut egui::Ui) {
         self.update_report();
+        self.poll_launch(&ui.ctx().clone());
         self.refresh_preview();
         self.poll_texture_import(&ui.ctx().clone());
         self.poll_model_import(&ui.ctx().clone());

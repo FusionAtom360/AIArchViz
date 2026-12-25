@@ -62,6 +62,7 @@ fn every_function_of_the_built_top_bar_and_bottom_bar_is_reachable() {
         after("Save a copy as", "Save copy…", "Save a copy as"),
         after("Save copy", "Save copy…", "Save copy"),
         at("Export", "Export…"),
+        at("Launch in UE5", "Launch in UE5"),
         at("Walkthrough", "?"),
         // Bottom bar, both views.
         at("3D view (Plan)", "Plan"),

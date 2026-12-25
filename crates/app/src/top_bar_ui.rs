@@ -137,6 +137,7 @@ impl App {
                 self.open_menu(ui);
                 self.save_copy_menu(ui);
                 self.export_menu(ui);
+                self.launch_button(ui);
                 ui.separator();
                 self.step_buttons(ui);
             } else {

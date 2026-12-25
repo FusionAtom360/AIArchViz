@@ -1720,3 +1720,15 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - The CLI cannot ask: the export is refused until the request holds `"overwrite": true`.
   - Only what an earlier export of the same kind left is replaced: for DXF and GLB a file with that extension, so a project's own files are never replaced; for a Scene Package a folder that is this project's package (T-665), whose other files stay. Anything else is refused as before.
   - An export the assistant or an MCP client asks for replaces nothing, as before: it is not one the user started.
+
+## DEC-391: "Launch in UE5" (T-614)
+- Date: 2026-12-24
+- Task or spike: T-614
+- Spec section: none changed. 3.1, 11.3, 12.2.
+- Status: Proposed. Waits for the owner. There is no mockup of the button.
+- Decision:
+  - A plain button "Launch in UE5" on the top bar, after Export. It is disabled while an earlier press still waits.
+  - The viewer is looked for beside the app only: `..\viewer\ArchVizHost.exe` (the installed layout), then `..\ue\Windows\ArchVizHost.exe` (`cargo xtask ue-build`, beside `target\release` or `target\debug`). There is no setting for another place.
+  - With none found, the line at the bottom says to install ArchViz or to run `cargo xtask ue-build`, and lists the places. Nothing is written for it.
+  - The project's `scene-package` is written by the same thread as T-666's, also with the switch off; the viewer starts when it holds the latest commit. If it cannot be written the line says why and no viewer starts.
+  - A viewer already running is not looked for: each press starts another.

@@ -39,6 +39,7 @@ fn the_top_bar_is_one_row_in_the_order_of_the_mockup() {
         "Open…",
         "Save copy…",
         "Export…",
+        "Launch in UE5",
     ];
     let first = rect_of(&drawn, order[0]);
     let mut right_of = f32::MIN;
@@ -94,6 +95,7 @@ fn the_start_screen_shows_with_no_project_open_and_only_then() {
         "Fit",
         "Save copy…",
         "Export…",
+        "Launch in UE5",
     ] {
         assert!(!has(&drawn, label), "{label} is drawn with no project");
     }
