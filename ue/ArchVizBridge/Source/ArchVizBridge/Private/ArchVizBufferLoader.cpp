@@ -109,69 +109,172 @@ namespace ArchViz
 			Out.Elements.Add(Element.Id, Component);
 		}
 
-		class FBufferLoader final : public ISceneLoader
+		/**
+		 * The steps of a load: scene.json; the element meshes, one a step; the
+		 * materials; the model files, one a step; the elements, one a step; and
+		 * what takes them all.
+		 */
+		class FBufferLoad final : public ISceneLoad
 		{
 		public:
-			virtual bool Load(const FString& PackageDir, AActor& Owner, FLoadResult& Out, FString& Error) override
+			FBufferLoad(const FString& InPackageDir, AActor& InOwner, FLoadResult& InOut)
+				: PackageDir(InPackageDir), Owner(InOwner), Out(InOut)
 			{
-				FScene Scene;
-				if (!ReadScene(PackageDir, Scene, Error))
-				{
-					return false;
-				}
-				// Read every mesh first, so a bad package makes no components.
-				TArray<FMesh> Meshes;
-				Meshes.SetNum(Scene.Elements.Num());
-				for (int32 I = 0; I < Scene.Elements.Num(); ++I)
-				{
-					const FString& Name = Scene.Elements[I].Mesh;
-					// A model file is read whole by the model set.
-					if (Name.IsEmpty() || Scene.Elements[I].Rotation >= 0)
-					{
-						continue;
-					}
-					TArray<uint8> Bytes;
-					if (!FFileHelper::LoadFileToArray(Bytes, *(PackageDir / Name)))
-					{
-						Error = FString::Printf(TEXT("cannot read %s"), *Name);
-						return false;
-					}
-					if (!ReadGlb(Bytes, Meshes[I], Error))
-					{
-						Error = FString::Printf(TEXT("%s: %s"), *Name, *Error);
-						return false;
-					}
-				}
+			}
 
-				if (!FModelSet::Load(PackageDir, Scene, Out.Models, Error))
+			virtual bool Step(FString& Error) override
+			{
+				switch (Next)
+				{
+				case EStage::Scene:
+					return ReadSceneFile(Error);
+				case EStage::Meshes:
+					return ReadMesh(Error);
+				case EStage::Materials:
+					Out.Materials = FMaterialSet::Load(PackageDir, Scene);
+					Models = MakeShared<FModelSet>();
+					Next = Files.IsEmpty() ? EStage::Elements : EStage::Models;
+					At = 0;
+					return true;
+				case EStage::Models:
+					return ReadModel(Error);
+				case EStage::Elements:
+					return PlaceElement(Error);
+				case EStage::Finish:
+					return Finish(Error);
+				default:
+					return true;
+				}
+			}
+
+			virtual bool Done() const override { return Next == EStage::Done; }
+
+			virtual FLoadProgress Progress() const override
+			{
+				switch (Next)
+				{
+				case EStage::Models:
+					return { ELoadStep::Models, At, Files.Num() };
+				case EStage::Elements:
+					return { ELoadStep::Building, At, Count };
+				case EStage::Finish:
+				case EStage::Done:
+					return { ELoadStep::Building, Count, Count };
+				default:
+					return {};
+				}
+			}
+
+			virtual const FString& ProjectName() const override { return Name; }
+
+		private:
+			enum class EStage : uint8
+			{
+				Scene,
+				Meshes,
+				Materials,
+				Models,
+				Elements,
+				Finish,
+				Done,
+			};
+
+			bool ReadSceneFile(FString& Error)
+			{
+				const bool bRead = ReadScene(PackageDir, Scene, Error);
+				Name = Scene.ProjectName;
+				if (!bRead)
 				{
 					return false;
 				}
-				Out.Materials = FMaterialSet::Load(PackageDir, Scene);
-				PlaceFiducials(Owner, Scene, Out);
-				for (int32 I = 0; I < Scene.Elements.Num(); ++I)
+				Count = Scene.Elements.Num();
+				Meshes.SetNum(Count);
+				Files = FModelSet::Files(Scene);
+				Next = EStage::Meshes;
+				return true;
+			}
+
+			/** Every mesh is read first, so a bad package makes no components. */
+			bool ReadMesh(FString& Error)
+			{
+				if (At >= Count)
 				{
-					const FElement& Element = Scene.Elements[I];
-					AActor* Actor = SpawnElementActor(Owner, Element);
-					Out.Actors.Add(Element.Id, Actor);
-					if (Element.Mesh.IsEmpty())
-					{
-						continue;
-					}
-					if (Element.Rotation >= 0)
-					{
-						PlaceModel(*Actor, Element, *Out.Models, Out);
-						continue;
-					}
-					UProceduralMeshComponent* Component = NewObject<UProceduralMeshComponent>(Actor);
-					Attach(*Actor, *Component, Element.Translation);
-					Out.Elements.Add(Element.Id, Component);
-					if (!FillMesh(*Component, Element, Meshes[I], Out))
-					{
-						Error = TEXT("the master material is missing from this build");
-						return false;
-					}
+					Next = EStage::Materials;
+					return true;
 				}
+				const int32 I = At++;
+				const FString& File = Scene.Elements[I].Mesh;
+				// A model file is read whole by the model set.
+				if (File.IsEmpty() || Scene.Elements[I].Rotation >= 0)
+				{
+					return true;
+				}
+				TArray<uint8> Bytes;
+				if (!FFileHelper::LoadFileToArray(Bytes, *(PackageDir / File)))
+				{
+					Error = FString::Printf(TEXT("cannot read %s"), *File);
+					return false;
+				}
+				if (!ReadGlb(Bytes, Meshes[I], Error))
+				{
+					Error = FString::Printf(TEXT("%s: %s"), *File, *Error);
+					return false;
+				}
+				return true;
+			}
+
+			bool ReadModel(FString& Error)
+			{
+				if (!Models->Add(PackageDir, Files[At], Error))
+				{
+					return false;
+				}
+				if (++At >= Files.Num())
+				{
+					Next = EStage::Elements;
+					At = 0;
+				}
+				return true;
+			}
+
+			bool PlaceElement(FString& Error)
+			{
+				if (At == 0)
+				{
+					Out.Models = Models;
+					PlaceFiducials(Owner, Scene, Out);
+				}
+				if (At >= Count)
+				{
+					Next = EStage::Finish;
+					return true;
+				}
+				const int32 I = At++;
+				const FElement& Element = Scene.Elements[I];
+				AActor* Actor = SpawnElementActor(Owner, Element);
+				Out.Actors.Add(Element.Id, Actor);
+				if (Element.Mesh.IsEmpty())
+				{
+					return true;
+				}
+				if (Element.Rotation >= 0)
+				{
+					PlaceModel(*Actor, Element, *Out.Models, Out);
+					return true;
+				}
+				UProceduralMeshComponent* Component = NewObject<UProceduralMeshComponent>(Actor);
+				Attach(*Actor, *Component, Element.Translation);
+				Out.Elements.Add(Element.Id, Component);
+				if (!FillMesh(*Component, Element, Meshes[I], Out))
+				{
+					Error = TEXT("the master material is missing from this build");
+					return false;
+				}
+				return true;
+			}
+
+			bool Finish(FString& Error)
+			{
 				AddCollision(Owner, Scene, Out.Solids, Out.Actors);
 				AddLights(Owner, Scene, Out.Lights, Out.Actors);
 				StopFixtureShadows(Scene, Out.Elements);
@@ -188,7 +291,30 @@ namespace ArchViz
 					Out.Proposed.Add(ProposedText(Line));
 				}
 				Out.Scene = MoveTemp(Scene);
+				Next = EStage::Done;
 				return true;
+			}
+
+			const FString PackageDir;
+			AActor& Owner;
+			FLoadResult& Out;
+			EStage Next = EStage::Scene;
+			FScene Scene;
+			FString Name;
+			TArray<FMesh> Meshes;
+			TArray<FString> Files;
+			TSharedPtr<FModelSet> Models;
+			/** The element or file of the stage that comes next. */
+			int32 At = 0;
+			int32 Count = 0;
+		};
+
+		class FBufferLoader final : public ISceneLoader
+		{
+		public:
+			virtual TUniquePtr<ISceneLoad> Begin(const FString& PackageDir, AActor& Owner, FLoadResult& Out) override
+			{
+				return MakeUnique<FBufferLoad>(PackageDir, Owner, Out);
 			}
 		};
 	}

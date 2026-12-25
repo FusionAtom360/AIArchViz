@@ -11,6 +11,7 @@
 
 #include "ArchVizPawn.h"
 #include "ArchVizViewer.h"
+#include "ArchVizWaitForWalking.h"
 #include "AssetCompilingManager.h"
 #include "Components/LightComponent.h"
 #include "Engine/Engine.h"
@@ -305,6 +306,7 @@ bool FArchVizColorTemperatureProbeTest::RunTest(const FString&)
 		AddInfo(TEXT("skipped: not a game showing the room (see ue_color_temperature_probe)"));
 		return true;
 	}
+	ADD_LATENT_AUTOMATION_COMMAND(FArchVizWaitForWalking(World));
 	ADD_LATENT_AUTOMATION_COMMAND(FPressForColors(*this, *World, Shots));
 	return true;
 }

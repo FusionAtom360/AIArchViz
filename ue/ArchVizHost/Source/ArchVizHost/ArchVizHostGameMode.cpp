@@ -93,43 +93,52 @@ void AArchVizHostGameMode::BeginPlay()
 	}
 
 	FString Package;
-	if (!FParse::Value(FCommandLine::Get(), TEXT("ArchVizPackage="), Package))
-	{
-		return;
-	}
-	AArchVizViewer* Viewer = GetWorld()->SpawnActor<AArchVizViewer>();
-	FString Error;
-	const bool Opened = Viewer->Open(Package, Error);
-	const ArchViz::FLoadResult& Loaded = Viewer->Loaded();
-	if (Opened)
-	{
-		UE_LOG(LogArchVizHost, Display, TEXT("Loaded %d elements and %d fiducials from %s"),
-			Loaded.Elements.Num(), Loaded.Fiducials.Num(), *Package);
-	}
-	else
-	{
-		UE_LOG(LogArchVizHost, Error, TEXT("%s"), *Error);
-	}
+	FParse::Value(FCommandLine::Get(), TEXT("ArchVizPackage="), Package);
+	AArchVizViewer* Viewer = Package.IsEmpty() ? nullptr : GetWorld()->SpawnActor<AArchVizViewer>();
 	const APlayerController* Player = GetWorld()->GetFirstPlayerController();
-	if (AArchVizPawn* Pawn = Player ? Player->GetPawn<AArchVizPawn>() : nullptr)
+	AArchVizPawn* Pawn = Player ? Player->GetPawn<AArchVizPawn>() : nullptr;
+	if (Pawn)
 	{
-		// A package that failed to load can be fixed and loaded with R.
 		Pawn->SetViewer(Viewer);
-		Pawn->GoToStart();
 	}
 	else
 	{
 		UE_LOG(LogArchVizHost, Error, TEXT("no player to walk the scene"));
 	}
 
+	// A report run has no screen: it loads at once, and nobody is waited for.
 	FString ReportFile;
-	if (FParse::Value(FCommandLine::Get(), TEXT("ArchVizReport="), ReportFile))
+	if (!FParse::Value(FCommandLine::Get(), TEXT("ArchVizReport="), ReportFile))
 	{
-		if (!FFileHelper::SaveStringToFile(Report(Loaded, Error), *ReportFile,
-				FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+		if (Pawn)
 		{
-			UE_LOG(LogArchVizHost, Error, TEXT("cannot write %s"), *ReportFile);
+			Pawn->StartScreen(Package);
 		}
-		FPlatformMisc::RequestExit(false);
+		return;
 	}
+	FString Error = TEXT("no -ArchVizPackage=<folder>");
+	const double Began = FPlatformTime::Seconds();
+	const bool Opened = Viewer && Viewer->Open(Package, Error);
+	const ArchViz::FLoadResult Empty;
+	const ArchViz::FLoadResult& Loaded = Viewer ? Viewer->Loaded() : Empty;
+	if (Opened)
+	{
+		Error.Empty();
+		UE_LOG(LogArchVizHost, Display, TEXT("Loaded %d elements and %d fiducials from %s in %.0f ms"),
+			Loaded.Elements.Num(), Loaded.Fiducials.Num(), *Package, (FPlatformTime::Seconds() - Began) * 1000);
+		if (Pawn)
+		{
+			Pawn->GoToStart();
+		}
+	}
+	else
+	{
+		UE_LOG(LogArchVizHost, Error, TEXT("%s"), *Error);
+	}
+	if (!FFileHelper::SaveStringToFile(Report(Loaded, Error), *ReportFile,
+			FFileHelper::EEncodingOptions::ForceUTF8WithoutBOM))
+	{
+		UE_LOG(LogArchVizHost, Error, TEXT("cannot write %s"), *ReportFile);
+	}
+	FPlatformMisc::RequestExit(false);
 }

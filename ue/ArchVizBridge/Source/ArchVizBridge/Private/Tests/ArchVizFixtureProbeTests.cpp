@@ -11,6 +11,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "ArchVizViewer.h"
+#include "ArchVizWaitForWalking.h"
 #include "AssetCompilingManager.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -297,6 +298,7 @@ bool FArchVizFixtureProbeTest::RunTest(const FString&)
 		AddInfo(TEXT("skipped: not a game showing the fixture room (see ue_fixture_probe)"));
 		return true;
 	}
+	ADD_LATENT_AUTOMATION_COMMAND(FArchVizWaitForWalking(World));
 	ADD_LATENT_AUTOMATION_COMMAND(FLookAtFixtures(*this, *World, Shots));
 	return true;
 }

@@ -4,13 +4,20 @@
 
 #pragma once
 
+#include "ArchVizLoading.h"
 #include "ArchVizOverlay.h"
 #include "CoreMinimal.h"
 #include "GameFramework/Character.h"
 
 #include "ArchVizPawn.generated.h"
 
+namespace ArchViz
+{
+	class FLightWatch;
+}
+
 class AArchVizViewer;
+class SArchVizLoading;
 class SArchVizMenu;
 class SWidget;
 class UCameraComponent;
@@ -110,6 +117,36 @@ public:
 
 	virtual void BeginPlay() override;
 
+	/**
+	 * Puts the loading screen up (T-605): the viewer, which may be null
+	 * without a folder, loads `Package` in steps, then the light settles
+	 * behind the screen. Without a folder the screen says how to give one.
+	 */
+	void StartScreen(const FString& Package);
+
+	/** One frame of the loading screen; nothing once it is gone. */
+	void UpdateScreen(float DeltaSeconds);
+
+	const ArchViz::FScreen& GetScreen() const { return Screen; }
+
+	/** Whether the loading screen is up: nothing can be done behind it. */
+	bool Waiting() const { return Screen.State != ArchViz::EScreen::Walking; }
+
+	/** The loading screen's widget; null once it is gone. */
+	TSharedPtr<SWidget> GetScreenWidget() const;
+
+	/** How long a frame's share of the load is, in seconds; the probes make it zero, one step a frame. */
+	double StepSeconds = 0.1;
+
+	/** The longest the light is waited for, in seconds. */
+	static constexpr float SettleLimit = 10;
+
+	/**
+	 * Takes the place of the renderer's luminance and exposure, for the tests;
+	 * false when there is no reading.
+	 */
+	TFunction<bool(double& Luminance, double& Exposure)> LightReading;
+
 	/** Closes the host, with no question. */
 	void Quit();
 	/** Takes the place of closing the host, for the tests. */
@@ -123,6 +160,16 @@ public:
 private:
 	/** One try of a reload; `bLast` gives up if the package is still being written. */
 	void TryReload(bool bLast);
+
+	/** Loads the folder again after a load that failed (R on the loading screen). */
+	void RetryLoad();
+	/** Does steps of the load until a frame is due. */
+	void StepScreenLoad(float DeltaSeconds);
+	void Settle(float DeltaSeconds);
+	/** Changes the loading screen's state, with what goes with it. */
+	void SetScreenState(ArchViz::EScreen State);
+	/** Takes the loading screen off and gives the keys back. */
+	void RemoveScreen();
 
 	/** Puts the menu on the screen or takes it off, and the mouse with it. */
 	void ShowMenu(bool bShow);
@@ -175,6 +222,16 @@ private:
 	FString LampsFailed;
 	/** The time of a frame, smoothed. */
 	double FrameSeconds = 1.0 / 60;
+	ArchViz::FScreen Screen;
+	ArchViz::FSteadiness Steadiness;
+	TSharedPtr<SArchVizLoading> LoadingScreen;
+	TSharedPtr<ArchViz::FLightWatch, ESPMode::ThreadSafe> LightWatch;
+	/** Frames drawn before the next step, so that the screen shows it. */
+	int32 ScreenFrames = 0;
+	/** Seconds the light has been waited for. */
+	float SettleFor = 0;
+	/** When the first step of the load on screen began, in seconds. */
+	double LoadBegan = 0;
 	TSharedPtr<SArchVizMenu> Menu;
 	/** What holds the menu on the viewport. */
 	TSharedPtr<SWidget> OnScreen;

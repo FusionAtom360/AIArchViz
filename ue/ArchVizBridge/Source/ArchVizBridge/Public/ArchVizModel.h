@@ -7,6 +7,7 @@
 
 #include "ArchVizScenePackage.h"
 #include "CoreMinimal.h"
+#include "Engine/Texture2D.h"
 #include "UObject/StrongObjectPtr.h"
 
 class UMaterialInterface;
@@ -84,6 +85,12 @@ namespace ArchViz
 		 */
 		static bool Load(const FString& PackageDir, const FScene& Scene, TSharedPtr<FModelSet>& Out, FString& Error);
 
+		/** The files `Load` reads, in its order. */
+		static TArray<FString> Files(const FScene& Scene);
+
+		/** Reads and builds one of them, as `Load` does (T-605). */
+		bool Add(const FString& PackageDir, const FString& Path, FString& Error);
+
 		/** The entry of a package path; null for a file the scene does not use. */
 		const FEntry* Find(const FString& Path) const;
 
@@ -95,5 +102,7 @@ namespace ArchViz
 
 	private:
 		TMap<FString, TUniquePtr<FEntry>> Entries;
+		/** Textures read once per file and use, whichever material names them. */
+		TMap<FString, TStrongObjectPtr<UTexture2D>> Textures;
 	};
 }

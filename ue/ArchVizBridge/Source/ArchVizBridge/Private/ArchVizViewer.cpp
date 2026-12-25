@@ -149,67 +149,154 @@ namespace
 	}
 }
 
+struct AArchVizViewer::FPending
+{
+	/** The scene being made, under an actor beside the one on screen. */
+	TWeakObjectPtr<AActor> Next;
+	ArchViz::FLoadResult Loading;
+	TUniquePtr<ArchViz::ISceneLoad> Load;
+	/** The manifest as it was before a reload; unset on a first load. */
+	TOptional<TPair<FString, FDateTime>> Before;
+	bool bAsReload = false;
+};
+
+void AArchVizViewer::BeginLoad(const FString& PackageDir, bool bAsReload)
+{
+	DropPending();
+	Pending = MakeShared<FPending>();
+	Pending->bAsReload = bAsReload;
+	if (!bAsReload)
+	{
+		// A first load takes what the folder holds: there is no scene to keep.
+		Dir = PackageDir;
+		FromDocument.Empty();
+		return;
+	}
+	Pending->Before = Manifest(Dir);
+}
+
+bool AArchVizViewer::StepLoad(FString& Error, bool* bStillWriting)
+{
+	if (bStillWriting)
+	{
+		*bStillWriting = false;
+	}
+	if (!Pending)
+	{
+		return true;
+	}
+	const auto Fail = [&]() {
+		Failed = Error;
+		DropPending();
+		return false;
+	};
+	const auto Writing = [&]() {
+		Error = TEXT("the package is still being written");
+		if (bStillWriting)
+		{
+			*bStillWriting = true;
+		}
+		return Fail();
+	};
+	FPending& Load = *Pending;
+	if (!Load.Load)
+	{
+		if (Load.bAsReload && !Load.Before)
+		{
+			return Writing();
+		}
+		// The new scene is made beside the old one, which stays if it fails.
+		AActor* Next = GetWorld()->SpawnActor<AActor>();
+		Load.Next = Next;
+		Load.Load = ArchViz::MakeBufferLoader()->Begin(Dir, *Next, Load.Loading);
+	}
+	const bool bStepped = Load.Load->Step(Error);
+	if (bStepped && !Load.Load->Done())
+	{
+		return true;
+	}
+	if (Load.bAsReload)
+	{
+#if WITH_DEV_AUTOMATION_TESTS
+		if (AfterRead)
+		{
+			AfterRead();
+		}
+#endif
+		// Read while it was written, the files may be of two versions.
+		const TOptional<TPair<FString, FDateTime>> After = Manifest(Dir);
+		if (!After || After->Key != Load.Before->Key || After->Value != Load.Before->Value)
+		{
+			return Writing();
+		}
+	}
+	if (!bStepped)
+	{
+		return Fail();
+	}
+	AActor* Next = Load.Next.Get();
+	ArchViz::FLoadResult Loading = MoveTemp(Load.Loading);
+	Pending.Reset();
+	Adopt(*Next, MoveTemp(Loading));
+	return true;
+}
+
+ArchViz::FLoadProgress AArchVizViewer::LoadProgress() const
+{
+	return Pending && Pending->Load ? Pending->Load->Progress() : ArchViz::FLoadProgress();
+}
+
+FString AArchVizViewer::LoadingName() const
+{
+	FString Name = Pending && Pending->Load ? Pending->Load->ProjectName() : Result.Scene.ProjectName;
+	if (Name.IsEmpty())
+	{
+		FString Folder = Dir;
+		FPaths::NormalizeDirectoryName(Folder);
+		Name = FPaths::GetCleanFilename(Folder);
+	}
+	return Name;
+}
+
+void AArchVizViewer::DropPending()
+{
+	if (Pending && Pending->Next.IsValid())
+	{
+		ArchViz::DestroyScene(*Pending->Next);
+	}
+	Pending.Reset();
+}
+
+void AArchVizViewer::EndPlay(const EEndPlayReason::Type Reason)
+{
+	// The load holds objects of this world.
+	Pending.Reset();
+	Super::EndPlay(Reason);
+}
+
 bool AArchVizViewer::Open(const FString& PackageDir, FString& Error)
 {
-	Dir = PackageDir;
-	FromDocument.Empty();
-	// A first load takes what the folder holds: there is no scene to keep.
-	AActor* Next = GetWorld()->SpawnActor<AActor>();
-	ArchViz::FLoadResult Loading;
-	if (!ArchViz::MakeBufferLoader()->Load(Dir, *Next, Loading, Error))
+	BeginLoad(PackageDir);
+	do
 	{
-		ArchViz::DestroyScene(*Next);
-		Failed = Error;
-		return false;
-	}
-	Adopt(*Next, MoveTemp(Loading));
+		if (!StepLoad(Error))
+		{
+			return false;
+		}
+	} while (IsLoading());
 	return true;
 }
 
 bool AArchVizViewer::Reload(FString& Error, bool* bStillWriting)
 {
-	const auto Writing = [&]() {
-		Error = TEXT("the package is still being written");
-		Failed = Error;
-		if (bStillWriting)
+	BeginLoad(Dir, true);
+	do
+	{
+		if (!StepLoad(Error, bStillWriting))
 		{
-			*bStillWriting = true;
+			return false;
 		}
-		return false;
-	};
-	if (bStillWriting)
-	{
-		*bStillWriting = false;
-	}
-	const TOptional<TPair<FString, FDateTime>> Before = Manifest(Dir);
-	if (!Before)
-	{
-		return Writing();
-	}
-	// The new scene is made beside the old one, which stays if it fails.
-	AActor* Next = GetWorld()->SpawnActor<AActor>();
-	ArchViz::FLoadResult Loading;
-	const bool bLoaded = ArchViz::MakeBufferLoader()->Load(Dir, *Next, Loading, Error);
-#if WITH_DEV_AUTOMATION_TESTS
-	if (AfterRead)
-	{
-		AfterRead();
-	}
-#endif
-	// Read while it was written, the files may be of two versions.
-	const TOptional<TPair<FString, FDateTime>> After = Manifest(Dir);
-	const bool bChanged = !After || After->Key != Before->Key || After->Value != Before->Value;
-	if (!bLoaded || bChanged)
-	{
-		ArchViz::DestroyScene(*Next);
-		if (bChanged)
-		{
-			return Writing();
-		}
-		Failed = Error;
-		return false;
-	}
-	Adopt(*Next, MoveTemp(Loading));
+	} while (IsLoading());
 	return true;
 }
 

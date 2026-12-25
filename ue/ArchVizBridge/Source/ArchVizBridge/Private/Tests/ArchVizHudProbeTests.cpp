@@ -11,6 +11,7 @@
 
 #include "ArchVizPawn.h"
 #include "ArchVizViewer.h"
+#include "ArchVizWaitForWalking.h"
 #include "AssetCompilingManager.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -274,6 +275,7 @@ bool FArchVizHudProbeTest::RunTest(const FString&)
 		AddInfo(TEXT("skipped: not a game showing the room (see ue_hud_probe)"));
 		return true;
 	}
+	ADD_LATENT_AUTOMATION_COMMAND(FArchVizWaitForWalking(World));
 	ADD_LATENT_AUTOMATION_COMMAND(FPictureHud(*this, *World, Shots, Package));
 	return true;
 }

@@ -12,6 +12,7 @@
 
 #include "ArchVizPawn.h"
 #include "ArchVizViewer.h"
+#include "ArchVizWaitForWalking.h"
 #include "AssetCompilingManager.h"
 #include "Engine/Engine.h"
 #include "Engine/GameViewportClient.h"
@@ -325,6 +326,7 @@ bool FArchVizSunProbeTest::RunTest(const FString&)
 		AddInfo(TEXT("skipped: not a game showing the room (see ue_sun_probe)"));
 		return true;
 	}
+	ADD_LATENT_AUTOMATION_COMMAND(FArchVizWaitForWalking(World));
 	ADD_LATENT_AUTOMATION_COMMAND(FMoveTheSun(*this, *World, Shots));
 	return true;
 }

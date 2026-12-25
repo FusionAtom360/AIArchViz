@@ -138,7 +138,7 @@ bool AArchVizPawn::GoToBookmark(int32 Number)
 {
 	// A number key, with a viewpoint or without, takes the last line away.
 	Say(FString());
-	if (!Viewer || !Viewer->Loaded().Scene.Bookmarks.IsValidIndex(Number - 1))
+	if (Waiting() || !Viewer || !Viewer->Loaded().Scene.Bookmarks.IsValidIndex(Number - 1))
 	{
 		return false;
 	}
@@ -194,7 +194,7 @@ namespace
 void AArchVizPawn::Interact()
 {
 	TArray<FString> Slots;
-	if (bMenuOpen || !Focus(Slots))
+	if (bMenuOpen || Waiting() || !Focus(Slots))
 	{
 		return;
 	}
@@ -210,7 +210,7 @@ void AArchVizPawn::Interact()
 void AArchVizPawn::NextSlot()
 {
 	TArray<FString> Slots;
-	if (!bMenuOpen && Focus(Slots))
+	if (!bMenuOpen && !Waiting() && Focus(Slots))
 	{
 		Picked = (Picked + 1) % Slots.Num();
 		Say(SlotLine(*Viewer, Slots, Picked, Focused));
@@ -220,6 +220,12 @@ void AArchVizPawn::NextSlot()
 
 void AArchVizPawn::ReloadScene()
 {
+	if (Waiting())
+	{
+		// R on a load that failed; nothing while one is under way.
+		RetryLoad();
+		return;
+	}
 	if (!Viewer)
 	{
 		return;
@@ -271,7 +277,7 @@ void AArchVizPawn::UpdateReload(float DeltaSeconds)
 
 void AArchVizPawn::TakeScreenshot()
 {
-	if (bMenuOpen)
+	if (bMenuOpen || Waiting())
 	{
 		return;
 	}
@@ -281,7 +287,7 @@ void AArchVizPawn::TakeScreenshot()
 
 void AArchVizPawn::Turn(float Value)
 {
-	if (bMenuOpen)
+	if (bMenuOpen || Waiting())
 	{
 		return;
 	}
@@ -297,7 +303,7 @@ void AArchVizPawn::Turn(float Value)
 
 void AArchVizPawn::LookUp(float Value)
 {
-	if (bMenuOpen)
+	if (bMenuOpen || Waiting())
 	{
 		return;
 	}
@@ -348,6 +354,12 @@ void AArchVizPawn::SetupPlayerInputComponent(UInputComponent* Input)
 void AArchVizPawn::Tick(float DeltaSeconds)
 {
 	Super::Tick(DeltaSeconds);
+	if (Waiting())
+	{
+		// The time that passed: the world's own delta is capped, and the first frames are long.
+		UpdateScreen(static_cast<float>(FApp::GetDeltaTime()));
+		return;
+	}
 	FrameSeconds = FMath::Lerp(FrameSeconds, static_cast<double>(FApp::GetDeltaTime()), 0.05);
 	UpdateReload(DeltaSeconds);
 	const APlayerController* Player = Cast<APlayerController>(GetController());

@@ -10,7 +10,7 @@
 		{
 			"Name": "ArchVizBridge",
 			"Type": "Runtime",
-			"LoadingPhase": "Default"
+			"LoadingPhase": "PreLoadingScreen"
 		}
 	],
 	"Plugins": [

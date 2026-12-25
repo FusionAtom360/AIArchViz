@@ -16,6 +16,7 @@
 #include "ArchVizDisplay.h"
 #include "ArchVizSettings.h"
 #include "ArchVizSun.h"
+#include "ArchVizWaitForWalking.h"
 #include "AssetCompilingManager.h"
 #include "Engine/GameViewportClient.h"
 #include "Framework/Application/SlateApplication.h"
@@ -492,6 +493,7 @@ bool FArchVizMenuProbeTest::RunTest(const FString&)
 		AddInfo(TEXT("skipped: not a game showing the room (see ue_menu_probe)"));
 		return true;
 	}
+	ADD_LATENT_AUTOMATION_COMMAND(FArchVizWaitForWalking(World));
 	ADD_LATENT_AUTOMATION_COMMAND(FPictureMenu(*this, *World, Shots, Package, Run));
 	return true;
 }

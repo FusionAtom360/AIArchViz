@@ -1604,3 +1604,37 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 | g20-24 | Epic | 100% | 35.4 | 41.1 | 53 | 0 | 38.1 | 34.9 |
 
 - Reading: at the engine's scale every quality's worst view is within DEC-103's proposed budget (20 ms with 6 fixtures, 30 ms with 24). At 100% Epic is over it in both rooms. One run each: the long frames of two runs are not explained, as in DEC-103, and differences of a millisecond or two mean nothing.
+
+## DEC-371: How the loading screen is built, where the mockups are silent (T-605)
+- Date: 2026-12-24
+- Task or spike: T-605
+- Spec section: none changed. It reads 12.3, 12.6 and DEC-124.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - "Starting" is a PreLoadScreen of the plugin, so its module now loads at `PreLoadingScreen`. The window is black for about a second before it (DEC-373).
+  - The line: Reading ends at 5%, the model files at 45%, building at 95%; without model files building runs from 5%. Settling is the full line.
+  - A step gets 100 ms of each frame, and a new step is drawn before its first item.
+  - The screen clears to the ring in one frame, as the Esc menu closes; no fade.
+  - A run of 16 or more hexadecimal digits and dashes in a failed load's reason is cut to its first 5 and last 6, as mockup 30 draws it. A long folder path wraps and moves the buttons down.
+  - `-ArchVizReport` without `-ArchVizPackage` writes a report with that error and exits, so it never waits at a screen.
+
+## DEC-372: When the light counts as steady, and the limit (T-605)
+- Date: 2026-12-24
+- Task or spike: T-605
+- Spec section: none changed. DEC-124 asks for a measured upper limit.
+- Status: Proposed. Waits for the owner.
+- Decision: the screen clears when the average luminance and the exposure of the frames of the last 1.0 s stayed within 2% of each other, or after 10 s. A frame without a reading starts over. Time is real time, not the world's delta, which is capped.
+- Why: in the three rooms of DEC-373 the reading at which the screen cleared was within 0.4% of the value the room ends at. The first frames of a scene hold nearly one value (26.6, 26.7) before the bounced light arrives, so a shorter window risks clearing at a quarter of the light.
+- Cost: the 1.0 s window itself is up to 1 s of blurred scene after the light has stopped.
+
+## DEC-373: The measured start, load and settling (T-605)
+- Date: 2026-12-24
+- Task or spike: T-605
+- Spec section: none changed.
+- Status: Proposed. A measurement.
+- Method: the packaged Development build, a 1920x1080 window, one machine (Core Ultra 7 155H, RTX 4050 Laptop), under `heavy.ps1 -Exclusive`, with a stuck UnrealEditor-Cmd of T-600 spinning one core through every run. 500 elements: 8 runs each way; g20 (19 elements) and g20-24 (37): 3 runs and one with the verbose log.
+- Start: the window opens at 1.8 to 2.4 s, "Starting" is drawn from about 2.9 s, and the engine is up at 3.0 to 3.6 s. There is no splash, so before "Starting" the window is black or absent.
+- Load of the 500 elements: in one go 440 to 545 ms (median 497, mean 493); split over frames, from its first step to the last, 409 to 586 ms (median 509, mean 500). The split adds about 2%.
+- Load of g20 and g20-24: 0.29 to 0.39 s, split.
+- Settling, from the first drawn frame of the scene to the screen clearing: 500 elements 3.3 to 3.5 s; g20 2.8 to 3.1 s; g20-24 3.2 to 4.4 s. The first reading arrives after about 0.5 s; the luminance then climbs for 1 to 3 s (g20: 26.6 to 94.3).
+- From start to walking: about 7 to 8 s.

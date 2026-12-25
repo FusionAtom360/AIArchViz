@@ -243,6 +243,52 @@ fn ue_menu_tabs_probe() -> Result<(), String> {
     std::fs::remove_dir_all(&work).map_err(|e| e.to_string())
 }
 
+/// Every state of the loading screen (T-605) at 1280x720 and 1920x1080, a
+/// load that fails for a missing mesh, is fixed and loads with R among them,
+/// pictured in `target/T-605`.
+#[cfg(windows)]
+#[test]
+#[ignore = "needs UE 5.8 and a GPU"]
+fn ue_loading_probe() -> Result<(), String> {
+    let root = crate::workspace_root();
+    let shots = root.join("target").join("T-605");
+    std::fs::create_dir_all(&shots).map_err(|e| e.to_string())?;
+    let work = scratch("loading-probe");
+    let dir = work.join("L-room");
+    super::fixtures::one_of_each_package(&root, &work.join("work"), &dir)?;
+    let text = std::fs::read_to_string(dir.join("scene.json")).map_err(|e| e.to_string())?;
+    let scene: serde_json::Value = serde_json::from_str(&text).map_err(|e| e.to_string())?;
+    let mesh = scene["elements"]
+        .as_array()
+        .into_iter()
+        .flatten()
+        .find(|e| e["rotation"].is_null() && e["mesh"].is_string())
+        .and_then(|e| e["mesh"].as_str())
+        .ok_or("the room has no mesh")?
+        .to_string();
+    for size in [(1280, 720), (1920, 1080)] {
+        let broken = work.join("broken");
+        let again = work.join(format!("work-{}", size.1));
+        let _ = std::fs::remove_dir_all(&broken);
+        super::fixtures::one_of_each_package(&root, &again, &broken)?;
+        std::fs::remove_file(broken.join(&mesh)).map_err(|e| format!("{mesh}: {e}"))?;
+        run_rendered_at(
+            &root,
+            "LoadingProbe",
+            &[
+                ("ArchVizPackage", &dir),
+                ("ArchVizBrokenPackage", &broken),
+                ("ArchVizBrokenFile", Path::new(&mesh)),
+                ("ArchVizLoadingShots", &shots),
+            ],
+            &shots.join(format!("loading-{}.log", size.1)),
+            true,
+            size,
+        )?;
+    }
+    std::fs::remove_dir_all(&work).map_err(|e| e.to_string())
+}
+
 /// What a look-at costs with 500 elements, with 50 models of 100,000 triangles
 /// and in the rooms of the T-582 budget.
 #[cfg(windows)]

@@ -17,7 +17,7 @@
 
 void AArchVizPawn::SetMenuOpen(bool bOpen)
 {
-	if (bOpen == bMenuOpen)
+	if (bOpen == bMenuOpen || Waiting())
 	{
 		return;
 	}
@@ -138,6 +138,11 @@ void AArchVizPawn::Quit()
 
 void AArchVizPawn::EndPlay(const EEndPlayReason::Type Reason)
 {
+	// The viewport outlives the world: the loading screen must not stay either.
+	if (Waiting())
+	{
+		RemoveScreen();
+	}
 	// The viewport outlives the world: the menu must not stay on it.
 	if (bMenuOpen)
 	{

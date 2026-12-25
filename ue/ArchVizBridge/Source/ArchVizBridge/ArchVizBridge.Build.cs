@@ -20,6 +20,8 @@ public class ArchVizBridge : ModuleRules
 			// The GPU's time of a frame, for the frame sweep.
 			"RHI",
 			// The plugin's folder, for the fixture of the model tests.
-			"Projects" });
+			"Projects",
+			// The loading screen while Unreal starts.
+			"PreLoadScreen" });
 	}
 }

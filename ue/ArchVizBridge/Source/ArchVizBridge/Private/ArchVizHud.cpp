@@ -60,8 +60,8 @@ void AArchVizHud::DrawHUD()
 	{
 		return;
 	}
-	// The menu has the screen to itself.
-	if (Pawn->MenuOpen())
+	// The menu and the loading screen have the screen to themselves.
+	if (Pawn->MenuOpen() || Pawn->Waiting())
 	{
 		return;
 	}

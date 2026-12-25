@@ -7,9 +7,10 @@
 #include "ArchVizHostGameMode.generated.h"
 
 /**
- * Loads the Scene Package named by `-ArchVizPackage=<folder>`. With
- * `-ArchVizReport=<file>` it also writes what it loaded, in UE centimeters,
- * and exits. The player walks the loaded package as `AArchVizPawn`.
+ * Loads the Scene Package named by `-ArchVizPackage=<folder>` behind the
+ * loading screen (T-605). With `-ArchVizReport=<file>` it loads at once, writes
+ * what it loaded, in UE centimeters, and exits. The player walks the loaded
+ * package as `AArchVizPawn`.
  */
 UCLASS()
 class AArchVizHostGameMode : public AGameModeBase

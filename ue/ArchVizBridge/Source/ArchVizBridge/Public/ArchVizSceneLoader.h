@@ -3,6 +3,7 @@
 
 #pragma once
 
+#include "ArchVizLoading.h"
 #include "ArchVizScenePackage.h"
 #include "CoreMinimal.h"
 
@@ -66,13 +67,52 @@ namespace ArchViz
 	/** Destroys `Owner` and every element actor a load attached to it. */
 	ARCHVIZBRIDGE_API void DestroyScene(AActor& Owner);
 
+	/**
+	 * A load in steps (T-605), so a screen can be drawn between them. The steps
+	 * do what the one-go load does, in its order, and fail where it fails.
+	 */
+	class ISceneLoad
+	{
+	public:
+		virtual ~ISceneLoad() = default;
+
+		/** Does the next step; false when the package cannot be loaded. */
+		virtual bool Step(FString& Error) = 0;
+
+		/** Whether everything is placed. */
+		virtual bool Done() const = 0;
+
+		/** What the next step belongs to, and how far that part is. */
+		virtual FLoadProgress Progress() const = 0;
+
+		/** `project.name` of scene.json; empty until it is read, or without one. */
+		virtual const FString& ProjectName() const = 0;
+	};
+
 	class ISceneLoader
 	{
 	public:
 		virtual ~ISceneLoader() = default;
 
-		/** Loads the package folder under `Owner`, at the world origin. */
-		virtual bool Load(const FString& PackageDir, AActor& Owner, FLoadResult& Out, FString& Error) = 0;
+		/**
+		 * Loads the package folder under `Owner`, at the world origin, a step
+		 * at a time. `Owner` and `Out` must outlive the load returned.
+		 */
+		virtual TUniquePtr<ISceneLoad> Begin(const FString& PackageDir, AActor& Owner, FLoadResult& Out) = 0;
+
+		/** As `Begin`, every step at once. */
+		bool Load(const FString& PackageDir, AActor& Owner, FLoadResult& Out, FString& Error)
+		{
+			const TUniquePtr<ISceneLoad> Loading = Begin(PackageDir, Owner, Out);
+			while (!Loading->Done())
+			{
+				if (!Loading->Step(Error))
+				{
+					return false;
+				}
+			}
+			return true;
+		}
 	};
 
 	/** Path C: mesh components built from the GLB vertex and index buffers. */

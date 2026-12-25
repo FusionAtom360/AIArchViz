@@ -35,6 +35,29 @@ public:
 	 */
 	bool Reload(FString& Error, bool* bStillWriting = nullptr);
 
+	/**
+	 * Starts `Open` of the folder, to be done in steps (T-605); or, with
+	 * `bAsReload`, what `Reload` does.
+	 */
+	void BeginLoad(const FString& PackageDir, bool bAsReload = false);
+
+	/**
+	 * Does the next step of the load begun. False when it failed, as `Open`
+	 * and `Reload` fail; then, and when the scene is on screen, it is over.
+	 */
+	bool StepLoad(FString& Error, bool* bStillWriting = nullptr);
+
+	/** Whether a load is begun and not over. */
+	bool IsLoading() const { return Pending.IsValid(); }
+
+	/** How far the load begun is. */
+	ArchViz::FLoadProgress LoadProgress() const;
+
+	/** The project's name once the load has read it, else the folder's. */
+	FString LoadingName() const;
+
+	virtual void EndPlay(const EEndPlayReason::Type Reason) override;
+
 #if WITH_DEV_AUTOMATION_TESTS
 	/** Runs after a reload has read the folder, before it looks at the manifest again. */
 	TFunction<void()> AfterRead;
@@ -122,6 +145,14 @@ private:
 
 	/** Kept while the viewer is: over a reload, not over a restart. */
 	ArchViz::FSun SunAt;
+
+	/** A load begun: what it makes, beside the scene on screen. */
+	struct FPending;
+
+	TSharedPtr<FPending> Pending;
+
+	/** Takes away what a load that is not finished has made. */
+	void DropPending();
 
 	ArchViz::FLoadResult Result;
 	FString Dir;

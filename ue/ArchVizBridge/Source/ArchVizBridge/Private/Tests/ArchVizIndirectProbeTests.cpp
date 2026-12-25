@@ -12,6 +12,7 @@
 #if WITH_DEV_AUTOMATION_TESTS
 
 #include "ArchVizProbeQuality.h"
+#include "ArchVizWaitForWalking.h"
 #include "AssetCompilingManager.h"
 #include "Camera/CameraActor.h"
 #include "Camera/CameraComponent.h"
@@ -240,6 +241,7 @@ bool FArchVizIndirectProbeTest::RunTest(const FString&)
 		AddInfo(TEXT("skipped: not a game showing a room (see ue_indirect_probe)"));
 		return true;
 	}
+	ADD_LATENT_AUTOMATION_COMMAND(FArchVizWaitForWalking(World));
 	ADD_LATENT_AUTOMATION_COMMAND(FLookAtSpots(*this, *World, Shots));
 	return true;
 }

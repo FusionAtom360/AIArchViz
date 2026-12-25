@@ -148,7 +148,7 @@ namespace ArchViz
 		}
 	}
 
-	bool FModelSet::Load(const FString& PackageDir, const FScene& Scene, TSharedPtr<FModelSet>& Out, FString& Error)
+	TArray<FString> FModelSet::Files(const FScene& Scene)
 	{
 		TArray<FString> Paths;
 		for (const FElement& Element : Scene.Elements)
@@ -169,41 +169,53 @@ namespace ArchViz
 			}
 		}
 		Paths.Sort();
+		return Paths;
+	}
 
-		TSharedRef<FModelSet> Set = MakeShared<FModelSet>();
-		FTextureCache Cache;
-		for (const FString& Path : Paths)
+	bool FModelSet::Add(const FString& PackageDir, const FString& Path, FString& Error)
+	{
+		TArray<uint8> Bytes;
+		if (!FFileHelper::LoadFileToArray(Bytes, *(PackageDir / Path)))
 		{
-			TArray<uint8> Bytes;
-			if (!FFileHelper::LoadFileToArray(Bytes, *(PackageDir / Path)))
-			{
-				Error = FString::Printf(TEXT("cannot read %s"), *Path);
-				return false;
-			}
-			TUniquePtr<FEntry> Entry = MakeUnique<FEntry>();
-			FString Why;
-			if (!ReadModelGlb(Bytes, Entry->Model, Why))
+			Error = FString::Printf(TEXT("cannot read %s"), *Path);
+			return false;
+		}
+		TUniquePtr<FEntry> Entry = MakeUnique<FEntry>();
+		FString Why;
+		if (!ReadModelGlb(Bytes, Entry->Model, Why))
+		{
+			Error = FString::Printf(TEXT("%s: %s"), *Path, *Why);
+			return false;
+		}
+		for (const FModelMaterial& Source : Entry->Model.Materials)
+		{
+			UMaterialInstanceDynamic* Material = MakeMaterial(PackageDir, Path, Source, Textures, Why);
+			if (!Material)
 			{
 				Error = FString::Printf(TEXT("%s: %s"), *Path, *Why);
 				return false;
 			}
-			for (const FModelMaterial& Source : Entry->Model.Materials)
+			Entry->Materials.Add(TStrongObjectPtr<UMaterialInterface>(Material));
+		}
+		Entry->Mesh.Reset(BuildMesh(Entry->Model, Entry->Materials));
+		if (!Entry->Mesh)
+		{
+			Error = FString::Printf(TEXT("%s: the engine cannot build a mesh from it"), *Path);
+			return false;
+		}
+		Entries.Add(Path, MoveTemp(Entry));
+		return true;
+	}
+
+	bool FModelSet::Load(const FString& PackageDir, const FScene& Scene, TSharedPtr<FModelSet>& Out, FString& Error)
+	{
+		TSharedRef<FModelSet> Set = MakeShared<FModelSet>();
+		for (const FString& Path : Files(Scene))
+		{
+			if (!Set->Add(PackageDir, Path, Error))
 			{
-				UMaterialInstanceDynamic* Material = MakeMaterial(PackageDir, Path, Source, Cache, Why);
-				if (!Material)
-				{
-					Error = FString::Printf(TEXT("%s: %s"), *Path, *Why);
-					return false;
-				}
-				Entry->Materials.Add(TStrongObjectPtr<UMaterialInterface>(Material));
-			}
-			Entry->Mesh.Reset(BuildMesh(Entry->Model, Entry->Materials));
-			if (!Entry->Mesh)
-			{
-				Error = FString::Printf(TEXT("%s: the engine cannot build a mesh from it"), *Path);
 				return false;
 			}
-			Set->Entries.Add(Path, MoveTemp(Entry));
 		}
 		Out = Set;
 		return true;

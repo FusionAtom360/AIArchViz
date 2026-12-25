@@ -55,7 +55,8 @@ namespace
 			const double Now = FPlatformTime::Seconds();
 			const double Delta = (Now - LastFrame) * 1000;
 			LastFrame = Now;
-			if (!Pawn || !Pawn->GetViewer())
+			// The loading screen comes first (T-605).
+			if (!Pawn || !Pawn->GetViewer() || Pawn->Waiting())
 			{
 				return true;
 			}
