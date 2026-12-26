@@ -68,6 +68,14 @@ fn flat(w: i64, h: i64) -> OpeningModel {
     }
 }
 
+/// The strips of the casing's profile that have a width.
+fn casing_strips() -> usize {
+    CASING_PROFILE
+        .windows(2)
+        .filter(|p| p[0].0 != p[1].0)
+        .count()
+}
+
 /// The frame's first three solids are the jambs and head, the rest casing.
 /// The lining fills the opening, everything else but the casing is within
 /// its width and height, and the casing lies on the wall faces.
@@ -75,7 +83,7 @@ fn assert_door_fills(model: &OpeningModel, w: i64, h: i64, t: i64) {
     let (x0, x1) = (-(w / 2), w - w / 2);
     let (y0, y1) = (-(t / 2), t - t / 2);
     let frame = &slot(model, "frame").solids;
-    assert_eq!(frame.len(), 9);
+    assert_eq!(frame.len(), 3 + 6 * casing_strips());
     let (lining, casing) = frame.split_at(3);
     assert_eq!(bounds(lining.iter()), ([x0, y0, 0], [x1, y1, h]));
     let others = model.slots.iter().filter(|s| s.name != "frame");
@@ -85,15 +93,15 @@ fn assert_door_fills(model: &OpeningModel, w: i64, h: i64, t: i64) {
     }
     let c = CASING_WIDTH.nanometers();
     let thick = CASING_THICKNESS.nanometers();
-    for (face, out) in [([y0 - thick, y0], 3), ([y1, y1 + thick], 3)] {
+    for face in [[y0 - thick, y0], [y1, y1 + thick]] {
         let on: Vec<&ModelSolid> = casing
             .iter()
             .filter(|s| {
                 let (lo, hi) = bounds([*s].into_iter());
-                [lo[1], hi[1]] == face
+                face[0] <= lo[1] && hi[1] <= face[1]
             })
             .collect();
-        assert_eq!(on.len(), out);
+        assert_eq!(on.len(), 3 * casing_strips());
         let (lo, hi) = bounds(on.iter().copied());
         assert_eq!((lo[0], hi[0], lo[2], hi[2]), (x0 - c, x1 + c, 0, h + c));
         for s in on {
@@ -148,14 +156,15 @@ fn a_garage_door_covers_its_opening_on_the_inside_face() {
         assert_garage_covers(&m, w, h, t);
         assert_closed_and_outward(&m);
         let n = n as usize;
-        // The panels and the reveals between them.
-        assert_eq!(slot(&m, "panel").solids.len(), 2 * n - 1);
-        let mut z: Vec<(i64, i64)> = slot(&m, "panel")
+        // The panels' cores and the reveals between them: all but the ribs.
+        let boards: Vec<_> = slot(&m, "panel")
             .solids
             .iter()
             .map(|s| bounds([s].into_iter()))
-            .map(|(lo, hi)| (lo[2], hi[2]))
+            .filter(|(lo, hi)| hi[1] - lo[1] > GARAGE_GROOVE_DEPTH.nanometers())
             .collect();
+        assert_eq!(boards.len(), 2 * n - 1);
+        let mut z: Vec<(i64, i64)> = boards.into_iter().map(|(lo, hi)| (lo[2], hi[2])).collect();
         z.sort_unstable();
         assert!(
             z.windows(2).all(|p| p[0].1 == p[1].0),
@@ -253,14 +262,14 @@ fn the_hinge_at_one_edge_mirrors_the_hinge_at_the_other() {
 }
 
 #[test]
-fn the_hinges_are_on_the_hinge_edge_and_the_levers_near_the_other() {
+fn the_hinges_are_on_the_hinge_edge_and_the_knobs_near_the_other() {
     let m = usual_door();
     let hardware = &slot(&m, "hardware").solids;
-    // Three knuckles, then rose, stem and lever on each face.
+    // Three knuckles, then rose, neck and knob on each face.
     assert_eq!(hardware.len(), 9);
-    let (knuckles, levers) = hardware.split_at(3);
+    let (knuckles, knobs) = hardware.split_at(3);
     assert!(bounds(knuckles.iter()).1[0] < 0, "node_a is -x");
-    assert!(bounds(levers.iter()).0[0] > 0);
+    assert!(bounds(knobs.iter()).0[0] > 0);
     // The leaf is flush with the swing face, and knuckles stand off it.
     let leaf = bounds(slot(&m, "leaf").solids.iter());
     assert_eq!(leaf.1[1], WALL / 2);

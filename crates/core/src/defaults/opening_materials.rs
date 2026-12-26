@@ -21,6 +21,7 @@ pub enum OpeningMaterial {
     BrushedSteel,
     WoodVeneerDoor,
     BlackSteelHardware,
+    SatinNickel,
 }
 
 /// Name, key of the id, sRGB base color, roughness and metallic.
@@ -30,7 +31,7 @@ type Row = (&'static str, &'static str, [u8; 3], u16, u16);
 const GLASS: (u16, [u8; 3], u16) = (0, [235, 245, 245], 20);
 
 impl OpeningMaterial {
-    pub const ALL: [OpeningMaterial; 7] = [
+    pub const ALL: [OpeningMaterial; 8] = [
         OpeningMaterial::ClearGlass,
         OpeningMaterial::WhiteVinylFrame,
         OpeningMaterial::PaintedWoodDoor,
@@ -38,6 +39,7 @@ impl OpeningMaterial {
         OpeningMaterial::BrushedSteel,
         OpeningMaterial::WoodVeneerDoor,
         OpeningMaterial::BlackSteelHardware,
+        OpeningMaterial::SatinNickel,
     ];
 
     /// The textured finishes a door can be given.
@@ -87,6 +89,7 @@ impl OpeningMaterial {
                 450,
                 900,
             ),
+            Self::SatinNickel => ("Satin nickel", "satin_nickel", [208, 202, 190], 350, 600),
         }
     }
 
@@ -153,6 +156,8 @@ pub fn opening_slot_material(style: &OpeningStyle, slot: &str) -> Option<Opening
         (OpeningStyle::Garage { .. }, "panel") => PaintedSteel,
         (OpeningStyle::Garage { .. }, "track") => BrushedSteel,
         (OpeningStyle::Barn { .. }, "leaf") => WoodVeneerDoor,
+        // A hinged door's knobs and hinges (DEC-498).
+        (OpeningStyle::Hinged { .. }, "hardware") => SatinNickel,
         (_, "hardware") => BlackSteelHardware,
         _ => return None,
     })

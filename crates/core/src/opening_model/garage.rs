@@ -17,7 +17,7 @@ use crate::document::WallSide;
 
 mod fittings;
 mod headroom;
-mod shapes;
+mod ribs;
 mod track;
 
 pub(super) const GENERATOR: OpeningGenerator = OpeningGenerator {
@@ -224,18 +224,21 @@ fn pieces(layout: &Layout) -> Vec<Piece> {
     let mut out = Vec::new();
     let mut below = None;
     for (at, &[bottom, top]) in layout.panels.iter().enumerate() {
-        let mut panel = |back: [i64; 2], z: [i64; 2]| {
+        let mut panel = |solid: ModelSolid| {
             out.push(Piece {
                 slot: Slot::Panel,
                 leaf: Some(at),
-                solid: layout.block([layout.pa, layout.pb], back, z),
+                solid,
             });
         };
         // The set back strip in the reveal below goes with the panel over it.
         if let Some(under) = below.replace(top) {
-            panel([recess - half, half - recess], [under, bottom]);
+            let back = [recess - half, half - recess];
+            panel(layout.block([layout.pa, layout.pb], back, [under, bottom]));
         }
-        panel([-half, half], [bottom, top]);
+        ribs::panel(layout, [bottom, top])
+            .into_iter()
+            .for_each(panel);
     }
     track::pieces(layout, &mut out);
     out.push(fittings::seal(layout));

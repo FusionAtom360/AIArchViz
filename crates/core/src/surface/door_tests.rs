@@ -115,7 +115,7 @@ fn a_set_material_goes_on_the_leaf_or_panels_only() -> Result<(), String> {
     assert_eq!(surface_material(&after, door), veneer);
     // A built-in finish is not a material row of the project.
     assert_eq!(after.materials, doc.materials);
-    let hardware = Some(BlackSteelHardware.id());
+    let hardware = Some(SatinNickel.id());
     assert_eq!(
         slots(&after, door, &["leaf", "frame", "hardware"]),
         [veneer, Some(PaintedWoodDoor.id()), hardware]

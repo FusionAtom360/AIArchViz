@@ -76,7 +76,7 @@ fn assert_complete(model: &OpeningModel, parts: &OpeningParts) {
 }
 
 #[test]
-fn a_hinged_leaf_and_levers_swing_and_the_knuckles_and_frame_stay() {
+fn a_hinged_leaf_and_knobs_swing_and_the_knuckles_and_frame_stay() {
     let (model, parts) = split(&hinged("node_a", "left", 90), 36 * IN, 80 * IN);
     let parts = parts.unwrap();
     assert_complete(&model, &parts);

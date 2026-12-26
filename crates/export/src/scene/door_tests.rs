@@ -140,11 +140,12 @@ fn a_barn_door_keeps_its_rail_and_a_garage_door_its_tracks() {
 
 #[test]
 fn a_barn_door_without_its_rail_is_all_leaf() {
+    // Its pull slides with it, so nothing stays in the wall.
     let (files, door) = packaged(&room(Some(barn(200))), OpeningKind::Door);
     assert_eq!(door["mesh"], Value::Null);
     assert_eq!(door["rotation"], 0);
     let leaf = &door["door"]["leaves"][0]["mesh"];
-    assert_eq!(slots(&files, leaf), ["leaf"]);
+    assert_eq!(slots(&files, leaf), ["leaf", "hardware"]);
 }
 
 #[test]

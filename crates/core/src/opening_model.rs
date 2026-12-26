@@ -27,7 +27,9 @@ mod garage;
 mod grain;
 mod hinged;
 mod motion;
+mod shapes;
 mod slider;
+mod smooth;
 
 pub(crate) use barn::barn_heights;
 pub use barn::barn_without_rail;
@@ -232,8 +234,8 @@ impl OpeningModel {
     }
 
     /// The stored form (T-516): one primitive per slot, in slot order, with
-    /// flat normals and box projected texture coordinates, turned to run
-    /// along each board of a leaf or a frame.
+    /// flat normals, but for round hardware, and box projected texture
+    /// coordinates, turned to run along each board of a leaf or a frame.
     pub fn stored(&self) -> StoredModel {
         let primitives = self
             .slots
@@ -249,16 +251,25 @@ impl OpeningModel {
                 let mut seen = BTreeMap::new();
                 // Only boards of wood: the panels of a garage door are steel.
                 let boards = matches!(slot.name, "leaf" | "frame");
+                let round = slot.name == "hardware";
                 let faces = slot.solids.iter().flat_map(|solid| {
                     let grain = boards.then(|| grain::grain_of(solid));
-                    solid.iter().map(move |face| (grain, face))
+                    let normals = smooth::face_normals(solid);
+                    solid
+                        .iter()
+                        .map(move |face| (grain, solid, normals.clone(), face))
                 });
-                for (grain, face) in faces {
+                for (grain, solid, normals, face) in faces {
                     let vector = face_vector(face);
-                    let normal = unit_normal(vector);
+                    let flat = unit_normal(vector);
                     let corners: Vec<u32> = face
                         .iter()
                         .map(|p| {
+                            let normal = if round {
+                                smooth::corner_normal(solid, &normals, flat, p)
+                            } else {
+                                flat
+                            };
                             *seen.entry((*p, normal, grain)).or_insert_with(|| {
                                 out.positions.push(*p);
                                 out.normals.push(normal);

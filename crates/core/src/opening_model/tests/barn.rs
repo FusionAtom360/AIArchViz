@@ -211,9 +211,11 @@ fn a_wall_too_short_for_the_leaf_refuses_the_rail() {
         barn(&short),
         Err(OpeningModelError::NoRoomForRail { free, needed })
     );
-    // Without its rail the leaf is the same, and nothing hangs it.
+    // Without its rail the leaf is the same, nothing hangs it and it keeps
+    // its pull.
     let bare = with_input(&short, barn_without_rail).unwrap();
-    assert_eq!(bare.slot_names(), ["leaf"]);
+    assert_eq!(bare.slot_names(), ["leaf", "hardware"]);
+    assert_eq!(slot(&bare, "hardware").solids.len(), 5);
     let whole = barn(&middle(HostEnd::NodeB, WallSide::Left)).unwrap();
     assert_eq!(bare.slots[0], whole.slots[0]);
 

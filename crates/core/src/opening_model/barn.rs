@@ -1,19 +1,27 @@
 //! `barn`: a sliding plank door on a flat rail, shown closed (T-556).
 //!
-//! The leaf is planks with a Z brace on their face, the two together the
-//! leaf thickness the T-551 zone allows, so it reaches exactly the zone's
-//! depth from the mount face. Two strap hangers carry it from wheels on the
-//! rail, which spans the T-551 track between two end stops and is held off
-//! the wall by standoffs. Only the straps stand proud of the zone.
+//! The leaf is planks with a frame on their face: two side stiles, a top, a
+//! middle and a bottom rail, and a brace in each of the two fields (DEC-496).
+//! Planks and frame together are the leaf thickness the T-551 zone allows, so
+//! it reaches exactly the zone's depth from the mount face. Two strap hangers
+//! carry it from round wheels on the rail, which spans the T-551 track between
+//! two end stops and is held off the wall by standoffs. A black pull handle is
+//! on the side away from the slide. Only the straps, their bolts and the pull
+//! stand proud of the zone.
 //!
 //! The door is built sliding toward node_b on the left face and mirrored for
 //! the other sides, so the four are images of one another.
 
 use super::garage::share;
+use super::shapes::along_y;
 use super::*;
 use crate::defaults::doors::*;
 use crate::document::{Direction, HostEnd, WallSide, leaf_thickness};
 use crate::door_zone::{BarnZone, ZoneShape, door_zone};
+
+mod hardware;
+
+pub(super) use hardware::MOVING_SOLIDS;
 
 pub(super) const GENERATOR: OpeningGenerator = OpeningGenerator {
     handles: |style| matches!(style, OpeningStyle::Barn { .. }),
@@ -35,11 +43,14 @@ pub(crate) fn barn_heights(height: Length, rail_height: Length) -> [Length; 3] {
 }
 
 /// The barn door as it is drawn when [`opening_model`] refuses it with
-/// [`OpeningModelError::NoRoomForRail`]: the leaf alone.
+/// [`OpeningModelError::NoRoomForRail`]: the leaf and its pull.
 pub fn barn_without_rail(input: &OpeningInput) -> Result<OpeningModel, OpeningModelError> {
     let leaf_only = OpeningGenerator {
         handles: GENERATOR.handles,
-        build: |input| Ok(vec![Leaf::of(input)?.slot()?]),
+        build: |input| {
+            let leaf = Leaf::of(input)?;
+            Ok(vec![leaf.slot()?, leaf.hardware(None)?])
+        },
     };
     super::build(&leaf_only, input)
 }
@@ -55,7 +66,7 @@ fn with_rail(input: &OpeningInput) -> Result<Vec<OpeningSlot>, OpeningModelError
     }
     // The rail starts at the closed leaf's far edge from the slide side.
     let rail = [leaf.x[0], leaf.x[0] + track];
-    Ok(vec![leaf.slot()?, leaf.hardware(rail)?])
+    Ok(vec![leaf.slot()?, leaf.hardware(Some(rail))?])
 }
 
 /// The T-551 zone of the door, and the length of its track along the wall.
@@ -86,7 +97,7 @@ fn slide_zone(input: &OpeningInput) -> Result<(BarnZone, i64), OpeningModelError
 struct Leaf {
     x: [i64; 2],
     z: [i64; 2],
-    /// The wall face, the planks' two faces and the brace's outer face.
+    /// The wall face, the planks' two faces and the frame's outer face.
     wall: i64,
     back: i64,
     front: i64,
@@ -116,7 +127,7 @@ impl Leaf {
             return Err(OpeningModelError::BadSize("leaf thickness"));
         }
         let thick = thick.nanometers();
-        let brace = BARN_BRACE_THICKNESS.nanometers().min(thick / 2);
+        let boards = BARN_BRACE_THICKNESS.nanometers().min(thick / 2);
         for (what, size) in [
             ("overlap", overlap.value),
             ("standoff", standoff.value),
@@ -142,7 +153,7 @@ impl Leaf {
             z: [gap, top],
             wall,
             back,
-            front: back + thick - brace,
+            front: back + thick - boards,
             outer: back + thick,
             rail_z,
             mirror: [
@@ -152,7 +163,10 @@ impl Leaf {
             ],
         };
         let least = 3 * BARN_BRACE_WIDTH.nanometers();
-        if leaf.x[1] - leaf.x[0] < least || top - gap < least {
+        // The two fields between the rails are each at least a brace high.
+        let rails = 2 * BARN_RAIL_WIDTH.nanometers() + BARN_MIDDLE_RAIL.nanometers();
+        let lowest = rails + 2 * BARN_BRACE_WIDTH.nanometers();
+        if leaf.x[1] - leaf.x[0] < least || top - gap < lowest {
             return Err(OpeningModelError::DoesNotFit(
                 "the opening is too small for a barn door leaf",
             ));
@@ -160,10 +174,9 @@ impl Leaf {
         Ok(leaf)
     }
 
-    /// Vertical planks with a shallow groove between two, and the Z brace.
+    /// Vertical planks with a shallow groove between two, and the frame over them.
     fn slot(&self) -> Result<OpeningSlot, OpeningModelError> {
         let [x0, x1] = self.x;
-        let [z0, z1] = self.z;
         let plank = BARN_PLANK_WIDTH.nanometers();
         let groove = BARN_GROOVE_WIDTH.nanometers();
         let count = ((x1 - x0 + plank / 2) / plank).max(1);
@@ -183,20 +196,7 @@ impl Leaf {
             end = x0 + share(shared, i + 1, count) + i * groove;
             solids.push(block([start, end], [self.back, self.front], self.z));
         }
-        let brace = BARN_BRACE_WIDTH.nanometers();
-        let y = [self.front, self.outer];
-        solids.push(block(self.x, y, [z0, z0 + brace]));
-        solids.push(block(self.x, y, [z1 - brace, z1]));
-        // From the foot of the far side up to the head of the slide side.
-        solids.push(prism(
-            [
-                [x0, z0 + brace],
-                [x0 + brace, z0 + brace],
-                [x1, z1 - brace],
-                [x1 - brace, z1 - brace],
-            ],
-            y,
-        ));
+        solids.extend(self.frame());
         Ok(OpeningSlot {
             name: "leaf",
             material: material([450_000, 300_000, 180_000], 0, 700_000),
@@ -204,61 +204,45 @@ impl Leaf {
         })
     }
 
-    /// The rail over `rail`, its end stops and standoffs, and the hangers.
-    fn hardware(&self, rail: [i64; 2]) -> Result<OpeningSlot, OpeningModelError> {
-        let z0 = self.rail_z;
-        let z1 = z0 + BARN_RAIL_SECTION.nanometers();
-        if z0 < self.z[1] {
-            return Err(OpeningModelError::DoesNotFit(
-                "the barn door rail is below the top of the leaf",
-            ));
-        }
-        let thick = BARN_RAIL_THICKNESS.nanometers();
-        let y0 = self.back + (self.front - self.back - thick) / 2;
-        let y = [y0, y0 + thick];
-        let mut solids = vec![block(rail, y, [z0, z1])];
-        let stop = BARN_STOP_SIZE.nanometers();
-        for x in [[rail[0], rail[0] + stop], [rail[1] - stop, rail[1]]] {
-            solids.push(block(x, y, [z1, z1 + stop]));
-        }
+    /// Where the middle of the middle rail is.
+    fn middle(&self) -> i64 {
+        self.z[0] + (self.z[1] - self.z[0]) / 2
+    }
 
-        let half = BARN_STANDOFF_SIDE.nanometers() / 2;
-        let inset = BARN_STANDOFF_INSET.nanometers();
-        let span = rail[1] - rail[0] - 2 * inset;
-        let spacing = BARN_STANDOFF_SPACING.nanometers();
-        let spans = ((span + spacing - 1) / spacing).max(1);
-        let middle = z0 + (z1 - z0) / 2;
-        for i in 0..=spans {
-            let at = rail[0] + inset + share(span, i, spans);
-            solids.push(block(
-                [at - half, at + half],
-                [self.wall, y0],
-                [middle - half, middle + half],
-            ));
-        }
-
-        let wheel = BARN_WHEEL_SIZE.nanometers();
-        let strap = BARN_STRAP_WIDTH.nanometers() / 2;
-        let proud = self.outer + BARN_STRAP_THICKNESS.nanometers();
-        let drop = self.z[1] - BARN_BRACE_WIDTH.nanometers();
-        let hung = BARN_HANGER_INSET.nanometers();
-        for at in [self.x[0] + hung, self.x[1] - hung] {
-            solids.push(block(
-                [at - strap, at + strap],
-                [self.outer, proud],
-                [drop, z1 + wheel / 2],
-            ));
-            solids.push(block(
-                [at - wheel / 2, at + wheel / 2],
-                [y0, self.outer],
-                [z1, z1 + wheel],
-            ));
-        }
-        Ok(OpeningSlot {
-            name: "hardware",
-            material: material([30_000; 3], 1_000_000, 500_000),
-            solids: self.placed(solids),
-        })
+    /// The stiles, the three rails, and the upper and lower brace, which
+    /// meet at the side the pull is on.
+    fn frame(&self) -> Vec<ModelSolid> {
+        let [x0, x1] = self.x;
+        let [z0, z1] = self.z;
+        let y = [self.front, self.outer];
+        let stile = BARN_STILE_WIDTH.nanometers();
+        let rail = BARN_RAIL_WIDTH.nanometers();
+        let half = BARN_MIDDLE_RAIL.nanometers() / 2;
+        let brace = BARN_BRACE_WIDTH.nanometers();
+        let (a, b) = (x0 + stile, x1 - stile);
+        let middle = [self.middle() - half, self.middle() + half];
+        let upper = [middle[1], z1 - rail];
+        let lower = [z0 + rail, middle[0]];
+        let prism = |ring: [[i64; 2]; 4]| along_y(&ring, y);
+        vec![
+            block([x0, a], y, self.z),
+            block([b, x1], y, self.z),
+            block([a, b], y, [z0, z0 + rail]),
+            block([a, b], y, middle),
+            block([a, b], y, [z1 - rail, z1]),
+            prism([
+                [a, upper[0]],
+                [a + brace, upper[0]],
+                [b, upper[1]],
+                [b - brace, upper[1]],
+            ]),
+            prism([
+                [b - brace, lower[0]],
+                [b, lower[0]],
+                [a + brace, lower[1]],
+                [a, lower[1]],
+            ]),
+        ]
     }
 
     /// `solids` on the door's own side. One mirroring turns a face inside
@@ -279,20 +263,4 @@ impl Leaf {
         }
         solids
     }
-}
-
-/// A solid from a convex quadrilateral in x and z, counterclockwise seen
-/// from -y, carried from `y[0]` to `y[1]`.
-fn prism(ring: [[i64; 2]; 4], y: [i64; 2]) -> ModelSolid {
-    let n = Length::from_nanometers;
-    let at = |p: [i64; 2], y: i64| [n(p[0]), n(y), n(p[1])];
-    let [a, b, c, d] = ring;
-    let mut faces = vec![
-        ring.iter().map(|p| at(*p, y[0])).collect::<ModelFace>(),
-        ring.iter().rev().map(|p| at(*p, y[1])).collect(),
-    ];
-    for (p, q) in [(a, b), (b, c), (c, d), (d, a)] {
-        faces.push(vec![at(p, y[0]), at(p, y[1]), at(q, y[1]), at(q, y[0])]);
-    }
-    faces
 }

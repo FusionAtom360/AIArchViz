@@ -12,6 +12,7 @@ mod barn;
 mod doors;
 mod garage;
 mod motion;
+mod photos;
 
 const IN: i64 = 25_400_000;
 

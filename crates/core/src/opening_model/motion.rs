@@ -11,9 +11,6 @@ use crate::document::{HostEnd, WallSide};
 /// The hardware solids of a hinged door that stay: its three knuckles, which
 /// come first.
 const HINGE_KNUCKLES: usize = 3;
-/// The hardware solids of a barn door that slide with the leaf: a strap and
-/// a wheel at each of two hangers, which come last.
-const HANGER_SOLIDS: usize = 4;
 
 /// The way every leaf of a door moves.
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
@@ -106,7 +103,7 @@ pub fn opening_parts(input: &OpeningInput, model: &OpeningModel) -> Option<Openi
                 OpeningMotion::Slide { by: n(by) },
                 Box::new(|name, at, len| match name {
                     "leaf" => Some(0),
-                    "hardware" => (at + HANGER_SOLIDS >= len).then_some(0),
+                    "hardware" => (at + barn::MOVING_SOLIDS >= len).then_some(0),
                     _ => None,
                 }),
             )

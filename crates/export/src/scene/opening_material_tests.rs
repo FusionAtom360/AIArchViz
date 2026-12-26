@@ -96,7 +96,7 @@ fn every_slot_of_a_styled_opening_names_its_catalog_material() {
     ];
     let door = [
         ("frame", PaintedWoodDoor),
-        ("hardware", BlackSteelHardware),
+        ("hardware", SatinNickel),
         ("leaf", PaintedWoodDoor),
     ];
     let named = |list: &[(&str, OpeningMaterial)]| -> BTreeMap<String, OpeningMaterial> {

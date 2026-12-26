@@ -45,6 +45,7 @@ fn every_catalog_material_has_its_declared_values() {
         (OpeningMaterial::BrushedSteel, [200, 202, 204], 450, 600),
         (OpeningMaterial::WoodVeneerDoor, [222, 190, 146], 250, 0),
         (OpeningMaterial::BlackSteelHardware, [30, 30, 32], 450, 900),
+        (OpeningMaterial::SatinNickel, [208, 202, 190], 350, 600),
     ];
     assert_eq!(table.len(), OpeningMaterial::ALL.len());
     for (which, color, roughness, metallic) in table {
@@ -99,7 +100,7 @@ fn every_slot_of_every_style_has_a_material() {
         &[
             ("frame", PaintedWoodDoor),
             ("leaf", PaintedWoodDoor),
-            ("hardware", BlackSteelHardware),
+            ("hardware", SatinNickel),
         ],
         &[
             ("panel", PaintedSteel),

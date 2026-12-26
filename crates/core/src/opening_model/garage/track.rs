@@ -1,11 +1,11 @@
 //! What stays in the wall: the two tracks up the jambs and back under the
 //! ceiling, what holds them, and the torsion bar with its springs (DEC-493).
 
-use super::shapes::{along_x, rod, snap};
 use super::{Layout, Piece, Slot};
 use crate::defaults::doors::*;
 use crate::door_zone::sine::{SCALE, sine_cosine};
 use crate::length::Length;
+use crate::opening_model::shapes::{along_x, rod, snap};
 
 /// The bend is drawn as this many straight pieces of this many degrees.
 const STEPS: u32 = 6;

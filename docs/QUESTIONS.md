@@ -2585,3 +2585,33 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - A: leave the report as it is.
   - B: make it follow the track.
 - Recommendation: A, since it is advisory.
+
+## Q-556: Should the barn pull count in the door clearance zone? (T-681) (status: Proposed (owner away: recommended taken))
+- Context: the zone reaches the leaf's face. The pull stands 1 5/8 in past it.
+  - A: leave the zone; the reports stay as they are (DEC-500).
+  - B: widen a barn door zone by the pull, which can list new advisory violations.
+- Recommendation: A.
+
+## Q-557: Which side of a barn leaf has the pull and the meeting braces? (T-681) (status: Proposed (owner away: recommended taken))
+- Context: the owner's photo has both on the right; a door may slide either way.
+  - A: the side away from the slide, so it leads as the door closes.
+  - B: always the right side seen from the room.
+- Recommendation: A.
+
+## Q-558: Should the hinges of a hinged door be satin nickel too? (T-681) (status: Proposed (owner away: recommended taken))
+- Context: the photo shows the knob only; the hinges and knob share one slot.
+  - A: satin nickel for both, the usual set (DEC-498).
+  - B: a second slot, so the hinges stay black.
+- Recommendation: A.
+
+## Q-559: Should a barn leaf have a pull on its wall face? (T-681) (status: Proposed (owner away: recommended taken))
+- Context: the photo shows the front only; the leaf stands 2 in off the wall.
+  - A: front only.
+  - B: a flush pull on the back as well.
+- Recommendation: A.
+
+## Q-560: Are garage ribs on both faces? (T-681) (status: Proposed (owner away: recommended taken))
+- Context: the owner's photo is from inside. A viewer may stand on either side.
+  - A: both faces alike (DEC-499).
+  - B: grooves inside and raised panels outside.
+- Recommendation: A.

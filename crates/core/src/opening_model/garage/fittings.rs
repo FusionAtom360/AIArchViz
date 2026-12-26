@@ -2,10 +2,10 @@
 //! and the rollers in the tracks (DEC-493). All of it is on the face toward
 //! the room, which faces down when the door is open.
 
-use super::shapes::{along_x, along_y, rod, snap};
 use super::{Layout, Piece, Slot};
 use crate::defaults::doors::*;
 use crate::length::Length;
+use crate::opening_model::shapes::{along_x, along_y, rod, snap};
 
 fn nm(l: Length) -> i64 {
     l.nanometers()

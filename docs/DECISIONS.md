@@ -2125,3 +2125,38 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Spec section: 12.3.
 - Status: Proposed.
 - Decision: the plugin finds the head of a panel along the track at the panel's own height from its foot. Before, both ends were taken the same distance along the track, so a panel on the bend reached a few inches above the level track. A panel whose closed head is above where the bend starts first comes straight down in its reveal to the level track's height, then eases onto the track. In that case panels pass through each other for part of the way.
+
+## DEC-496: A barn door's leaf is framed, and its wheels are round
+- Date: 2026-12-26
+- Task or spike: T-681
+- Spec section: 10.1. docs/SPEC.md is not edited. Changes the Z brace of DEC-62 and DEC-81.
+- Status: Proposed.
+- Decision: the face of the planks carries two side stiles (4 1/2 in), a top and a bottom rail (5 1/2 in), a middle rail (4 1/2 in) at half height, and one brace in each field. The braces meet at the side away from the slide, where the pull is. Frame and planks together are still the leaf thickness. Each hanger is a flat strap bolted down the top rail and rounded over the axle of a 3 in round wheel on the rail. A leaf too low for two fields of a brace's height (under 26 1/2 in) is refused.
+
+## DEC-497: A hinged door has moulded raised panels and a profiled casing
+- Date: 2026-12-26
+- Task or spike: T-681
+- Spec section: 10.1. docs/SPEC.md is not edited. Changes the recess and the flat casing of DEC-63.
+- Status: Proposed.
+- Decision: a panel is set back 1/2 in (was 1/4 in). On each face a 3/4 in moulding slopes from the face into the recess, then after 1/2 in of flat a raised field climbs a 5/8 in bevel to 1/16 in below the face. The casing keeps its 2 1/4 in width and 11/16 in greatest depth, with a stepped profile and mitred corners. An opening too small for moulding and field keeps a plain recess.
+
+## DEC-498: A hinged door has a round satin-nickel knob
+- Date: 2026-12-26
+- Task or spike: T-681
+- Spec section: 10.1. docs/SPEC.md is not edited. Replaces the lever of DEC-63.
+- Status: Proposed.
+- Decision: each face has a 2 1/2 in rose, a neck and a 2 1/4 in knob at the lever's height and backset. The knob and the hinge knuckles take a new catalog material, Satin nickel (sRGB 208, 202, 190, roughness 0.35, metallic 0.6; fully metallic it showed as dark bronze in the viewer's rooms). Black steel hardware stays on windows, barn and garage doors. A door's or window's `hardware` slot shares normals between faces of one solid that turn under 50 degrees, so knobs, wheels and springs are shaded round; wood and panels stay flat shaded.
+
+## DEC-499: A garage door's panels are ribbed
+- Date: 2026-12-26
+- Task or spike: T-681
+- Spec section: 10.1. docs/SPEC.md is not edited.
+- Status: Proposed.
+- Decision: each panel, 1 3/4 in thick as before, has ribs about 5 in apart on both faces, with a 1/2 in groove 1/4 in deep between two and a 1/4 in slope at each side of it. The panel's own top and bottom edges stay square. No windows (owner).
+
+## DEC-500: A barn door has a black pull that stands proud of its zone
+- Date: 2026-12-26
+- Task or spike: T-681
+- Spec section: 10.1. docs/SPEC.md is not edited. The T-551 zone is unchanged.
+- Status: Proposed.
+- Decision: an upright bar pull, 9 in between two round mounts, on the front face only, centered on the stile away from the slide side and level with the middle rail. It stands 1 5/8 in proud of the leaf, past the zone's depth, as the hanger straps do; no clearance report changes. It slides with the leaf, and a door drawn without its rail keeps it.

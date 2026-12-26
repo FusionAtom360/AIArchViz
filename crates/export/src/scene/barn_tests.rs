@@ -154,7 +154,8 @@ fn a_door_with_no_room_to_slide_is_drawn_without_its_rail_and_listed() {
 
     let files = package(&doc);
     assert_eq!(files, package(&doc));
-    assert_eq!(door_slots(&doc, &files), ["leaf"]);
+    // The pull is part of the door, not of the rail.
+    assert_eq!(door_slots(&doc, &files), ["leaf", "hardware"]);
     let scene: Value = serde_json::from_slice(&files[SCENE_FILE]).unwrap();
     let schema: Value = serde_json::from_str(SCHEMA_FILE).unwrap();
     assert!(jsonschema::validator_for(&schema).unwrap().is_valid(&scene));
