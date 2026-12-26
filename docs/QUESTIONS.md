@@ -2621,3 +2621,16 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - (a) the command and the CLI subcommand now; the app control as its own task with a mockup;
   - (b) a button in the fixture inspector now, without a mockup review.
 - Recommendation: (a). Taken: the app has no control until the owner asks for the task.
+
+## Q-561: Do lights switched off stay off over a reload? (T-625) (status: Proposed (owner away: recommended taken))
+- Context: the document has no switch, so selections.json cannot hold it.
+  - (a) every load starts with the lights on, as doors start closed;
+  - (b) the viewer remembers them over R, not over a restart.
+- Recommendation: (a). "On by default" holds after every load.
+
+## Q-562: Which lights does E on a ceiling switch? (T-625) (status: Proposed (owner away: recommended taken))
+- Context: the package does not name a light's room or how its item is mounted.
+  - (a) the catalog fixtures under the surface; a roof over two rooms without ceilings switches both together;
+  - (b) every light under the surface, desk and floor lamps too;
+  - (c) the export names each ceiling's lights in scene.json, by room and mounting.
+- Recommendation: (a). A ceiling-mounted light of another kind (an imported pendant) is not switched; (c) would cover it, and rooms under one roof.

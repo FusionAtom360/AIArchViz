@@ -2177,3 +2177,10 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
   - A file that cannot be read leaves the light as it is and "IES profile: not applied" on the list. A file that differs from the manifest refuses the package (DEC-446).
 - Rejected: the engine's lumens times the profile's own factor (a narrow downlight gets a small part of its lumens); the file's brightness instead of the document's lumens (12.4, T-643); keeping spot and rect lights (the cone and the emitter cut or bend the measured distribution); storing a rewritten file (11.3 copies library files byte for byte).
 - Spike result (2026-12-26): a packaged build (`cargo xtask ue-build`) makes the profile texture at run time; `ArchViz.IesProbe` there logged a point light with its profile and 900 lumens, and the pictures are in target/owner-review/T-643/.
+
+## DEC-501: E on a ceiling switches its lights (T-625)
+- Date: 2026-12-26
+- Task or spike: T-625
+- Spec section: 12.3. docs/SPEC.md is not edited: the switch is not a variant slot.
+- Status: Proposed. Waits for the owner.
+- Decision: in the viewer only, with no Scene Package or document change. A ceiling that no lighting slot reaches has a switch, "Lights on" or "Lights off", which comes before its other slots on E. It switches the catalog fixtures that hang from it: each fixture's light goes to the lowest ceiling over it, or with none the lowest roof, so a room with no ceiling is switched at its roof (Q-562). A floor, a wall and a lamp that is not a catalog fixture have no switch. Nothing is written to selections.json, and a load or reload starts with the lights on (Q-561). A ceiling with a lighting slot cycles its presets as before.

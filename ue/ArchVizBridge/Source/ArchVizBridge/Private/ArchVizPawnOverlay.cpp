@@ -30,7 +30,8 @@ void AArchVizPawn::UpdatePrompt()
 		return;
 	}
 	// Looking through every mesh is for scenes that have something to offer.
-	if (!Viewer || (Viewer->Loaded().Scene.VariantSlots.IsEmpty() && Viewer->Loaded().Doors.IsEmpty()))
+	if (!Viewer || (Viewer->Loaded().Scene.VariantSlots.IsEmpty() && Viewer->Loaded().Doors.IsEmpty() &&
+			!Viewer->HasLightSwitches()))
 	{
 		return;
 	}

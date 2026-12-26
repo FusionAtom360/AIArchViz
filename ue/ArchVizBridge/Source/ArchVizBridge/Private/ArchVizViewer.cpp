@@ -3,6 +3,7 @@
 #include "ArchVizViewer.h"
 
 #include "ArchVizViewerLights.h"
+#include "ArchVizViewerSwitches.h"
 
 #include "ArchVizAssets.h"
 #include "ArchVizModel.h"
@@ -30,9 +31,6 @@
 
 namespace
 {
-	/** A door's slot, which is not one of scene.json's: its element's id after this. */
-	const TCHAR* const DoorSlot = TEXT("door:");
-
 	const ArchViz::FElement* FindElement(const ArchViz::FScene& Scene, const FString& Id)
 	{
 		return Scene.Elements.FindByPredicate([&](const ArchViz::FElement& E) { return E.Id == Id; });
@@ -376,6 +374,7 @@ void AArchVizViewer::Adopt(AActor& Next, ArchViz::FLoadResult&& Loading)
 	ArchViz::ShowScene(Next);
 	// Lets go of the old scene's materials, textures and meshes.
 	Result = MoveTemp(Loading);
+	Switches = ArchViz::CeilingSwitches(Result.Scene);
 	if (bReplaced)
 	{
 		FreeDestroyed();
@@ -445,11 +444,8 @@ void AArchVizViewer::EnsureSky()
 TArray<FString> AArchVizViewer::SlotsOf(const FString& ElementId, const FString* Face) const
 {
 	TArray<FString> Out;
-	// E opens a door before it changes anything else of it.
-	if (Result.Doors.Contains(ElementId))
-	{
-		Out.Add(DoorSlot + ElementId);
-	}
+	// E opens a door, or switches a ceiling's lights, before anything else.
+	ArchViz::AddSwitches(Result, Switches, ElementId, Out);
 	if (const ArchViz::FElement* Element = FindElement(Result.Scene, ElementId))
 	{
 		// The scene's slots are sorted by id.
@@ -468,17 +464,11 @@ ArchViz::FPrompt AArchVizViewer::Prompt(const FString& SlotId) const
 {
 	const ArchViz::FVariantSlot* Slot = Result.Scene.VariantSlots.FindByPredicate(
 		[&](const ArchViz::FVariantSlot& S) { return S.Id == SlotId; });
-	ArchViz::FPrompt Out;
-	FString DoorId = SlotId;
-	if (DoorId.RemoveFromStart(DoorSlot))
+	if (ArchViz::IsSwitch(SlotId))
 	{
-		if (const ArchViz::FPlacedDoor* Door = Result.Doors.Find(DoorId))
-		{
-			Out.Label = TEXT("Door");
-			Out.Value = Door->bOpen ? TEXT("open") : TEXT("closed");
-		}
-		return Out;
+		return ArchViz::SwitchPrompt(Result, Switches, SlotId);
 	}
+	ArchViz::FPrompt Out;
 	if (!Slot || Slot->Options.Num() < 2)
 	{
 		return Out;
@@ -503,15 +493,9 @@ ArchViz::FPrompt AArchVizViewer::Prompt(const FString& SlotId) const
 
 bool AArchVizViewer::Cycle(const FString& SlotId, FString& Status, bool bOnlyThis)
 {
-	FString DoorId = SlotId;
-	if (DoorId.RemoveFromStart(DoorSlot))
+	if (ArchViz::IsSwitch(SlotId))
 	{
-		ArchViz::FPlacedDoor* Door = Result.Doors.Find(DoorId);
-		if (Door)
-		{
-			Door->bOpen = !Door->bOpen;
-		}
-		return Door != nullptr;
+		return ArchViz::Flip(Result, Switches, SlotId);
 	}
 	const int32 Index = Result.Scene.VariantSlots.IndexOfByPredicate(
 		[&](const ArchViz::FVariantSlot& S) { return S.Id == SlotId; });
@@ -566,9 +550,10 @@ bool AArchVizViewer::WriteSelections(FString& Status) const
 
 FString AArchVizViewer::Describe(const FString& SlotId, const FString& ElementId) const
 {
-	if (SlotId.StartsWith(DoorSlot))
+	if (ArchViz::IsSwitch(SlotId))
 	{
-		return TEXT("Door ") + Prompt(SlotId).Value;
+		const ArchViz::FPrompt Now = Prompt(SlotId);
+		return Now.Label + TEXT(" ") + Now.Value;
 	}
 	const ArchViz::FVariantSlot* Slot = Result.Scene.VariantSlots.FindByPredicate(
 		[&](const ArchViz::FVariantSlot& S) { return S.Id == SlotId; });

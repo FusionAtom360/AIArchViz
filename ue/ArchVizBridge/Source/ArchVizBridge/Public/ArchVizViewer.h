@@ -94,9 +94,14 @@ public:
 	 */
 	FString ElementAt(const FVector& Start, const FVector& End, FString* OutFace = nullptr) const;
 
+	/** Whether a ceiling or roof of the scene has lights that E switches (T-625). */
+	bool HasLightSwitches() const { return Switches.Num() > 0; }
+
 	/**
 	 * The ids of the slots reached through an element (Q-123 4), sorted. With
 	 * `Face`, a slot on a face of a wall is reached only through that face.
+	 * First come the switches that are no slot of scene.json: a door, and the
+	 * lights of a ceiling without presets.
 	 */
 	TArray<FString> SlotsOf(const FString& ElementId, const FString* Face = nullptr) const;
 
@@ -203,6 +208,8 @@ private:
 	void DropPending();
 
 	ArchViz::FLoadResult Result;
+	/** The lights each ceiling or roof switches, by element id (T-625). */
+	TMap<FString, TArray<FString>> Switches;
 	FString Dir;
 	FString Failed;
 	FDateTime WrittenAt;
