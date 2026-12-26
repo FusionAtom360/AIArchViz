@@ -104,6 +104,62 @@ namespace ArchViz
 			return FVector2D(Door.Radius + (Along - Bend - Arc), Door.Top + Door.Radius);
 		}
 
+		/**
+		 * Where along the track the head of a panel `Height` high is, its foot
+		 * at `Foot`: the panel keeps its height, so this is further along than
+		 * that on the bend.
+		 */
+		double HeadOnTrack(const FDoor& Door, double Foot, double Height)
+		{
+			const FVector2D At = OnTrack(Door, Foot);
+			double Low = Foot + Height;
+			double High = Low + Door.Radius * UE_DOUBLE_PI;
+			for (int32 I = 0; I < 40; ++I)
+			{
+				const double Middle = (Low + High) / 2;
+				if (FVector2D::Distance(At, OnTrack(Door, Middle)) < Height)
+				{
+					Low = Middle;
+				}
+				else
+				{
+					High = Middle;
+				}
+			}
+			return Low;
+		}
+
+		/**
+		 * The foot and the lean from upright, toward the back, of a panel that
+		 * stands from `Low` to `High` when closed, `Gone` of the way along.
+		 */
+		void OverheadPanel(const FDoor& Door, double Low, double High, double Gone, FVector2D& Foot, double& Lean)
+		{
+			const double Height = High - Low;
+			Foot = OnTrack(Door, Low + Gone);
+			const FVector2D Head = OnTrack(Door, HeadOnTrack(Door, Low + Gone, Height));
+			Lean = FMath::Atan2(Head.X - Foot.X, Head.Y - Foot.Y);
+			if (High <= Door.Top + 0.01)
+			{
+				return;
+			}
+			// The panel closes above where the track starts to bend: there is
+			// no headroom. It comes down below the level track first, straight,
+			// and then eases onto the track, never higher than the level one.
+			const double Level = Door.Top + Door.Radius;
+			const double Drop = FMath::Max(High - Level, 0.0);
+			if (Gone < Drop)
+			{
+				Foot = FVector2D(0, Low - Gone);
+				Lean = 0;
+				return;
+			}
+			const double On = FMath::Min((Gone - Drop) / Door.Radius, 1.0);
+			Lean *= On;
+			Foot = FMath::Lerp(FVector2D(0, Low - Drop), Foot, On);
+			Foot.Y = FMath::Min(Foot.Y, Level - Height * FMath::Cos(Lean));
+		}
+
 		/** Whether a leaf's box, posed like that, would be inside a player. */
 		bool MeetsPawn(const UWorld& World, const FBox& Closed, const FTransform& Leaf)
 		{
@@ -166,10 +222,11 @@ namespace ArchViz
 			// The panel's foot and head both ride the track, far enough at
 			// the end that the foot is past the bend.
 			const double Travel = Door.Top + Door.Radius * UE_DOUBLE_HALF_PI;
-			const FVector2D Foot = OnTrack(Door, Closed.Min.Z + Travel * Open);
-			const FVector2D Head = OnTrack(Door, Closed.Max.Z + Travel * Open);
-			const FVector Up(0, Door.Toward * (Head.X - Foot.X), Head.Y - Foot.Y);
-			const FQuat Turn = FQuat::FindBetweenNormals(FVector::UpVector, Up.GetSafeNormal());
+			FVector2D Foot;
+			double Lean = 0;
+			OverheadPanel(Door, Closed.Min.Z, Closed.Max.Z, Travel * Open, Foot, Lean);
+			const FVector Up(0, Door.Toward * FMath::Sin(Lean), FMath::Cos(Lean));
+			const FQuat Turn = FQuat::FindBetweenNormals(FVector::UpVector, Up);
 			const double Middle = Closed.GetCenter().Y;
 			const FVector From(0, Middle, Closed.Min.Z);
 			const FVector To(0, Middle + Door.Toward * Foot.X, Foot.Y);

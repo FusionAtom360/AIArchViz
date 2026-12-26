@@ -8,10 +8,6 @@ use super::*;
 use crate::defaults::doors::*;
 use crate::document::{HostEnd, WallSide};
 
-/// The radius of the bend where a sectional door's track turns from upright
-/// at the head to level that far above it (DEC-62's track allowance).
-const GARAGE_TRACK_RADIUS: Length = Length::from_nanometers(304_800_000);
-
 /// The hardware solids of a hinged door that stay: its three knuckles, which
 /// come first.
 const HINGE_KNUCKLES: usize = 3;
@@ -28,7 +24,8 @@ pub enum OpeningMotion {
     /// Slides `by` along x.
     Slide { by: Length },
     /// Rides a track up to the height `top` and back toward the wall face
-    /// `toward`, bending at `radius` above `top` and then running level.
+    /// `toward`, bending at `radius` above `top` and then running level. The
+    /// head of a door may be above `top` (DEC-491).
     Overhead {
         toward: WallSide,
         top: Length,
@@ -87,11 +84,11 @@ pub fn opening_parts(input: &OpeningInput, model: &OpeningModel) -> Option<Openi
                     pivot: [n(x), n(face + out * HINGE_PROJECTION.nanometers() / 2)],
                     degrees: degrees * toward_end * if out > 0 { 1 } else { -1 },
                 },
-                |name, at, _| match name {
+                Box::new(|name, at, _| match name {
                     "leaf" => Some(0),
                     "hardware" => (at >= HINGE_KNUCKLES).then_some(0),
                     _ => None,
-                },
+                }),
             )
         }
         OpeningStyle::Barn {
@@ -107,27 +104,25 @@ pub fn opening_parts(input: &OpeningInput, model: &OpeningModel) -> Option<Openi
             };
             (
                 OpeningMotion::Slide { by: n(by) },
-                |name, at, len| match name {
+                Box::new(|name, at, len| match name {
                     "leaf" => Some(0),
                     "hardware" => (at + HANGER_SOLIDS >= len).then_some(0),
                     _ => None,
-                },
+                }),
             )
         }
-        OpeningStyle::Garage { open_to, .. } => (
-            OpeningMotion::Overhead {
-                toward: open_to.value,
-                top: input.height,
-                radius: GARAGE_TRACK_RADIUS,
-            },
-            // A panel is followed by the reveal below the next one, and the
-            // seal goes with the bottom panel.
-            |name, at, _| match name {
-                "panel" => Some(at.div_ceil(2)),
-                "hardware" => Some(0),
-                _ => None,
-            },
-        ),
+        OpeningStyle::Garage { open_to, .. } => {
+            let garage = garage::moves(input)?;
+            let leaves = garage.leaves;
+            (
+                OpeningMotion::Overhead {
+                    toward: open_to.value,
+                    top: garage.bend,
+                    radius: garage.radius,
+                },
+                Box::new(move |name, at, _| *leaves.get(name)?.get(at)?),
+            )
+        }
         OpeningStyle::Slider2 => return None,
     };
 
@@ -167,7 +162,7 @@ pub fn opening_parts(input: &OpeningInput, model: &OpeningModel) -> Option<Openi
 }
 
 /// The leaf that solid `at` of `len` in the slot of this name is part of.
-type LeafOf = fn(&str, usize, usize) -> Option<usize>;
+type LeafOf = Box<dyn Fn(&str, usize, usize) -> Option<usize>>;
 
 fn add(slots: &mut Vec<OpeningSlot>, of: &OpeningSlot, solid: &ModelSolid) {
     match slots.iter_mut().find(|s| s.name == of.name) {

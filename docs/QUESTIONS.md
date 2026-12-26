@@ -2567,3 +2567,21 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - A: leave it: there is no inverse delta for such a commit, and Undo is the way back.
   - B: add a SetConstraintStatus command, which also lets the user make an Align driving again.
 - Recommendation: A, until a user needs to change an Align's status.
+
+## Q-551: Should the garage door hang on the inside face of the wall? (T-628) (status: Proposed (owner away: recommended taken))
+- Context: DEC-63 kept the whole door within the opening. The owner's photo shows the door and tracks on the wall's inside face.
+  - A: on the face, and in the reveal only when there is no headroom (DEC-492).
+  - B: always in the reveal; the tracks then come out of the wall above the head.
+- Recommendation: A.
+
+## Q-552: Where does the torsion bar go with little headroom? (T-628) (status: Proposed (owner away: recommended taken))
+- Context: under about 11 1/2 in over the head, a panel on the bend passes where a bar over the head would be.
+  - A: at the back of the tracks, as low headroom kits do.
+  - B: leave it out.
+- Recommendation: A.
+
+## Q-553: Should a change of ceiling show on the door with no other change? (T-628) (status: Proposed (owner away: recommended taken))
+- Context: the track now depends on the ceiling over it, so lowering or removing a ceiling changes the door's model at the next export. The door clearance report (DEC-62) still reserves 12 in over the head, whatever the ceiling.
+  - A: leave the report as it is.
+  - B: make it follow the track.
+- Recommendation: A, since it is advisory.

@@ -330,7 +330,7 @@ impl Face {
 mod plan;
 mod region;
 mod run;
-mod sine;
+pub(crate) mod sine;
 mod violations;
 
 pub use plan::{WindowPanes, window_panes};

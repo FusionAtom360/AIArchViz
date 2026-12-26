@@ -2097,3 +2097,31 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Status: Proposed.
 - Decision: a commit can demote a Measured constraint to Reference, the one it sets or another. `inverse` runs the commands through `propose`, as the commit does, and for every constraint that goes from driving to reference it puts `status: driving` on the inverse's command for that constraint, or adds one SetConstraintValue with the constraint's own value and source. No command or log format changes.
 - Rationale: 13.2 asks the inverse delta to restore a byte-identical document. Before, it restored a status only when the command named one (DEC-17). A demoted measurement off the 1/16 in grid makes the inverse refused by the grid rule, as DEC-11 already says for off-grid values.
+
+## DEC-491: A garage door's track stays under the ceiling
+- Date: 2026-12-25
+- Task or spike: T-628
+- Spec section: 12.1, 12.3. docs/SPEC.md is not edited. Changes the path of DEC-472.
+- Status: Proposed. The owner set the task: tracks and open panels never clip into the ceiling.
+- Decision: the level track's middle is the lower of 12 in over the head and 1 1/2 in under the lowest ceiling or roof underside over the room the door opens into (looked at every 6 in, to 20 in beyond the door's height back from the wall), and at least 12 in over the sill. Where that leaves 6 in or more over the head, the track is upright to the head and the difference is the bend's radius; otherwise the radius is 6 in and the bend starts below the head. A storey with no ceiling or roof there limits nothing: its default ceiling height is not a surface. scene.json keeps its form: `top` is where the bend starts, which may now be below the head.
+
+## DEC-492: A garage door hangs on the inside face of its wall
+- Date: 2026-12-25
+- Task or spike: T-628
+- Spec section: 10.1. docs/SPEC.md is not edited. Replaces the garage part of DEC-63.
+- Status: Proposed. The owner sent a photo and asked for what shows in the viewer.
+- Decision: the panels lie against the face the door opens to, 1 in past each jamb, from the floor to the head, and the tracks stand beside them, outside the opening. The whole model is no longer within the opening's width and height. Where the ceiling is less than 1 1/2 in over the head there is no room for that: the panels stay in the reveal between tracks inside the opening, as before, so only wall hides what is above the ceiling, and fittings that would show above it are left off. A black stop behind the panel edges closes the gap beside them there.
+
+## DEC-493: A garage door's hardware
+- Date: 2026-12-25
+- Task or spike: T-628
+- Spec section: 10.1.
+- Status: Proposed. The owner set the list: tracks, hinges, struts, a torsion spring bar, no windows.
+- Decision: each panel has a strut under its top edge, hinge halves at its joints (one at each end and others at most 54 in apart) and a roller in each track. The tracks are channels with straps to the wall and a hanger to the ceiling at the far end. The shaft has two springs, two drums and brackets; it is on the wall over the head when the bend's radius is at least 10 in, and otherwise behind the open door at the end of the tracks. Steel is the `track` slot (brushed steel), the seal, wheels and springs the `hardware` slot (black); a picked door material still changes only the panels. There are no lifting cables and no opener, which the task does not name. Sizes are in `core::defaults::doors`.
+
+## DEC-494: An open garage panel keeps both ends on the track
+- Date: 2026-12-25
+- Task or spike: T-628
+- Spec section: 12.3.
+- Status: Proposed.
+- Decision: the plugin finds the head of a panel along the track at the panel's own height from its foot. Before, both ends were taken the same distance along the track, so a panel on the bend reached a few inches above the level track. A panel whose closed head is above where the bend starts first comes straight down in its reveal to the level track's height, then eases onto the track. In that case panels pass through each other for part of the way.

@@ -325,7 +325,7 @@ fn a_styled_door_is_a_model_file_the_validator_accepts() {
     // What stays in the wall; the leaves are `door_tests`' (T-626).
     for (style, names) in [
         (hinged(90), &["frame", "hardware"][..]),
-        (garage, &["track"][..]),
+        (garage, &["track", "hardware"][..]),
     ] {
         let doc = door_doc(style);
         let id = opening_of(&doc, OpeningKind::Door);

@@ -2,7 +2,7 @@
 //! no square root (DEC-62).
 
 /// The value [`sine`] gives for a sine of one.
-pub(super) const SCALE: i128 = 1_000_000_000_000;
+pub(crate) const SCALE: i128 = 1_000_000_000_000;
 
 /// sin(d) for d from 0 to 90 degrees, times [`SCALE`], rounded.
 const SINE: [i64; 91] = [
@@ -100,7 +100,7 @@ const SINE: [i64; 91] = [
 ];
 
 /// The sine and cosine of `degrees` (at most 180), times [`SCALE`].
-pub(super) fn sine_cosine(degrees: u32) -> (i128, i128) {
+pub(crate) fn sine_cosine(degrees: u32) -> (i128, i128) {
     let at = |d: u32| SINE.get(d as usize).copied().map_or(0, i128::from);
     let d = degrees.min(180);
     if d <= 90 {

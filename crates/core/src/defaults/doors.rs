@@ -72,6 +72,45 @@ pub const GARAGE_REVEAL: Length = inches(1, 2);
 pub const GARAGE_REVEAL_DEPTH: Length = inches(1, 4);
 pub const GARAGE_SEAL_HEIGHT: Length = inches(1, 2);
 
+/// Garage hardware (T-628, DEC-491 to DEC-493). How far the panels reach
+/// past each jamb on the inside face, and the air left between the level
+/// track and the ceiling.
+pub const GARAGE_LAP: Length = inches(1, 1);
+pub const GARAGE_CEILING_CLEARANCE: Length = inches(1, 2);
+/// The bend of the track where the headroom gives no other: its radius at
+/// least, and the radius from which the torsion bar fits under the bend at
+/// the wall.
+pub const GARAGE_MIN_RADIUS: Length = inches(6, 1);
+pub const GARAGE_BAR_RADIUS: Length = inches(10, 1);
+/// The lowest the level track goes, however low the ceiling.
+pub const GARAGE_MIN_LEVEL: Length = inches(12, 1);
+/// The level track runs this far past the open door.
+pub const GARAGE_TRACK_OVERRUN: Length = inches(6, 1);
+/// The track's thickness of steel and how far its two lips reach.
+pub const GARAGE_TRACK_GAUGE: Length = inches(1, 8);
+pub const GARAGE_TRACK_LIP: Length = inches(3, 2);
+/// A strut's depth and height and how far below its panel's top it starts.
+pub const GARAGE_STRUT_DEPTH: Length = inches(1, 1);
+pub const GARAGE_STRUT_HEIGHT: Length = inches(7, 4);
+pub const GARAGE_STRUT_DROP: Length = inches(5, 1);
+/// Hinges stand at most this far apart along a joint.
+pub const GARAGE_HINGE_SPACING: Length = inches(54, 1);
+/// A panel shorter than this, or narrower, carries no fittings.
+pub const GARAGE_MIN_FITTED: Length = inches(8, 1);
+/// The roller wheels' radius and their height above a panel's foot.
+pub const GARAGE_ROLLER_RADIUS: Length = inches(13, 16);
+pub const GARAGE_ROLLER_INSET: Length = inches(5, 2);
+/// The torsion bar: its center from the panels' middle, and the radii of the
+/// shaft, the springs and the cable drums.
+pub const GARAGE_BAR_BACK: Length = inches(5, 2);
+pub const GARAGE_SHAFT_RADIUS: Length = inches(1, 2);
+pub const GARAGE_SPRING_RADIUS: Length = inches(5, 4);
+pub const GARAGE_DRUM_RADIUS: Length = inches(3, 2);
+/// How finely the ceiling over the door's way is looked at, and how far
+/// behind the door's own height it is looked.
+pub const GARAGE_HEADROOM_STEP: Length = inches(6, 1);
+pub const GARAGE_HEADROOM_REACH: Length = inches(20, 1);
+
 /// Barn (T-556): the leaf is this much taller than the opening and hangs
 /// this far above the sill.
 pub const BARN_LEAF_EXTRA_HEIGHT: Length = inches(1, 1);

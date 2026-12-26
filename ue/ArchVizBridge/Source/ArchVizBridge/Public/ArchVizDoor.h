@@ -46,7 +46,10 @@ namespace ArchViz
 		FVector By = FVector::ZeroVector;
 		/** The way an overhead door goes back, along local y: 1 or -1. */
 		double Toward = 1;
-		/** The head, where its track starts to bend, and the radius of the bend. */
+		/**
+		 * Where its track starts to bend, the head or with little headroom
+		 * below it, and the radius of the bend.
+		 */
 		double Top = 0;
 		double Radius = 0;
 		TArray<FDoorLeafFile> Leaves;

@@ -136,9 +136,12 @@ fn a_garage_door_moves_each_panel_and_leaves_its_tracks() {
         let (model, parts) = split(&garage(open_to), 108 * IN, 84 * IN);
         let parts = parts.unwrap();
         assert_complete(&model, &parts);
-        assert_eq!(parts.fixed.slot_names(), ["track"]);
+        assert_eq!(parts.fixed.slot_names(), ["track", "hardware"]);
         assert_eq!(parts.leaves.len(), 4);
-        assert_eq!(parts.leaves[0].model.slot_names(), ["panel", "hardware"]);
+        assert_eq!(
+            parts.leaves[0].model.slot_names(),
+            ["panel", "track", "hardware"]
+        );
         assert!(parts.leaves.windows(2).all(|w| w[0].max[2] <= w[1].min[2]));
         assert_eq!(parts.leaves[3].max[2].nanometers(), 84 * IN);
         let OpeningMotion::Overhead {

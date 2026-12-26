@@ -147,6 +147,34 @@ impl<'a> Overhead<'a> {
         .as_ref()
     }
 
+    /// The lowest ceiling or roof underside of `storey` over `p`, above the
+    /// storey's elevation; None where there is neither.
+    pub(crate) fn lowest_over(&self, storey: Uuid, p: Point) -> Option<i128> {
+        let document = self.document;
+        let default = n(document.storeys.get(&storey)?.default_ceiling_height.value);
+        let ceilings = document
+            .ceilings
+            .iter()
+            .filter(|(id, c)| c.storey == storey && self.ceiling_covers(**id, p))
+            .map(|(_, c)| c.elevation.as_ref().map_or(default, |e| n(e.value)));
+        let roofs = document
+            .roofs
+            .iter()
+            .filter(|(_, r)| r.storey == storey)
+            .filter_map(|(id, _)| {
+                let (outline, g) = self.roof(*id)?;
+                if !covers(outline, p) {
+                    return None;
+                }
+                let along = match g.axis() {
+                    Axis::X => p.x,
+                    Axis::Y => p.y,
+                };
+                g.underside(along).ok().map(n)
+            });
+        ceilings.chain(roofs).min()
+    }
+
     /// Where ceiling-mounted item `id` hangs.
     pub(crate) fn mount(&self, id: Uuid) -> Result<Mount, GeometryError> {
         mount_under(self, id)

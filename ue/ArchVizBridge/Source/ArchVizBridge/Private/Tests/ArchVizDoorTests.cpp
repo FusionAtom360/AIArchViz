@@ -4,6 +4,7 @@
 
 #if WITH_DEV_AUTOMATION_TESTS
 
+#include "ArchVizDoor.h"
 #include "ArchVizInteractionHelpers.h"
 #include "ArchVizModel.h"
 #include "ArchVizQuadGlb.h"
@@ -12,6 +13,7 @@
 #include "Components/StaticMeshComponent.h"
 #include "Engine/Texture.h"
 #include "ImageUtils.h"
+#include "Serialization/JsonSerializer.h"
 
 using namespace ArchViz::Tests::Interaction;
 
@@ -39,7 +41,8 @@ namespace
 			Leaf(-508000000, 70000000, 13000000, 508000000, 114000000, 2100000000) + TEXT("]}");
 	}
 
-	FString OverheadDoor()
+	/** The garage door, its track starting to bend at `Top` with `Radius`. */
+	FString OverheadDoor(int64 Top = 2133600000, int64 Radius = 304800000)
 	{
 		TArray<FString> Panels;
 		for (int64 I = 0; I < 4; ++I)
@@ -47,8 +50,8 @@ namespace
 			Panels.Add(Leaf(-1320000000, -10000000, 25000000 + I * 527000000, 1320000000, 34000000,
 				525000000 + I * 527000000));
 		}
-		return TEXT("{\"motion\":{\"kind\":\"overhead\",\"toward\":\"left\",\"top\":2133600000,")
-			TEXT("\"radius\":304800000},\"leaves\":[") +
+		return FString::Printf(TEXT("{\"motion\":{\"kind\":\"overhead\",\"toward\":\"left\",\"top\":%lld,")
+			TEXT("\"radius\":%lld},\"leaves\":["), Top, Radius) +
 			FString::Join(Panels, TEXT(",")) + TEXT("]}");
 	}
 
@@ -214,6 +217,59 @@ bool FArchVizOverheadDoorTest::RunTest(const FString&)
 			TestTrue(TEXT("back from the wall"), Panel.Max.Y < -25);
 		}
 	});
+}
+
+/**
+ * No panel goes above the level track at any point of the way, and each ends
+ * on it: under a ceiling with room over the door, and under one below its
+ * head (T-628).
+ */
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArchVizOverheadCeilingTest, "ArchViz.Doors.OverheadCeiling", InteractionFlags)
+
+bool FArchVizOverheadCeilingTest::RunTest(const FString&)
+{
+	// The door's head is at 213.3 cm. The level track: 12 in above it, then 8 in
+	// below it.
+	const int64 Tracks[][2] = { { 2133600000, 304800000 }, { 1778000000, 152400000 } };
+	for (const int64(&Track)[2] : Tracks)
+	{
+		TSharedPtr<FJsonObject> Json;
+		const TSharedRef<TJsonReader<>> Reader = TJsonReaderFactory<>::Create(OverheadDoor(Track[0], Track[1]));
+		ArchViz::FDoor Door;
+		if (!TestTrue(TEXT("parsed"), FJsonSerializer::Deserialize(Reader, Json) && ArchViz::ParseDoor(*Json, Door)))
+		{
+			return false;
+		}
+		const double Level = (Track[0] + Track[1]) / 1e7;
+		// Half the panel's 4.4 cm, and a little.
+		const double Highest = Level + 2.25;
+		for (const ArchViz::FDoorLeafFile& Leaf : Door.Leaves)
+		{
+			TestTrue(TEXT("closed where it was built"),
+				ArchViz::LeafPose(Door, Leaf.Closed, 0).TransformPosition(Leaf.Closed.Max).Equals(Leaf.Closed.Max, 0.01));
+			const double Over = Leaf.Closed.Max.Z - Level;
+			for (int32 Step = 1; Step <= 200; ++Step)
+			{
+				const FTransform Pose = ArchViz::LeafPose(Door, Leaf.Closed, Step / 200.0);
+				const FBox Now = Leaf.Closed.TransformBy(Pose);
+				// A panel closed above the level track is still coming down
+				// for as far as it was above it, upright in its reveal.
+				const bool bComingDown = Step / 200.0 * (Track[0] + Track[1] * UE_DOUBLE_HALF_PI) / 1e7 < Over;
+				if (bComingDown)
+				{
+					TestTrue(TEXT("upright while it comes down"), Now.GetSize().Y < 6);
+				}
+				else if (Now.Max.Z > Highest)
+				{
+					AddError(FString::Printf(TEXT("%.1f cm above the track at %d"), Now.Max.Z - Level, Step));
+					return false;
+				}
+			}
+			const FBox End = Leaf.Closed.TransformBy(ArchViz::LeafPose(Door, Leaf.Closed, 1));
+			TestEqual(TEXT("level at the end"), End.GetCenter().Z, Level, 0.1);
+		}
+	}
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArchVizDoorMaterialTest, "ArchViz.Doors.Material", InteractionFlags)

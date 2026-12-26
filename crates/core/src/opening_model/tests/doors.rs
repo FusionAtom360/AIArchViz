@@ -103,11 +103,19 @@ fn assert_door_fills(model: &OpeningModel, w: i64, h: i64, t: i64) {
     }
 }
 
-fn assert_garage_fills(model: &OpeningModel, w: i64, h: i64, t: i64) {
+/// With no ceiling over it: the panels on the left face, 1 in past each
+/// jamb, up to the head, and the hardware around them down to the floor.
+fn assert_garage_covers(model: &OpeningModel, w: i64, h: i64, t: i64) {
     let (x0, x1) = (-(w / 2), w - w / 2);
+    let face = t - t / 2;
+    let panels = bounds(slot(model, "panel").solids.iter());
+    assert_eq!((panels.0[0], panels.1[0]), (x0 - IN, x1 + IN));
+    assert_eq!(panels.0[1], face);
+    assert_eq!(panels.1[1], face + GARAGE_PANEL_THICKNESS.nanometers());
+    assert_eq!(panels.1[2], h);
     let all = bounds(model.slots.iter().flat_map(|s| &s.solids));
-    assert_eq!((all.0[0], all.1[0], all.0[2], all.1[2]), (x0, x1, 0, h));
-    assert!(-(t / 2) <= all.0[1] && all.1[1] <= t - t / 2);
+    assert_eq!(all.0[2], 0);
+    assert!(all.0[0] < x0 - IN && all.1[0] > x1 + IN);
 }
 
 #[test]
@@ -130,19 +138,18 @@ fn a_hinged_door_fills_its_opening_with_casing_outside() {
 }
 
 #[test]
-fn a_garage_door_fills_its_opening_exactly() {
+fn a_garage_door_covers_its_opening_on_the_inside_face() {
     for (n, w, h, t) in [
         (4, 108 * IN, 84 * IN, 6 * IN),
         (2, 108 * IN + 1, 84 * IN + 1, WALL),
         (8, 192 * IN, 96 * IN + 5, 2 * IN),
     ] {
         let m = model(&garage_of(n), w, h, t).unwrap();
-        assert_garage_fills(&m, w, h, t);
+        assert_garage_covers(&m, w, h, t);
         assert_closed_and_outward(&m);
         let n = n as usize;
         // The panels and the reveals between them.
         assert_eq!(slot(&m, "panel").solids.len(), 2 * n - 1);
-        assert_eq!(slot(&m, "track").solids.len(), 2);
         let mut z: Vec<(i64, i64)> = slot(&m, "panel")
             .solids
             .iter()
@@ -154,8 +161,14 @@ fn a_garage_door_fills_its_opening_exactly() {
             z.windows(2).all(|p| p[0].1 == p[1].0),
             "a gap between panels"
         );
-        let seal = bounds(slot(&m, "hardware").solids.iter());
-        assert_eq!((seal.0[2], seal.1[2]), (0, z[0].0));
+        // The seal is the black solid on the floor.
+        let seal = slot(&m, "hardware")
+            .solids
+            .iter()
+            .map(|s| bounds([s].into_iter()))
+            .find(|(lo, _)| lo[2] == 0)
+            .expect("a seal");
+        assert_eq!(seal.1[2], z[0].0);
     }
 }
 
@@ -175,9 +188,9 @@ fn a_garage_door_stands_against_the_face_it_opens_to() {
     let t = 6 * IN + 1;
     let at = |side| model(&open_to(side), 108 * IN, 84 * IN, t).unwrap();
     let (left, right) = (at("left"), at("right"));
-    let across = |m: &OpeningModel| bounds(m.slots.iter().flat_map(|s| &s.solids));
-    assert_eq!(across(&left).1[1], t - t / 2);
-    assert_eq!(across(&right).0[1], -(t / 2));
+    let panels = |m: &OpeningModel| bounds(slot(m, "panel").solids.iter());
+    assert_eq!(panels(&left).0[1], t - t / 2);
+    assert_eq!(panels(&right).1[1], -(t / 2));
     // Mirrored about mid-thickness, the extra nanometer and all.
     let y = |m: &OpeningModel, flip: bool| {
         let mut all: Vec<Vec<(i64, i64)>> = m
@@ -358,7 +371,7 @@ proptest! {
             assert_closed_and_outward(&m);
         }
         if let Ok(m) = model(&garage_of(panels), w, h, t) {
-            assert_garage_fills(&m, w, h, t);
+            assert_garage_covers(&m, w, h, t);
             assert_closed_and_outward(&m);
         }
     }

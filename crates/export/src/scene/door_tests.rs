@@ -128,7 +128,7 @@ fn a_barn_door_keeps_its_rail_and_a_garage_door_its_tracks() {
     assert_eq!(slots(&files, leaf), ["leaf", "hardware"]);
 
     let (files, door) = packaged(&room(Some(garage())), OpeningKind::Door);
-    assert_eq!(slots(&files, &door["mesh"]), ["track"]);
+    assert_eq!(slots(&files, &door["mesh"]), ["track", "hardware"]);
     let motion = &door["door"]["motion"];
     assert_eq!(
         (motion["kind"].as_str(), motion["toward"].as_str()),
