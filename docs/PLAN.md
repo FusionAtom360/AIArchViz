@@ -1982,6 +1982,8 @@ Open points already on record that fit this phase. Each becomes a task, with its
 
 **T-679 Placing on top of equipment.** An item placed directly on an equipment item, with its footprint fully inside that item's, takes that item's height as its elevation. (owner, 2026-12-25)
 
+**T-680 The app's 3D view rebuilds only what changed.** Today each committed change rebuilds the whole scene (Q-536). Lower priority. (owner, 2026-12-25)
+
 ### Ideas (not tasks)
 
 - DLSS in the viewer as an upscaling option on NVIDIA cards, compared with the built-in upscaler at the same resolution. Needs NVIDIA's plugin, which the owner downloads, and a check that its license can ship with GPLv3 (owner, 2026-12-25).
