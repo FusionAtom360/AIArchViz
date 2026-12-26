@@ -173,6 +173,47 @@ fn pictures_are_drawn_off_the_ui_thread_and_arrive() {
     }
 }
 
+/// A picture comes back from its thread on any frame, so it can come between
+/// the press and the release of a click on a button below it (T-682).
+#[test]
+fn a_click_is_not_lost_when_a_picture_arrives_during_it() {
+    use eframe::egui::{Event, Modifiers, PointerButton};
+    let (ctx, mut app) = library("browser-late-picture");
+    click_on(&ctx, &mut app, "Ash");
+    let start = Instant::now();
+    while !app.browser.pictures_done() {
+        let _ = texts(&ctx, &mut app);
+        assert!(start.elapsed() < Duration::from_secs(60), "no pictures");
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    let arrive = |app: &mut App, reason| {
+        if let Some(pictures) = app.browser.pictures.as_mut() {
+            pictures.set_reason(reason);
+        }
+    };
+    arrive(&mut app, None);
+    let at = texts(&ctx, &mut app)
+        .into_iter()
+        .rev()
+        .find(|(t, _)| t == "Select")
+        .map(|(_, r)| r.center())
+        .unwrap_or_else(|| panic!("no Select"));
+    let press = |pressed| Event::PointerButton {
+        pos: at,
+        button: PointerButton::Primary,
+        pressed,
+        modifiers: Modifiers::default(),
+    };
+    highlighted(&ctx, &mut app, at, vec![press(true)]);
+    arrive(&mut app, Some("its file is not there"));
+    highlighted(&ctx, &mut app, at, vec![press(false)]);
+    assert!(
+        matches!(app.plan.selected, Some(Entity::Space(_))),
+        "{:?}",
+        app.plan.selected
+    );
+}
+
 #[test]
 fn an_accepted_download_is_listed_as_not_yet_in_the_project() {
     let d = doc(&library("browser-download").1);

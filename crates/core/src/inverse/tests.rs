@@ -340,4 +340,5 @@ fn other_commands_have_no_inverse_delta() {
     );
 }
 
+mod demoted;
 mod random;

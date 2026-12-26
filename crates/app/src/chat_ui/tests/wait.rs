@@ -109,7 +109,9 @@ fn copied_by_click(ctx: &eframe::egui::Context, app: &mut App, label: &str) -> S
                 });
             }
         }
-        let o = ctx.run_ui(i, |ui| app.layout(ui));
+        let mut o = ctx.run_ui(i, |ui| app.layout(ui));
+        // egui panics on a dropped texture upload, and any frame may have one.
+        o.textures_delta.clear();
         for command in o.platform_output.commands {
             if let egui::OutputCommand::CopyText(t) = command {
                 copied = t;

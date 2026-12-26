@@ -110,4 +110,13 @@ impl Pictures {
     pub(crate) fn pending(&self) -> usize {
         self.queue.pending()
     }
+
+    /// Gives every picture that came back `reason`, or takes it away, as an
+    /// arrival between two frames does.
+    #[cfg(test)]
+    pub(crate) fn set_reason(&mut self, reason: Option<&str>) {
+        for slot in self.slots.values_mut() {
+            slot.reason = reason.map(String::from);
+        }
+    }
 }

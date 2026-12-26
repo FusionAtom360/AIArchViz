@@ -4,7 +4,8 @@
 //! SetConstraintValue for each dimension the move set, giving it the value
 //! and source it had before (DEC-34 (3)). The inverse of a
 //! SetConstraintValue does the same for its target, and sets the status
-//! too when it set one (DEC-17). A commit of
+//! too when it set one (DEC-17). A constraint the commit demoted (7.5) is
+//! made driving again (DEC-486). A commit of
 //! several commands is inverted command by command, each against the state
 //! the commit had reached when it ran, and the inverses are returned in
 //! reverse order.
@@ -16,10 +17,11 @@
 use std::fmt;
 
 use crate::command::{Action, Command, CommandError, DimensionTarget, SetConstraintValue, apply};
-use crate::document::Document;
+use crate::document::{ConstraintStatus, Document};
 use crate::edit::{MoveError, MoveOutcome, request_for, resolve_move};
 use crate::identity::Uuid;
-use crate::proposal::{DeriveError, derive};
+use crate::log::History;
+use crate::proposal::{DeriveError, ProposeError, ProposedAction, derive, propose_with_context};
 
 /// Why a commit's commands have no inverse.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -44,6 +46,13 @@ pub enum InverseError {
         error: CommandError,
     },
     Derive(DeriveError),
+    /// The commands cannot be proposed on this document.
+    Propose(ProposeError),
+    /// The commit demoted `constraint`, which holds no value for a
+    /// SetConstraintValue to make it driving with (Q-546).
+    NotRestorable {
+        constraint: Uuid,
+    },
     /// Minus the displacement is out of range.
     Overflow {
         index: usize,
@@ -62,6 +71,11 @@ impl fmt::Display for InverseError {
             InverseError::Move { index, error } => write!(f, "command {index}: {error}"),
             InverseError::Command { index, error } => write!(f, "command {index}: {error}"),
             InverseError::Derive(e) => write!(f, "{e}"),
+            InverseError::Propose(e) => write!(f, "{e}"),
+            InverseError::NotRestorable { constraint } => write!(
+                f,
+                "constraint {constraint} was demoted and has no value to restore it with"
+            ),
             InverseError::Overflow { index } => {
                 write!(
                     f,
@@ -171,7 +185,58 @@ pub fn inverse(before: &Document, commands: &[Command]) -> Result<Vec<Command>, 
         }
     }
     out.reverse();
+    restore_demoted(before, commands, &mut out)?;
     Ok(out)
+}
+
+/// Committing `commands` may demote a Measured constraint to Reference (7.5),
+/// whether they name it or not. The inverse makes each one driving again: on
+/// its own command for that constraint if it has one, else by one more.
+fn restore_demoted(
+    before: &Document,
+    commands: &[Command],
+    out: &mut Vec<Command>,
+) -> Result<(), InverseError> {
+    let Some(first) = commands.first() else {
+        return Ok(());
+    };
+    // As the commit itself derives it, so it demotes the same ones.
+    let action = ProposedAction::Commands {
+        commands: commands.to_vec(),
+    };
+    let (_, context) = propose_with_context(&History::new(before.clone()), &action)
+        .map_err(InverseError::Propose)?;
+    for (&id, was) in &before.constraints {
+        let demoted = was.status == ConstraintStatus::Driving
+            && context
+                .after
+                .constraints
+                .get(&id)
+                .is_some_and(|c| c.status == ConstraintStatus::Reference);
+        if !demoted {
+            continue;
+        }
+        let target = DimensionTarget::Constraint { constraint: id };
+        // The last to run for it has the final word.
+        let own = out.iter_mut().rev().find_map(|c| match &mut c.action {
+            Action::SetConstraintValue(args) if args.target == target => Some(args),
+            _ => None,
+        });
+        if let Some(args) = own {
+            args.status = Some(ConstraintStatus::Driving);
+            continue;
+        }
+        let mut args =
+            restore(before, target).map_err(|_| InverseError::NotRestorable { constraint: id })?;
+        args.status = Some(ConstraintStatus::Driving);
+        let part = id.to_string();
+        out.push(Command {
+            id: Uuid::derive(first.id, "inverse-demoted", &part),
+            idempotency_key: Uuid::derive(first.idempotency_key, "inverse-demoted", &part),
+            action: Action::SetConstraintValue(args),
+        });
+    }
+    Ok(())
 }
 
 #[cfg(test)]

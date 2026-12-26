@@ -1,0 +1,7 @@
+# Seeds for failure cases proptest has generated in the past. It is
+# automatically read and these particular cases re-run before any
+# novel cases are generated.
+#
+# It is recommended to check this file in to source control so that
+# everyone who runs the test benefits from these saved cases.
+cc e599fc41ce97be826a97c9ecfbfb12093ede1feba9fc3fd75ad5127a3b1b7ece # shrinks to p = Plan { spacings: [768], east_pin: true, free_wall: false, fix_y: false, opening: (0, 96), panel: (0, 1152), bench_x: 480, prior: Measured }, op = Set { which: 0, link: 0, d: 1 }, vague = false

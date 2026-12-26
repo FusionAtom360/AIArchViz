@@ -1986,7 +1986,7 @@ Open points already on record that fit this phase. Each becomes a task, with its
 
 **T-681 Door shapes and hardware after the owner's photos.** Barn: side stiles, a middle rail and two braces, a black pull handle, round roller wheels. Hinged: deeper moulded panels, a round satin-nickel knob, profiled casing. Garage: ribbed panels. Runs after T-628. (owner, 2026-12-25)
 
-**T-682 Undo of a constraint change restores it exactly.** `inverse::tests::random::a_command_then_its_inverse_is_byte_identical` failed once: undo left a constraint `reference` where it had been `driving`. (owner, 2026-12-25)
+**T-682 Undo of a constraint change restores it exactly.** `inverse::tests::random::a_command_then_its_inverse_is_byte_identical` failed once: undo left a constraint `reference` where it had been `driving`. Also fix the cause of the flaky app test `browser::tests::select_on_a_user_selects_it_and_closes_the_window`, without skipping or retrying it, and of `chat_ui::tests::wait::the_transcript_holds_no_key`. (owner, 2026-12-25)
 
 ### Ideas (not tasks)
 

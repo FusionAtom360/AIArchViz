@@ -151,10 +151,20 @@ pub(super) fn show(
                         .rect_filled(rect, 2.0, ui.visuals().extreme_bg_color);
                 }
             }
+            // Painted, not a widget: a child Ui would give everything below
+            // it a new id when the picture arrives, and lose a click.
             if let Some(why) = &picture.reason {
-                let mut over = ui.new_child(egui::UiBuilder::new().max_rect(rect.shrink(4.0)));
-                over.shrink_clip_rect(rect);
-                over.label(format!("No preview: {why}"));
+                let inner = rect.shrink(4.0);
+                let color = ui.visuals().text_color();
+                let galley = ui.painter().layout(
+                    format!("No preview: {why}"),
+                    egui::TextStyle::Body.resolve(ui.style()),
+                    color,
+                    inner.width(),
+                );
+                ui.painter()
+                    .with_clip_rect(rect)
+                    .galley(inner.min, galley, color);
             }
             name_row(ui, item, edit, acts);
             if item.section != super::Section::Models {

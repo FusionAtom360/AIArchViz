@@ -2089,3 +2089,11 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Spec section: 12.4.
 - Status: Proposed. The owner's photos show the grain level on rails and along the braces.
 - Decision: in a `leaf` or `frame` slot, each solid's texture coordinates are turned to its grain: along its diagonal edge for a brace, level for a solid over twice as wide as it is high, upright otherwise. A garage panel is not turned.
+
+## DEC-486: The inverse makes a demoted constraint driving again (T-682)
+- Date: 2026-12-25
+- Task or spike: T-682
+- Spec section: 7.5, 13.2
+- Status: Proposed.
+- Decision: a commit can demote a Measured constraint to Reference, the one it sets or another. `inverse` runs the commands through `propose`, as the commit does, and for every constraint that goes from driving to reference it puts `status: driving` on the inverse's command for that constraint, or adds one SetConstraintValue with the constraint's own value and source. No command or log format changes.
+- Rationale: 13.2 asks the inverse delta to restore a byte-identical document. Before, it restored a status only when the command named one (DEC-17). A demoted measurement off the 1/16 in grid makes the inverse refused by the grid rule, as DEC-11 already says for off-grid values.

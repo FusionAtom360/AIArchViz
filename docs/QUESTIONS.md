@@ -2561,3 +2561,9 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - A: brushed steel stays pickable, and on the garage track.
   - B: only the three default finishes.
 - Recommendation: A.
+
+## Q-546: Should a command be able to make a demoted Align driving again? (T-682) (status: Proposed (owner away: recommended taken))
+- Context: a commit can also demote a Measured Align (a set value of higher authority that pulls its two references apart by less than 1/4 in). An Align has no value, and only SetConstraintValue changes a status, so no v1 command can restore it. `inverse` now returns `NotRestorable` naming it. Undo restores it exactly. Nothing in the app calls `inverse`.
+  - A: leave it: there is no inverse delta for such a commit, and Undo is the way back.
+  - B: add a SetConstraintStatus command, which also lets the user make an Align driving again.
+- Recommendation: A, until a user needs to change an Align's status.
