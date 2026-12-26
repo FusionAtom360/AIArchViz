@@ -3,4 +3,5 @@
 
 mod material_gen;
 mod model;
+mod model_finish;
 mod texture;

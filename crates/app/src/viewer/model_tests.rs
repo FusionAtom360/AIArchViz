@@ -88,6 +88,8 @@ fn glb(triangles: &[[[i64; 3]; 3]], base_color: [u32; 3], texture: Option<Conten
                     .into_iter()
                     .map(|h| (ModelTextureSlot::BaseColor, h))
                     .collect(),
+                emission: None,
+                alpha: ModelAlpha::Opaque,
             },
             positions: triangles.iter().flatten().map(|p| p.map(len)).collect(),
             normals: vec![[0, 0, 1_000_000]; count],
@@ -492,4 +494,5 @@ fn a_doors_set_material_is_its_leafs_color() {
 }
 
 mod budget;
+mod finish;
 mod loading;

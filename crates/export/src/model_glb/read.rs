@@ -4,7 +4,15 @@
 
 use serde_json::Value;
 
-use super::{FLOAT, GLB_MAGIC, JSON_CHUNK, UNSIGNED_INT};
+use super::{EMISSIVE_STRENGTH, FLOAT, GLB_MAGIC, JSON_CHUNK, UNSIGNED_INT};
+
+/// How a primitive's alpha is read (T-630).
+#[derive(Debug, Clone, Copy, PartialEq)]
+pub enum MeshAlpha {
+    Opaque,
+    Mask { opacity: f32, cutoff: f32 },
+    Blend { opacity: f32 },
+}
 
 /// One material's triangles, in glTF axes (y up) and meters.
 #[derive(Debug, Clone, PartialEq)]
@@ -22,6 +30,11 @@ pub struct MeshPrimitive {
     pub roughness: f32,
     /// The SHA-256 (hex) of the base color texture file.
     pub base_color_texture: Option<String>,
+    /// The linear color it gives off, its strength included, over the
+    /// emissive texture where there is one.
+    pub emissive: [f32; 3],
+    pub emissive_texture: Option<String>,
+    pub alpha: MeshAlpha,
 }
 
 fn word(bytes: &[u8], at: usize) -> Option<u32> {
@@ -72,11 +85,9 @@ impl<'a> File<'a> {
             .collect()
     }
 
-    fn texture(&self, material: &Value) -> Option<String> {
-        let at = material
-            .get("pbrMetallicRoughness")?
-            .get("baseColorTexture")?
-            .get("index")?;
+    /// The texture file `holder` names under `slot`.
+    fn texture(&self, holder: &Value, slot: &str) -> Option<String> {
+        let at = holder.get(slot)?.get("index")?;
         let source = self.root.get("textures")?.get(index(at)?)?.get("source")?;
         let uri = self.root.get("images")?.get(index(source)?)?.get("uri")?;
         let hex = uri.as_str()?.strip_prefix("textures/")?;
@@ -120,8 +131,37 @@ impl<'a> File<'a> {
             ],
             metallic: number(pbr.get("metallicFactor")?)?,
             roughness: number(pbr.get("roughnessFactor")?)?,
-            base_color_texture: self.texture(material),
+            base_color_texture: self.texture(pbr, "baseColorTexture"),
+            emissive: emissive(material),
+            emissive_texture: self.texture(material, "emissiveTexture"),
+            alpha: alpha(material, color.get(3).and_then(number).unwrap_or(1.0)),
         })
+    }
+}
+
+fn emissive(material: &Value) -> [f32; 3] {
+    let strength = material
+        .get("extensions")
+        .and_then(|e| e.get(EMISSIVE_STRENGTH)?.get("emissiveStrength")?.as_f64())
+        .map_or(1.0, |s| (s as f32).clamp(0.0, 1000.0));
+    let factor = material.get("emissiveFactor");
+    [0, 1, 2].map(|k| {
+        let value = factor.and_then(|f| f.get(k)?.as_f64()).unwrap_or(0.0);
+        (value as f32).clamp(0.0, 1.0) * strength
+    })
+}
+
+fn alpha(material: &Value, opacity: f32) -> MeshAlpha {
+    match material.get("alphaMode").and_then(Value::as_str) {
+        Some("MASK") => MeshAlpha::Mask {
+            opacity,
+            cutoff: material
+                .get("alphaCutoff")
+                .and_then(Value::as_f64)
+                .map_or(0.5, |c| (c as f32).clamp(0.0, 1.0)),
+        },
+        Some("BLEND") => MeshAlpha::Blend { opacity },
+        _ => MeshAlpha::Opaque,
     }
 }
 

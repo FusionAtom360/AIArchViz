@@ -5,7 +5,9 @@
 //!
 //! [`write_model_glb`] is pure: the same model gives the same bytes.
 
-use archviz_core::{ContentHash, MODEL_UNIT, ModelMaterial, ModelTextureSlot, StoredModel};
+use archviz_core::{
+    ContentHash, MODEL_UNIT, ModelAlpha, ModelMaterial, ModelTextureSlot, StoredModel,
+};
 use serde_json::{Map, Value, json};
 
 use crate::gltf::GltfError;
@@ -18,6 +20,8 @@ const ARRAY_BUFFER: u32 = 34962;
 const ELEMENT_ARRAY_BUFFER: u32 = 34963;
 const FLOAT: u32 = 5126;
 const UNSIGNED_INT: u32 = 5125;
+/// The one extension the stored form has: an emissive strength above 1.
+const EMISSIVE_STRENGTH: &str = "KHR_materials_emissive_strength";
 
 fn unit(millionths: i64) -> f64 {
     millionths as f64 / MODEL_UNIT as f64
@@ -99,7 +103,13 @@ impl Textures {
 fn material(m: &ModelMaterial, textures: &mut Textures) -> Value {
     let [r, g, b] = m.base_color.map(|v| unit(i64::from(v)));
     let mut pbr = Map::new();
-    pbr.insert("baseColorFactor".into(), json!([r, g, b, 1.0]));
+    let opacity = match m.alpha {
+        ModelAlpha::Opaque => 1.0,
+        ModelAlpha::Mask { opacity, .. } | ModelAlpha::Blend { opacity } => {
+            unit(i64::from(opacity))
+        }
+    };
+    pbr.insert("baseColorFactor".into(), json!([r, g, b, opacity]));
     pbr.insert("metallicFactor".into(), json!(unit(i64::from(m.metallic))));
     pbr.insert(
         "roughnessFactor".into(),
@@ -113,8 +123,33 @@ fn material(m: &ModelMaterial, textures: &mut Textures) -> Value {
             ModelTextureSlot::MetallicRoughness => (&mut pbr, "metallicRoughnessTexture"),
             ModelTextureSlot::Normal => (&mut out, "normalTexture"),
             ModelTextureSlot::Occlusion => (&mut out, "occlusionTexture"),
+            ModelTextureSlot::Emissive => (&mut out, "emissiveTexture"),
         };
         table.insert(key.into(), at);
+    }
+    if let Some(glow) = m.emission {
+        // glTF's factor stops at 1; what is above goes into the strength.
+        let strength = unit(i64::from(glow.strength));
+        let factor = glow.color.map(|v| unit(i64::from(v)) * strength.min(1.0));
+        out.insert("emissiveFactor".into(), json!(factor));
+        if strength > 1.0 {
+            let mut extensions = Map::new();
+            extensions.insert(
+                EMISSIVE_STRENGTH.into(),
+                json!({ "emissiveStrength": strength }),
+            );
+            out.insert("extensions".into(), Value::Object(extensions));
+        }
+    }
+    match m.alpha {
+        ModelAlpha::Opaque => {}
+        ModelAlpha::Mask { cutoff, .. } => {
+            out.insert("alphaMode".into(), json!("MASK"));
+            out.insert("alphaCutoff".into(), json!(unit(i64::from(cutoff))));
+        }
+        ModelAlpha::Blend { .. } => {
+            out.insert("alphaMode".into(), json!("BLEND"));
+        }
     }
     out.insert("pbrMetallicRoughness".into(), Value::Object(pbr));
     Value::Object(out)
@@ -170,6 +205,9 @@ pub(crate) fn write_named_model_glb(
         "bufferViews": buffer.views,
         "buffers": [{ "byteLength": buffer.bytes.len() }],
     });
+    if materials_use(&root, EMISSIVE_STRENGTH) {
+        root["extensionsUsed"] = json!([EMISSIVE_STRENGTH]);
+    }
     if !textures.0.is_empty() {
         let images: Vec<Value> = textures
             .0
@@ -188,6 +226,12 @@ pub(crate) fn write_named_model_glb(
         root["samplers"] = json!([{}]);
     }
     container(&root, buffer.bytes)
+}
+
+fn materials_use(root: &Value, extension: &str) -> bool {
+    root["materials"]
+        .as_array()
+        .is_some_and(|m| m.iter().any(|m| m["extensions"].get(extension).is_some()))
 }
 
 /// The GLB container: header, JSON chunk padded with spaces, binary chunk
@@ -273,9 +317,11 @@ pub fn read_model_glb(bytes: &[u8]) -> Option<ModelFile> {
 }
 
 mod read;
-pub use read::{MeshPrimitive, read_model_mesh};
+pub use read::{MeshAlpha, MeshPrimitive, read_model_mesh};
 mod shift;
 pub(crate) use shift::shift_model_glb;
 
+#[cfg(test)]
+mod finish_tests;
 #[cfg(test)]
 pub(crate) mod tests;

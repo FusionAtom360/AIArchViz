@@ -13,7 +13,7 @@ use crate::document::{
 };
 use crate::length::Length;
 use crate::limit::COORDINATE_LIMIT;
-use crate::model_mesh::ModelMaterial;
+use crate::model_mesh::{ModelAlpha, ModelMaterial};
 use crate::opening_model::{ModelSolid, OpeningModel, OpeningSlot};
 use crate::template::TemplateError;
 use solids::{block, circle, direction, prism, reach, ring, upright};
@@ -284,6 +284,8 @@ fn slot(
             metallic,
             roughness,
             textures: Default::default(),
+            emission: None,
+            alpha: ModelAlpha::Opaque,
         },
         solids,
     }

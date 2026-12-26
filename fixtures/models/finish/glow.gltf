@@ -1,0 +1,223 @@
+{
+ "asset": {
+  "version": "2.0",
+  "generator": "ArchViz test"
+ },
+ "scene": 0,
+ "scenes": [
+  {
+   "nodes": [
+    0
+   ]
+  }
+ ],
+ "nodes": [
+  {
+   "mesh": 0
+  }
+ ],
+ "meshes": [
+  {
+   "primitives": [
+    {
+     "material": 0,
+     "attributes": {
+      "POSITION": 0,
+      "NORMAL": 1,
+      "TEXCOORD_0": 2
+     },
+     "indices": 3
+    },
+    {
+     "material": 1,
+     "attributes": {
+      "POSITION": 4,
+      "NORMAL": 5,
+      "TEXCOORD_0": 6
+     },
+     "indices": 7
+    }
+   ]
+  }
+ ],
+ "materials": [
+  {
+   "name": "body",
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.03,
+     0.03,
+     0.035,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.5
+   }
+  },
+  {
+   "name": "screen",
+   "emissiveFactor": [
+    1,
+    1,
+    1
+   ],
+   "emissiveTexture": {
+    "index": 0
+   },
+   "extensions": {
+    "KHR_materials_emissive_strength": {
+     "emissiveStrength": 2
+    }
+   },
+   "pbrMetallicRoughness": {
+    "baseColorFactor": [
+     0.02,
+     0.02,
+     0.02,
+     1
+    ],
+    "metallicFactor": 0,
+    "roughnessFactor": 0.2
+   }
+  }
+ ],
+ "accessors": [
+  {
+   "bufferView": 0,
+   "componentType": 5126,
+   "count": 20,
+   "type": "VEC3",
+   "min": [
+    -0.4064,
+    0,
+    -0.0254
+   ],
+   "max": [
+    0.4064,
+    0.508,
+    0.0254
+   ]
+  },
+  {
+   "bufferView": 1,
+   "componentType": 5126,
+   "count": 20,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 2,
+   "componentType": 5126,
+   "count": 20,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 3,
+   "componentType": 5123,
+   "count": 30,
+   "type": "SCALAR"
+  },
+  {
+   "bufferView": 4,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC3",
+   "min": [
+    -0.4064,
+    0,
+    0.0254
+   ],
+   "max": [
+    0.4064,
+    0.508,
+    0.0254
+   ]
+  },
+  {
+   "bufferView": 5,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC3"
+  },
+  {
+   "bufferView": 6,
+   "componentType": 5126,
+   "count": 4,
+   "type": "VEC2"
+  },
+  {
+   "bufferView": 7,
+   "componentType": 5123,
+   "count": 6,
+   "type": "SCALAR"
+  }
+ ],
+ "bufferViews": [
+  {
+   "buffer": 0,
+   "byteOffset": 0,
+   "byteLength": 240,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 240,
+   "byteLength": 240,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 480,
+   "byteLength": 160,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 640,
+   "byteLength": 60,
+   "target": 34963
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 700,
+   "byteLength": 48,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 748,
+   "byteLength": 48,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 796,
+   "byteLength": 32,
+   "target": 34962
+  },
+  {
+   "buffer": 0,
+   "byteOffset": 828,
+   "byteLength": 12,
+   "target": 34963
+  }
+ ],
+ "buffers": [
+  {
+   "byteLength": 840,
+   "uri": "data:application/octet-stream;base64,qRPQPgAAAACpE9C8qRPQvgAAAACpE9C8qRPQvkoMAj+pE9C8qRPQPkoMAj+pE9C8qRPQPgAAAACpE9A8qRPQPgAAAACpE9C8qRPQPkoMAj+pE9C8qRPQPkoMAj+pE9A8qRPQvgAAAACpE9C8qRPQvgAAAACpE9A8qRPQvkoMAj+pE9A8qRPQvkoMAj+pE9C8qRPQvkoMAj+pE9A8qRPQPkoMAj+pE9A8qRPQPkoMAj+pE9C8qRPQvkoMAj+pE9C8qRPQvgAAAACpE9C8qRPQPgAAAACpE9C8qRPQPgAAAACpE9A8qRPQvgAAAACpE9A8AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AAAAAAAAAAAAAIC/AACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAACAvwAAAAAAAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgD8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgL8AAAAAAAAAAAAAgD8AAIA/AACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAIA/AACAPwAAAAAAAAAAAAAAAAAAAAAAAIA/AACAPwAAgD8AAIA/AAAAAAAAAAAAAAAAAAAAAAAAgD8AAIA/AACAPwAAgD8AAAAAAAAAAAAAAAAAAAAAAACAPwAAgD8AAIA/AACAPwAAAAAAAAAAAAAAAAAAAQACAAAAAgADAAQABQAGAAQABgAHAAgACQAKAAgACgALAAwADQAOAAwADgAPABAAEQASABAAEgATAKkT0L4AAAAAqRPQPKkT0D4AAAAAqRPQPKkT0D5KDAI/qRPQPKkT0L5KDAI/qRPQPAAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAAAAAACAPwAAAAAAAIA/AACAPwAAgD8AAIA/AAAAAAAAAAAAAAAAAAABAAIAAAACAAMA"
+  }
+ ],
+ "extensionsUsed": [
+  "KHR_materials_emissive_strength"
+ ],
+ "images": [
+  {
+   "uri": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAIAAAABACAIAAABdtOgoAAACUUlEQVR42u3RYWeqAQCG4UkySTIzO5kkM69JJkmSJJMkk5nJJMkkM8kkSZIkSTKZSWYyk2QmmcxMZpJkJpkkySTJTpIkSXLOTzjvl/Ppud3/4Fr5TbYaQWqi1iJ3WUXqlrBM6p6QIDWhapH6F8lWAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA+AeAv1EoFCqVSqPRVldX6XQ6g8FgMpksFmttbW19fX1jY2Nzc5PNZm9tbXE4HC6Xy+Pxtre3d3Z2CILY3d3l8/kCgWBvb08oFIpEIrFYLJFIpFKpTCaTy+UKhUKpVO7v76tUKrVardFotFrtwcGBTqc7PDw8Ojo6Pj7W6/UnJycGg8FoNJpMJrPZfHp6arFYrFbr2dnZ+fm5zWaz2+0XFxcOh8PpdLpcLrfb7fF4vF6vz+fz+/2BQCAYDIZCoXA4HIlEotHo5eVlLBa7urq6vr6Ox+OJROLm5ub29jaZTN7d3d3f36dSqXQ6nclkHh4eHh8fs9lsLpd7enrK5/PPz88vLy+vr6+FQuHt7e39/b1YLJZKpXK5XKlUPj4+Pj8/q9VqrVb7+vqq1+uNRqPZbLZarXa7/f393el0ut1ur9fr9/s/Pz+DwWA4HI5Go/F4PJlMptPpbDabz+eLxWK5XAIAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAPAfAP4AnyIB4LJLwigAAAAASUVORK5CYII="
+  }
+ ],
+ "textures": [
+  {
+   "source": 0
+  }
+ ]
+}

@@ -239,6 +239,8 @@ fn a_style_in_a_test_table_is_packaged_like_the_slider() {
                     metallic: 0,
                     roughness: 500_000,
                     textures: BTreeMap::new(),
+                    emission: None,
+                    alpha: ModelAlpha::Opaque,
                 },
                 solids: vec![cuboid(
                     [half(-x), len(0), len(0)],

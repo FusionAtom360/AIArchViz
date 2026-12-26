@@ -15,6 +15,7 @@ use archviz_export::{read_model_mesh, sha256_hex};
 
 use crate::camera::P3;
 
+mod finish;
 mod load;
 use load::{Loading, hex};
 
@@ -37,6 +38,8 @@ pub struct Mesh {
     /// The sRGB color of each triangle.
     pub colors: Vec<[u8; 3]>,
     pub edges: Vec<[Local; 2]>,
+    /// Width, depth and height, what is not drawn included.
+    size: Option<[Length; 3]>,
 }
 
 /// A model where an item stands.
@@ -210,11 +213,9 @@ impl Meshes {
             (Some(mesh), Ok((z0, _)), Ok(turns)) => {
                 let mut at = [o.center.x, o.center.y, z0].map(|l| i128::from(l.nanometers()));
                 // A smaller model goes to its wall or ceiling (DEC-396).
-                if let (Some(_), Some(item), Some(size)) = (
-                    t.model,
-                    doc.element_types.get(&o.element_type),
-                    size_of(&mesh),
-                ) {
+                if let (Some(_), Some(item), Some(size)) =
+                    (t.model, doc.element_types.get(&o.element_type), mesh.size)
+                {
                     let by = model_offset(
                         &o.placement,
                         &item.declared_dimensions,
@@ -279,49 +280,47 @@ fn read(library: &Path, hex: &str) -> Option<Mesh> {
     }
     let mut textures = BTreeMap::new();
     let mut triangles = Vec::new();
+    let mut hidden = Vec::new();
     let mut colors = Vec::new();
     for p in read_model_mesh(&bytes)? {
-        let texture = p.base_color_texture.as_ref().and_then(|name| {
-            textures
-                .entry(name.clone())
-                .or_insert_with(|| {
-                    let path = library.join(format!("{name}.png"));
-                    image::open(path).ok().map(|i| i.to_rgb8())
-                })
-                .as_ref()
-        });
+        for name in [&p.base_color_texture, &p.emissive_texture]
+            .into_iter()
+            .flatten()
+        {
+            textures.entry(name.clone()).or_insert_with(|| {
+                let path = library.join(format!("{name}.png"));
+                image::open(path).ok().map(|i| i.to_rgba8())
+            });
+        }
+        let map = |name: &Option<String>| textures.get(name.as_ref()?)?.as_ref();
+        let (base, glow) = (map(&p.base_color_texture), map(&p.emissive_texture));
+        let shows = finish::shows(&p, base);
         for corners in p.indices.as_chunks::<3>().0 {
             let at = corners.map(|i| usize::try_from(i).unwrap_or(usize::MAX));
             let points = at.map(|i| p.positions.get(i).copied().unwrap_or([0.0; 3]));
             // glTF meters (x, up, -depth) to local nanometers.
-            triangles.push(
-                points.map(|[x, y, z]| [x, -z, y].map(|v| (f64::from(v) * 1e9).round() as i64)),
-            );
-            let texel = texture.map(|image| {
-                let uv = at.map(|i| p.uvs.get(i).copied().unwrap_or([0.0; 2]));
-                let pick = |k: usize, size: u32| {
-                    let middle = (uv[0][k] + uv[1][k] + uv[2][k]) / 3.0;
-                    ((middle.rem_euclid(1.0) * size as f32) as u32).min(size - 1)
-                };
-                image
-                    .get_pixel(pick(0, image.width()), pick(1, image.height()))
-                    .0
-            });
-            colors.push(srgb(std::array::from_fn(|k| {
-                p.base_color[k] * texel.map_or(1.0, |t| linear(t[k]))
-            })));
+            let triangle =
+                points.map(|[x, y, z]| [x, -z, y].map(|v| (f64::from(v) * 1e9).round() as i64));
+            if !shows {
+                hidden.push(triangle);
+                continue;
+            }
+            triangles.push(triangle);
+            let uv = at.map(|i| p.uvs.get(i).copied().unwrap_or([0.0; 2]));
+            colors.push(finish::color(&p, uv, base, glow));
         }
     }
     Some(Mesh {
         edges: creases(&triangles),
+        size: size_of(triangles.iter().chain(&hidden)),
         triangles,
         colors,
     })
 }
 
-/// The width, depth and height of a mesh.
-fn size_of(mesh: &Mesh) -> Option<[Length; 3]> {
-    let mut points = mesh.triangles.iter().flatten();
+/// The width, depth and height of a mesh's triangles.
+fn size_of<'a>(triangles: impl Iterator<Item = &'a [Local; 3]>) -> Option<[Length; 3]> {
+    let mut points = triangles.flatten();
     let first = *points.next()?;
     let (low, high) = points.fold((first, first), |(mut low, mut high), p| {
         for ((low, high), v) in low.iter_mut().zip(&mut high).zip(p) {
@@ -374,6 +373,7 @@ fn stored(model: &StoredModel) -> Arc<Mesh> {
     }
     Arc::new(Mesh {
         edges: creases(&triangles),
+        size: size_of(triangles.iter()),
         triangles,
         colors,
     })

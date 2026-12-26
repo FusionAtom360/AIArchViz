@@ -39,6 +39,12 @@ pub fn bomb(width: u32, height: u32) -> Vec<u8> {
 
 /// A stored box of `size` millimeters.
 pub fn glb(size: [i64; 3]) -> Vec<u8> {
+    let parsed = parse_model_text(glb_text(size).as_bytes()).unwrap();
+    write_model_glb(&parsed.store(None, &[]).unwrap().0).unwrap()
+}
+
+/// That box as the converter writes it.
+pub fn glb_text(size: [i64; 3]) -> String {
     let [x, y, z] = size;
     let p = |i: usize| {
         format!(
@@ -67,6 +73,5 @@ pub fn glb(size: [i64; 3]) -> Vec<u8> {
             text.push_str(&format!("v {} {n} 0 0\n", p(i)));
         }
     }
-    let parsed = parse_model_text(text.as_bytes()).unwrap();
-    write_model_glb(&parsed.store(None, &[]).unwrap().0).unwrap()
+    text
 }

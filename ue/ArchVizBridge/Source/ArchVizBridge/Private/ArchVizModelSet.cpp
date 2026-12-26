@@ -34,7 +34,7 @@ namespace ArchViz
 			{
 				const TPair<const FString*, bool> Named[] = { { &Material.BaseColorFile, true },
 					{ &Material.NormalFile, false }, { &Material.MetallicRoughnessFile, false },
-					{ &Material.OcclusionFile, false } };
+					{ &Material.OcclusionFile, false }, { &Material.EmissiveFile, true } };
 				for (const TPair<const FString*, bool>& File : Named)
 				{
 					if (!File.Key->IsEmpty())
@@ -67,11 +67,39 @@ namespace ArchViz
 			return true;
 		}
 
+		/** The master material of a model material: the walls' own, or one that also glows or is see-through. */
+		const TCHAR* MasterOf(const FModelMaterial& Material)
+		{
+			switch (Material.Alpha)
+			{
+			case EModelAlpha::Mask:
+				return TEXT("M_ArchVizModelMasked");
+			case EModelAlpha::Blend:
+				return TEXT("M_ArchVizModelBlend");
+			default:
+				return Material.Glows() ? TEXT("M_ArchVizModel") : TEXT("M_ArchVizWorldAligned");
+			}
+		}
+
+		/** What only the model masters have: the light given off and the alpha (T-630). */
+		bool SetFinish(UMaterialInstanceDynamic& Material, const FString& ModelPath, const FModelMaterial& Source,
+			FAssetSet& Assets, FString& Error)
+		{
+			Material.SetVectorParameterValue(TEXT("Emissive"), Source.Emissive);
+			Material.SetScalarParameterValue(TEXT("Luminance"), Source.Glows() ? ModelEmissiveNits : 0);
+			Material.SetScalarParameterValue(TEXT("UseEmissiveMap"), 0);
+			Material.SetScalarParameterValue(TEXT("Opacity"), Source.BaseColor.A);
+			Material.SetScalarParameterValue(TEXT("Cutoff"), Source.Cutoff);
+			return SetTexture(Material, ModelPath, Source.EmissiveFile, true, TEXT("EmissiveTexture"),
+				TEXT("UseEmissiveMap"), Assets, Error);
+		}
+
 		/** The master material showing a model material with the model's own texture coordinates. */
 		UMaterialInstanceDynamic* MakeMaterial(const FString& ModelPath, const FModelMaterial& Source,
 			FAssetSet& Assets, FString& Error)
 		{
-			UMaterialInstanceDynamic* Material = MakeMasterInstance(*GetTransientPackage());
+			const TCHAR* Master = MasterOf(Source);
+			UMaterialInstanceDynamic* Material = MakeMasterInstance(*GetTransientPackage(), Master);
 			if (!Material)
 			{
 				Error = TEXT("the master material is missing from this build");
@@ -90,6 +118,11 @@ namespace ArchViz
 					TEXT("MetallicRoughnessTexture"), TEXT("UseMetallicRoughnessMap"), Assets, Error) ||
 				!SetTexture(*Material, ModelPath, Source.OcclusionFile, false,
 					TEXT("AmbientOcclusionTexture"), TEXT("UseAmbientOcclusionMap"), Assets, Error))
+			{
+				return nullptr;
+			}
+			if (FCString::Strcmp(Master, TEXT("M_ArchVizWorldAligned")) != 0 &&
+				!SetFinish(*Material, ModelPath, Source, Assets, Error))
 			{
 				return nullptr;
 			}
@@ -263,7 +296,9 @@ namespace ArchViz
 		FStaticMeshRenderData* Data = Entry->Mesh->GetRenderData();
 		for (int32 S = 0; Data && Data->LODResources.Num() > 0 && S < Entry->Model.Sections.Num(); ++S)
 		{
-			if (GlassSlots.Contains(Entry->Model.Materials[Entry->Model.Sections[S].Material].Name) &&
+			const FModelMaterial& Drawn = Entry->Model.Materials[Entry->Model.Sections[S].Material];
+			// Neither glass nor a blended part shades what is behind it.
+			if ((GlassSlots.Contains(Drawn.Name) || Drawn.Alpha == EModelAlpha::Blend) &&
 				Data->LODResources[0].Sections.IsValidIndex(S))
 			{
 				Data->LODResources[0].Sections[S].bCastShadow = false;

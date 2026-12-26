@@ -34,7 +34,8 @@ namespace ArchViz::Tests
 	 * A glTF quad `Width` by `Height` meters standing on its bottom edge, one
 	 * material, red or showing the image file `Skin` beside it.
 	 */
-	TArray<uint8> QuadGlb(float Width, float Height, const TCHAR* Skin, const TCHAR* Name)
+	TArray<uint8> QuadGlb(
+		float Width, float Height, const TCHAR* Skin, const TCHAR* Name, const TCHAR* Finish)
 	{
 		const float Positions[] = { -Width / 2, 0, 0, Width / 2, 0, 0, Width / 2, Height, 0, -Width / 2, Height, 0 };
 		const float Normals[] = { 0, 0, 1, 0, 0, 1, 0, 0, 1, 0, 0, 1 };
@@ -56,7 +57,7 @@ namespace ArchViz::Tests
 			TEXT("{\"asset\":{\"version\":\"2.0\"},\"scene\":0,\"scenes\":[{\"nodes\":[0]}],\"nodes\":[{\"mesh\":0}],")
 			TEXT("\"meshes\":[{\"primitives\":[{\"attributes\":{\"POSITION\":0,\"NORMAL\":1,\"TEXCOORD_0\":2},")
 			TEXT("\"indices\":3,\"material\":0}]}],")
-			TEXT("%s\"materials\":[{\"name\":\"%s\",\"pbrMetallicRoughness\":{%s\"baseColorFactor\":[1,0,0,1],")
+			TEXT("%s\"materials\":[{\"name\":\"%s\",%s\"pbrMetallicRoughness\":{%s\"baseColorFactor\":[1,0,0,1],")
 			TEXT("\"metallicFactor\":0,")
 			TEXT("\"roughnessFactor\":1}}],")
 			TEXT("\"accessors\":[{\"bufferView\":0,\"componentType\":5126,\"count\":4,\"type\":\"VEC3\"},")
@@ -66,7 +67,7 @@ namespace ArchViz::Tests
 			TEXT("\"bufferViews\":[{\"buffer\":0,\"byteOffset\":0,\"byteLength\":48},")
 			TEXT("{\"buffer\":0,\"byteOffset\":48,\"byteLength\":48},{\"buffer\":0,\"byteOffset\":96,\"byteLength\":32},")
 			TEXT("{\"buffer\":0,\"byteOffset\":128,\"byteLength\":24}],\"buffers\":[{\"byteLength\":152}]}"),
-			*Images, Name, *Texture);
+			*Images, Name, Finish, *Texture);
 		FTCHARToUTF8 Text(*Json);
 		TArray<uint8> Chunk(reinterpret_cast<const uint8*>(Text.Get()), Text.Length());
 		while (Chunk.Num() % 4)

@@ -12,7 +12,9 @@ pub use gltf::{
     Face, GltfError, Solid, covering_solids, opening_items, solids, wall_face, write_glb,
 };
 pub use ifc::{IfcError, write_ifc};
-pub use model_glb::{MeshPrimitive, ModelFile, read_model_glb, read_model_mesh, write_model_glb};
+pub use model_glb::{
+    MeshAlpha, MeshPrimitive, ModelFile, read_model_glb, read_model_mesh, write_model_glb,
+};
 pub use scene::{
     Checked, MANIFEST_FILE, ModelFileProblem, PackageFiles, SCENE_FILE, Scene, SceneError,
     TextureFileProblem, TextureSource, build_scene_package, manifest_text, material_slots, scene,

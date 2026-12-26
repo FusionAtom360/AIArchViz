@@ -39,6 +39,13 @@ impl Canvas {
         Canvas::new(size)
     }
 
+    pub(super) fn get(&self, x: u32, y: u32) -> [u8; 3] {
+        self.pixels
+            .get((y * self.side + x) as usize)
+            .copied()
+            .unwrap_or(GROUND)
+    }
+
     pub(super) fn set(&mut self, x: u32, y: u32, color: [u8; 3]) {
         if x < self.side
             && y < self.side

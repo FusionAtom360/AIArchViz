@@ -204,20 +204,29 @@ impl Thumbnails {
                 let bytes = self.library_bytes(hex(hash), "glb")?;
                 let mesh = read_model_mesh(&bytes)
                     .ok_or_else(|| "the file is not a stored model".to_string())?;
-                let mut textures = Vec::new();
+                let mut maps = Vec::new();
                 for primitive in &mesh {
-                    textures.push(match &primitive.base_color_texture {
+                    let base = match &primitive.base_color_texture {
+                        Some(hex) => {
+                            let bytes = self.library_bytes(hex, "png")?;
+                            Some(decode_png(&bytes, MAX_TEXTURE_SIDE)?.to_rgba8())
+                        }
+                        None => None,
+                    };
+                    let glow = match &primitive.emissive_texture {
                         Some(hex) => Some(self.library_png(hex)?),
                         None => None,
-                    });
+                    };
+                    maps.push(model::Maps { base, glow });
                 }
-                Ok(model::draw(size, &mesh, &textures))
+                Ok(model::draw(size, &mesh, &maps))
             }
             Subject::Preview(bytes) => self.preview(bytes, size),
             Subject::Shape(bytes) => {
                 let mesh = read_model_mesh(bytes)
                     .ok_or_else(|| "the type's size makes no shape".to_string())?;
-                Ok(model::draw(size, &mesh, &vec![None; mesh.len()]))
+                let maps: Vec<_> = mesh.iter().map(|_| model::Maps::default()).collect();
+                Ok(model::draw(size, &mesh, &maps))
             }
         }
     }
@@ -241,7 +250,7 @@ impl Thumbnails {
 
     /// A texture the converter stored, read under its caps.
     fn library_png(&self, hex: &str) -> Result<RgbImage, String> {
-        decode_png(&self.library_bytes(hex, "png")?, MAX_TEXTURE_SIDE)
+        decode_png(&self.library_bytes(hex, "png")?, MAX_TEXTURE_SIDE).map(|i| i.to_rgb8())
     }
 
     /// The T-511 converter decodes the fetched bytes in its sandbox, under
@@ -265,7 +274,7 @@ impl Thumbnails {
         );
         let _ = fs::remove_file(&input);
         let converted = converted.map_err(|e| e.to_string())?;
-        let image = decode_png(&converted.png, MAX_TEXTURE_SIDE)?;
+        let image = decode_png(&converted.png, MAX_TEXTURE_SIDE)?.to_rgb8();
         Ok(draw::picture(size, &image, converted.report.source))
     }
 }
@@ -307,7 +316,7 @@ fn key(request: &ThumbnailRequest) -> String {
 }
 
 /// A PNG of at most `max_side` pixels a side, checked before it is decoded.
-fn decode_png(bytes: &[u8], max_side: u32) -> Result<RgbImage, String> {
+fn decode_png(bytes: &[u8], max_side: u32) -> Result<image::DynamicImage, String> {
     let reader = ImageReader::with_format(Cursor::new(bytes), ImageFormat::Png);
     if !bytes.starts_with(b"\x89PNG\r\n\x1a\n") {
         return Err("the file is not a PNG image".to_string());
@@ -326,7 +335,6 @@ fn decode_png(bytes: &[u8], max_side: u32) -> Result<RgbImage, String> {
         return Err(format!("the image is larger than {max_side} pixels a side"));
     }
     image::DynamicImage::from_decoder(decoder)
-        .map(|image| image.to_rgb8())
         .map_err(|e| format!("the image cannot be decoded: {e}"))
 }
 

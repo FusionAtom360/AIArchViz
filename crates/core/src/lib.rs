@@ -171,8 +171,8 @@ pub use log::{Event, History, LogEntry, LogError, Snapshot, Staged, log_from_jso
 pub use measure::straight_distance;
 pub use mesh_import::{ImportedMesh, MAX_OBJ_BYTES, MeshError, TRIANGLE_BUDGET, parse_obj_mm};
 pub use model_mesh::{
-    MODEL_UNIT, ModelError, ModelMaterial, ModelTextureSlot, ParsedModel, StoredModel,
-    StoredPrimitive, parse_model_text,
+    MAX_EMISSIVE_STRENGTH, MODEL_UNIT, ModelAlpha, ModelEmission, ModelError, ModelMaterial,
+    ModelTextureSlot, ParsedModel, StoredModel, StoredPrimitive, parse_model_text,
 };
 pub use model_slot::variant_refusal;
 pub use model_template::{quarter_turns, template_model};
@@ -235,7 +235,7 @@ pub use texture_import::{
     NormalConvention, ReportError as TextureReportError, SEAM_WARNING_PPM, SourceLimit,
     TextureReport, check_source_size, directx_to_opengl, map_kind_from_name, mean_srgb,
     parse_texture_report, power_of_two_side, render_texture_report, seam_score_ppm,
-    validate_texture_map,
+    validate_alpha_map, validate_texture_map,
 };
 pub use tools::{
     ToolChoice, ToolPin, ToolSetting, ToolSource, ToolsError, choose_tool, default_tool_path,

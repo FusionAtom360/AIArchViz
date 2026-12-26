@@ -6,6 +6,8 @@
 //! ```text
 //! m R G B METALLIC ROUGHNESS       a material, each 0 to 1
 //! t <slot> <image index>           a texture of the current material
+//! e R G B STRENGTH                 the light it gives off (T-630)
+//! a mask OPACITY CUTOFF            it is cut out, or `a blend OPACITY`
 //! v X Y Z NX NY NZ [U V]           a corner; every three are a triangle
 //! log <text>                       what the converter did
 //! ```
@@ -26,6 +28,9 @@ use crate::items::half;
 use crate::length::Length;
 use crate::mesh_import::{MAX_OBJ_BYTES, MeshError, parse_mm};
 
+mod finish;
+pub use finish::{MAX_EMISSIVE_STRENGTH, ModelAlpha, ModelEmission};
+
 /// One as a factor, a normal component or a texture coordinate.
 pub const MODEL_UNIT: i64 = 1_000_000;
 
@@ -37,6 +42,8 @@ pub enum ModelTextureSlot {
     /// Roughness in G, metallic in B.
     MetallicRoughness,
     Occlusion,
+    /// The colors the material gives off, sRGB.
+    Emissive,
 }
 
 impl ModelTextureSlot {
@@ -46,6 +53,7 @@ impl ModelTextureSlot {
             "normal" => Some(Self::Normal),
             "metallic_roughness" => Some(Self::MetallicRoughness),
             "occlusion" => Some(Self::Occlusion),
+            "emissive" => Some(Self::Emissive),
             _ => None,
         }
     }
@@ -59,6 +67,9 @@ pub struct ModelMaterial {
     pub roughness: u32,
     /// The content hash of each texture.
     pub textures: BTreeMap<ModelTextureSlot, ContentHash>,
+    /// None for a material that gives off no light.
+    pub emission: Option<ModelEmission>,
+    pub alpha: ModelAlpha,
 }
 
 /// One material's triangles.
@@ -120,6 +131,8 @@ struct Block {
     metallic: u32,
     roughness: u32,
     textures: BTreeMap<ModelTextureSlot, usize>,
+    emission: Option<ModelEmission>,
+    alpha: ModelAlpha,
     corners: Vec<Corner>,
 }
 
@@ -225,6 +238,8 @@ pub fn parse_model_text(bytes: &[u8]) -> Result<ParsedModel, MeshError> {
                     metallic: factor(metallic, line)?,
                     roughness: factor(roughness, line)?,
                     textures: BTreeMap::new(),
+                    emission: None,
+                    alpha: ModelAlpha::Opaque,
                     corners: Vec::new(),
                 });
             }
@@ -235,6 +250,12 @@ pub fn parse_model_text(bytes: &[u8]) -> Result<ParsedModel, MeshError> {
                 let slot = ModelTextureSlot::from_name(slot).ok_or(bad)?;
                 let image = image.parse().map_err(|_| bad)?;
                 blocks.last_mut().ok_or(bad)?.textures.insert(slot, image);
+            }
+            "e" => {
+                blocks.last_mut().ok_or(bad)?.emission = finish::emission_line(rest, line)?;
+            }
+            "a" => {
+                blocks.last_mut().ok_or(bad)?.alpha = finish::alpha_line(rest, line)?;
             }
             "v" => {
                 let block = blocks.last_mut().ok_or(bad)?;
@@ -375,6 +396,8 @@ impl ParsedModel {
                     metallic: block.metallic,
                     roughness: block.roughness,
                     textures,
+                    emission: block.emission,
+                    alpha: block.alpha,
                 },
                 positions: Vec::new(),
                 normals: Vec::new(),
@@ -425,3 +448,6 @@ impl ParsedModel {
 
 #[cfg(test)]
 mod tests;
+
+#[cfg(test)]
+mod finish_tests;

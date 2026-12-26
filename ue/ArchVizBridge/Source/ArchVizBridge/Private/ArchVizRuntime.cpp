@@ -254,10 +254,10 @@ namespace ArchViz
 		}
 	}
 
-	UMaterialInstanceDynamic* MakeMasterInstance(UObject& Outer)
+	UMaterialInstanceDynamic* MakeMasterInstance(UObject& Outer, const TCHAR* Master)
 	{
 		UMaterialInterface* Base = LoadObject<UMaterialInterface>(
-			nullptr, TEXT("/ArchVizBridge/M_ArchVizWorldAligned.M_ArchVizWorldAligned"));
+			nullptr, *FString::Printf(TEXT("/ArchVizBridge/%s.%s"), Master, Master));
 		if (!Base)
 		{
 			return nullptr;

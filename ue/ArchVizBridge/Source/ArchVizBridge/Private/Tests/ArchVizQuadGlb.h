@@ -10,7 +10,9 @@
 namespace ArchViz::Tests
 {
 	// Defined in ArchVizModelTests.cpp.
-	TArray<uint8> QuadGlb(float Width, float Height, const TCHAR* Skin = nullptr, const TCHAR* Name = TEXT(""));
+	// `Finish` is more of the material's members, each ending in a comma (T-630).
+	TArray<uint8> QuadGlb(float Width, float Height, const TCHAR* Skin = nullptr, const TCHAR* Name = TEXT(""),
+		const TCHAR* Finish = TEXT(""));
 }
 
 #endif

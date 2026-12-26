@@ -13,6 +13,7 @@ namespace ArchViz
 		constexpr double CmPerM = 100;
 		constexpr int32 Float = 5126;
 		constexpr int32 UnsignedInt = 5125;
+		const TCHAR* const EmissiveStrength = TEXT("KHR_materials_emissive_strength");
 
 		using FObjects = TArray<TSharedPtr<FJsonObject>>;
 
@@ -131,6 +132,60 @@ namespace ArchViz
 			return true;
 		}
 
+		/** A material's emission and alpha (T-630). */
+		bool ReadFinish(const FJsonObject& Source, const FObjects& Textures, const FObjects& Images,
+			FModelMaterial& Out, FString& Error)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Factor = nullptr;
+			if (Source.TryGetArrayField(TEXT("emissiveFactor"), Factor))
+			{
+				double C[3] = {};
+				for (int32 I = 0; I < 3 && I < Factor->Num(); ++I)
+				{
+					(*Factor)[I]->TryGetNumber(C[I]);
+				}
+				double Strength = 1;
+				const TSharedPtr<FJsonObject>* Extensions = nullptr;
+				const TSharedPtr<FJsonObject>* Stronger = nullptr;
+				if (Source.TryGetObjectField(TEXT("extensions"), Extensions) &&
+					(*Extensions)->TryGetObjectField(EmissiveStrength, Stronger))
+				{
+					(*Stronger)->TryGetNumberField(TEXT("emissiveStrength"), Strength);
+				}
+				const auto Given = [&](double V) {
+					return static_cast<float>(FMath::Clamp(V, 0.0, 1.0) * FMath::Clamp(Strength, 0.0, 1000.0));
+				};
+				Out.Emissive = FLinearColor(Given(C[0]), Given(C[1]), Given(C[2]));
+			}
+			FString Mode;
+			Source.TryGetStringField(TEXT("alphaMode"), Mode);
+			Out.Alpha = Mode == TEXT("MASK") ? EModelAlpha::Mask
+				: Mode == TEXT("BLEND")      ? EModelAlpha::Blend
+											 : EModelAlpha::Opaque;
+			double Cutoff = 0.5;
+			Source.TryGetNumberField(TEXT("alphaCutoff"), Cutoff);
+			Out.Cutoff = static_cast<float>(Cutoff);
+			return TextureFile(Source, TEXT("emissiveTexture"), Textures, Images, Out.EmissiveFile, Error);
+		}
+
+		/** Whether the file uses no extension but the emissive strength. */
+		bool KnownExtensions(const FJsonObject& Root)
+		{
+			const TArray<TSharedPtr<FJsonValue>>* Used = nullptr;
+			if (Root.TryGetArrayField(TEXT("extensionsUsed"), Used))
+			{
+				for (const TSharedPtr<FJsonValue>& Name : *Used)
+				{
+					FString Text;
+					if (!Name->TryGetString(Text) || Text != EmissiveStrength)
+					{
+						return false;
+					}
+				}
+			}
+			return !Root.HasField(TEXT("extensionsRequired"));
+		}
+
 		bool ReadMaterial(const FJsonObject& Source, const FObjects& Textures, const FObjects& Images,
 			FModelMaterial& Out, FString& Error)
 		{
@@ -149,6 +204,10 @@ namespace ArchViz
 					(*Color)[I]->TryGetNumber(C[I]);
 				}
 				Out.BaseColor = FLinearColor(C[0], C[1], C[2], C[3]);
+			}
+			if (!ReadFinish(Source, Textures, Images, Out, Error))
+			{
+				return false;
 			}
 			double Value = 1;
 			Out.Metallic = (*Pbr)->TryGetNumberField(TEXT("metallicFactor"), Value) ? static_cast<float>(Value) : 1.f;
@@ -244,8 +303,7 @@ namespace ArchViz
 			return Fail(Error, TEXT("the model's textures or images are not lists"));
 		}
 		// The stored form has node transforms applied, and no extension.
-		if (Meshes.Num() != 1 || Nodes.Num() != 1 || Root->HasField(TEXT("extensionsUsed")) ||
-			Root->HasField(TEXT("extensionsRequired")) || Nodes[0]->HasField(TEXT("matrix")) ||
+		if (Meshes.Num() != 1 || Nodes.Num() != 1 || !KnownExtensions(*Root) || Nodes[0]->HasField(TEXT("matrix")) ||
 			Nodes[0]->HasField(TEXT("translation")) || Nodes[0]->HasField(TEXT("rotation")) ||
 			Nodes[0]->HasField(TEXT("scale")) || Nodes[0]->HasField(TEXT("children")))
 		{

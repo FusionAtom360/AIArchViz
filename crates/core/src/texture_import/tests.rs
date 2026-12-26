@@ -276,3 +276,16 @@ proptest! {
         let _ = validate_texture_map(&r, &bytes);
     }
 }
+
+#[test]
+fn a_cut_out_map_keeps_its_alpha_and_only_a_base_color_may() {
+    let base = report(MapKind::BaseColor, [64, 64], [64, 64]);
+    let rgba = png_head(64, 64, 8, 6);
+    let map = validate_alpha_map(&base, &rgba).unwrap();
+    assert_eq!(map.color_space, ColorSpace::Srgb);
+    // The opaque map of the same pixels is not accepted in its place.
+    assert!(validate_alpha_map(&base, &png_head(64, 64, 8, 2)).is_err());
+    assert!(validate_texture_map(&base, &rgba).is_err());
+    let normal = report(MapKind::Normal, [64, 64], [64, 64]);
+    assert!(validate_alpha_map(&normal, &rgba).is_err());
+}

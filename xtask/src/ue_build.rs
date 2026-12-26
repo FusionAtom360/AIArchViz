@@ -143,6 +143,8 @@ mod exposure;
 #[cfg(test)]
 mod faces;
 #[cfg(test)]
+mod finish;
+#[cfg(test)]
 mod fixtures;
 #[cfg(test)]
 mod glass;

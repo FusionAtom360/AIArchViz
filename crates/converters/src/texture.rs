@@ -18,14 +18,14 @@ use archviz_core::{
     Asset, AssetKind, AssetProvenance, ContentHash, Fidelity, LicenseClass, MAX_SOURCE_FILE_BYTES,
     MapKind, NormalConvention, ProxyValues, SEAM_WARNING_PPM, TextureDecision, TextureError,
     TextureMap, TextureReport, TextureReportError, TextureScale, TileSize, decide_texture,
-    parse_texture_report, texture_set_hash, validate_texture_map,
+    parse_texture_report, texture_set_hash, validate_alpha_map, validate_texture_map,
 };
 
 use crate::convert::{ImportError, WorkDir, detail, tool_env};
 use crate::sandbox::{
     Isolation, IsolationPolicy, Limits, Outcome, RunSpec, SandboxError, run_confined,
 };
-use crate::texture_work::{EXIT_REJECTED, REJECTED_PREFIX};
+use crate::texture_work::{ALPHA_KIND, EXIT_REJECTED, REJECTED_PREFIX};
 
 /// The largest PNG read back from the worker, in bytes.
 const MAX_OUTPUT_BYTES: u64 = 64 * 1024 * 1024;
@@ -192,6 +192,25 @@ pub fn convert_map(
     source: &Path,
     convention: NormalConvention,
 ) -> Result<ConvertedMap, TextureImportError> {
+    convert(config, kind, source, convention, false)
+}
+
+/// A model's base color map with its alpha kept (T-630).
+pub(crate) fn convert_alpha_map(
+    config: &TextureConfig,
+    source: &Path,
+) -> Result<ConvertedMap, TextureImportError> {
+    let kind = MapKind::BaseColor;
+    convert(config, kind, source, NormalConvention::OpenGl, true)
+}
+
+fn convert(
+    config: &TextureConfig,
+    kind: MapKind,
+    source: &Path,
+    convention: NormalConvention,
+    alpha: bool,
+) -> Result<ConvertedMap, TextureImportError> {
     if !config.worker.exists() {
         return Err(TextureImportError::WorkerMissing(
             config.worker.display().to_string(),
@@ -216,7 +235,7 @@ pub fn convert_map(
         env: tool_env(&program, &work.0),
         program,
         args: vec![
-            kind.name().to_string(),
+            if alpha { ALPHA_KIND } else { kind.name() }.to_string(),
             convention_arg(convention).to_string(),
             "input.bin".to_string(),
         ],
@@ -264,7 +283,12 @@ pub fn convert_map(
             line: 2,
         }));
     }
-    let map = validate_texture_map(&report, &png).map_err(TextureImportError::Report)?;
+    let map = if alpha {
+        validate_alpha_map(&report, &png)
+    } else {
+        validate_texture_map(&report, &png)
+    }
+    .map_err(TextureImportError::Report)?;
 
     let mut log = vec![format!(
         "{}: {} x {} px converted to {} x {} px",

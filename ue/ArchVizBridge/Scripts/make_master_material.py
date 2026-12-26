@@ -31,6 +31,13 @@ meters, so its texture moves with the leaf and keeps its tile size (T-627).
 `UseMetallicRoughnessMap` 1 reads glTF's packed map: roughness in green and
 metallic in blue, each times its value.
 
+Three more materials of the same graph draw a model's material that gives off
+light or is not opaque (T-630): `M_ArchVizModel`, `M_ArchVizModelMasked` and
+`M_ArchVizModelBlend`. Each adds `Emissive` (a linear color, times
+`EmissiveTexture` with `UseEmissiveMap` 1) times `Luminance` (cd/m2). The last
+two are two sided; their alpha is `Opacity` times the base color map's alpha,
+and the masked one draws nothing below `Cutoff`.
+
 The package's normal maps are OpenGL (green up the image), as glTF has them,
 and are read in world space on the plane each face is closest to, so the
 material needs no tangents from the mesh.
@@ -40,7 +47,15 @@ import unreal
 
 FOLDER = "/ArchVizBridge"
 NAME = "M_ArchVizWorldAligned"
-PATH = f"{FOLDER}/{NAME}"
+# The model materials built from the same graph (T-630): a model's material
+# that gives off light, is cut out or is see-through.
+MODELS = {
+    "M_ArchVizModel": unreal.BlendMode.BLEND_OPAQUE,
+    "M_ArchVizModelMasked": unreal.BlendMode.BLEND_MASKED,
+    "M_ArchVizModelBlend": unreal.BlendMode.BLEND_TRANSLUCENT,
+}
+# The engine clips a masked surface below this.
+CLIP = 0.3333
 TILE_SIZE_CM = 30.48
 
 # Defaults for the texture parameters, so the material compiles with no maps:
@@ -97,17 +112,25 @@ BLUE_CODE = "return V * S.b;"
 
 
 def main():
+    build(NAME, None)
+    for name, blend in MODELS.items():
+        build(name, blend)
+
+
+def build(name, blend):
+    """The walls' material, or with `blend` a model's in that blend mode."""
+    path = f"{FOLDER}/{name}"
     library = unreal.MaterialEditingLibrary
     # An existing material is emptied and built again in place: an unattended
     # editor cannot replace an asset it has loaded.
     # (The asset registry of a commandlet may not have scanned it yet, so
     # loading it by path is the test, not `does_asset_exist`.)
-    material = unreal.load_asset(PATH)
+    material = unreal.load_asset(path)
     if material:
         library.delete_all_material_expressions(material)
     else:
         material = unreal.AssetToolsHelpers.get_asset_tools().create_asset(
-            NAME, FOLDER, unreal.Material, unreal.MaterialFactoryNew()
+            name, FOLDER, unreal.Material, unreal.MaterialFactoryNew()
         )
     # The normal is in world space, not in the tangent space of the mesh.
     material.set_editor_property("tangent_space_normal", False)
@@ -225,6 +248,57 @@ def main():
     )
 
     properties = unreal.MaterialProperty
+    if blend is not None:
+        material.set_editor_property("blend_mode", blend)
+        emissive = node(unreal.MaterialExpressionVectorParameter, -900, 1900)
+        emissive.set_editor_property("parameter_name", "Emissive")
+        emissive.set_editor_property("default_value", unreal.LinearColor(0.0, 0.0, 0.0, 1.0))
+        emissive_map = texture("EmissiveTexture", color_type, 1900, uv)
+        white = node(unreal.MaterialExpressionConstant3Vector, -250, 2100)
+        white.set_editor_property("constant", unreal.LinearColor(1.0, 1.0, 1.0, 1.0))
+        given = lerp(white, "", emissive_map, "RGB", scalar("UseEmissiveMap", 0.0, 2000), 100, 1900)
+        glow = custom(
+            {"Map": given, "Color": emissive, "Nits": scalar("Luminance", 0.0, 2100)},
+            "return Map * Color * Nits;",
+            types.CMOT_FLOAT3,
+            300,
+            1900,
+        )
+        if not library.connect_material_property(glow, "", properties.MP_EMISSIVE_COLOR):
+            raise RuntimeError("cannot connect the glow")
+    if blend in (unreal.BlendMode.BLEND_MASKED, unreal.BlendMode.BLEND_TRANSLUCENT):
+        # Both sides are drawn: what is cut out or see-through shows its back.
+        material.set_editor_property("two_sided", True)
+        side = node(unreal.MaterialExpressionTwoSidedSign, -100, 2300)
+        world_normal = custom(
+            {"N": world_normal, "Side": side}, "return N * Side;", types.CMOT_FLOAT3, 300, 1200
+        )
+        alpha = lerp(one, "", base_map, "A", use_base, 100, 2200)
+        alpha = custom(
+            {"A": alpha, "Opacity": scalar("Opacity", 1.0, 2400)},
+            "return A * Opacity;",
+            types.CMOT_FLOAT1,
+            300,
+            2200,
+        )
+        if blend == unreal.BlendMode.BLEND_MASKED:
+            mask = custom(
+                {"A": alpha, "Cutoff": scalar("Cutoff", 0.5, 2500)},
+                f"return A - Cutoff + {CLIP};",
+                types.CMOT_FLOAT1,
+                500,
+                2200,
+            )
+            target = properties.MP_OPACITY_MASK
+        else:
+            material.set_editor_property(
+                "translucency_lighting_mode",
+                unreal.TranslucencyLightingMode.TLM_SURFACE_PER_PIXEL_LIGHTING,
+            )
+            material.set_editor_property("screen_space_reflections", True)
+            mask, target = alpha, properties.MP_OPACITY
+        if not library.connect_material_property(mask, "", target):
+            raise RuntimeError("cannot connect the alpha")
     for source, prop in (
         (base, properties.MP_BASE_COLOR),
         (rough, properties.MP_ROUGHNESS),
@@ -236,9 +310,9 @@ def main():
             raise RuntimeError(f"cannot connect {prop}")
 
     library.recompile_material(material)
-    if not unreal.EditorAssetLibrary.save_asset(PATH, only_if_is_dirty=False):
-        raise RuntimeError(f"cannot save {PATH}")
-    unreal.log(f"saved {PATH}")
+    if not unreal.EditorAssetLibrary.save_asset(path, only_if_is_dirty=False):
+        raise RuntimeError(f"cannot save {path}")
+    unreal.log(f"saved {path}")
 
 
 main()

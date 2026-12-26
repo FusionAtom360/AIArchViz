@@ -6,7 +6,7 @@ use crate::document::{Document, ElementType, PropertyValue};
 use crate::geometry::GeometryError;
 use crate::identity::Uuid;
 use crate::length::Length;
-use crate::model_mesh::{MODEL_UNIT, ModelMaterial, StoredModel, StoredPrimitive};
+use crate::model_mesh::{MODEL_UNIT, ModelAlpha, ModelMaterial, StoredModel, StoredPrimitive};
 use crate::template::{Template, TemplateMesh};
 
 /// The quarter turns of an occurrence, counterclockwise: at 0 its front
@@ -87,6 +87,8 @@ pub fn template_model(mesh: &TemplateMesh) -> StoredModel {
             metallic: 0,
             roughness: 500_000,
             textures: BTreeMap::new(),
+            emission: None,
+            alpha: ModelAlpha::Opaque,
         },
         positions: Vec::new(),
         normals: Vec::new(),

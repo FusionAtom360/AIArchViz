@@ -5,7 +5,8 @@
 //! and writes the model as text with its images. Core checks it, scales it to
 //! the declared dimensions and places its origin; each image goes through the
 //! T-511 texture worker; the GLB is written by `archviz_export`. The base
-//! color goes through as a base color map and every other image through the
+//! color and emissive images go through as color maps, a cut-out's or blend's
+//! base color with its alpha (T-630), and every other image through the
 //! worker's linear RGB path (the one for OpenGL normal maps), which keeps the
 //! channels of a packed metallic-roughness image.
 
@@ -21,7 +22,7 @@ use serde_json::Value;
 
 use crate::convert::{ImportError, Input, Tool, ToolConfig, WorkDir, run_tool_bytes, step_to_mesh};
 use crate::sandbox::Isolation;
-use crate::texture::{TextureConfig, TextureImportError, convert_map};
+use crate::texture::{TextureConfig, TextureImportError, convert_alpha_map, convert_map};
 
 const SCRIPT: &str = include_str!("../scripts/stored_model.py");
 
@@ -173,6 +174,10 @@ fn prepared(path: &Path) -> Result<(&'static str, Vec<u8>, Vec<String>), ModelIm
     let mut log = Vec::new();
     if let Some(used) = root.get("extensionsUsed").and_then(Value::as_array) {
         let names: Vec<&str> = used.iter().filter_map(Value::as_str).collect();
+        let names: Vec<&str> = names
+            .into_iter()
+            .filter(|n| *n != "KHR_materials_emissive_strength")
+            .collect();
         if !names.is_empty() {
             log.push(format!(
                 "glTF extensions were dropped: {}",
@@ -241,26 +246,46 @@ fn obj(mesh: &ImportedMesh) -> Vec<u8> {
     out.into_bytes()
 }
 
+/// What an image of a model is, which says how it is converted.
+#[derive(Clone, Copy, PartialEq, Eq)]
+enum Use {
+    Linear,
+    Color,
+    /// A base color whose alpha is read.
+    Cutout,
+}
+
 /// One image through the texture worker.
 fn texture(
     config: &TextureConfig,
     bytes: &[u8],
-    kind: MapKind,
+    used: Use,
 ) -> Result<(ContentHash, Vec<u8>), ModelImportError> {
     let work = WorkDir::create(&config.scratch_root)?;
     let source = work.0.join("image.bin");
     std::fs::write(&source, bytes).map_err(source_error)?;
-    let done = convert_map(config, kind, &source, NormalConvention::OpenGl)
-        .map_err(ModelImportError::Texture)?;
+    let done = match used {
+        Use::Cutout => convert_alpha_map(config, &source),
+        Use::Color | Use::Linear => {
+            let kind = if used == Use::Color {
+                MapKind::BaseColor
+            } else {
+                MapKind::Normal
+            };
+            convert_map(config, kind, &source, NormalConvention::OpenGl)
+        }
+    }
+    .map_err(ModelImportError::Texture)?;
     Ok((done.map.content_hash, done.png))
 }
 
 /// What Blender wrote for one input: the mesh as core parses it, the images,
-/// and the numbers of the images used as a base color.
+/// and the numbers of the images used as a color and for their alpha.
 struct Written {
     mesh: String,
     images: Vec<Vec<u8>>,
-    base_colors: Vec<String>,
+    colors: Vec<String>,
+    cutouts: Vec<String>,
     isolation: Isolation,
 }
 
@@ -295,15 +320,28 @@ fn run_blender(
     )?;
     let written =
         std::str::from_utf8(&bytes).map_err(|_| ModelImportError::Mesh(MeshError::NotText))?;
-    let (mut mesh, mut images, mut base_colors) = (String::new(), Vec::new(), Vec::new());
+    let (mut mesh, mut images) = (String::new(), Vec::new());
+    let (mut colors, mut cutouts) = (Vec::new(), Vec::new());
+    // Whether the material being read has an alpha line, which comes first.
+    let mut alpha = false;
     for line in written.lines() {
         if let Some(rest) = line.strip_prefix("i ") {
             let data = rest.split_once(' ').and_then(|(_, d)| unbase64(d));
             images.push(data.ok_or_else(|| source_error("an image is not readable"))?);
             continue;
         }
+        if line.starts_with("m ") {
+            alpha = false;
+        }
+        alpha |= line.starts_with("a ");
         if let Some(image) = line.strip_prefix("t base_color ") {
-            base_colors.push(image.trim().to_string());
+            colors.push(image.trim().to_string());
+            if alpha {
+                cutouts.push(image.trim().to_string());
+            }
+        }
+        if let Some(image) = line.strip_prefix("t emissive ") {
+            colors.push(image.trim().to_string());
         }
         mesh.push_str(line);
         mesh.push('\n');
@@ -311,7 +349,8 @@ fn run_blender(
     Ok(Written {
         mesh,
         images,
-        base_colors,
+        colors,
+        cutouts,
         isolation,
     })
 }
@@ -327,19 +366,23 @@ fn stored(
     let Written {
         mesh,
         images,
-        base_colors,
+        colors,
+        cutouts,
         isolation,
     } = run_blender(config, input_name, input)?;
     let parsed = parse_model_text(mesh.as_bytes()).map_err(ModelImportError::Mesh)?;
     let mut hashes = Vec::new();
     let mut textures: Vec<Vec<u8>> = Vec::new();
     for (n, image) in images.iter().enumerate() {
-        let kind = if base_colors.contains(&n.to_string()) {
-            MapKind::BaseColor
+        let n = n.to_string();
+        let used = if cutouts.contains(&n) {
+            Use::Cutout
+        } else if colors.contains(&n) {
+            Use::Color
         } else {
-            MapKind::Normal
+            Use::Linear
         };
-        let (hash, png) = texture(&config.textures, image, kind)?;
+        let (hash, png) = texture(&config.textures, image, used)?;
         hashes.push(hash);
         if !textures.iter().any(|t| sha256_hex(t) == sha256_hex(&png)) {
             textures.push(png);

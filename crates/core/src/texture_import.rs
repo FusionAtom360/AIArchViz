@@ -350,6 +350,20 @@ pub fn parse_texture_report(text: &str) -> Result<TextureReport, ReportError> {
 /// return the map as the document stores it. The PNG's content hash is
 /// computed here.
 pub fn validate_texture_map(report: &TextureReport, png: &[u8]) -> Result<TextureMap, ReportError> {
+    let color = matches!(report.kind, MapKind::BaseColor | MapKind::Normal);
+    checked_map(report, png, if color { 2 } else { 0 })
+}
+
+/// [`validate_texture_map`] for a model's cut-out or blended base color map,
+/// which keeps its alpha (T-630).
+pub fn validate_alpha_map(report: &TextureReport, png: &[u8]) -> Result<TextureMap, ReportError> {
+    if report.kind != MapKind::BaseColor {
+        return Err(ReportError::ColorType);
+    }
+    checked_map(report, png, 6)
+}
+
+fn checked_map(report: &TextureReport, png: &[u8], wanted: u8) -> Result<TextureMap, ReportError> {
     // The signature, then the IHDR chunk: length 13, "IHDR", width, height,
     // bit depth, color type.
     let Some((signature, rest)) = png.split_first_chunk::<8>() else {
@@ -379,8 +393,7 @@ pub fn validate_texture_map(report: &TextureReport, png: &[u8]) -> Result<Textur
     if *depth != 8 {
         return Err(ReportError::BitDepth);
     }
-    let color = matches!(report.kind, MapKind::BaseColor | MapKind::Normal);
-    if *color_type != if color { 2 } else { 0 } {
+    if *color_type != wanted {
         return Err(ReportError::ColorType);
     }
     let [source_w, source_h] = report.source;

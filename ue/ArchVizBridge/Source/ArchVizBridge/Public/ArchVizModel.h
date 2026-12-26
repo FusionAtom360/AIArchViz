@@ -18,12 +18,25 @@ namespace ArchViz
 {
 	class FAssetSet;
 
+	/** glTF's `alphaMode` (T-630). */
+	enum class EModelAlpha : uint8
+	{
+		Opaque,
+		/** Nothing is drawn where the alpha is below the cutoff. */
+		Mask,
+		/** What is behind shows through. */
+		Blend,
+	};
+
+	/** The luminance of a model's emissive color at strength 1, cd/m2 (DEC-507). */
+	constexpr float ModelEmissiveNits = 500;
+
 	/** A material of a model file: glTF's metallic-roughness set. */
 	struct FModelMaterial
 	{
 		/** The material's name in the file, a procedural model's slot; empty without one. */
 		FString Name;
-		/** The base color factor, linear. */
+		/** The base color factor, linear; its alpha is the opacity of a mask or blend. */
 		FLinearColor BaseColor = FLinearColor::White;
 		float Roughness = 1;
 		float Metallic = 1;
@@ -33,6 +46,13 @@ namespace ArchViz
 		/** Roughness in green and metallic in blue, as glTF packs them. */
 		FString MetallicRoughnessFile;
 		FString OcclusionFile;
+		/** The linear color given off, times its strength; black without one. */
+		FLinearColor Emissive = FLinearColor::Black;
+		FString EmissiveFile;
+		EModelAlpha Alpha = EModelAlpha::Opaque;
+		float Cutoff = 0.5f;
+
+		bool Glows() const { return Emissive.R > 0 || Emissive.G > 0 || Emissive.B > 0; }
 	};
 
 	/** The triangles of one material, in UE centimeters, model-local. */
@@ -57,7 +77,7 @@ namespace ArchViz
 	/**
 	 * Reads a stored model: float positions, normals and one set of texture
 	 * coordinates, uint32 indices, one primitive per material, no node
-	 * transform and no extension. glTF is (x, z, -y) in meters, so UE is
+	 * transform and no extension but the emissive strength. glTF is (x, z, -y) in meters, so UE is
 	 * (x, z, y) * 100. A file that is not in that form is an error.
 	 */
 	ARCHVIZBRIDGE_API bool ReadModelGlb(TConstArrayView<uint8> Bytes, FModel& Out, FString& Error);

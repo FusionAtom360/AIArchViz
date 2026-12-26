@@ -13,13 +13,13 @@ use std::path::Path;
 use archviz_core::{
     MAX_DECODED_BYTES, MAX_SOURCE_FILE_BYTES, MapKind, NormalConvention, TextureReport,
     check_source_size, directx_to_opengl, map_kind_from_name, mean_srgb, power_of_two_side,
-    render_texture_report, seam_score_ppm, validate_texture_map,
+    render_texture_report, seam_score_ppm, validate_alpha_map, validate_texture_map,
 };
 use image::codecs::png::{CompressionType, FilterType as PngFilter, PngEncoder};
 use image::imageops::{self, FilterType};
 use image::{
     DynamicImage, ExtendedColorType, GrayImage, ImageDecoder, ImageEncoder, ImageFormat,
-    ImageReader, Limits, RgbImage,
+    ImageReader, Limits, RgbImage, Rgba, RgbaImage,
 };
 
 /// The exit code of a refused input (a failed import, not a worker fault).
@@ -30,6 +30,9 @@ pub const EXIT_FAULT: i32 = 11;
 
 /// The prefix of the line on standard error that says why an input was refused.
 pub const REJECTED_PREFIX: &str = "REJECTED: ";
+
+/// The kind argument of a base color map that keeps its alpha (T-630).
+pub const ALPHA_KIND: &str = "base_color_alpha";
 
 /// One converted map.
 #[derive(Debug, Clone, PartialEq, Eq)]
@@ -58,6 +61,21 @@ pub fn process_map(
     kind: MapKind,
     convention: NormalConvention,
 ) -> Result<Processed, Failure> {
+    process(bytes, kind, convention, false)
+}
+
+/// A base color map that keeps its alpha: an RGBA PNG, opaque where the
+/// input has no alpha.
+pub fn process_alpha_map(bytes: &[u8]) -> Result<Processed, Failure> {
+    process(bytes, MapKind::BaseColor, NormalConvention::OpenGl, true)
+}
+
+fn process(
+    bytes: &[u8],
+    kind: MapKind,
+    convention: NormalConvention,
+    alpha: bool,
+) -> Result<Processed, Failure> {
     let reader = ImageReader::new(Cursor::new(bytes))
         .with_guessed_format()
         .map_err(|e| rejected(format!("the image cannot be read: {e}")))?;
@@ -85,6 +103,7 @@ pub fn process_map(
 
     let color = matches!(kind, MapKind::BaseColor | MapKind::Normal);
     let channels: u32 = if color { 3 } else { 1 };
+    let opacity = alpha.then(|| decoded.to_rgba8());
     let mut pixels = if color {
         decoded.to_rgb8().into_raw()
     } else {
@@ -109,13 +128,18 @@ pub fn process_map(
     let seam_ppm = seam_score_ppm(&pixels, out_w, out_h, channels)
         .ok_or_else(|| Failure::Fault("the output buffer has the wrong size".into()))?;
 
+    if let Some(source) = opacity {
+        pixels = with_alpha(source, [out_w, out_h]);
+    }
     let mut png = Vec::new();
     PngEncoder::new_with_quality(&mut png, CompressionType::Fast, PngFilter::Adaptive)
         .write_image(
             &pixels,
             out_w,
             out_h,
-            if color {
+            if alpha {
+                ExtendedColorType::Rgba8
+            } else if color {
                 ExtendedColorType::Rgb8
             } else {
                 ExtendedColorType::L8
@@ -132,8 +156,38 @@ pub fn process_map(
         normal_converted,
     };
     // The worker holds itself to the same check the host makes.
-    validate_texture_map(&report, &png).map_err(|e| Failure::Fault(e.to_string()))?;
+    if alpha {
+        validate_alpha_map(&report, &png)
+    } else {
+        validate_texture_map(&report, &png)
+    }
+    .map_err(|e| Failure::Fault(e.to_string()))?;
     Ok(Processed { png, report })
+}
+
+/// The RGBA pixels of `source` at size `to`. It is resized with the colors
+/// weighted by their alpha, so that what is invisible does not darken the
+/// edge of a cut-out.
+fn with_alpha(source: RgbaImage, to: [u32; 2]) -> Vec<u8> {
+    if [source.width(), source.height()] == to {
+        return source.into_raw();
+    }
+    let weigh = |a: u8, v: u8| ((u32::from(v) * u32::from(a) + 127) / 255) as u8;
+    let weighted = RgbaImage::from_fn(source.width(), source.height(), |x, y| {
+        let [r, g, b, a] = source.get_pixel(x, y).0;
+        Rgba([weigh(a, r), weigh(a, g), weigh(a, b), a])
+    });
+    let mut out = imageops::resize(&weighted, to[0], to[1], FilterType::Lanczos3);
+    for pixel in out.pixels_mut() {
+        let [r, g, b, a] = pixel.0;
+        let plain = |v: u8| {
+            (u32::from(v) * 255 + u32::from(a) / 2)
+                .checked_div(u32::from(a))
+                .map_or(0, |v| v.min(255) as u8)
+        };
+        pixel.0 = [plain(r), plain(g), plain(b), a];
+    }
+    out.into_raw()
 }
 
 fn resize(pixels: Vec<u8>, from: [u32; 2], to: [u32; 2], color: bool) -> Result<Vec<u8>, Failure> {
@@ -155,7 +209,13 @@ pub fn run(args: &[String]) -> i32 {
         eprintln!("usage: archviz-texture-worker <map kind> <opengl|directx> <input file>");
         return EXIT_FAULT;
     };
-    let Some(kind) = map_kind_from_name(kind) else {
+    let alpha = kind == ALPHA_KIND;
+    let name = if alpha {
+        MapKind::BaseColor.name()
+    } else {
+        kind
+    };
+    let Some(kind) = map_kind_from_name(name) else {
         eprintln!("unknown map kind {kind:?}");
         return EXIT_FAULT;
     };
@@ -186,7 +246,7 @@ pub fn run(args: &[String]) -> i32 {
             return EXIT_FAULT;
         }
     };
-    match process_map(&bytes, kind, convention) {
+    match process(&bytes, kind, convention, alpha) {
         Ok(done) => {
             let written = std::fs::write("output.png", &done.png)
                 .and_then(|()| std::fs::write("report.txt", render_texture_report(&done.report)));
@@ -206,5 +266,27 @@ pub fn run(args: &[String]) -> i32 {
             eprintln!("{why}");
             EXIT_FAULT
         }
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn a_hole_gives_no_color_to_its_edge_when_reduced() {
+        // Red on the left, a green that nothing shows on the right.
+        let source = RgbaImage::from_fn(8, 8, |x, _| {
+            Rgba(if x < 4 {
+                [255, 0, 0, 255]
+            } else {
+                [0, 255, 0, 0]
+            })
+        });
+        let out = with_alpha(source, [2, 2]);
+        let [r, g, _, a, ..] = out[..] else {
+            panic!("no pixel")
+        };
+        assert!(r > 250 && g < 5 && a > 200, "{r} {g} {a}");
     }
 }

@@ -23,6 +23,8 @@ use files::{bomb, glb};
 
 #[path = "thumbnails/files.rs"]
 mod files;
+#[path = "thumbnails/finish.rs"]
+mod finish;
 
 fn scratch(name: &str) -> PathBuf {
     let dir = std::env::temp_dir().join(format!("archviz-thumbs-{}-{name}", std::process::id()));

@@ -2184,3 +2184,39 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Spec section: 12.3. docs/SPEC.md is not edited: the switch is not a variant slot.
 - Status: Proposed. Waits for the owner.
 - Decision: in the viewer only, with no Scene Package or document change. A ceiling that no lighting slot reaches has a switch, "Lights on" or "Lights off", which comes before its other slots on E. It switches the catalog fixtures that hang from it: each fixture's light goes to the lowest ceiling over it, or with none the lowest roof, so a room with no ceiling is switched at its roof (Q-562). A floor, a wall and a lamp that is not a catalog fixture have no switch. Nothing is written to selections.json, and a load or reload starts with the lights on (Q-561). A ceiling with a lighting slot cycles its presets as before.
+
+## DEC-506: A stored model keeps its emission and its transparency (T-630)
+- Date: 2026-12-26
+- Task or spike: T-630
+- Spec section: 10.1, 11.3. docs/SPEC.md is not edited.
+- Status: Proposed. Waits for the owner.
+- Decision:
+  - The stored GLB says a glow as glTF does: `emissiveFactor`, `emissiveTexture`, and the extension `KHR_materials_emissive_strength` when the strength is over 1. It is the one extension a stored model may name. Strength is at most 1000.
+  - Transparency is `alphaMode` MASK with `alphaCutoff`, or BLEND, with the alpha of `baseColorFactor` and of the base color texture. A cut-out or blended base color map is stored as an RGBA PNG, reduced weighted by its alpha. A normal or roughness map is never stored with alpha.
+  - A material that neither glows nor lets through is written byte for byte as before.
+  - Blender's importer changes both finishes into shader nodes, so the headless script reads them from the glTF JSON and carries them through as a material property.
+  - A model imported before this task stays opaque and dark until it is imported again.
+- Rejected: reading the finishes back from Blender's nodes (they differ between Blender versions); dropping the strength (a screen could glow no brighter than white paper).
+
+## DEC-507: A strength of 1 glows at 500 cd/m2 (T-630)
+- Date: 2026-12-26
+- Task or spike: T-630
+- Spec section: 12.4, which gives no unit for a model's glow.
+- Status: Proposed. Waits for the owner, who should judge the pictures in target/owner-review/T-630/.
+- Decision: the viewer draws `emissive color x strength x 500` cd/m2, about a bright desktop screen at strength 1. In a closed room three screens of 32 by 20 in at strength 2 light the floor near them.
+- Rejected: 1 cd/m2 per unit, as the engine reads the factor alone (nothing would be seen to glow).
+
+## DEC-508: Cut-out and blended materials are two-sided; blended ones cast no shadow (T-630)
+- Date: 2026-12-26
+- Task or spike: T-630
+- Spec section: 12.1.
+- Status: Proposed. Waits for the owner.
+- Decision: the viewer has three model masters built from one graph: `M_ArchVizModel` (opaque), `M_ArchVizModelMasked` and `M_ArchVizModelBlend` (translucent, lit per pixel). The last two are two-sided whatever the file says, because a leaf or a sheet of glass is modeled as one face. A blended part casts no shadow. A translucent glow is seen but is not expected to light the room; this was not measured.
+
+## DEC-509: The app's 3D view draws a see-through material solid (T-630)
+- Date: 2026-12-26
+- Task or spike: T-630
+- Spec section: 10.2 (the app's view is a working view, not the viewer's picture).
+- Status: Proposed. Waits for the owner.
+- Decision: the 3D view adds a model's glow to its color and hides only what is wholly invisible. A cut-out takes the color of a part that is not a hole. A model's size still counts its hidden triangles. The catalog thumbnails cut out and blend as the viewer does.
+- Rejected: blending in the 3D view (its painter has no per-pixel depth).

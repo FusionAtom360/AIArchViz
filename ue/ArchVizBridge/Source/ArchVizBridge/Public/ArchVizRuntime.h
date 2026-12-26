@@ -68,8 +68,12 @@ namespace ArchViz
 	 */
 	ARCHVIZBRIDGE_API bool SetStandInMaterial(UPrimitiveComponent& Component, const FString& MaterialId);
 
-	/** A new instance of the master material owned by `Outer`, every map off; null when it is missing. */
-	ARCHVIZBRIDGE_API UMaterialInstanceDynamic* MakeMasterInstance(UObject& Outer);
+	/**
+	 * A new instance of the master material owned by `Outer`, every map off; null when it is missing.
+	 * `Master` names one of the model materials built from the same graph (T-630).
+	 */
+	ARCHVIZBRIDGE_API UMaterialInstanceDynamic* MakeMasterInstance(
+		UObject& Outer, const TCHAR* Master = TEXT("M_ArchVizWorldAligned"));
 
 	/** A PNG file's bytes as a transient texture; null with `Why` when they cannot be. */
 	ARCHVIZBRIDGE_API UTexture2D* MakePngTexture(const TArray<uint8>& Bytes, bool bSrgb, FString& Why);

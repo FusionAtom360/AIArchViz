@@ -18,7 +18,9 @@ use crate::identity::Uuid;
 use crate::length::Length;
 use crate::limit::COORDINATE_LIMIT;
 use crate::mesh_import::TRIANGLE_BUDGET;
-use crate::model_mesh::{MODEL_UNIT, ModelMaterial, StoredModel, StoredPrimitive, box_uv};
+use crate::model_mesh::{
+    MODEL_UNIT, ModelAlpha, ModelMaterial, StoredModel, StoredPrimitive, box_uv,
+};
 use crate::units::format_length;
 
 mod barn;
@@ -185,6 +187,8 @@ fn material(base_color: [u32; 3], metallic: u32, roughness: u32) -> ModelMateria
         metallic,
         roughness,
         textures: BTreeMap::new(),
+        emission: None,
+        alpha: ModelAlpha::Opaque,
     }
 }
 

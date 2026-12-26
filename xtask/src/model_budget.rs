@@ -6,7 +6,7 @@
 use std::collections::BTreeMap;
 use std::path::Path;
 
-use archviz_core::{Length, MODEL_UNIT, ModelMaterial, StoredModel, StoredPrimitive};
+use archviz_core::{Length, MODEL_UNIT, ModelAlpha, ModelMaterial, StoredModel, StoredPrimitive};
 use archviz_export::scene::sha256_hex;
 use archviz_export::write_model_glb;
 
@@ -55,6 +55,8 @@ fn model() -> StoredModel {
                 metallic: 0,
                 roughness: 600_000,
                 textures: BTreeMap::new(),
+                emission: None,
+                alpha: ModelAlpha::Opaque,
             },
             positions,
             normals,

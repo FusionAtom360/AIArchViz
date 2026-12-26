@@ -4,11 +4,65 @@
 # (crates/core/src/model_mesh.rs), followed by the images, one "i" line each.
 # Node transforms are applied; positions are millimeters, z up.
 import base64
+import json
 import math
 import os
 
 import bpy
 from mathutils import Matrix
+
+
+def clamp(v, top=1.0):
+    return min(max(float(v), 0.0), top)
+
+
+def finish(material):
+    """The lines for what a glTF material says of emission and alpha."""
+    lines = []
+    mode = material.get("alphaMode")
+    if mode in ("MASK", "BLEND"):
+        color = material.get("pbrMetallicRoughness", {}).get("baseColorFactor")
+        opacity = clamp(color[3]) if color else 1.0
+        if mode == "MASK":
+            cutoff = clamp(material.get("alphaCutoff", 0.5))
+            lines.append("a mask %.6f %.6f" % (opacity, cutoff))
+        else:
+            lines.append("a blend %.6f" % opacity)
+    factor = [clamp(c) for c in material.get("emissiveFactor", (0, 0, 0))]
+    extension = material.get("extensions", {}).get("KHR_materials_emissive_strength", {})
+    strength = clamp(extension.get("emissiveStrength", 1.0), 1000.0)
+    if max(factor) > 0 and strength > 0:
+        lines.append("e %.6f %.6f %.6f %.6f" % (*factor, strength))
+    return lines
+
+
+def tagged(name):
+    """A copy of the input with each material's finish in its extras, which the
+    importer keeps on the Blender material: what the file says, not what can
+    be read back from the nodes made of it."""
+    with open(name, "rb") as f:
+        data = f.read()
+    binary = data[:4] == b"glTF"
+    length = int.from_bytes(data[12:16], "little") if binary else 0
+    root = json.loads(data[20 : 20 + length] if binary else data)
+    for material in root.get("materials", []):
+        extras = material.get("extras")
+        extras = dict(extras) if isinstance(extras, dict) else {}
+        extras["archviz"] = "\n".join(finish(material))
+        material["extras"] = extras
+    text = json.dumps(root).encode("utf-8")
+    if binary:
+        text += b" " * (-len(text) % 4)
+        rest = data[20 + length :]
+        size = (20 + len(text) + len(rest)).to_bytes(4, "little")
+        data = data[:8] + size + len(text).to_bytes(4, "little") + b"JSON" + text + rest
+    else:
+        data = text
+    out = "tagged" + os.path.splitext(name)[1]
+    with open(out, "wb") as f:
+        f.write(data)
+    return out
+
 
 bpy.ops.wm.read_factory_settings(use_empty=True)
 if os.path.exists("input.obj"):
@@ -18,7 +72,7 @@ if os.path.exists("input.obj"):
     to_mm = 1.0
 else:
     name = "input.glb" if os.path.exists("input.glb") else "input.gltf"
-    bpy.ops.import_scene.gltf(filepath=os.path.abspath(name))
+    bpy.ops.import_scene.gltf(filepath=os.path.abspath(tagged(name)))
     to_mm = 1000.0
 
 objects = sorted(
@@ -65,14 +119,12 @@ def trace(socket):
     return image, factor
 
 
-def clamp(v):
-    return min(max(float(v), 0.0), 1.0)
-
-
 def material_lines(material):
     base = [0.5, 0.5, 0.5]
     metallic, roughness = 0.0, 0.5
     textures = []
+    said = material.get("archviz", "") if material else ""
+    extra = said.split("\n") if said else []
     shader = None
     if material and material.node_tree:
         for node in material.node_tree.nodes:
@@ -107,16 +159,12 @@ def material_lines(material):
                     image, _ = trace(node.inputs["Occlusion"])
                     if image:
                         textures.append(("occlusion", image_index(image)))
-        emission = shader.inputs.get("Emission Color")
-        strength = shader.inputs.get("Emission Strength")
-        if emission and strength and strength.default_value > 0:
-            if emission.is_linked or max(list(emission.default_value)[:3]) > 0:
-                log("emissive light was dropped")
-        alpha = shader.inputs["Alpha"]
-        if alpha.is_linked or alpha.default_value < 1:
-            log("transparency (alpha) was dropped")
+        if any(line.startswith("e ") for line in extra):
+            image, _ = trace(shader.inputs["Emission Color"])
+            if image:
+                textures.append(("emissive", image_index(image)))
     values = base + [metallic, roughness]
-    lines = ["m " + " ".join("%.6f" % v for v in values)]
+    lines = ["m " + " ".join("%.6f" % v for v in values)] + extra
     lines += ["t %s %d" % t for t in textures]
     return lines
 

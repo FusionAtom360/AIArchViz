@@ -1,8 +1,8 @@
 //! A stored model seen from its front right corner and above, without
 //! perspective, under the fixed light.
 
-use archviz_export::MeshPrimitive;
-use image::RgbImage;
+use archviz_export::{MeshAlpha, MeshPrimitive};
+use image::{RgbImage, RgbaImage};
 
 use super::draw::{Canvas, linear, sample, shade};
 
@@ -23,9 +23,34 @@ fn to_view(p: [f32; 3]) -> [f32; 3] {
     VIEW.map(|axis| axis[0] * p[0] + axis[1] * p[1] + axis[2] * p[2])
 }
 
-/// The model, filling 80% of the frame. `textures` has one entry per
-/// primitive.
-pub(super) fn draw(size: u32, mesh: &[MeshPrimitive], textures: &[Option<RgbImage>]) -> Canvas {
+/// The images of one primitive.
+#[derive(Default)]
+pub(super) struct Maps {
+    pub base: Option<RgbaImage>,
+    pub glow: Option<RgbImage>,
+}
+
+/// The pixel of `map` at `(u, v)`, repeating.
+fn texel(map: &RgbaImage, u: f32, v: f32) -> [u8; 4] {
+    let at = |t: f32, side: u32| {
+        let t = t - t.floor();
+        ((t * side as f32) as u32).min(side.saturating_sub(1))
+    };
+    map.get_pixel_checked(at(u, map.width()), at(v, map.height()))
+        .map_or([0; 4], |p| p.0)
+}
+
+/// The sRGB color `under` with `over` in front of it, `alpha` of the way.
+fn blended(under: [u8; 3], over: [u8; 3], alpha: f32) -> [u8; 3] {
+    std::array::from_fn(|k| {
+        let (a, b) = (f32::from(under[k]), f32::from(over[k]));
+        (a + (b - a) * alpha.clamp(0.0, 1.0) + 0.5) as u8
+    })
+}
+
+/// The model, filling 80% of the frame. `maps` has one entry per primitive.
+/// What is blended is drawn last, over what is behind it.
+pub(super) fn draw(size: u32, mesh: &[MeshPrimitive], maps: &[Maps]) -> Canvas {
     let mut canvas = Canvas::blank(size);
     let side = canvas.side as f32;
     let (mut low, mut high) = ([f32::MAX; 2], [f32::MIN; 2]);
@@ -47,7 +72,9 @@ pub(super) fn draw(size: u32, mesh: &[MeshPrimitive], textures: &[Option<RgbImag
     let middle = [(low[0] + high[0]) / 2.0, (low[1] + high[1]) / 2.0];
     // The nearest depth drawn at each sample.
     let mut depth = vec![f32::MIN; (canvas.side * canvas.side) as usize];
-    for ((primitive, seen), texture) in mesh.iter().zip(&seen).zip(textures) {
+    let mut order: Vec<_> = mesh.iter().zip(&seen).zip(maps).collect();
+    order.sort_by_key(|((p, _), _)| matches!(p.alpha, MeshAlpha::Blend { .. }));
+    for ((primitive, seen), maps) in order {
         // Screen x, screen y (down) and depth.
         let screen: Vec<[f32; 3]> = seen
             .iter()
@@ -97,7 +124,6 @@ pub(super) fn draw(size: u32, mesh: &[MeshPrimitive], textures: &[Option<RgbImag
                     if z <= *nearest {
                         continue;
                     }
-                    *nearest = z;
                     let corner = |values: &[[f32; 3]], k: usize| {
                         mix(i.map(|i| values.get(i).map_or(0.0, |v| v[k])))
                     };
@@ -109,17 +135,40 @@ pub(super) fn draw(size: u32, mesh: &[MeshPrimitive], textures: &[Option<RgbImag
                         [0.0, 0.0, 1.0]
                     };
                     let mut base = primitive.base_color;
-                    if let Some(map) = texture {
-                        let uv = [0, 1]
-                            .map(|k| mix(i.map(|i| primitive.uvs.get(i).map_or(0.0, |uv| uv[k]))));
-                        let texel = sample(map, uv[0], uv[1]).map(linear);
-                        base = [base[0] * texel[0], base[1] * texel[1], base[2] * texel[2]];
+                    let mut glow = primitive.emissive;
+                    let uv = [0, 1]
+                        .map(|k| mix(i.map(|i| primitive.uvs.get(i).map_or(0.0, |uv| uv[k]))));
+                    let mut alpha = 1.0;
+                    if let Some(map) = &maps.base {
+                        let texel = texel(map, uv[0], uv[1]);
+                        base = std::array::from_fn(|k| base[k] * linear(texel[k]));
+                        alpha = f32::from(texel[3]) / 255.0;
                     }
-                    canvas.set(
-                        x,
-                        y,
-                        shade(base, primitive.roughness, primitive.metallic, n),
-                    );
+                    if let Some(map) = &maps.glow {
+                        let texel = sample(map, uv[0], uv[1]);
+                        glow = std::array::from_fn(|k| glow[k] * linear(texel[k]));
+                    }
+                    let mut color = shade(base, primitive.roughness, primitive.metallic, n);
+                    // Light given off adds to the light reflected.
+                    color = std::array::from_fn(|k| {
+                        let lit = linear(color[k]) + glow[k];
+                        (lit.clamp(0.0, 1.0).sqrt() * 255.0 + 0.5) as u8
+                    });
+                    match primitive.alpha {
+                        MeshAlpha::Opaque => {}
+                        MeshAlpha::Mask { opacity, cutoff } => {
+                            if alpha * opacity < cutoff {
+                                continue;
+                            }
+                        }
+                        MeshAlpha::Blend { opacity } => {
+                            // It hides nothing drawn after it.
+                            canvas.set(x, y, blended(canvas.get(x, y), color, alpha * opacity));
+                            continue;
+                        }
+                    }
+                    *nearest = z;
+                    canvas.set(x, y, color);
                 }
             }
         }
