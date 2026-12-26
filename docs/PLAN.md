@@ -1670,7 +1670,7 @@ Added at the owner's request. The bugs (T-606 to T-612) run before the rest of t
 
 - Done when: core, export, app and UE tests; the textures are deterministic.
 
-**T-628 Garage door tracks** run up the jambs and along the ceiling. Tracks and open panels never clip into the ceiling (owner, 2026-12-25).
+**T-628 Garage door tracks** run up the jambs and along the ceiling. Tracks and open panels never clip into the ceiling (owner, 2026-12-25). The task also covers windows with black grilles across the top section, which a door can be set without, the hinges and horizontal struts, and the torsion spring bar above the opening, after the owner's reference photo (owner, 2026-12-25).
 
 - Done when: geometry tests and screenshots.
 
