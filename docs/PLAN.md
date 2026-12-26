@@ -1984,6 +1984,10 @@ Open points already on record that fit this phase. Each becomes a task, with its
 
 **T-680 The app's 3D view rebuilds only what changed.** Today each committed change rebuilds the whole scene (Q-536). Lower priority. (owner, 2026-12-25)
 
+**T-681 Door shapes and hardware after the owner's photos.** Barn: side stiles, a middle rail and two braces, a black pull handle, round roller wheels. Hinged: deeper moulded panels, a round satin-nickel knob, profiled casing. Garage: ribbed panels. Runs after T-628. (owner, 2026-12-25)
+
+**T-682 Undo of a constraint change restores it exactly.** `inverse::tests::random::a_command_then_its_inverse_is_byte_identical` failed once: undo left a constraint `reference` where it had been `driving`. (owner, 2026-12-25)
+
 ### Ideas (not tasks)
 
 - DLSS in the viewer as an upscaling option on NVIDIA cards, compared with the built-in upscaler at the same resolution. Needs NVIDIA's plugin, which the owner downloads, and a check that its license can ship with GPLv3 (owner, 2026-12-25).
