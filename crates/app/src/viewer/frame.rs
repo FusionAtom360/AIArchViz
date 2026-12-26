@@ -170,9 +170,15 @@ impl Buffered {
                 .map_or([0; 3], |(lo, hi)| [0, 1, 2].map(|k| (lo[k] + hi[k]) / 2));
             let (mut triangles, mut lines) = (Vec::new(), Vec::new());
             self.spans.clear();
-            for item in &model.items {
+            // Each element's on several threads (T-674), then in order.
+            let origin = self.origin;
+            let made = crate::parallel::map(model.items.iter().collect(), |item| {
+                fills(item, origin, lit).collect::<Vec<_>>()
+            });
+            triangles.reserve_exact(made.iter().map(Vec::len).sum());
+            for (item, made) in model.items.iter().zip(made) {
                 let from = triangles.len();
-                triangles.extend(fills(item, self.origin, lit));
+                triangles.extend(made);
                 self.spans.push(from..triangles.len());
                 for (segments, c) in [(&item.edges, EDGE), (&item.cuts, CUT)] {
                     for p in segments.iter().flatten() {

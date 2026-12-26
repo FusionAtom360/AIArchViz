@@ -144,6 +144,7 @@ mod opening_inspect;
 mod opening_ui;
 mod operator_ui;
 mod panel_ui;
+mod parallel;
 mod plan_view;
 mod preview;
 mod proposal_bar_ui;

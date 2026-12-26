@@ -157,8 +157,8 @@ fn folder(tag: &str) -> (Document, PathBuf) {
 fn viewer(doc: &Document, library: &Path) -> Viewer {
     let mut v = Viewer::new();
     v.set_library(library);
-    let doc = doc.clone();
-    v.refresh(1, || doc);
+    v.refresh(1, || doc.clone());
+    v.settle(1, doc);
     v
 }
 
@@ -462,3 +462,4 @@ fn a_window_frame_is_white_and_its_glass_blue() {
 }
 
 mod budget;
+mod loading;

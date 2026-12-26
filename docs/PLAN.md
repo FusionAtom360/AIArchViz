@@ -1951,6 +1951,14 @@ Added at the owner's request: "Add a task to enable MegaLights by default and ru
 | M-11, M-12, M-13 | T-520i |
 | M-14 | T-661 |
 
+### The owner's report of 2026-12-25: the 3D view
+
+**T-674 The app's 3D view opens on a project with many models.** Spec 13.1; DEC-476 to DEC-478. Owner's report, critical: "I am unable to open 3D view in the app, likely due to the number of models there."
+
+- Cause: reading 24 model files (5.7 million triangles) and making 869 MB of vertices on the thread that draws the window. On a copy of the shop it did not answer for 124 s in a debug build and 16.5 s in a release one.
+- Build: model files are read on other threads, the view drawn at once with boxes until they arrive; the work of a frame after that is spread over the cores; a vertex takes half the bytes; dev builds are optimized as test builds are.
+- Done when: a test finds the view drawn before the models are read and the models after; the times to open the shop copy before and after are recorded.
+
 ### Candidates, not tasks yet
 
 Open points already on record that fit this phase. Each becomes a task, with its own Build and Done when, only when the owner picks it.

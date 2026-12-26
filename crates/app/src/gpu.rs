@@ -14,7 +14,9 @@ use eframe::egui_wgpu::{RenderState, wgpu};
 mod buffers_tests;
 
 mod buffers;
+mod pack;
 use buffers::Buffers;
+use pack::bytes;
 
 /// One vertex: position relative to the eye (m), face normal (zero for a
 /// line) and color.
@@ -25,7 +27,7 @@ pub struct Vertex {
     pub color: [f32; 4],
 }
 
-const VERTEX_SIZE: u64 = 40;
+const VERTEX_SIZE: u64 = pack::SIZE as u64;
 const UNIFORM_SIZE: u64 = 80;
 const COLOR_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Rgba8UnormSrgb;
 const DEPTH_FORMAT: wgpu::TextureFormat = wgpu::TextureFormat::Depth32Float;
@@ -91,16 +93,6 @@ pub struct Gpu {
     lines: Buffers,
 }
 
-fn bytes(vertices: &[Vertex]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(vertices.len() * VERTEX_SIZE as usize);
-    for v in vertices {
-        for f in v.pos.iter().chain(&v.normal).chain(&v.color) {
-            out.extend_from_slice(&f.to_le_bytes());
-        }
-    }
-    out
-}
-
 fn pipeline(
     device: &wgpu::Device,
     layout: &wgpu::PipelineLayout,
@@ -108,7 +100,7 @@ fn pipeline(
     entry: &str,
     topology: wgpu::PrimitiveTopology,
 ) -> wgpu::RenderPipeline {
-    let attributes = wgpu::vertex_attr_array![0 => Float32x3, 1 => Float32x3, 2 => Float32x4];
+    let attributes = wgpu::vertex_attr_array![0 => Float32x3, 1 => Snorm8x4, 2 => Unorm8x4];
     device.create_render_pipeline(&wgpu::RenderPipelineDescriptor {
         label: Some(entry),
         layout: Some(layout),
@@ -464,16 +456,19 @@ pub(crate) mod tests {
     }
 
     #[test]
-    fn a_vertex_is_ten_little_endian_floats() {
+    fn a_vertex_is_twenty_bytes() {
         let v = Vertex {
             pos: [1.0, 2.0, 3.0],
-            normal: [0.0, 0.0, 1.0],
-            color: [0.5, 0.25, 0.125, 1.0],
+            normal: [0.0, -1.0, 1.0],
+            color: [0.0, 0.2, 1.0, 1.0],
         };
         let b = bytes(&[v, v]);
         assert_eq!(b.len() as u64, 2 * VERTEX_SIZE);
+        assert_eq!(VERTEX_SIZE, 20);
         assert_eq!(b[0..4], 1.0f32.to_le_bytes());
-        assert_eq!(b[36..40], 1.0f32.to_le_bytes());
-        assert_eq!(b[40..44], 1.0f32.to_le_bytes());
+        assert_eq!(b[8..12], 3.0f32.to_le_bytes());
+        assert_eq!(b[12..16], [0, 0x81, 127, 0]);
+        assert_eq!(b[16..20], [0, 51, 255, 255]);
+        assert_eq!(b[20..24], 1.0f32.to_le_bytes());
     }
 }

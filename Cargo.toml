@@ -25,10 +25,17 @@ warnings = "deny"
 [workspace.lints.clippy]
 all = { level = "deny", priority = -1 }
 
-# T-239 (Q-98 b): `cargo test` uses this profile; dev builds and clippy stay
-# unoptimized. Optimized workspace crates and dependencies make the tests ~6x
-# faster; overflow checks and debug assertions stay on so every test build
+# T-239 (Q-98 b): optimized workspace crates and dependencies make the tests
+# ~6x faster. T-674 (DEC-476): the same for dev builds, which the app is run
+# as: unoptimized, its 3D view took two minutes to open a large project.
+# Overflow checks and debug assertions stay on, so every dev and test build
 # still panics on overflow.
+[profile.dev]
+opt-level = 1
+
+[profile.dev.package."*"]
+opt-level = 2
+
 [profile.test]
 opt-level = 1
 debug-assertions = true

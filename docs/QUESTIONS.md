@@ -2536,3 +2536,10 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - A: it slides all the same.
   - B: it does not open, and so cannot be passed.
 - Recommendation: A.
+
+## Q-536: A change made in the 3D view still waits for the whole scene (T-674) (status: open)
+- Context: the view rebuilds every element and uploads every vertex after each commit. On the shop (6.2 million triangles) that is about 2.5 s in a release build, with the window not answering. It was so before T-674, only longer. Items of the same type each hold their own copy of the model's triangles.
+  - (a) Upload each model once and draw it once for each item (instancing), so a change writes only what changed. It changes the renderer, picking and section cuts.
+  - (b) Keep the unchanged elements' vertex buffers between commits, one buffer for each element. Smaller change; the first load is unchanged.
+  - (c) Leave it.
+- Recommendation: (a), as its own task. It also lowers memory use and the first load.

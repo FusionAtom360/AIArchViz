@@ -2029,3 +2029,28 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Spec section: 12.3.
 - Status: Proposed. The owner set the task: doors open and close with E, and the state is not kept.
 - Decision: a door is the first thing E offers on itself, with *Door open* or *closed* on screen; `Q` picks its other choices when it has any. Doors are closed after a load or a reload, and nothing about them is written. A door stops before it would move into the player and goes on when the player has left its way.
+
+## DEC-476: Dev builds are optimized as test builds are (T-674)
+- Date: 2026-12-25
+- Task or spike: T-674
+- Spec section: none. It changes the T-239 choice (Q-98 b) that dev builds stay unoptimized.
+- Status: Proposed.
+- Decision: `[profile.dev]` has `opt-level = 1` and its dependencies `opt-level = 2`, as `[profile.test]` has. Overflow checks and debug assertions stay on.
+- Rationale: the app is run with `cargo run -p archviz-app`. Unoptimized, its 3D view on the shop took 124 s to open, most of it in hashing, image decoding and copying vertices. The cost is a slower first dev build and slower rebuilds.
+
+## DEC-477: The 3D view reads model files behind the window (T-674)
+- Date: 2026-12-25
+- Task or spike: T-674
+- Spec section: 13.1
+- Status: Proposed.
+- Decision: model files not read yet are read on up to 8 threads, the largest first. The view is drawn at once, those items as boxes noted "its model is still loading", with "Loading models: n of m" at the top; all models appear together when the last file is read. No mockup was made for that line. A file read once is kept while the project is open, as before.
+- Rationale: a project's models take seconds to read. One rebuild at the end, not one for each file, since each rebuild uploads the whole scene.
+- Measured on a copy of the shop (46 items, 24 model files, 6.2 million triangles; RTX 4050 Laptop, 22 threads), the viewer's own code run with a real GPU, no window. Before: the window did not answer for 124 s in a debug build (78 s building, 46 s first frame) and 16.5 s in release (11.8 s and 4.8 s). After, debug / release: view drawn in 0.3 / 0.1 s, models read 2.9 / 1.9 s later, then one stall of 4.4 / 2.6 s (build and first frame). The owner's running window was not measured or looked at.
+
+## DEC-478: A 3D view vertex is 20 bytes (T-674)
+- Date: 2026-12-25
+- Task or spike: T-674
+- Spec section: 13.1
+- Status: Proposed.
+- Decision: the position stays three f32; the normal is Snorm8x4 and the color Unorm8x4. The elements, their vertices and the packing are worked out on all cores, in the same order.
+- Rationale: the shop's 6.2 million triangles took 869 MB of vertex buffers on a 6 GB card, now 434 MB. Colors were bytes to begin with; the normal only shades.

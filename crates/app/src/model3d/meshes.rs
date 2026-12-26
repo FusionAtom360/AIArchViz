@@ -8,15 +8,20 @@ use std::path::{Path, PathBuf};
 use std::sync::Arc;
 
 use archviz_core::{
-    ContentHash, Document, Fixture, Length, StoredModel, Template, Uuid, VariantKind, height_range,
-    model_offset, quarter_turns, template_model,
+    ContentHash, Document, Fixture, Length, Occurrence, StoredModel, Template, Uuid, VariantKind,
+    height_range, model_offset, quarter_turns, template_model,
 };
 use archviz_export::{read_model_mesh, sha256_hex};
 
 use crate::camera::P3;
 
+mod load;
+use load::{Loading, hex};
+
 /// The note on an item drawn as a box for want of its file.
 pub const NO_FILE: &str = "shown as a box: its model file cannot be read";
+/// The note on an item drawn as a box while its file is being read.
+pub const LOADING: &str = "shown as a box: its model is still loading";
 
 /// A face turns enough for its edge to be drawn past 30 degrees.
 const CREASE: f64 = 0.866;
@@ -82,6 +87,10 @@ pub struct Meshes {
     library: Option<PathBuf>,
     /// By content hash.
     files: BTreeMap<String, Arc<Mesh>>,
+    /// The files being read on other threads.
+    loading: Option<Loading>,
+    /// The files that could not be read when last tried there.
+    failed: BTreeSet<String>,
 }
 
 /// What an item is drawn as.
@@ -96,6 +105,8 @@ impl Meshes {
         if self.library.as_deref() != Some(library) {
             self.library = Some(library.to_path_buf());
             self.files.clear();
+            self.loading = None;
+            self.failed.clear();
         }
     }
 
@@ -103,22 +114,77 @@ impl Meshes {
         self.library.as_deref()
     }
 
+    /// Starts reading, on other threads, the models `doc` shows that have
+    /// not been read. While some are being read it starts nothing more.
+    pub fn request(&mut self, doc: &Document) {
+        let Some(library) = &self.library else {
+            return;
+        };
+        if self.loading.is_some() {
+            return;
+        }
+        let wanted: BTreeSet<String> = doc
+            .occurrences
+            .keys()
+            .filter_map(|id| {
+                let (_, shown) = shown(doc, *id)?;
+                let t = doc.element_types.get(&shown)?;
+                let asset = doc.assets.get(&t.model?)?;
+                Some(asset.content_hash.as_str().to_string())
+            })
+            .filter(|hash| !self.files.contains_key(hash) && !self.failed.contains(hash))
+            .collect();
+        if !wanted.is_empty() {
+            self.loading = Some(Loading::start(library, wanted));
+        }
+    }
+
+    /// Keeps what the other threads have read; true when the last of them
+    /// has just arrived.
+    pub fn receive(&mut self) -> bool {
+        let Some(loading) = &mut self.loading else {
+            return false;
+        };
+        let mut read = load::Read::new();
+        let done = loading.receive(&mut read);
+        for (hash, mesh) in read {
+            match mesh {
+                Some(mesh) => {
+                    self.files.insert(hash, mesh);
+                }
+                None => {
+                    self.failed.insert(hash);
+                }
+            }
+        }
+        if done {
+            self.loading = None;
+        }
+        done
+    }
+
+    /// How many files have been read, of how many, while some are being read.
+    pub fn progress(&self) -> Option<(usize, usize)> {
+        self.loading.as_ref().map(Loading::progress)
+    }
+
+    /// Lets a file that could not be read be tried again.
+    pub fn retry(&mut self) {
+        self.failed.clear();
+    }
+
     /// The model of item `id`, of the type its model variant slot shows.
     pub fn item(&mut self, doc: &Document, id: Uuid) -> Drawn {
-        let Some(o) = doc.occurrences.get(&id) else {
+        let Some((o, shown)) = shown(doc, id) else {
             return Drawn::Box(None);
         };
-        let shown = doc
-            .variant_slots
-            .values()
-            .find(|s| s.kind == VariantKind::Model && s.owner == id)
-            .map_or(o.element_type, |s| s.selected);
         let Some(t) = doc.element_types.get(&shown) else {
             return Drawn::Box(None);
         };
         let mesh = if let Some(asset) = t.model.and_then(|m| doc.assets.get(&m)) {
             match self.file(&asset.content_hash) {
                 Some(mesh) => Some(mesh),
+                None if self.awaits(&asset.content_hash) => return Drawn::Box(Some(LOADING)),
                 None => return Drawn::Box(Some(NO_FILE)),
             }
         } else if let Some(fixture) = Fixture::from_element_type(t) {
@@ -172,61 +238,85 @@ impl Meshes {
         }
     }
 
-    /// The library model of `hash`, if the file is there, is the one its
-    /// name says and reads as a stored model.
+    fn awaits(&self, hash: &ContentHash) -> bool {
+        self.loading
+            .as_ref()
+            .is_some_and(|l| l.wants(hash.as_str()))
+    }
+
+    /// The library model of `hash`: kept, or read now unless it is being
+    /// read elsewhere or has failed there.
     fn file(&mut self, hash: &ContentHash) -> Option<Arc<Mesh>> {
         if let Some(found) = self.files.get(hash.as_str()) {
             return Some(found.clone());
         }
-        let library = self.library.as_deref()?;
-        let hex = hash.as_str().strip_prefix("sha256:")?;
-        let bytes = std::fs::read(library.join(format!("{hex}.glb"))).ok()?;
-        if sha256_hex(&bytes) != hex {
+        if self.awaits(hash) || self.failed.contains(hash.as_str()) {
             return None;
         }
-        let mut textures = BTreeMap::new();
-        let mut triangles = Vec::new();
-        let mut colors = Vec::new();
-        for p in read_model_mesh(&bytes)? {
-            let texture = p.base_color_texture.as_ref().and_then(|name| {
-                textures
-                    .entry(name.clone())
-                    .or_insert_with(|| {
-                        let path = library.join(format!("{name}.png"));
-                        image::open(path).ok().map(|i| i.to_rgb8())
-                    })
-                    .as_ref()
-            });
-            for corners in p.indices.as_chunks::<3>().0 {
-                let at = corners.map(|i| usize::try_from(i).unwrap_or(usize::MAX));
-                let points = at.map(|i| p.positions.get(i).copied().unwrap_or([0.0; 3]));
-                // glTF meters (x, up, -depth) to local nanometers.
-                triangles.push(
-                    points.map(|[x, y, z]| [x, -z, y].map(|v| (f64::from(v) * 1e9).round() as i64)),
-                );
-                let texel = texture.map(|image| {
-                    let uv = at.map(|i| p.uvs.get(i).copied().unwrap_or([0.0; 2]));
-                    let pick = |k: usize, size: u32| {
-                        let middle = (uv[0][k] + uv[1][k] + uv[2][k]) / 3.0;
-                        ((middle.rem_euclid(1.0) * size as f32) as u32).min(size - 1)
-                    };
-                    image
-                        .get_pixel(pick(0, image.width()), pick(1, image.height()))
-                        .0
-                });
-                colors.push(srgb(std::array::from_fn(|k| {
-                    p.base_color[k] * texel.map_or(1.0, |t| linear(t[k]))
-                })));
-            }
-        }
-        let mesh = Arc::new(Mesh {
-            edges: creases(&triangles),
-            triangles,
-            colors,
-        });
+        let mesh = Arc::new(read(self.library.as_deref()?, hex(hash.as_str()))?);
         self.files.insert(hash.as_str().to_string(), mesh.clone());
         Some(mesh)
     }
+}
+
+/// Item `id` and the element type it shows.
+fn shown(doc: &Document, id: Uuid) -> Option<(&Occurrence, Uuid)> {
+    let o = doc.occurrences.get(&id)?;
+    let shown = doc
+        .variant_slots
+        .values()
+        .find(|s| s.kind == VariantKind::Model && s.owner == id)
+        .map_or(o.element_type, |s| s.selected);
+    Some((o, shown))
+}
+
+/// The model in `library` named `hex`, if the file is there, is the one its
+/// name says and reads as a stored model.
+fn read(library: &Path, hex: &str) -> Option<Mesh> {
+    let bytes = std::fs::read(library.join(format!("{hex}.glb"))).ok()?;
+    if sha256_hex(&bytes) != hex {
+        return None;
+    }
+    let mut textures = BTreeMap::new();
+    let mut triangles = Vec::new();
+    let mut colors = Vec::new();
+    for p in read_model_mesh(&bytes)? {
+        let texture = p.base_color_texture.as_ref().and_then(|name| {
+            textures
+                .entry(name.clone())
+                .or_insert_with(|| {
+                    let path = library.join(format!("{name}.png"));
+                    image::open(path).ok().map(|i| i.to_rgb8())
+                })
+                .as_ref()
+        });
+        for corners in p.indices.as_chunks::<3>().0 {
+            let at = corners.map(|i| usize::try_from(i).unwrap_or(usize::MAX));
+            let points = at.map(|i| p.positions.get(i).copied().unwrap_or([0.0; 3]));
+            // glTF meters (x, up, -depth) to local nanometers.
+            triangles.push(
+                points.map(|[x, y, z]| [x, -z, y].map(|v| (f64::from(v) * 1e9).round() as i64)),
+            );
+            let texel = texture.map(|image| {
+                let uv = at.map(|i| p.uvs.get(i).copied().unwrap_or([0.0; 2]));
+                let pick = |k: usize, size: u32| {
+                    let middle = (uv[0][k] + uv[1][k] + uv[2][k]) / 3.0;
+                    ((middle.rem_euclid(1.0) * size as f32) as u32).min(size - 1)
+                };
+                image
+                    .get_pixel(pick(0, image.width()), pick(1, image.height()))
+                    .0
+            });
+            colors.push(srgb(std::array::from_fn(|k| {
+                p.base_color[k] * texel.map_or(1.0, |t| linear(t[k]))
+            })));
+        }
+    }
+    Some(Mesh {
+        edges: creases(&triangles),
+        triangles,
+        colors,
+    })
 }
 
 /// The width, depth and height of a mesh.
@@ -295,7 +385,10 @@ fn dot(a: [f64; 3], b: [f64; 3]) -> f64 {
 
 /// The edges where the surface turns more than 30 degrees, or ends.
 fn creases(triangles: &[[Local; 3]]) -> Vec<[Local; 2]> {
-    let mut at: BTreeMap<[Local; 2], Vec<[f64; 3]>> = BTreeMap::new();
+    // Every edge with its triangle's normal, sorted so that an edge's are
+    // side by side: several times faster than a map of edges (T-674).
+    let mut normals = Vec::with_capacity(triangles.len());
+    let mut at: Vec<([Local; 2], u32)> = Vec::with_capacity(triangles.len() * 3);
     for t in triangles {
         let side = |p: Local| [0, 1, 2].map(|k| (p[k] - t[0][k]) as f64);
         let n = crate::camera::cross(side(t[1]), side(t[2]));
@@ -303,18 +396,27 @@ fn creases(triangles: &[[Local; 3]]) -> Vec<[Local; 2]> {
         if length == 0.0 {
             continue;
         }
+        let index = u32::try_from(normals.len()).unwrap_or(u32::MAX);
+        normals.push(n.map(|v| v / length));
         for i in 0..3 {
             let (a, b) = (t[i], t[(i + 1) % 3]);
-            let edge = if a <= b { [a, b] } else { [b, a] };
-            at.entry(edge).or_default().push(n.map(|v| v / length));
+            at.push((if a <= b { [a, b] } else { [b, a] }, index));
         }
     }
-    let edges: BTreeSet<[Local; 2]> = at
-        .into_iter()
-        .filter(|(_, normals)| turns(normals))
-        .map(|(edge, _)| edge)
-        .collect();
-    edges.into_iter().collect()
+    at.sort_unstable();
+    let mut found = Vec::new();
+    let mut shared = Vec::new();
+    for run in at.chunk_by(|a, b| a.0 == b.0) {
+        shared.clear();
+        shared.extend(
+            run.iter()
+                .filter_map(|(_, i)| normals.get(*i as usize).copied()),
+        );
+        if turns(&shared) {
+            found.extend(run.first().map(|(edge, _)| *edge));
+        }
+    }
+    found
 }
 
 fn turns(normals: &[[f64; 3]]) -> bool {

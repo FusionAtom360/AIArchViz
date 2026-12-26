@@ -24,6 +24,7 @@ use crate::shortcuts::{Command, hover};
 
 mod draw;
 mod frame;
+mod loading;
 mod strike;
 
 /// Walking speed: 4 ft per second, four times that with Shift.
@@ -233,11 +234,18 @@ impl Viewer {
         }
     }
 
-    /// Builds the model when the document changed; fits the camera the
-    /// first time there is something to see.
+    /// Builds the model when the document changed or the models it waits for
+    /// have been read; fits the camera the first time there is something to
+    /// see.
     fn refresh(&mut self, version: u64, document: impl FnOnce() -> Document) {
-        if self.built.as_ref().is_none_or(|(v, _)| *v != version) {
-            let model = Model::build_with(&document(), &mut self.meshes);
+        let arrived = self.meshes.receive();
+        if arrived || self.built.as_ref().is_none_or(|(v, _)| *v != version) {
+            let document = document();
+            if !arrived {
+                self.meshes.retry();
+            }
+            self.meshes.request(&document);
+            let model = Model::build_with(&document, &mut self.meshes);
             self.built = Some((version, model));
             self.cut = None;
             self.buffered.clear();
@@ -417,6 +425,7 @@ impl Viewer {
         }
 
         self.paint(ui, render, rect, version, section);
+        self.loading_line(ui, rect);
         event
     }
 

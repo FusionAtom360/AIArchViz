@@ -100,6 +100,67 @@ fn paint(doc: &Document, id: Uuid, kind: &str, triangles: &[[P3; 3]]) -> Vec<Opt
         .collect()
 }
 
+/// The element of one solid: its model where it has one, else its faces.
+fn element(doc: &Document, s: archviz_export::Solid, drawn: Option<Drawn>) -> Item {
+    let mut note = None;
+    match drawn {
+        Some(Drawn::Model(placed)) => {
+            let triangles = placed.triangles();
+            // A material given to the item covers the model's own.
+            let colors = paint(doc, s.id, s.kind, &triangles)
+                .into_iter()
+                .zip(placed.colors())
+                .map(|(given, own)| given.or(Some(*own)))
+                .collect();
+            return Item {
+                id: s.id,
+                kind: s.kind,
+                name: s.name,
+                span: around(triangles.iter().flatten()),
+                triangles,
+                edges: placed.edges(),
+                cuts: Vec::new(),
+                colors,
+                note: None,
+            };
+        }
+        Some(Drawn::Box(why)) => note = why,
+        None => {}
+    }
+    let mut triangles = Vec::new();
+    let mut edges = BTreeSet::new();
+    for f in &s.faces {
+        for t in &f.triangles {
+            let [a, b, c] = t.map(|i| f.points.get(i).copied().unwrap_or([0; 3]));
+            triangles.push([a, b, c]);
+        }
+        let n = f.points.len();
+        for (i, p) in f.points.iter().enumerate() {
+            if let Some(q) = f.points.get((i + 1) % n)
+                && p != q
+            {
+                edges.insert(edge(*p, *q));
+            }
+        }
+    }
+    let colors = paint(doc, s.id, s.kind, &triangles)
+        .into_iter()
+        .zip(openings::own_colors(doc, &s))
+        .map(|(given, own)| given.or(own))
+        .collect();
+    Item {
+        id: s.id,
+        kind: s.kind,
+        name: s.name,
+        span: around(triangles.iter().flatten()),
+        triangles,
+        edges: edges.into_iter().collect(),
+        cuts: Vec::new(),
+        colors,
+        note,
+    }
+}
+
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Model {
     pub items: Vec<Item>,
@@ -185,69 +246,16 @@ impl Model {
         let mut solids = archviz_export::solids(doc).map_err(|e| e.to_string())?;
         // Coverings are drawn but not exported yet (Q-137 (b), T-506b).
         solids.extend(archviz_export::covering_solids(doc).map_err(|e| e.to_string())?);
-        let items = solids
+        // The library is read one file at a time; the elements are then
+        // made on several threads (T-674).
+        let drawn: Vec<_> = solids
             .into_iter()
             .map(|s| {
-                let mut note = None;
-                if s.kind == "occurrence" {
-                    match meshes.item(doc, s.id) {
-                        Drawn::Model(placed) => {
-                            let triangles = placed.triangles();
-                            // A material given to the item covers the model's own.
-                            let colors = paint(doc, s.id, s.kind, &triangles)
-                                .into_iter()
-                                .zip(placed.colors())
-                                .map(|(given, own)| given.or(Some(*own)))
-                                .collect();
-                            return Item {
-                                id: s.id,
-                                kind: s.kind,
-                                name: s.name,
-                                span: around(triangles.iter().flatten()),
-                                triangles,
-                                edges: placed.edges(),
-                                cuts: Vec::new(),
-                                colors,
-                                note: None,
-                            };
-                        }
-                        Drawn::Box(why) => note = why,
-                    }
-                }
-                let mut triangles = Vec::new();
-                let mut edges = BTreeSet::new();
-                for f in &s.faces {
-                    for t in &f.triangles {
-                        let [a, b, c] = t.map(|i| f.points.get(i).copied().unwrap_or([0; 3]));
-                        triangles.push([a, b, c]);
-                    }
-                    let n = f.points.len();
-                    for (i, p) in f.points.iter().enumerate() {
-                        if let Some(q) = f.points.get((i + 1) % n)
-                            && p != q
-                        {
-                            edges.insert(edge(*p, *q));
-                        }
-                    }
-                }
-                let colors = paint(doc, s.id, s.kind, &triangles)
-                    .into_iter()
-                    .zip(openings::own_colors(doc, &s))
-                    .map(|(given, own)| given.or(own))
-                    .collect();
-                Item {
-                    id: s.id,
-                    kind: s.kind,
-                    name: s.name,
-                    span: around(triangles.iter().flatten()),
-                    triangles,
-                    edges: edges.into_iter().collect(),
-                    cuts: Vec::new(),
-                    colors,
-                    note,
-                }
+                let drawn = (s.kind == "occurrence").then(|| meshes.item(doc, s.id));
+                (s, drawn)
             })
             .collect();
+        let items = crate::parallel::map(drawn, |(s, drawn)| element(doc, s, drawn));
         Ok(Model { items })
     }
 
