@@ -1670,7 +1670,7 @@ Added at the owner's request. The bugs (T-606 to T-612) run before the rest of t
 
 - Done when: core, export, app and UE tests; the textures are deterministic.
 
-**T-628 Garage door tracks** run up the jambs and along the ceiling.
+**T-628 Garage door tracks** run up the jambs and along the ceiling. Tracks and open panels never clip into the ceiling (owner, 2026-12-25).
 
 - Done when: geometry tests and screenshots.
 
@@ -1963,6 +1963,16 @@ Open points already on record that fit this phase. Each becomes a task, with its
 | Photorealism | Night outside is black, and a room seen from outside by day is dim. | Q-190 |
 | Photorealism | The world outside the windows: ground, sky with clouds, context, or a photograph of the site (the owner asked for research, 2026-12-23). | chat |
 | Consistency, usability | T-584 to T-593 cover the owner's feedback of 2026-12-22. They stay in Phase 5b. | section 10 |
+
+**T-675 Equipment outlines in the 2D view.** A possible addition the owner raised: show each item's outline on the plan. Mockup first. (owner, 2026-12-25)
+
+**T-676 Names on hover, and a reach for every interaction.** In the viewer, looking at a model shows its name, only from close by. Doors and every other interactable use the same distance limit. (owner, 2026-12-25)
+
+**T-677 Faster asset import.** Import is faster and does not block the app, for example through a queue. (owner, 2026-12-25)
+
+**T-678 Faster reading of an asset's measurements.** Measure where the time goes first. The owner expects a bounding box computed in one pass over the vertices to be enough. (owner, 2026-12-25)
+
+**T-679 Placing on top of equipment.** An item placed directly on an equipment item, with its footprint fully inside that item's, takes that item's height as its elevation. (owner, 2026-12-25)
 
 ### Ideas (not tasks)
 
