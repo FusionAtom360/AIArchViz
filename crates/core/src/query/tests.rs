@@ -236,6 +236,7 @@ pub(super) fn row(rooms: u16, openings: u16, items: u16, text: &str) -> Document
                     sill: user(36),
                     centered: false,
                     style: None,
+                    material: None,
                 },
             );
         }

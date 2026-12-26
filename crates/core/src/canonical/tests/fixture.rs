@@ -169,6 +169,7 @@ fn shop_wall(doc: &mut Document, labels: &mut LabelAllocator) {
             sill: user(0),
             centered: false,
             style: None,
+            material: None,
         },
     );
 }

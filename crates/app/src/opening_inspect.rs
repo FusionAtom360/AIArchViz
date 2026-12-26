@@ -158,4 +158,6 @@ impl App {
 mod style;
 
 #[cfg(test)]
+mod material_tests;
+#[cfg(test)]
 mod tests;

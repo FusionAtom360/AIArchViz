@@ -284,8 +284,16 @@ impl<'a> Names<'a> {
     }
 
     /// `Set the floor finish of slab ... to material "Oak" (was none)`
-    /// (T-585).
+    /// (T-585), or `Set the material of door ...` (T-627).
     fn set_surface_material(&self, a: &SetSurfaceMaterial) -> String {
+        if self.before.openings.contains_key(&a.surface) {
+            return format!(
+                "Set the material of {} to {} (was {})",
+                self.entity(a.surface, 0),
+                self.material_or_none(a.material),
+                self.material_or_none(surface_material(self.before, a.surface))
+            );
+        }
         let part = if self.before.slabs.contains_key(&a.surface) {
             "floor"
         } else {

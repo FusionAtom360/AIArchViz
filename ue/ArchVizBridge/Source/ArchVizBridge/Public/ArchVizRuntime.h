@@ -23,6 +23,9 @@ namespace ArchViz
 	/** The side of a master material tile until materials hold one (Q-122). */
 	constexpr float TileSizeCm = 30.48f;
 
+	/** One repeat when a textured material has no tile size: 2 ft, the catalog default. */
+	constexpr double DefaultTileCm = 60.96;
+
 	/** The index of refraction of every glass material (T-557). */
 	constexpr float GlassIor = 1.52f;
 
@@ -102,6 +105,13 @@ namespace ArchViz
 		 * no row for, which leaves the section as it is.
 		 */
 		bool ApplyAt(UPrimitiveComponent& Component, int32 Section, const FString& MaterialId) const;
+
+		/**
+		 * As `ApplyAt`, for a section of a model file, such as a door's leaf: a
+		 * textured material is laid out by the model's own texture coordinates,
+		 * in meters, so it moves with the model (T-627).
+		 */
+		bool ApplyToModel(UPrimitiveComponent& Component, int32 Section, const FString& MaterialId) const;
 
 		/**
 		 * As `Apply`, for one section of `Component`: a wall's face (T-584).

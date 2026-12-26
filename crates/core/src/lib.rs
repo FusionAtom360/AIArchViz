@@ -122,7 +122,9 @@ pub use create::{
     CreateSlab, CreateSpace, CreateWall, PlaceOccurrence, catalog_material_rows, catalog_materials,
 };
 pub use defaults::fixtures::COLOR_TEMPERATURES;
-pub use defaults::opening_materials::{OpeningMaterial, opening_slot_material};
+pub use defaults::opening_materials::{
+    OpeningMaterial, opening_slot_material, opening_slot_material_id,
+};
 pub use defaults::{
     CATALOG_VERSION, CEILING_HEIGHT, CEILING_THICKNESS, CLEARANCE, EAVE_OVERHANG, EYE_HEIGHT,
     FASCIA_DEPTH, FLOOR_TO_FLOOR, MEASURED_TOLERANCE, MIN_JAMB_DISTANCE, OpeningSize,

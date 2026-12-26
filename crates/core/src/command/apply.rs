@@ -262,6 +262,7 @@ pub fn apply(document: &Document, command: &Command) -> Result<Document, Command
                     start: Length::from_nanometers(0),
                     centered,
                     style: None,
+                    material: None,
                 },
             );
             // Place it: solve and store the new opening's start (Q-20).

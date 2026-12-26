@@ -82,7 +82,7 @@ namespace ArchViz
 				if (const FString* Id =
 						Element.MaterialSlots.Find(Entry.Model.Materials[Entry.Model.Sections[S].Material].Name))
 				{
-					Materials.ApplyAt(Component, S, *Id);
+					Materials.ApplyToModel(Component, S, *Id);
 				}
 			}
 		}

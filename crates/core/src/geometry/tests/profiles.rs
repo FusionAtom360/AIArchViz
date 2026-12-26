@@ -28,6 +28,7 @@ pub(super) fn put_opening(
             start: len(start * IN),
             centered: false,
             style: None,
+            material: None,
         },
     );
 }

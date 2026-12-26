@@ -1474,6 +1474,17 @@
         "kind": {
           "$ref": "#/$defs/OpeningKind"
         },
+        "material": {
+          "anyOf": [
+            {
+              "$ref": "#/$defs/Uuid"
+            },
+            {
+              "type": "null"
+            }
+          ],
+          "description": "A door's own material (T-627): a built-in door finish or one of the\nproject's. Without one the style's finish is used."
+        },
         "offset": {
           "$ref": "#/$defs/Sourced5",
           "description": "From the reference to the anchor edge, positive toward the host's\nnode_b (Q-20)."

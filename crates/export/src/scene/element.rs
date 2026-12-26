@@ -1,7 +1,7 @@
 //! One scene element from an export element, and its collision and slots.
 
 use super::*;
-use archviz_core::{Fixture, Placement, ceiling_mount, surface_material};
+use archviz_core::{Fixture, Placement, ceiling_mount, opening_slot_material_id, surface_material};
 
 pub(super) fn length(v: i128) -> Result<Length, SceneError> {
     i64::try_from(v)
@@ -169,13 +169,14 @@ pub(super) fn element(
         }
         _ => return Ok(None),
     };
-    // A procedural door or window: the catalog material of each of its
-    // model's slots (T-557).
-    let style = doc.openings.get(&e.id).and_then(|o| o.style.as_ref());
-    if let (Some(opening), Some(style)) = (&e.opening, style) {
-        slots.extend(opening.model.slot_names().into_iter().filter_map(|name| {
-            opening_slot_material(style, name).map(|m| (name.to_string(), m.id()))
-        }));
+    // A procedural door or window: the material of each of its model's slots
+    // (T-557; a door's own, T-627).
+    if let (Some(opening), Some(o)) = (&e.opening, doc.openings.get(&e.id)) {
+        slots.extend(
+            opening.model.slot_names().into_iter().filter_map(|name| {
+                opening_slot_material_id(o, name).map(|m| (name.to_string(), m))
+            }),
+        );
     }
     let placed = match (kind, &e.opening) {
         (ElementKind::Occurrence, _) => models.occurrence(e.id)?,

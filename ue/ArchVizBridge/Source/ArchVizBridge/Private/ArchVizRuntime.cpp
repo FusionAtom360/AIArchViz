@@ -171,9 +171,6 @@ namespace ArchViz
 			{ TEXT("ambient_occlusion"), TEXT("AmbientOcclusionTexture"), TEXT("UseAmbientOcclusionMap"), false },
 		};
 
-		/** One repeat when a textured material has no tile size: 2 ft, the catalog default. */
-		constexpr double DefaultTileCm = 60.96;
-
 		/** The checker in the material id's stand-in color; null without the master material. */
 		UMaterialInstanceDynamic* MakeStandIn(UObject& Outer, const FString& MaterialId)
 		{

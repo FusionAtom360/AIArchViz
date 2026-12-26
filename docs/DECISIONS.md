@@ -2054,3 +2054,38 @@ As shipped (MegaLights off, limit 32), two runs each: 24 fixtures 25.01 and 25.1
 - Status: Proposed.
 - Decision: the position stays three f32; the normal is Snorm8x4 and the color Unorm8x4. The elements, their vertices and the packing are worked out on all cores, in the same order.
 - Rationale: the shop's 6.2 million triangles took 869 MB of vertex buffers on a 6 GB card, now 434 MB. Colors were bytes to begin with; the normal only shades.
+
+## DEC-481: A door's material is its own, set like a surface's
+- Date: 2026-12-25
+- Task or spike: T-627
+- Spec section: 6, 10.1. docs/SPEC.md is not edited.
+- Status: Proposed. The owner set the task: a door's material can be set.
+- Decision: a door may name one material (`material` on the opening, absent by default, so existing documents are unchanged). `set_surface_material` sets it, so the assistant can give a door one of the project's materials. It may be a built-in finish (DEC-482) or a project material. It goes on the part that moves, a hinged or barn leaf or the garage panels; the frame, casing, tracks and handles keep their own. A window and a door with no type are refused.
+
+## DEC-482: Four built-in door finishes, with textures the Scene Package writer makes
+- Date: 2026-12-25
+- Task or spike: T-627
+- Spec section: 10.1, 10.4, 11.3. Changes the catalog values of DEC-67.
+- Status: Proposed. The owner set the defaults and sent a photo of each door.
+- Decision: the finishes are painted wood (hinged leaf and frame: white, satin, the grain showing), wood veneer (barn leaf: light pine with fine grain and no knots, semi-gloss), white painted steel (garage panels) and brushed steel (the metal that can be picked, and the garage track). They replace DEC-67's off-white, weathered wood and flat steel. They are not stored in documents and are not assets. `export` draws each base color from integer noise and writes it into the package as any texture: painted wood 24 by 48 in, veneer 32 by 64 in, both steels 24 in square, 512 px across. They are `library` materials: shipped with the product, not the output of a generator (10.6), so they are not on the Proposed list. Core stays free of image code. The PNGs are deflated with `fdeflate` (`Compression::Fast`): the other levels use `flate2`, whose backend depends on the build's features, so the app and the CLI would write different bytes. The owner's photos are not used or stored in the repository.
+
+## DEC-483: A door's texture is laid out on the leaf, not on the world
+- Date: 2026-12-25
+- Task or spike: T-627
+- Spec section: 12.4, "Materials use world-aligned mapping".
+- Status: Proposed.
+- Decision: a textured material on a door (any model file's part) is laid out by the model's own coordinates, in meters, divided by its tile size. World-aligned, the texture would stand still while the leaf swings or slides through it. The tile still has its real size. Walls, floors, ceilings and roofs are unchanged.
+
+## DEC-484: The app's 3D view colors a door only when it was given a material
+- Date: 2026-12-25
+- Task or spike: T-627
+- Spec section: none.
+- Status: Proposed.
+- Decision: a door with a picked material draws its leaf or panels in that material's color. A door left at its default keeps the door color, which tells doors apart in the app.
+
+## DEC-485: The grain runs along each board of a door
+- Date: 2026-12-25
+- Task or spike: T-627
+- Spec section: 12.4.
+- Status: Proposed. The owner's photos show the grain level on rails and along the braces.
+- Decision: in a `leaf` or `frame` slot, each solid's texture coordinates are turned to its grain: along its diagonal edge for a brace, level for a solid over twice as wide as it is high, upright otherwise. A garage panel is not turned.

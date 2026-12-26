@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: MIT
 // Doors that open with E (T-626): each kind closed and open, its collision,
-// and a player in its way.
+// and a player in its way. A textured door's texture moves with it (T-627).
 
 #if WITH_DEV_AUTOMATION_TESTS
 
@@ -10,6 +10,8 @@
 #include "Components/BoxComponent.h"
 #include "Components/CapsuleComponent.h"
 #include "Components/StaticMeshComponent.h"
+#include "Engine/Texture.h"
+#include "ImageUtils.h"
 
 using namespace ArchViz::Tests::Interaction;
 
@@ -50,11 +52,21 @@ namespace
 			FString::Join(Panels, TEXT(",")) + TEXT("]}");
 	}
 
-	/** A package of one door `rotation` quarter turns round, its leaves a flat quad. */
-	bool WriteDoor(const FString& Door, int32 Rotation = 0)
+	/**
+	 * A package of one door `rotation` quarter turns round, its leaves a flat
+	 * quad in the slot "leaf". With `Material`, a row of the scene's
+	 * materials with the id "m", the leaf takes it, textured by t.png.
+	 */
+	bool WriteDoor(const FString& Door, int32 Rotation = 0, const FString& Material = FString())
 	{
+		TArray<FColor> Colors;
+		Colors.Init(FColor(160, 110, 70), 16);
+		TArray64<uint8> Png;
+		FImageUtils::PNGCompressImageArray(4, 4, Colors, Png);
 		if (!WritePackage(FString()) ||
-			!FFileHelper::SaveArrayToFile(ArchViz::Tests::QuadGlb(1, 2), *(PackageDir() / TEXT("assets/leaf.glb"))))
+			!FFileHelper::SaveArrayToFile(ArchViz::Tests::QuadGlb(1, 2, nullptr, TEXT("leaf")),
+				*(PackageDir() / TEXT("assets/leaf.glb"))) ||
+			!FFileHelper::SaveArrayToFile(Png, *(PackageDir() / TEXT("assets/textures/t.png"))))
 		{
 			return false;
 		}
@@ -62,9 +74,11 @@ namespace
 			TEXT("{\"schema_version\":1,\"unit\":\"nanometer\",")
 			TEXT("\"coordinate_system\":{\"handedness\":\"right\"},\"project\":{\"id\":\"p\",\"name\":\"Doors\"},")
 			TEXT("\"storeys\":[{\"id\":\"ground\",\"elevation\":0}],\"fiducials\":[],\"elements\":[")
-			TEXT("{\"id\":\"door\",\"kind\":\"door\",\"translation\":[0,0,0],\"rotation\":%d,\"door\":%s}],")
+			TEXT("{\"id\":\"door\",\"kind\":\"door\",\"translation\":[0,0,0],\"rotation\":%d,\"door\":%s%s}],")
+			TEXT("\"materials\":[%s],")
 			TEXT("\"variant_slots\":[],\"camera_bookmarks\":[],\"default_walk_start\":null}"),
-			Rotation, *Door));
+			Rotation, *Door, Material.IsEmpty() ? TEXT("") : TEXT(",\"material_slots\":{\"leaf\":\"m\"}"),
+			*Material));
 	}
 
 	/** Whether a player could not walk from `From` to `To` for a wall or a door. */
@@ -200,6 +214,47 @@ bool FArchVizOverheadDoorTest::RunTest(const FString&)
 			TestTrue(TEXT("back from the wall"), Panel.Max.Y < -25);
 		}
 	});
+}
+
+IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArchVizDoorMaterialTest, "ArchViz.Doors.Material", InteractionFlags)
+
+bool FArchVizDoorMaterialTest::RunTest(const FString&)
+{
+	FPlayWorld Play;
+	AArchVizViewer* Viewer = Play.Viewer();
+	const FString Veneer = TEXT("{\"id\":\"m\",\"name\":\"Wood veneer\",\"fidelity\":\"library\",")
+		TEXT("\"base_color\":[164,116,72],\"roughness\":400,\"metallic\":0,")
+		TEXT("\"tile_size\":{\"width\":609600000,\"height\":1219200000},")
+		TEXT("\"textures\":{\"base_color\":\"assets/textures/t.png\"}}");
+	if (!TestTrue(TEXT("package"), WriteDoor(SwingDoor(), 0, Veneer)) || !Open(*this, *Viewer))
+	{
+		return false;
+	}
+	const ArchViz::FPlacedDoor& Door = Viewer->Loaded().Doors.FindChecked(TEXT("door"));
+	const UMaterialInstanceDynamic* Shown = Cast<UMaterialInstanceDynamic>(Door.Meshes[0]->GetMaterial(0));
+	if (!TestNotNull(TEXT("a material on the leaf"), Shown))
+	{
+		return false;
+	}
+	const auto Scalar = [Shown](const TCHAR* Name) {
+		float Value = -1;
+		Shown->GetScalarParameterValue(FName(Name), Value);
+		return Value;
+	};
+	UTexture* Map = nullptr;
+	Shown->GetTextureParameterValue(FName(TEXT("BaseColorTexture")), Map);
+	TestNotNull(TEXT("its texture"), Map);
+	TestEqual(TEXT("drawn with it"), Scalar(TEXT("UseBaseColorMap")), 1.0f);
+	// By the leaf's own coordinates, so it moves with the leaf, at 24 by 48 in
+	// a repeat.
+	TestEqual(TEXT("the model's coordinates"), Scalar(TEXT("UseMeshUV")), 1.0f);
+	TestEqual(TEXT("repeats a meter across"), Scalar(TEXT("MeshUvScaleU")), 100 / 60.96f, 0.001f);
+	TestEqual(TEXT("repeats a meter up"), Scalar(TEXT("MeshUvScaleV")), 100 / 121.92f, 0.001f);
+	// The master material has the parameters the plugin sets.
+	float Default = 0;
+	TestTrue(TEXT("MeshUvScaleU is the material's"),
+		Shown->Parent->GetScalarParameterValue(FName(TEXT("MeshUvScaleU")), Default));
+	return true;
 }
 
 IMPLEMENT_SIMPLE_AUTOMATION_TEST(FArchVizDoorUseTest, "ArchViz.Doors.LookAndWait", InteractionFlags)

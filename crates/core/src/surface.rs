@@ -1,5 +1,5 @@
-//! The finish material of a slab's floor or a ceiling (spec 6; T-585,
-//! DEC-210). It is set on the slab or ceiling, and stored on the rooms it
+//! The finish material of a slab's floor, a ceiling or a door (spec 6;
+//! T-585, DEC-210; T-627, DEC-481). A door keeps its own. The rest is set on the slab or ceiling, and stored on the rooms it
 //! follows where there are any: a slab made from a room or rooms, and a
 //! ceiling made from one room. One drawn from its own polygon (and a ceiling
 //! made from several rooms, whose rooms' finishes were never read) keeps it
@@ -9,14 +9,16 @@ use serde::{Deserialize, Serialize};
 
 use crate::command::CommandError;
 use crate::create::ensure_material;
-use crate::document::{Boundary, Document, Finishes};
+use crate::defaults::opening_materials::OpeningMaterial;
+use crate::document::{Boundary, Document, Finishes, Opening, OpeningKind};
 use crate::identity::Uuid;
 
-/// Sets the finish material of a slab's floor or a ceiling.
+/// Sets the finish material of a slab's floor or a ceiling, or the material
+/// of a door's leaf or panels.
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize, schemars::JsonSchema)]
 #[serde(deny_unknown_fields)]
 pub struct SetSurfaceMaterial {
-    /// The slab or ceiling.
+    /// The slab, ceiling or door.
     pub surface: Uuid,
     /// The material; null takes it off.
     pub material: Option<Uuid>,
@@ -60,9 +62,18 @@ fn finishes(doc: &Document, id: Uuid) -> Vec<Option<Uuid>> {
         .collect()
 }
 
-/// The material on slab or ceiling `id`. A slab under several rooms has one
-/// only when they all have the same.
+/// Whether `opening` is a door that can be given a material: one with a type.
+fn takes_material(opening: &Opening) -> bool {
+    opening.kind == OpeningKind::Door && opening.style.is_some()
+}
+
+/// The material on slab, ceiling or door `id`. A slab under several rooms has
+/// one only when they all have the same; a door has one only when it was
+/// given one.
 pub fn surface_material(doc: &Document, id: Uuid) -> Option<Uuid> {
+    if let Some(opening) = doc.openings.get(&id) {
+        return opening.material;
+    }
     let all = finishes(doc, id);
     let first = all.first().copied().flatten();
     first.filter(|m| all.iter().all(|other| *other == Some(*m)))
@@ -79,13 +90,28 @@ pub(crate) fn set_surface_material(
     args: &SetSurfaceMaterial,
 ) -> Result<(), CommandError> {
     let id = args.surface;
+    if doc.openings.get(&id).is_some_and(takes_material) {
+        if let Some(material) = args.material {
+            let finish = OpeningMaterial::DOOR_FINISHES
+                .iter()
+                .any(|f| f.id() == material);
+            if !finish {
+                ensure_material(doc, material)?;
+            }
+        }
+        if let Some(opening) = doc.openings.get_mut(&id) {
+            opening.material = args.material;
+        }
+        return Ok(());
+    }
     if !doc.slabs.contains_key(&id) && !doc.ceilings.contains_key(&id) {
         if doc.walls.contains_key(&id)
             || doc.spaces.contains_key(&id)
             || doc.roofs.contains_key(&id)
+            || doc.openings.contains_key(&id)
         {
             return Err(CommandError::InvalidArguments(
-                "only a slab or a ceiling takes this material".into(),
+                "only a slab or a ceiling, or a door with a type, takes this material".into(),
             ));
         }
         return Err(CommandError::UnknownEntity(id));
@@ -118,5 +144,7 @@ pub(crate) fn set_surface_material(
     Ok(())
 }
 
+#[cfg(test)]
+mod door_tests;
 #[cfg(test)]
 mod tests;

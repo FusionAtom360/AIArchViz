@@ -1,5 +1,6 @@
 //! The Proposed items, texture files, materials and lights of the package.
 
+use super::door_textures::door_texture;
 use super::*;
 use archviz_core::{Fixture, Reason, quarter_turns};
 
@@ -146,20 +147,30 @@ pub(super) fn materials(
         .filter(|id| !doc.materials.contains_key(id))
         .filter_map(|id| OpeningMaterial::of_id(*id))
         .collect();
-    out.extend(used.into_iter().map(|which| {
+    for which in used {
         let m = which.material();
-        SceneMaterial {
+        let mut textures = BTreeMap::new();
+        // A door finish's texture is made here (T-627), not read.
+        if let Some(bytes) = door_texture(which) {
+            let path = format!("assets/textures/{}.png", sha256_hex(&bytes));
+            checked::add(&mut files, path.clone(), Some(bytes));
+            textures.insert(MapKind::BaseColor, path);
+        }
+        out.push(SceneMaterial {
             id: which.id(),
             name: m.name,
             fidelity: m.fidelity,
             base_color: m.proxy.base_color,
             roughness: m.proxy.roughness,
             metallic: m.proxy.metallic,
-            tile_size: None,
-            textures: BTreeMap::new(),
+            tile_size: m.tile_size.map(|t| SceneTileSize {
+                width: t.width,
+                height: t.height,
+            }),
+            textures,
             transparency: m.transparency,
-        }
-    }));
+        });
+    }
     out.sort_by_key(|m| m.id);
     Ok((out, files))
 }

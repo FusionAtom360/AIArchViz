@@ -244,6 +244,7 @@ pub(crate) fn chain() -> (Document, [Uuid; 3], [Uuid; 3], Uuid) {
             start: len(24 * IN),
             centered: false,
             style: None,
+            material: None,
         },
     );
     (doc, [a, b, c], [c1, c2, c3], window)

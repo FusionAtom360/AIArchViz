@@ -47,6 +47,7 @@ fn wall_with(style: OpeningStyle, start: i64, width: i64) -> Document {
             sill: sourced(0),
             centered: false,
             style: Some(style),
+            material: None,
         },
     );
     doc

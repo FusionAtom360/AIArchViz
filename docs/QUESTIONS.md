@@ -2543,3 +2543,21 @@ T-239 says to stop and write this if `cargo test --workspace --locked --no-run`,
   - (b) Keep the unchanged elements' vertex buffers between commits, one buffer for each element. Smaller change; the first load is unchanged.
   - (c) Leave it.
 - Recommendation: (a), as its own task. It also lowers memory use and the first load.
+
+## Q-541: Should a hinged door's frame follow its material? (T-627) (status: Proposed (owner away: recommended taken))
+- Context: the frame and casing are painted wood by default. A door given veneer or steel keeps a painted frame.
+  - A: only the leaf follows.
+  - B: the frame and casing follow too.
+- Recommendation: A, a painted frame around a wood or steel door being common.
+
+## Q-542: Should a default door show its finish's color in the app's 3D view? (T-627) (status: Proposed (owner away: recommended taken))
+- Context: DEC-484.
+  - A: no: doors keep the door color until a material is picked.
+  - B: yes, as windows show white frames (T-623).
+- Recommendation: A, until the owner says the app should look more like the viewer.
+
+## Q-543: Should brushed steel stay as a finish? (T-627) (status: Proposed (owner away: recommended taken))
+- Context: the task asked for a metal default. The owner's garage photo is white painted steel, so that is the garage default.
+  - A: brushed steel stays pickable, and on the garage track.
+  - B: only the three default finishes.
+- Recommendation: A.

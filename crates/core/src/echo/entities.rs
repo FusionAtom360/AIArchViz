@@ -50,6 +50,10 @@ impl<'a> Names<'a> {
         if let Some(x) = self.get(|x| &x.materials, id) {
             return format!("material {:?}", x.name);
         }
+        // A door's built-in finish is in no document (T-627).
+        if let Some(finish) = crate::OpeningMaterial::of_id(id) {
+            return format!("material {:?}", finish.name());
+        }
         if let Some(x) = self.get(|x| &x.lighting_presets, id) {
             return format!("lighting preset {:?}", x.name);
         }

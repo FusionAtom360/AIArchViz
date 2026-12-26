@@ -6,9 +6,9 @@ use crate::inspect_rows::{
     FIELD, LENGTH, derived_tag, length_field, source_tag, tag_cell, text_field,
 };
 use archviz_core::{
-    Action, Document, HostEnd, Length, Opening, OpeningKind, OpeningStyle, SWING_ANGLES,
-    SetOpeningStyle, SetOpeningSwing, Sourced, StyleRequest, Uuid, WallSide, format_length,
-    hinge_words, leaf_thickness, slide_side,
+    Action, Document, HostEnd, Length, Opening, OpeningKind, OpeningMaterial, OpeningStyle,
+    SWING_ANGLES, SetOpeningStyle, SetOpeningSwing, SetSurfaceMaterial, Sourced, StyleRequest,
+    Uuid, WallSide, format_length, hinge_words, leaf_thickness, slide_side,
 };
 use eframe::egui;
 
@@ -127,6 +127,26 @@ fn choice_row(
     picked
 }
 
+/// A door's material (T-627): the style's own ("Default"), a built-in finish
+/// or one of the project's materials.
+fn material_row(ui: &mut egui::Ui, doc: &Document, id: Uuid, o: &Opening, change: &mut Change) {
+    let finishes = OpeningMaterial::DOOR_FINISHES.map(|f| (Some(f.id()), f.name()));
+    let own = doc.materials.iter();
+    let (ids, names): (Vec<_>, Vec<_>) = std::iter::once((None, "Default"))
+        .chain(finishes)
+        .chain(own.map(|(id, m)| (Some(*id), m.name.as_str())))
+        .unzip();
+    let current = ids.iter().position(|m| *m == o.material).unwrap_or(0);
+    let picked = choice_row(ui, "Material", &names, current, "");
+    if let Some(&material) = picked.and_then(|i| ids.get(i)) {
+        let set = SetSurfaceMaterial {
+            surface: id,
+            material,
+        };
+        *change = Some(("Change material", Action::SetSurfaceMaterial(set)));
+    }
+}
+
 impl App {
     /// The "Door" or "Window" section: Type, and the fields of the style. A
     /// drop-down proposes on pick and a field on Enter, each its own field.
@@ -150,6 +170,9 @@ impl App {
                     change = Some(("Change type", set_style(id, request(o.kind, i))));
                 }
                 sentence = self.style_fields(ui, doc, id, o, &mut change);
+                if o.kind == OpeningKind::Door && o.style.is_some() {
+                    material_row(ui, doc, id, o, &mut change);
+                }
             });
         if let Some(sentence) = sentence {
             ui.label(egui::RichText::new(sentence).small().weak());

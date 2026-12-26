@@ -29,6 +29,7 @@ fn add_opening(
             start: len(0),
             centered: false,
             style: None,
+            material: None,
         },
     );
 }

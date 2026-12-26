@@ -5631,7 +5631,7 @@
     },
     "SetSurfaceMaterial": {
       "additionalProperties": false,
-      "description": "Sets the finish material of a slab's floor or a ceiling.",
+      "description": "Sets the finish material of a slab's floor or a ceiling, or the material\nof a door's leaf or panels.",
       "properties": {
         "material": {
           "anyOf": [
@@ -5646,7 +5646,7 @@
         },
         "surface": {
           "$ref": "#/$defs/Uuid",
-          "description": "The slab or ceiling."
+          "description": "The slab, ceiling or door."
         }
       },
       "required": [

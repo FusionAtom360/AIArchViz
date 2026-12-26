@@ -200,6 +200,7 @@ dependencies = [
  "gltf",
  "insta",
  "jsonschema",
+ "png",
  "proptest",
  "schemars",
  "serde",

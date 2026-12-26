@@ -53,6 +53,7 @@ fn add(
             start: len(0),
             centered: false,
             style: Some(style),
+            material: None,
         },
     );
 }

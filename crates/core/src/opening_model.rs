@@ -24,6 +24,7 @@ use crate::units::format_length;
 mod barn;
 mod fit;
 mod garage;
+mod grain;
 mod hinged;
 mod motion;
 mod slider;
@@ -231,7 +232,8 @@ impl OpeningModel {
     }
 
     /// The stored form (T-516): one primitive per slot, in slot order, with
-    /// flat normals and box projected texture coordinates.
+    /// flat normals and box projected texture coordinates, turned to run
+    /// along each board of a leaf or a frame.
     pub fn stored(&self) -> StoredModel {
         let primitives = self
             .slots
@@ -245,16 +247,25 @@ impl OpeningModel {
                     indices: Vec::new(),
                 };
                 let mut seen = BTreeMap::new();
-                for face in slot.solids.iter().flatten() {
+                // Only boards of wood: the panels of a garage door are steel.
+                let boards = matches!(slot.name, "leaf" | "frame");
+                let faces = slot.solids.iter().flat_map(|solid| {
+                    let grain = boards.then(|| grain::grain_of(solid));
+                    solid.iter().map(move |face| (grain, face))
+                });
+                for (grain, face) in faces {
                     let vector = face_vector(face);
                     let normal = unit_normal(vector);
                     let corners: Vec<u32> = face
                         .iter()
                         .map(|p| {
-                            *seen.entry((*p, normal)).or_insert_with(|| {
+                            *seen.entry((*p, normal, grain)).or_insert_with(|| {
                                 out.positions.push(*p);
                                 out.normals.push(normal);
-                                out.uvs.push(box_uv(vector, p));
+                                out.uvs.push(match grain {
+                                    Some(grain) => grain::grain_uv(grain, vector, p),
+                                    None => box_uv(vector, p),
+                                });
                                 let last = out.positions.len().saturating_sub(1);
                                 u32::try_from(last).unwrap_or(u32::MAX)
                             })

@@ -167,6 +167,7 @@ pub(crate) fn five_hundred_mixed() -> Result<Document, String> {
                     sill: user(ft(3)),
                     centered: false,
                     style: None,
+                    material: None,
                 },
             );
             let edge = |edge| Reference::OpeningEdge { opening, edge };

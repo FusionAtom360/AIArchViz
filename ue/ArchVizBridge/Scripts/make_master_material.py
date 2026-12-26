@@ -26,6 +26,8 @@ A material has either maps or values:
 `UseMeshUV` 1 takes the mesh's own texture coordinates instead (a model's
 materials, T-517; the mesh's u runs right and v down the image, as in glTF),
 and reads the normal map in the frame those coordinates make on the surface.
+`MeshUvScaleU` and `MeshUvScaleV` multiply them: a door's coordinates are in
+meters, so its texture moves with the leaf and keeps its tile size (T-627).
 `UseMetallicRoughnessMap` 1 reads glTF's packed map: roughness in green and
 metallic in blue, each times its value.
 
@@ -52,6 +54,8 @@ float2 UV = A.z >= A.x && A.z >= A.y ? float2(sign(N.z) * P.x, P.y)
     : (A.x >= A.y ? float2(-sign(N.x) * P.y, -P.z) : float2(sign(N.y) * P.x, -P.z));
 return UV / float2(TileWidth, TileHeight);
 """
+
+MESH_UV_CODE = "return UV * float2(U, V);"
 
 CHECKER_CODE = """
 int2 Cell = int2(floor(UV));
@@ -180,7 +184,14 @@ def main():
     # floors and ceilings keep the world-aligned ones.
     use_mesh_uv = scalar("UseMeshUV", 0.0, 1400)
     use_packed = scalar("UseMetallicRoughnessMap", 0.0, 1500)
-    mesh_uv = node(unreal.MaterialExpressionTextureCoordinate, -700, 200)
+    coordinate = node(unreal.MaterialExpressionTextureCoordinate, -900, 1600)
+    mesh_uv = custom(
+        {"UV": coordinate, "U": scalar("MeshUvScaleU", 1.0, 1700), "V": scalar("MeshUvScaleV", 1.0, 1800)},
+        MESH_UV_CODE,
+        types.CMOT_FLOAT2,
+        -700,
+        200,
+    )
     uv = lerp(world_uv, "", mesh_uv, "", use_mesh_uv, -450, 100)
     flat = custom({"UV": uv, "Color": color, "Checker": checker}, CHECKER_CODE, types.CMOT_FLOAT3, -250, 0)
 

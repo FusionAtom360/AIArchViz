@@ -365,6 +365,7 @@ fn openings_must_lie_inside_their_host() {
             start: len(220 * IN),
             centered: false,
             style: None,
+            material: None,
         },
     );
     let v = check(&doc);

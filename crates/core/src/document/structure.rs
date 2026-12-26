@@ -272,6 +272,10 @@ pub struct Opening {
     /// has none, and so does a document made before styles.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub style: Option<OpeningStyle>,
+    /// A door's own material (T-627): a built-in door finish or one of the
+    /// project's. Without one the style's finish is used.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub material: Option<Uuid>,
 }
 
 pub(crate) fn is_false(b: &bool) -> bool {

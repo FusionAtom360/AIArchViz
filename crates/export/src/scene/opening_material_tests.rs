@@ -12,7 +12,7 @@ const SCHEMA_FILE: &str = include_str!("../../../../schemas/scene.schema.json");
 
 /// The L-room with the material its walls name, its window a slider and its
 /// door in `door`.
-fn doc(door: Option<Value>) -> Document {
+pub(super) fn doc(door: Option<Value>) -> Document {
     let mut doc = l_room(true);
     doc.materials.insert(
         uid(6, 0),
@@ -38,7 +38,7 @@ fn doc(door: Option<Value>) -> Document {
     doc
 }
 
-fn hinged() -> Value {
+pub(super) fn hinged() -> Value {
     let proposed = |value: Value| json!({ "value": value, "source": "proposed" });
     json!({
         "kind": "hinged",
@@ -48,13 +48,13 @@ fn hinged() -> Value {
     })
 }
 
-fn scene_json(doc: &Document) -> Value {
+pub(super) fn scene_json(doc: &Document) -> Value {
     let files = write_scene_package(doc).unwrap_or_else(|e| panic!("{e}"));
     serde_json::from_slice(&files[SCENE_FILE]).unwrap()
 }
 
 /// The slot name and catalog material of each element of `kind`.
-fn slots(scene: &Value, kind: &str) -> BTreeMap<String, OpeningMaterial> {
+pub(super) fn slots(scene: &Value, kind: &str) -> BTreeMap<String, OpeningMaterial> {
     let e = scene["elements"]
         .as_array()
         .unwrap()
@@ -74,7 +74,7 @@ fn slots(scene: &Value, kind: &str) -> BTreeMap<String, OpeningMaterial> {
         .collect()
 }
 
-fn row(scene: &Value, id: Uuid) -> Value {
+pub(super) fn row(scene: &Value, id: Uuid) -> Value {
     scene["materials"]
         .as_array()
         .unwrap()

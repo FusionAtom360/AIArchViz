@@ -281,6 +281,7 @@ fn each_refusal() {
             sill: sourced(30 * IN),
             centered: false,
             style: None,
+            material: None,
         },
     );
     let mut hung = on_wall(WallSide::Left, 0, 48);

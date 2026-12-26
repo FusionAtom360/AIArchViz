@@ -21,8 +21,8 @@ use archviz_core::{
     LightKind, MapKind, MaterialProblem, Microdegrees, MonthDay, OPENING_GENERATORS,
     OpeningMaterial, PackageForm, RequiredParameter, SlotProblem, Source, TextureProblem,
     Thousandths, Transparency, UtcOffset, Uuid, VariantKind, WallSide, footprint, height_range,
-    material_package_form, material_problems, model_slot_problems, opening_slot_material,
-    package_form, proposed_items, texture_set_problems, to_canonical_json, to_pretty_json,
+    material_package_form, material_problems, model_slot_problems, package_form, proposed_items,
+    texture_set_problems, to_canonical_json, to_pretty_json,
 };
 use schemars::JsonSchema;
 use serde::Serialize;
@@ -35,6 +35,7 @@ use models::Models;
 
 mod assemble;
 mod checked;
+mod door_textures;
 mod element;
 mod errors;
 mod materials;
@@ -308,6 +309,8 @@ pub fn write_package_dir(files: &BTreeMap<String, Vec<u8>>, dir: &Path) -> Resul
 
 #[cfg(test)]
 mod barn_tests;
+#[cfg(test)]
+mod door_material_tests;
 #[cfg(test)]
 mod door_tests;
 #[cfg(test)]

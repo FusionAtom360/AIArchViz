@@ -1,0 +1,10 @@
+---
+source: crates/export/src/scene/door_material_tests.rs
+expression: hashes
+---
+[
+    "b32c26e35cb7f374ab1d4bb786a6aa630da5dc3f8dd4e6f6a8e87e41d10ef79c",
+    "86d1245d7b32384cdea221e0c689c605b15b684a0cfbd345531c73d009062b01",
+    "995b34b20c8ef82bf3e1193260db95aa5cf3aff65f4b80d9a054cb4c95fa4dd6",
+    "fef0b8b54fa414f5e634c7952525522b8c9e7390e253f146b3f7541ff68bf925",
+]

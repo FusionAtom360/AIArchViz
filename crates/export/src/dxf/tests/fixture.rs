@@ -143,6 +143,7 @@ pub(super) fn plan() -> Document {
             start: len(0),
             centered: false,
             style: None,
+            material: None,
         },
     );
     let space = uid(11, 0);

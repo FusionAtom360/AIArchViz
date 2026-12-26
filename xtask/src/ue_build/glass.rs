@@ -99,6 +99,7 @@ fn open(
             sill: said(ft(sill)),
             centered: false,
             style: Some(style),
+            material: None,
         },
     );
 }

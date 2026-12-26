@@ -85,6 +85,7 @@ pub(super) fn door_nm(
             sill: sourced(0),
             centered: false,
             style,
+            material: None,
         },
     );
     id

@@ -40,9 +40,10 @@ fn every_catalog_material_has_its_declared_values() {
     let table = [
         (OpeningMaterial::ClearGlass, [235, 245, 245], 20, 0),
         (OpeningMaterial::WhiteVinylFrame, [240, 240, 236], 400, 0),
-        (OpeningMaterial::PaintedWoodDoor, [225, 220, 210], 500, 0),
-        (OpeningMaterial::SteelGaragePanel, [200, 202, 204], 450, 600),
-        (OpeningMaterial::WeatheredBarnLeaf, [130, 112, 94], 850, 0),
+        (OpeningMaterial::PaintedWoodDoor, [234, 234, 231], 400, 0),
+        (OpeningMaterial::PaintedSteel, [232, 233, 232], 450, 0),
+        (OpeningMaterial::BrushedSteel, [200, 202, 204], 450, 600),
+        (OpeningMaterial::WoodVeneerDoor, [222, 190, 146], 250, 0),
         (OpeningMaterial::BlackSteelHardware, [30, 30, 32], 450, 900),
     ];
     assert_eq!(table.len(), OpeningMaterial::ALL.len());
@@ -51,8 +52,14 @@ fn every_catalog_material_has_its_declared_values() {
         assert_eq!(m.proxy.base_color, color, "{which:?}");
         assert_eq!(u16::from(m.proxy.roughness), roughness, "{which:?}");
         assert_eq!(u16::from(m.proxy.metallic), metallic, "{which:?}");
-        assert_eq!(m.fidelity, Fidelity::Proxy);
-        assert_eq!((m.asset, m.tile_size), (None, None));
+        let finish = OpeningMaterial::DOOR_FINISHES.contains(&which);
+        let fidelity = if finish {
+            Fidelity::Library
+        } else {
+            Fidelity::Proxy
+        };
+        assert_eq!(m.fidelity, fidelity, "{which:?}");
+        assert_eq!((m.asset, m.tile_size.is_some()), (None, finish));
         assert_eq!(
             m.transparency.is_some(),
             which == OpeningMaterial::ClearGlass
@@ -95,14 +102,11 @@ fn every_slot_of_every_style_has_a_material() {
             ("hardware", BlackSteelHardware),
         ],
         &[
-            ("panel", SteelGaragePanel),
-            ("track", SteelGaragePanel),
+            ("panel", PaintedSteel),
+            ("track", BrushedSteel),
             ("hardware", BlackSteelHardware),
         ],
-        &[
-            ("leaf", WeatheredBarnLeaf),
-            ("hardware", BlackSteelHardware),
-        ],
+        &[("leaf", WoodVeneerDoor), ("hardware", BlackSteelHardware)],
     ];
     for (style, slots) in styles().iter().zip(want) {
         for (slot, material) in slots {

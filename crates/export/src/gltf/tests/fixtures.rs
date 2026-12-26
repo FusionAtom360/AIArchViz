@@ -158,6 +158,7 @@ pub(crate) fn l_room(with_openings: bool) -> Document {
                     start: len(0),
                     centered: false,
                     style: None,
+                    material: None,
                 },
             );
         }

@@ -162,6 +162,7 @@ fn build(p: &Plan) -> Result<Document, String> {
             start: sixteenths(offset),
             centered: false,
             style: None,
+            material: None,
         },
     );
     let (panel_type, bench_type) = (uid(13, 1), uid(13, 2));

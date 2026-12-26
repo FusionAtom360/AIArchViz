@@ -461,5 +461,35 @@ fn a_window_frame_is_white_and_its_glass_blue() {
     assert!(glass[2] > glass[0].saturating_add(30), "glass {glass:?}");
 }
 
+/// T-627: a door given a material is drawn in its color where it takes it,
+/// the leaf, and the frame as before.
+#[test]
+fn a_doors_set_material_is_its_leafs_color() {
+    use crate::test_support::doors::{add_opening, door_room, hinged};
+    use crate::test_support::{confirm_offscreen, document};
+    let (_, mut app) = door_room("viewer-door-material");
+    let door = add_opening(&mut app, Direction::NegX, 5, 3, hinged());
+    let colors = |app: &crate::App| {
+        let doc = document(app);
+        let mut v = Viewer::new();
+        v.refresh(1, || doc);
+        item(&v, door).colors
+    };
+    assert!(colors(&app).iter().all(Option::is_none));
+    let veneer = OpeningMaterial::WoodVeneerDoor;
+    let set = SetSurfaceMaterial {
+        surface: door,
+        material: Some(veneer.id()),
+    };
+    app.propose_actions("Change material", vec![Action::SetSurfaceMaterial(set)]);
+    confirm_offscreen(&mut app);
+    let drawn = colors(&app);
+    assert!(
+        drawn.contains(&Some(veneer.material().proxy.base_color)),
+        "{drawn:?}"
+    );
+    assert!(drawn.contains(&None));
+}
+
 mod budget;
 mod loading;

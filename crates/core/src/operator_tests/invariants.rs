@@ -34,6 +34,7 @@ fn runs(at: i64, width: i64, height: i64) -> Result<(Vec<(i64, i64)>, String), S
             },
             centered: false,
             style: None,
+            material: None,
         },
     );
     let doc = derive(doc).map_err(|e| e.to_string())?.document;

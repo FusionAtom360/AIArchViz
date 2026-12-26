@@ -81,4 +81,24 @@ namespace ArchViz
 		Component.SetMaterial(Section, Instance);
 		return true;
 	}
+
+	bool FMaterialSet::ApplyToModel(UPrimitiveComponent& Component, int32 Section, const FString& MaterialId) const
+	{
+		if (!ApplyAt(Component, Section, MaterialId))
+		{
+			return false;
+		}
+		const FLook& Look = Looks.FindChecked(MaterialId);
+		if (Look.bTextured && !Look.Material.bTransparent)
+		{
+			UMaterialInstanceDynamic* Instance = CastChecked<UMaterialInstanceDynamic>(Component.GetMaterial(Section));
+			// One repeat per tile: the coordinates are in meters.
+			const double Width = Look.Material.bHasTile ? Look.Material.TileWidthCm : DefaultTileCm;
+			const double Height = Look.Material.bHasTile ? Look.Material.TileHeightCm : DefaultTileCm;
+			Instance->SetScalarParameterValue(TEXT("UseMeshUV"), 1);
+			Instance->SetScalarParameterValue(TEXT("MeshUvScaleU"), static_cast<float>(100 / Width));
+			Instance->SetScalarParameterValue(TEXT("MeshUvScaleV"), static_cast<float>(100 / Height));
+		}
+		return true;
+	}
 }

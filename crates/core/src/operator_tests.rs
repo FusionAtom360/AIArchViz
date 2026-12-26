@@ -272,6 +272,7 @@ fn a_door_interrupts_the_baseboard_and_a_window_does_not() -> Res {
             },
             centered: false,
             style: None,
+            material: None,
         },
     );
     let doc = derive(doc)?.document;

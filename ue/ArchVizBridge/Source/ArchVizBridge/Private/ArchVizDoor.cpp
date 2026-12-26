@@ -195,7 +195,7 @@ namespace ArchViz
 				if (const FString* Id =
 						Element.MaterialSlots.Find(Entry.Model.Materials[Entry.Model.Sections[S].Material].Name))
 				{
-					Out.Materials->ApplyAt(*Mesh, S, *Id);
+					Out.Materials->ApplyToModel(*Mesh, S, *Id);
 				}
 			}
 			UBoxComponent* Box = NewObject<UBoxComponent>(&Actor);
